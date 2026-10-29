@@ -1,0 +1,74 @@
+# CleanSheet — Behavior Spec (Addendum 2)
+
+Authority: this file defines intended behavior. Tests assert it. Changing it requires planner approval.
+Companion to the Product Brief and Product Outline Addendum. Nothing here removes or replaces them.
+
+## 1. Data model decisions
+- D1: Every cell is a string. Missing value = "" (empty string). No null. No type inference.
+  Papa Parse must run with dynamicTyping false. Leading zeros and long identifiers must survive.
+- D2: Parse with header:false. Headers are built by CleanSheet. Each column gets a stable internal id.
+  Display names for duplicate headers: "Name", "Name (2)", "Name (3)".
+- D3: Recipes reference columns by header name, exact and case-sensitive, after trimming the header.
+  Duplicate names are referenced as name plus occurrence number (1-based). No fuzzy matching in MVP.
+- Record numbers are record indexes (1-based, data records only), never physical line numbers.
+
+## 2. Import
+- Delimiter: auto-detect, with manual override (comma, semicolon, tab, pipe).
+- Encoding: UTF-8 default, with manual override (UTF-8, Windows-1252, ISO-8859-1). Strip a leading BOM from the first header.
+- Header row: user selects which record is the header; records above it are ignored and shown as ignored.
+- Ragged rows: short rows are padded with ""; long rows keep extra cells and trigger a warning.
+  Never silently drop cells or rows. Warning lists record indexes.
+- Duplicate or empty header names: warning; empty header gets "Column N".
+- Malformed CSV (e.g. unterminated quote): show parser errors with record index; do not guess.
+- Limits: warn above 20 MB or 200,000 rows; hard stop above 50 MB or 500,000 rows with a clear message. (Revisit after performance tests.)
+- Move parsing/preview to a Web Worker only if the main thread blocks over about 200 ms on the 100k-row fixture.
+
+## 3. Operations (applied in recipe order; each takes explicit column scope)
+- Trim: JS String.prototype.trim semantics on cells in scope (all columns by default). Zero-width spaces are not trimmed (documented limitation).
+- Remove empty rows: a row is empty if every cell is "" after trimming (comparison only; cells are not modified by this operation).
+- Remove duplicates: options = key columns (default: all columns), keep first or keep last, case-sensitive (default) or insensitive,
+  compare-after-trim (default off). Surviving rows keep their original relative order and original values.
+- Handle missing values: modes = (a) drop rows where any/all selected columns are "", (b) fill "" in selected columns with a user-entered literal.
+  Scope must be explicit; no default of "all columns" for fill.
+- Case conversion: deferred, not in MVP.
+- Invalid parameters (unknown column, empty key list where one is required, etc.) are rejected before running. No partial application.
+
+## 4. Change counts (per step and cumulative)
+- Rows removed (step) = rows entering the step minus rows leaving it.
+- Values changed (step) = cells in surviving rows whose string differs from the step input. Cells in removed rows are not counted as changed.
+- Columns affected = columns with at least one changed value, plus key columns for dedupe/removal rules that removed rows.
+- Cumulative figures compare the final result to the dataset at the start of the recipe, not the sum of steps.
+- Preview counts always describe the complete ordered recipe, never only the visible sample rows.
+
+## 5. Recipe compatibility (replay preflight)
+- Blocking: an operation references a column that does not exist in the new file. Replay cannot be confirmed.
+  The user can cancel or import a different file. No partial replay, no auto-skipping in MVP.
+- Harmless (listed, not blocking): extra columns (left untouched and kept in output), different column order.
+- Warning: import settings differ from the recipe's saved settings (delimiter, header row, encoding); the recipe's settings are shown and used.
+- Recipe invalid (fails Zod) or unsupported schemaVersion: rejected with an explanation; the app keeps working.
+- Cancel never changes the current working dataset. Preview never mutates it.
+- Same recipe + same input = identical output (deterministic).
+
+## 6. Recipe storage
+- localStorage, namespaced keys, one key per recipe, plus a small index key. Each recipe has schemaVersion (start at 1), name, importSettings, operations, createdAt, updatedAt.
+- A corrupted recipe is isolated and reported; other recipes still load.
+- Handle quota-exceeded and unavailable-storage errors with a clear message. Never store CSV data in localStorage.
+- Include a migration stub for future schema versions.
+
+## 7. Export and safety
+- Export cleaned CSV: UTF-8, optional BOM (for Excel), choice of CRLF or LF (default CRLF).
+- Original-file download is separate from cleaned export.
+- Explain that export may change quoting, encoding, BOM, and line endings. No byte-identical claim.
+- Formula-like detection (documented, tested): a cell is flagged if it starts with "=" or "@", or a tab or carriage return,
+  or starts with "+" or "-" and is NOT a plain number and NOT phone-like (digits, spaces, hyphens, parentheses after the sign; e.g. +234 803 000 0000).
+- Default: warn only, with flagged counts and examples. Mitigation (prefixing flagged cells so spreadsheets read them as text) is an explicit user choice,
+  with the change shown and counted. Never automatic.
+- Never claim universal formula-injection protection. State what was tested (Excel, LibreOffice) and what was not.
+
+## 8. Schedule changes (supersede Addendum section 6 where they conflict)
+- Day 0: Prompt 0 foundation (repo tooling, CI, smoke e2e, scope guards).
+- Each sprint: 4 build days plus 1 buffer/verification day; accessibility basics in every sprint's definition of done.
+- Playwright and GitHub Actions CI exist from Day 0.
+
+## 9. Deferred or awaiting approval
+- Case conversion; recipe JSON file export/import (needs approval); column rename mapping; Web Worker (only if measured).
