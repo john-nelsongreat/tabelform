@@ -1,13 +1,21 @@
 export type Cell = string
 
+/**
+ * A column of the working dataset. Recipes reference columns by the pair
+ * `(name, occurrence)` — the trimmed header text plus its 1-based occurrence among
+ * columns sharing that text — so the pair is unique within a dataset. Presentation uses
+ * a separate, always-unique display name; see `columnDisplayNames` in the import core.
+ */
 export interface Column {
   id: string
-  /** Trimmed header text used for recipe references. Empty headers become "Column N". */
+  /** Trimmed header text, or "" for an empty header and for every synthetic column. */
   name: string
-  /** 1-based occurrence of this header text among all columns; disambiguates duplicates. */
+  /** 1-based occurrence of this name among all columns; disambiguates duplicates. */
   occurrence: number
-  /** Header cell exactly as parsed, before trimming; retained for lossless output. */
+  /** Header cell exactly as parsed, before trimming; "" for a synthetic column. */
   rawHeader: string
+  /** True when the column was added for cells that were wider than the header. */
+  synthetic: boolean
 }
 
 export type Delimiter = ',' | ';' | '\t' | '|'
@@ -27,12 +35,13 @@ export interface ImportSettings {
 
 export interface Dataset {
   columns: Column[]
+  /** Every row has exactly `columns.length` cells. */
   rows: Cell[][]
 }
 
 export type ImportWarningCode =
   | 'short-row-padded'
-  | 'long-row-extra-cells'
+  | 'extra-columns-added'
   | 'duplicate-header'
   | 'empty-header'
   | 'decode-replacement-characters'

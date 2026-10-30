@@ -46,6 +46,15 @@ export interface ParsedCsv {
   errors: ImportError[]
 }
 
+/**
+ * True when none of the delimiters CleanSheet can detect occurs anywhere in the text, so
+ * any of them would split every record into a single field. A fallback then describes the
+ * file rather than a failed guess, and there is nothing for the user to correct.
+ */
+export function isSingleColumnText(text: string): boolean {
+  return !GUESS_DELIMITERS.some((delimiter) => text.includes(delimiter))
+}
+
 export function parseCsv(text: string, delimiter: Delimiter): ParsedCsv {
   const result = Papa.parse<string[]>(stripFinalLineTerminator(text), {
     header: false,

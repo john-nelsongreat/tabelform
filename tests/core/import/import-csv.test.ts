@@ -63,6 +63,10 @@ describe('importCsv', () => {
     if (!result.ok) return
     expect(result.dataset.rows[0]?.[1]).toBe('caf\uFFFD')
     expect(warningCodes(result)).toContain('decode-replacement-characters')
+    const message = result.warnings.find((warning) => warning.code === 'decode-replacement-characters')?.message
+    expect(message).toContain('may contain invalid bytes')
+    expect(message).toContain('Windows-1252')
+    expect(message).not.toContain('are not valid UTF-8')
   })
 
   it('decodes windows-1252 on request without a replacement warning', () => {
@@ -128,15 +132,25 @@ describe('importCsv', () => {
     expect(result.errors[0]?.code).toBe('header-row-out-of-range')
   })
 
-  it('reports a delimiter fallback for single-column files', () => {
+  it('reports a delimiter fallback for single-column files without warning', () => {
     const result = importCsv(encode('one\ntwo'))
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.detected).toEqual({ delimiter: ',', delimiterSource: 'fallback' })
-    expect(warningCodes(result)).toContain('delimiter-undetectable')
+    expect(warningCodes(result)).not.toContain('delimiter-undetectable')
     expect(result.dataset.columns.map((column) => column.name)).toEqual(['one'])
     expect(result.dataset.rows).toEqual([['two']])
+  })
+
+  it('still warns on fallback when the text carries a delimiter it could not decide on', () => {
+    const notes = Array.from({ length: 60 }, (_, index) => `note ${index}`).join('\n')
+    const result = importCsv(encode(`${notes}\nid,name\n1,A\n`))
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.detected).toEqual({ delimiter: ',', delimiterSource: 'fallback' })
+    expect(warningCodes(result)).toContain('delimiter-undetectable')
   })
 
   it('does not mutate the input bytes', () => {
@@ -148,10 +162,26 @@ describe('importCsv', () => {
     expect(Array.from(input)).toEqual(Array.from(snapshot))
   })
 
+  it('does not mutate the input bytes of a file that gains synthetic columns', () => {
+    const input = encode('id,name\n1,A,extra,more\n2,B\n')
+    const snapshot = Uint8Array.from(input)
+
+    const result = importCsv(input)
+
+    expect(Array.from(input)).toEqual(Array.from(snapshot))
+    if (result.ok) expect(result.dataset.columns).toHaveLength(4)
+  })
+
   it('is deterministic for the same input and settings', () => {
     const input = encode(' a ,b\n1,2,3\n4\n\n5,6')
 
     expect(importCsv(input, { delimiter: ';' })).toEqual(importCsv(input, { delimiter: ';' }))
+  })
+
+  it('is deterministic for ragged input with colliding display names', () => {
+    const input = encode('Name,Name,Name (2),,\n1,a,b,c,d\n2,e,f\n3,g,h,i,j,k\n')
+
+    expect(importCsv(input)).toEqual(importCsv(input))
   })
 
   it('warns above 200,000 records', () => {

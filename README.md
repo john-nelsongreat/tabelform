@@ -7,8 +7,10 @@ No backend, no accounts, no uploads — the file never leaves the browser.
 **Status: no user interface for import yet.** P0 landed the tooling (Vite, React,
 TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
-delimiter detection, parsing, dataset building, limits). Cleaning operations, recipes,
-export, and the import UI do not exist yet.
+delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
+wider than the header become named synthetic columns, display names are unique per
+dataset, and a genuinely single-column file no longer triggers a delimiter warning.
+Cleaning operations, recipes, export, and the import UI do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -69,7 +71,7 @@ it prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 27 small, deterministic, read-only reference CSVs. Its
+`fixtures/` holds 30 small, deterministic, read-only reference CSVs. Its
 [README](fixtures/README.md) is the manifest: every file is listed with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the
 tests assert those values. Tests never write to `fixtures/`; the only writer is the
@@ -92,19 +94,32 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
 
 - **Decoding**: UTF-8 by default; Windows-1252 and ISO-8859-1 overrides. Per WHATWG, the
   ISO-8859-1 label decodes as Windows-1252, so the two overrides are identical. A leading
-  UTF-8 BOM is stripped. Invalid UTF-8 produces a warning suggesting another encoding.
+  UTF-8 BOM is stripped. When UTF-8 decoding yields replacement characters the warning says
+  the file *may* contain invalid bytes and suggests trying Windows-1252 — it does not claim
+  the file is not UTF-8, because other encodings can look valid too.
 - **Delimiter detection**: Papa Parse's guesser restricted to comma, semicolon, tab, and
-  pipe; an explicit override always wins. When no delimiter can be detected (for example a
-  single-column file) the importer falls back to comma and adds a warning, reported as
-  source `fallback`.
+  pipe; an explicit override always wins. When no delimiter can be detected the importer
+  falls back to comma and reports source `fallback`. The fallback is warned about only when
+  the text actually contains a character that could have been the delimiter: a file with no
+  comma, semicolon, tab, or pipe anywhere is genuinely one column, and there is nothing for
+  the user to correct, so it stays silent.
 - **Parsing**: Papa Parse with `header: false`, `dynamicTyping: false`, and
   `skipEmptyLines: false`. Exactly one final line terminator is removed before parsing, so
   a trailing newline never creates a phantom record while genuine blank lines are kept.
   Unterminated quotes and similar errors reject the import with a record index.
 - **Dataset building**: stable column ids, trimmed header names with raw headers retained,
-  duplicate display names (`Name`, `Name (2)`), `Column N` for empty headers, records above
-  the selected header returned as ignored, short rows padded with `""`, extra cells kept,
-  and warnings that list 1-based data record indexes.
+  records above the selected header returned as ignored, and warnings that list 1-based data
+  record indexes. Rows are ragged-safe: short rows are padded with `""` (warned), and if any
+  record is wider than the header, unnamed synthetic columns are appended up to the widest
+  record so nothing is ever dropped — one `extra-columns-added` warning names the affected
+  records and how many columns were added, and every row ends up exactly as wide as the
+  column list. Columns carry `synthetic: true` when they were added this way.
+  Recipes reference a column by `(name, occurrence)`; display names are a separate, always
+  unique label from `columnDisplayNames(columns)`: the first `Name` stays `Name`, later ones
+  read `Name (2)`, `Name (3)`, an empty header reads `Column N` by position, and a synthetic
+  column reads `Extra k`. A generated name that would repeat a literal header or an assigned
+  name takes the next free numeric suffix, so `Name`, `Name`, `Name (2)` displays as
+  `Name`, `Name (3)`, `Name (2)`.
 - **Limits**: warn above 20 MiB or 200,000 parsed records; hard stop above 50 MiB (checked
   before decoding) or 500,000 records, with a clear error. Limits are interpreted as MiB.
 - **Orchestration**: `importCsv(bytes, partialSettings)` returns a discriminated result
@@ -113,7 +128,10 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
 
 Not implemented yet: file input and preview UI, Web Worker, cleaning operations, recipe
 storage, and export. Encoding is never auto-detected beyond the UTF-8 default; choose an
-override when the decode warning appears.
+override when the decode warning appears. Detection samples the first 50 records only, so a
+file whose delimiter appears solely below a single-column preamble falls back to comma and
+must be re-imported with an explicit delimiter and header row —
+`fixtures/delimiter-preamble-semicolon.csv` documents exactly that.
 
 `npm run perf:import` writes the 100,000-row file and prints decode, delimiter detection,
 Papa parse, and dataset-build timings. It is a measurement, not a test: Node timings only

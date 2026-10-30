@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { buildDataset, columnDisplayName } from '../../../src/core/import/dataset'
+import { buildDataset, columnDisplayNames } from '../../../src/core/import/dataset'
 
 describe('buildDataset', () => {
-  it('builds columns with stable ids, trimmed names, occurrences, and raw headers', () => {
+  it('builds columns with stable ids, trimmed names, occurrences, raw headers, and flags', () => {
     const { dataset, warnings } = buildDataset(
       [
         [' id ', 'Name', 'Name', ''],
@@ -13,12 +13,12 @@ describe('buildDataset', () => {
     )
 
     expect(dataset.columns).toEqual([
-      { id: 'col1', name: 'id', occurrence: 1, rawHeader: ' id ' },
-      { id: 'col2', name: 'Name', occurrence: 1, rawHeader: 'Name' },
-      { id: 'col3', name: 'Name', occurrence: 2, rawHeader: 'Name' },
-      { id: 'col4', name: 'Column 4', occurrence: 1, rawHeader: '' },
+      { id: 'col1', name: 'id', occurrence: 1, rawHeader: ' id ', synthetic: false },
+      { id: 'col2', name: 'Name', occurrence: 1, rawHeader: 'Name', synthetic: false },
+      { id: 'col3', name: 'Name', occurrence: 2, rawHeader: 'Name', synthetic: false },
+      { id: 'col4', name: '', occurrence: 1, rawHeader: '', synthetic: false },
     ])
-    expect(dataset.columns.map(columnDisplayName)).toEqual(['id', 'Name', 'Name (2)', 'Column 4'])
+    expect(columnDisplayNames(dataset.columns)).toEqual(['id', 'Name', 'Name (2)', 'Column 4'])
     expect(warnings.map((warning) => warning.code)).toEqual(['duplicate-header', 'empty-header'])
     expect(warnings[0]?.message).toContain('Name')
     expect(warnings[1]?.message).toContain('Column 4')
@@ -40,7 +40,7 @@ describe('buildDataset', () => {
     expect(warnings).toEqual([])
   })
 
-  it('numbers each empty header by its column position', () => {
+  it('leaves the reference name empty and displays each empty header by its column position', () => {
     const { dataset, warnings } = buildDataset(
       [
         ['', '', 'x'],
@@ -49,7 +49,12 @@ describe('buildDataset', () => {
       1,
     )
 
-    expect(dataset.columns.map((column) => column.name)).toEqual(['Column 1', 'Column 2', 'x'])
+    expect(dataset.columns.map((column) => [column.name, column.occurrence, column.synthetic])).toEqual([
+      ['', 1, false],
+      ['', 2, false],
+      ['x', 1, false],
+    ])
+    expect(columnDisplayNames(dataset.columns)).toEqual(['Column 1', 'Column 2', 'x'])
     expect(warnings.filter((warning) => warning.code === 'empty-header')).toHaveLength(2)
     expect(warnings.some((warning) => warning.code === 'duplicate-header')).toBe(false)
   })
@@ -70,7 +75,7 @@ describe('buildDataset', () => {
     expect(shortWarning?.recordIndexes).toEqual([1])
   })
 
-  it('keeps extra cells in long rows and reports their data record indexes', () => {
+  it('turns cells wider than the header into synthetic columns and keeps every value in place', () => {
     const { dataset, warnings } = buildDataset(
       [
         ['a', 'b'],
@@ -81,11 +86,63 @@ describe('buildDataset', () => {
       1,
     )
 
-    expect(dataset.columns).toHaveLength(2)
-    expect(dataset.rows[1]).toEqual(['3', '4', '5'])
-    expect(dataset.rows[2]).toEqual(['6', '7', '8', '9'])
-    const longWarning = warnings.find((warning) => warning.code === 'long-row-extra-cells')
-    expect(longWarning?.recordIndexes).toEqual([2, 3])
+    expect(dataset.columns).toEqual([
+      { id: 'col1', name: 'a', occurrence: 1, rawHeader: 'a', synthetic: false },
+      { id: 'col2', name: 'b', occurrence: 1, rawHeader: 'b', synthetic: false },
+      { id: 'col3', name: '', occurrence: 1, rawHeader: '', synthetic: true },
+      { id: 'col4', name: '', occurrence: 2, rawHeader: '', synthetic: true },
+    ])
+    expect(columnDisplayNames(dataset.columns)).toEqual(['a', 'b', 'Extra 1', 'Extra 2'])
+    expect(dataset.rows).toEqual([
+      ['1', '2', '', ''],
+      ['3', '4', '5', ''],
+      ['6', '7', '8', '9'],
+    ])
+    expect(dataset.rows.map((row) => row.length)).toEqual([4, 4, 4])
+    expect(warnings).toEqual([
+      {
+        code: 'extra-columns-added',
+        message:
+          '2 data row(s) were wider than the header; 2 extra column(s) were added for the extra cells.',
+        recordIndexes: [2, 3],
+      },
+    ])
+  })
+
+  it('does not report short rows for padding that only reaches a synthetic column', () => {
+    const { dataset, warnings } = buildDataset(
+      [
+        ['a', 'b'],
+        ['1', '2', '3'],
+        ['4', '5'],
+      ],
+      1,
+    )
+
+    expect(dataset.rows).toEqual([
+      ['1', '2', '3'],
+      ['4', '5', ''],
+    ])
+    expect(warnings.map((warning) => warning.code)).toEqual(['extra-columns-added'])
+    expect(warnings[0]?.recordIndexes).toEqual([1])
+  })
+
+  it('keeps (name, occurrence) unique across empty headers and synthetic columns', () => {
+    const { dataset } = buildDataset(
+      [
+        ['x', '', ''],
+        ['1', '2', '3', '4'],
+      ],
+      1,
+    )
+
+    expect(dataset.columns.map((column) => [column.name, column.occurrence, column.synthetic])).toEqual([
+      ['x', 1, false],
+      ['', 1, false],
+      ['', 2, false],
+      ['', 3, true],
+    ])
+    expect(columnDisplayNames(dataset.columns)).toEqual(['x', 'Column 2', 'Column 3', 'Extra 1'])
   })
 
   it('returns records above the header as ignored and starts data after it', () => {
@@ -117,5 +174,94 @@ describe('buildDataset', () => {
     const { warnings } = buildDataset([['id', 'name'], ['1', 'A']], 1)
 
     expect(warnings).toEqual([])
+  })
+})
+
+describe('columnDisplayNames', () => {
+  it('numbers repeated headers by occurrence', () => {
+    const { dataset } = buildDataset(
+      [
+        ['Name', 'Name', 'Name'],
+        ['a', 'b', 'c'],
+      ],
+      1,
+    )
+
+    expect(columnDisplayNames(dataset.columns)).toEqual(['Name', 'Name (2)', 'Name (3)'])
+  })
+
+  it('moves a generated occurrence name off a literal header that already reads like one', () => {
+    const { dataset } = buildDataset(
+      [
+        ['Name', 'Name', 'Name (2)', '', 'Column 4', 'Column 2'],
+        ['1', '2', '3', '4', '5', '6'],
+      ],
+      1,
+    )
+
+    expect(dataset.columns.map((column) => [column.name, column.occurrence])).toEqual([
+      ['Name', 1],
+      ['Name', 2],
+      ['Name (2)', 1],
+      ['', 1],
+      ['Column 4', 1],
+      ['Column 2', 1],
+    ])
+    expect(columnDisplayNames(dataset.columns)).toEqual([
+      'Name',
+      'Name (3)',
+      'Name (2)',
+      'Column 4 (2)',
+      'Column 4',
+      'Column 2',
+    ])
+  })
+
+  it('suffixes an Extra display name that collides with a literal header', () => {
+    const { dataset } = buildDataset(
+      [
+        ['Extra 1', 'id'],
+        ['a', 'b', 'c'],
+      ],
+      1,
+    )
+
+    expect(columnDisplayNames(dataset.columns)).toEqual(['Extra 1', 'id', 'Extra 1 (2)'])
+  })
+
+  it('suffixes a Column display name that collides with a literal header', () => {
+    const { dataset } = buildDataset(
+      [
+        ['Column 2', ''],
+        ['a', 'b'],
+      ],
+      1,
+    )
+
+    expect(columnDisplayNames(dataset.columns)).toEqual(['Column 2', 'Column 2 (2)'])
+  })
+
+  it('keeps a header column its own literal text even when another column wanted it', () => {
+    const { dataset } = buildDataset(
+      [
+        ['A', 'A', 'A (2)', 'A (2)'],
+        ['1', '2', '3', '4'],
+      ],
+      1,
+    )
+
+    expect(columnDisplayNames(dataset.columns)).toEqual(['A', 'A (3)', 'A (2)', 'A (2) (2)'])
+  })
+
+  it('gives every column a display name in column order', () => {
+    const { dataset } = buildDataset(
+      [
+        ['id', 'name'],
+        ['1', 'Ada'],
+      ],
+      1,
+    )
+
+    expect(columnDisplayNames(dataset.columns)).toEqual(['id', 'name'])
   })
 })

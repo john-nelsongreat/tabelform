@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { columnDisplayName } from '../../../src/core/import/dataset'
+import { columnDisplayNames } from '../../../src/core/import/dataset'
 import { importCsv } from '../../../src/core/import/import-csv'
 import type { Cell, ImportSettings, ImportWarningCode } from '../../../src/core/types'
 
@@ -184,14 +184,34 @@ const CASES: FixtureCase[] = [
   },
   {
     file: 'ragged.csv',
-    headers: ['id', 'name', 'city'],
+    headers: ['id', 'name', 'city', 'Extra 1'],
     rows: [
-      ['1', 'Ada', 'London'],
-      ['2', 'Grace', ''],
+      ['1', 'Ada', 'London', ''],
+      ['2', 'Grace', '', ''],
       ['3', 'Alan', 'Turing', 'Extra'],
-      ['4', 'Ada', 'London'],
+      ['4', 'Ada', 'London', ''],
     ],
-    warningCodes: ['short-row-padded', 'long-row-extra-cells'],
+    warningCodes: ['short-row-padded', 'extra-columns-added'],
+  },
+  {
+    file: 'ragged-long-only.csv',
+    headers: ['id', 'name', 'city', 'Extra 1', 'Extra 2'],
+    rows: [
+      ['1', 'A', 'Paris', 'X', 'Y'],
+      ['2', 'B', 'Lyon', 'Z', ''],
+      ['3', 'C', 'Rome', '', ''],
+    ],
+    warningCodes: ['extra-columns-added'],
+  },
+  {
+    file: 'header-collisions.csv',
+    headers: ['Name', 'Name (3)', 'Name (2)', 'Column 4 (2)', 'Column 4', 'Column 2'],
+    rows: [
+      ['1', 'a', 'b', 'c', 'd', 'e'],
+      ['2', 'f', 'g', 'h', 'i', 'j'],
+      ['3', 'l', 'm', 'n', 'o', 'p'],
+    ],
+    warningCodes: ['duplicate-header', 'empty-header'],
   },
   {
     file: 'duplicate-headers.csv',
@@ -231,6 +251,12 @@ const CASES: FixtureCase[] = [
     file: 'single-column.csv',
     headers: ['id'],
     rows: [['1'], ['2'], ['3']],
+    warningCodes: [],
+  },
+  {
+    file: 'delimiter-preamble-semicolon.csv',
+    headers: ['Report export'],
+    rows: [['Generated 2026-01-05'], ['id;name'], ['1;Ada'], ['2;Grace']],
     warningCodes: ['delimiter-undetectable'],
   },
   {
@@ -264,7 +290,7 @@ describe('fixture datasets', () => {
 
       expect(result.ok).toBe(true)
       if (!result.ok) return
-      expect(result.dataset.columns.map(columnDisplayName)).toEqual(fixture.headers)
+      expect(columnDisplayNames(result.dataset.columns)).toEqual(fixture.headers)
       expect(result.dataset.rows).toHaveLength(fixture.rows.length)
       expect(result.dataset.rows).toEqual(fixture.rows)
       expect(result.warnings.map((warning) => warning.code)).toEqual(fixture.warningCodes)
@@ -335,7 +361,7 @@ describe('fixture details', () => {
       [1, 'Name'],
       [2, 'Name'],
     ])
-    expect(columnDisplayName(nameColumns[1]!)).toBe('Name (2)')
+    expect(columnDisplayNames(result.dataset.columns)[2]).toBe('Name (2)')
   })
 
   it('reports ragged row indexes over data records', () => {
@@ -347,8 +373,51 @@ describe('fixture details', () => {
       2,
     ])
     expect(
-      result.warnings.find((warning) => warning.code === 'long-row-extra-cells')?.recordIndexes,
+      result.warnings.find((warning) => warning.code === 'extra-columns-added')?.recordIndexes,
     ).toEqual([3])
+  })
+
+  it('adds a synthetic column for ragged-long-only and keeps every value in its original position', () => {
+    const result = importFixture('ragged-long-only.csv')
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.dataset.columns.map((column) => column.synthetic)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      true,
+    ])
+    expect(result.dataset.rows.map((row) => row.length)).toEqual([5, 5, 5])
+    expect(result.dataset.rows[0]).toEqual(['1', 'A', 'Paris', 'X', 'Y'])
+    expect(result.dataset.rows[2]).toEqual(['3', 'C', 'Rome', '', ''])
+    const warning = result.warnings.find((entry) => entry.code === 'extra-columns-added')
+    expect(warning?.recordIndexes).toEqual([1, 2])
+    expect(warning?.message).toContain('2 extra column(s)')
+  })
+
+  it('gives the header-collisions fixture the exact display names the spec requires', () => {
+    const result = importFixture('header-collisions.csv')
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(columnDisplayNames(result.dataset.columns)).toEqual([
+      'Name',
+      'Name (3)',
+      'Name (2)',
+      'Column 4 (2)',
+      'Column 4',
+      'Column 2',
+    ])
+    expect(result.dataset.columns.map((column) => [column.name, column.occurrence])).toEqual([
+      ['Name', 1],
+      ['Name', 2],
+      ['Name (2)', 1],
+      ['', 1],
+      ['Column 4', 1],
+      ['Column 2', 1],
+    ])
   })
 
   it('reports blank-line padding indexes over data records', () => {
@@ -359,12 +428,56 @@ describe('fixture details', () => {
     expect(result.warnings[0]?.recordIndexes).toEqual([1, 3])
   })
 
-  it('reports the comma fallback for a single-column file', () => {
+  it('reports the comma fallback for a single-column file without warning about it', () => {
     const result = importFixture('single-column.csv')
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.detected).toEqual({ delimiter: ',', delimiterSource: 'fallback' })
+    expect(result.warnings).toEqual([])
+  })
+
+  it('still warns when a fallback leaves semicolon text unparsed in the preamble fixture', () => {
+    const result = importFixture('delimiter-preamble-semicolon.csv')
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.detected).toEqual({ delimiter: ',', delimiterSource: 'fallback' })
+    expect(result.warnings.map((warning) => warning.code)).toEqual(['delimiter-undetectable'])
+    expect(result.warnings[0]?.message).toContain(',')
+  })
+
+  it('parses the preamble fixture correctly once the delimiter and header row are set', () => {
+    const result = importFixture('delimiter-preamble-semicolon.csv', {
+      delimiter: ';',
+      headerRecordIndex: 3,
+    })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.detected.delimiterSource).toBe('override')
+    expect(columnDisplayNames(result.dataset.columns)).toEqual(['id', 'name'])
+    expect(result.dataset.rows).toEqual([
+      ['1', 'Ada'],
+      ['2', 'Grace'],
+    ])
+    expect(result.ignoredRecords).toEqual([['Report export'], ['Generated 2026-01-05']])
+    expect(result.warnings).toEqual([])
+  })
+
+  it('gives every column of every fixture a unique display name', () => {
+    const files = readdirSync(FIXTURES)
+      .filter((name) => name.endsWith('.csv'))
+      .sort()
+      .map((file) => ({ file, result: importFixture(file) }))
+
+    for (const { file, result } of files) {
+      if (!result.ok) continue
+      const names = columnDisplayNames(result.dataset.columns)
+      expect({ file, names }).toEqual({ file, names: [...new Set(names)] })
+    }
+    // The property must be exercised on datasets wide enough to collide.
+    expect(files.filter(({ result }) => result.ok && result.dataset.columns.length >= 4)).not.toHaveLength(0)
   })
 
   it('rejects the malformed fixture with a record index', () => {
@@ -397,12 +510,21 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(27)
+    expect(onDisk).toHaveLength(30)
+  })
+
+  it('lists no fixture that is missing from disk', () => {
+    const listed = [...readme.matchAll(/^\|\s*`([^`]+\.csv)`\s*\|/gm)].map((match) => match[1]!)
+    const onDisk = new Set(readdirSync(FIXTURES).filter((name) => name.endsWith('.csv')))
+
+    for (const file of listed) {
+      expect(onDisk.has(file)).toBe(true)
+    }
   })
 
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(27 + 2)
+    expect(tableRows).toHaveLength(30 + 2)
   })
 })

@@ -2,7 +2,7 @@ import type { ImportResult, ImportSettings, ImportWarning } from '../types.ts'
 import { buildDataset } from './dataset.ts'
 import { decodeBytes } from './decode.ts'
 import { evaluateByteLimits, evaluateRowLimits } from './limits.ts'
-import { detectDelimiter, parseCsv } from './parse.ts'
+import { detectDelimiter, isSingleColumnText, parseCsv } from './parse.ts'
 
 const DEFAULT_ENCODING = 'utf-8'
 const DEFAULT_HEADER_RECORD_INDEX = 1
@@ -71,7 +71,10 @@ export function importCsv(
   const built = buildDataset(parsed.records, headerRecordIndex)
 
   const warnings: ImportWarning[] = [...byteLimits.warnings, ...decoded.warnings]
-  if (delimiterResolution.source === 'fallback') {
+  // A fallback is only worth reporting when a delimiter the user could have meant is present
+  // but the guess could not decide on it. A file with no candidate character at all is
+  // genuinely one column, so `delimiterSource` stays 'fallback' without a warning.
+  if (delimiterResolution.source === 'fallback' && !isSingleColumnText(decoded.text)) {
     warnings.push({
       code: 'delimiter-undetectable',
       message:
