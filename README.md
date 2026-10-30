@@ -4,15 +4,18 @@ Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplic
 handle missing values, then export the cleaned result as a recipe you can replay.
 No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen exists; cleaning does not.** P0 landed the tooling (Vite,
+**Status: the import screen exists and is hardened; cleaning does not.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
 wider than the header become named synthetic columns, display names are unique per
 dataset, and a genuinely single-column file no longer triggers a delimiter warning. P3 added
 the `/import` screen: choose or drop a file, adjust delimiter, encoding and header row, see
-the parsed table, its warnings and errors, and download the original bytes back. Cleaning
-operations, recipes, and export do not exist yet.
+the parsed table, its warnings and errors, and download the original bytes back. P3.1 hardened
+that screen: the original-file download no longer gets cancelled when the browser starts it
+late, imports run after a reading status instead of during render, Playwright has realistic
+timeouts, the disclosure and drop zone are more accessible, and `PERF_TARGET=preview` measures
+a production build. Cleaning operations, recipes, and export do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -63,8 +66,11 @@ npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
-npm run perf:ui     # browser import timings only, not part of verify
+npm run perf:ui     # browser import timings against the dev server, not part of verify
 ```
+
+The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
+perf config keeps its own 300 s budget for the 100,000-row measurement.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -143,7 +149,8 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
 ## Import screen
 
 `/import` (link "Import a CSV" on the home page) is the preview of the core, in
-`src/ui/ImportPage.tsx`, `src/ui/PreviewTable.tsx`, and `src/ui/import-session.tsx`.
+`src/ui/ImportPage.tsx`, `src/ui/PreviewTable.tsx`, `src/ui/import-session.tsx`, and
+`src/ui/import-session-context.ts`.
 
 - **The file never leaves the tab.** It is read with `file.arrayBuffer()` and kept in memory;
   there is no network call anywhere in `src/`, and `npm run check:scope` fails the build if
@@ -151,18 +158,32 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
 - **Settings re-import the retained bytes.** The session provider holds the original bytes,
   the file name, and the delimiter / encoding / header-row overrides, and calls
   `importCsv(bytes, settings)` again whenever an override changes. The bytes are never
-  mutated: "Download original file" hands back a Blob of exactly the bytes that arrived,
-  under the same file name. The override controls are delimiter (auto-detect, comma,
+  mutated. The override controls are delimiter (auto-detect, comma,
   semicolon, tab, pipe), encoding (UTF-8, Windows-1252, ISO-8859-1 — the last labelled as
   decoding as Windows-1252, per WHATWG), and header row (the first 20 records, default 1).
+- **Importing is announced and never stale.** Each import request (a newly read file or a
+  settings change) clears the previous result immediately, shows `Reading and parsing <file name>…`
+  inside the summary `role="status"`, and runs `importCsv` after a macrotask so the status can
+  paint first. A per-change request token discards completions that belong to a superseded
+  setting, and the importer runs exactly once per upload or change, including under React
+  StrictMode. This does **not** move parsing off the main thread: a large file still blocks
+  the page while it is parsed, and there is no Web Worker, cancellation, or progress
+  percentage.
+- **Download hands back the original bytes.** "Download original file" creates a Blob of
+  exactly the bytes that arrived, under the same file name. Its anchor and object URL are
+  kept alive after the click (anchor removed after 1 s, URL revoked after 60 s, and both
+  released on unmount or the next download). Releasing them synchronously cancelled the
+  download in Chromium when the browser started the transfer late.
 - **What you see after an import.** A `role="status"` summary names the file, its size, the
   record and column counts, and which delimiter and encoding were used — saying whether the
   delimiter was detected by CleanSheet, set by you, or a fallback. Warnings are grouped by
   code, one panel each, listing up to 10 affected record indexes and then "and N more", plus
   the added columns for a ragged file. A failed import shows a `role="alert"` panel with the
   parser's own message, the record it happened in, and recovery actions that move focus to
-  the delimiter or encoding control, or open the file picker again. Records above the header
-  row are listed in a collapsed disclosure.
+  the delimiter or encoding control, or open the file picker again and focus the file input.
+  Records above the header row are listed in a collapsed disclosure whose button carries
+  `aria-controls`; the drop zone's accessible name matches its visible text: "Drop a CSV file
+  here, or press Enter to choose a file".
 - **The table is a preview, not an editor.** The first 100 data rows are rendered with
   headers from `columnDisplayNames(columns)`, `th scope="col"`, a caption, and a badge word
   ("Added", "No header") next to a synthetic or header-less column. It sits in its own
@@ -170,7 +191,8 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
   plain React text nodes: markup-shaped content such as `<script>alert(1)</script>` in
   `fixtures/html-like-cells.csv` stays readable text and creates no element and no dialog.
   "Show hidden characters" replaces spaces, tabs, and line breaks with visible marks in the
-  preview only; the underlying data is untouched.
+  preview only; the underlying data is untouched. Only the first 100 rows are shown: the
+  100-rows-per-page controls described in BEHAVIOR section 11 are not implemented yet.
 
 ## Measuring in the browser
 
@@ -178,29 +200,31 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
 part of `npm run verify`.
 
 ```powershell
-npm run perf:ui        # drives the real /import screen in chromium at 1440x900
+npm run perf:ui                              # dev server on http://localhost:5173
+$env:PERF_TARGET="preview"; npm run perf:ui   # build, then vite preview on http://localhost:4173
 ```
 
 It uploads `.cache/large-100k.csv` (100,000 data rows, 6,320,519 bytes, generated on demand
 by `scripts/gen-large-fixture.mjs`), starts a `PerformanceObserver` for `longtask` before the
 page runs any app code, and prints the wall time from Playwright's `setInputFiles` until the
-preview table is visible, plus the long-task count, total and longest. Three runs on the
-2-CPU machine it was written on; runs 1 and 2 overlapped with heavy background load (the Vite
-dev server needed 55 s to answer a first request, and the e2e suite was hitting 30 s timeouts),
-run 3 ran once the machine was quiet:
+preview table is visible, plus the long-task count, total and longest. The default target is
+the Vite dev server. `PERF_TARGET=preview` runs `npm run build` and then `vite preview` on the
+fixed, strict port 4173; it does not reuse an existing server, so the numbers always come from
+the bundle that run just built.
 
-| run | `setInputFiles` → preview visible | long tasks | long-task total | longest |
+One run of each on the same 2-CPU Windows machine, with no other test suite running:
+
+| target | `setInputFiles` → preview visible | long tasks | long-task total | longest |
 | --- | --------------------------------- | ---------- | --------------- | ------- |
-| 1   | 10,590 ms                         | 8          | 9,519 ms        | 7,887 ms |
-| 2   | 13,882 ms                         | 6          | 11,140 ms       | 9,408 ms |
-| 3   | 4,863 ms                          | 5          | 4,053 ms        | 2,694 ms |
+| dev server (unminified React) | 3,278 ms | 5 | 2,331 ms | 1,192 ms |
+| production preview (built bundle) | 3,328 ms | 3 | 721 ms | 512 ms |
 
-Read these as an upper bound, not the shipped cost: the run goes against the Vite dev server
-with an unminified React, and the wall time includes the Playwright round trip and the
-visibility poll. Even so, almost all of the time is main-thread blocking, which is far past
-the ~200 ms Web Worker trigger in [docs/BEHAVIOR.md](docs/BEHAVIOR.md). P3 measures only —
-no worker was added and nothing was optimized. Re-measure against a production build before
-deciding.
+Read these as a comparison, not a benchmark. The wall time includes the Playwright round trip
+and the visibility poll, and it is similar for both targets; the blocking work is what drops.
+Even the preview run has long tasks far past the ~200 ms Web Worker trigger in
+[docs/BEHAVIOR.md](docs/BEHAVIOR.md). P3.1 measures only — no worker was added and nothing was
+optimized. Machine load moves these numbers a lot: an earlier dev run on the same machine
+measured about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s longest.
 
 ## Layout
 

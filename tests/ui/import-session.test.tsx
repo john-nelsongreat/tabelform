@@ -1,12 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { columnDisplayNames } from '../../src/core/import/dataset'
-import {
-  ImportSessionProvider,
-  useImportSession,
-  type ImportSessionValue,
-} from '../../src/ui/import-session'
+import { ImportSessionProvider } from '../../src/ui/import-session'
+import { useImportSession, type ImportSessionValue } from '../../src/ui/import-session-context'
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
@@ -63,29 +60,41 @@ function setup() {
     return current
   }
   const read = (testId: string): string => screen.getByTestId(testId).textContent ?? ''
+  const waitForResult = async (): Promise<void> => {
+    await waitFor(
+      () => {
+        if (session().result === null) throw new Error('the import is still running')
+      },
+      { timeout: 3_000 },
+    )
+  }
 
   return {
     session,
     read,
-    openFile: (bytes: Uint8Array, fileName = 'sample.csv') => {
+    openFile: async (bytes: Uint8Array, fileName = 'sample.csv') => {
       act(() => {
         session().openFile(fileName, bytes)
       })
+      await waitForResult()
     },
-    setDelimiter: (delimiter: ImportSessionValue['settings']['delimiter']) => {
+    setDelimiter: async (delimiter: ImportSessionValue['settings']['delimiter']) => {
       act(() => {
         session().setDelimiter(delimiter)
       })
+      await waitForResult()
     },
-    setEncoding: (encoding: ImportSessionValue['settings']['encoding']) => {
+    setEncoding: async (encoding: ImportSessionValue['settings']['encoding']) => {
       act(() => {
         session().setEncoding(encoding)
       })
+      await waitForResult()
     },
-    setHeaderRecordIndex: (headerRecordIndex: number) => {
+    setHeaderRecordIndex: async (headerRecordIndex: number) => {
       act(() => {
         session().setHeaderRecordIndex(headerRecordIndex)
       })
+      await waitForResult()
     },
   }
 }
@@ -106,88 +115,88 @@ describe('import session', () => {
     })
   })
 
-  it('retains the file name and the byte size of the opened file', () => {
+  it('retains the file name and the byte size of the opened file', async () => {
     const harness = setup()
     const bytes = encode('id,name\n1,A\n2,B')
 
-    harness.openFile(bytes, 'customers.csv')
+    await harness.openFile(bytes, 'customers.csv')
 
     expect(harness.read('file-name')).toBe('customers.csv')
     expect(harness.read('size')).toBe(String(bytes.byteLength))
     expect(harness.read('headers')).toBe('id|name')
   })
 
-  it('re-imports the retained bytes when the delimiter changes', () => {
+  it('re-imports the retained bytes when the delimiter changes', async () => {
     const harness = setup()
-    harness.openFile(encode('id;name\n1;Ada\n2;Grace'))
+    await harness.openFile(encode('id;name\n1;Ada\n2;Grace'))
 
     expect(harness.read('headers')).toBe('id|name')
     expect(harness.read('source')).toBe('detected')
 
-    harness.setDelimiter(',')
+    await harness.setDelimiter(',')
     expect(harness.read('headers')).toBe('id;name')
     expect(harness.read('source')).toBe('override')
 
-    harness.setDelimiter('auto')
+    await harness.setDelimiter('auto')
     expect(harness.read('headers')).toBe('id|name')
     expect(harness.read('source')).toBe('detected')
   })
 
-  it('re-imports when the header row changes and reports the records above it', () => {
+  it('re-imports when the header row changes and reports the records above it', async () => {
     const harness = setup()
-    harness.openFile(encode('meta\nid,name\n1,A'))
+    await harness.openFile(encode('meta\nid,name\n1,A'))
 
     // Record 1 is the single-cell "meta", so the wider record below it adds a synthetic
     // column (BEHAVIOR section 10) rather than dropping the extra cell.
     expect(harness.read('headers')).toBe('meta|Extra 1')
     expect(harness.read('ignored')).toBe('0')
 
-    harness.setHeaderRecordIndex(2)
+    await harness.setHeaderRecordIndex(2)
     expect(harness.read('headers')).toBe('id|name')
     expect(harness.read('ignored')).toBe('1')
   })
 
-  it('re-imports when the encoding changes', () => {
+  it('re-imports when the encoding changes', async () => {
     const harness = setup()
-    harness.openFile(windows1252Bytes())
+    await harness.openFile(windows1252Bytes())
 
     expect(harness.read('first-cell')).toBe(`caf${REPLACEMENT}`)
 
-    harness.setEncoding('windows-1252')
+    await harness.setEncoding('windows-1252')
     expect(harness.read('first-cell')).toBe(`caf${E_ACUTE}`)
   })
 
-  it('keeps the retained bytes byte-identical across re-imports', () => {
+  it('keeps the retained bytes byte-identical across re-imports', async () => {
     const harness = setup()
     const bytes = encode('id,name\n1,A,extra\n2,B')
     const snapshot = Array.from(bytes)
 
-    harness.openFile(bytes)
-    harness.setDelimiter(',')
-    harness.setDelimiter(';')
-    harness.setDelimiter('auto')
-    harness.setEncoding('windows-1252')
-    harness.setHeaderRecordIndex(2)
+    await harness.openFile(bytes)
+    await harness.setDelimiter(',')
+    await harness.setDelimiter(';')
+    await harness.setDelimiter('auto')
+    await harness.setEncoding('windows-1252')
+    await harness.setHeaderRecordIndex(2)
 
     expect(Array.from(bytes)).toEqual(snapshot)
     expect(Array.from(harness.session().bytes ?? new Uint8Array())).toEqual(snapshot)
   })
 
-  it('keeps a failed import as an error result instead of a dataset', () => {
+  it('keeps a failed import as an error result instead of a dataset', async () => {
     const harness = setup()
 
-    harness.openFile(encode('id,name\n1,"oops'))
+    await harness.openFile(encode('id,name\n1,"oops'))
 
     expect(harness.read('headers')).toBe('no dataset')
     expect(harness.read('errors')).toBe('parse-error')
   })
 
-  it('resets the settings when another file is opened', () => {
+  it('resets the settings when another file is opened', async () => {
     const harness = setup()
-    harness.openFile(encode('a,b\n1,2'), 'first.csv')
-    harness.setDelimiter('|')
+    await harness.openFile(encode('a,b\n1,2'), 'first.csv')
+    await harness.setDelimiter('|')
 
-    harness.openFile(encode('id;name\n1;Ada'), 'second.csv')
+    await harness.openFile(encode('id;name\n1;Ada'), 'second.csv')
 
     expect(harness.read('file-name')).toBe('second.csv')
     expect(harness.session().settings.delimiter).toBe('auto')
