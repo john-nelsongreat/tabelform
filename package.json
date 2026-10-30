@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "perf:ui": "playwright test --config playwright.perf.config.ts",
     "check:scope": "node scripts/check-scope.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "dev:check": "node scripts/dev-check.mjs",

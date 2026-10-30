@@ -44,5 +44,6 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `headers-only.csv` | Header with no data records | `id`, `name`, `city` | 0 | none |
 | `single-column.csv` | No delimiter character present | `id` | 3 | none (the comma fallback is silent when nothing could be split anyway) |
 | `delimiter-preamble-semicolon.csv` | Known limitation: a single-column preamble keeps detection from deciding, so semicolon text is never split | default `headerRecordIndex` 1: `Report export`; with delimiter `;` and `headerRecordIndex` 3: `id`, `name` | default: 4; override: 2 | default: delimiter-undetectable (comma fallback); override: none |
+| `html-like-cells.csv` | Cells shaped like HTML, a script, a javascript: URL and a markdown link, which must stay plain text | `id`, `note`, `tag` | 5 | none |
 | `formula-like.csv` | Cells starting with =, @, -, + for later export safety work | `id`, `value` | 4 | none on import |
 | `blank-lines.csv` | Blank lines between records | `id`, `name` | 4 | short-row-padded at records 1 and 3 |

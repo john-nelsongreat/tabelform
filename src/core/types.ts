@@ -52,8 +52,17 @@ export type ImportWarningCode =
 export interface ImportWarning {
   code: ImportWarningCode
   message: string
-  /** 1-based indexes over data records (records after the header). */
+  /**
+   * 1-based indexes over data records (records after the header), sorted ascending and
+   * capped at 100 entries; `recordCount` always gives the true total.
+   */
   recordIndexes?: number[]
+  /** True number of affected data records, whether or not `recordIndexes` was capped. */
+  recordCount?: number
+  /** 1-based positions of the dataset columns the warning is about, where relevant. */
+  columnPositions?: number[]
+  /** Synthetic columns added to the dataset; only on `extra-columns-added`. */
+  columnsAdded?: number
 }
 
 export type ImportErrorCode =
