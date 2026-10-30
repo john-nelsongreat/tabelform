@@ -1,0 +1,5 @@
+sku,item,qty,price,warehouse
+0001, Widget ,10,1.50,North
+0002,Gadget,,2.00,South
+0003,Doohickey,5,3.25,
+SKU-0001234567890123,Long-Named Item,7,10.00,East

@@ -18,6 +18,7 @@
     "useUnknownInCatchVariables": true,
 
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "esModuleInterop": true,

@@ -3,7 +3,7 @@
 // Prints counts and file names only — never the matched text or any .env value.
 import { readFileSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
-import { join, relative, resolve } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)))
@@ -27,16 +27,25 @@ const PATTERNS = [
 
 const LOCALHOST_PATTERN = /\blocalhost\b/gi
 
-// A browser-only app must not ship a request target for a local server. The one allowed
-// exception is react-router-dom's internal `http://localhost` base-URL fallback, which is
-// a `new URL()` argument, not a request. The allowance is pinned to an exact installed
-// version and to an exact occurrence count, so a router upgrade that changes it fails here
-// instead of silently widening the hole.
+// A browser-only app must not ship a request target for a local server. Two exact string
+// literals are allowed, both from react-router's URL helpers: they build URLs, they are
+// never fetched. Each entry must match its literal exactly once, in the entry bundle
+// declared by dist/index.html and nowhere else. Any other localhost occurrence — or a
+// router upgrade that changes these literals — fails the check instead of widening it.
 const LOCALHOST_ALLOWANCE = [
   {
-    package: 'react-router-dom',
+    // react-router 7.18.5 `createBrowserURLImpl`: base URL used when
+    // window.location.origin is "null" (e.g. a file:// page), for building hrefs only.
+    exact: '`http://localhost`;',
+    package: 'react-router',
     expectedVersion: '7.18.5',
-    occurrences: 2,
+  },
+  {
+    // react-router 7.18.5 `DEFAULT_NAVIGATION_URL`: base for parsing relative hrefs,
+    // passed to `new URL()` only.
+    exact: 'new URL(`http://localhost`)',
+    package: 'react-router',
+    expectedVersion: '7.18.5',
   },
 ]
 
@@ -64,20 +73,37 @@ function installedVersion(name) {
 
 // Fail-closed: an allowance only counts when the package is installed at the pinned version.
 function resolvedAllowance() {
-  let allowed = 0
+  const entries = []
   const notes = []
   for (const entry of LOCALHOST_ALLOWANCE) {
     const version = installedVersion(entry.package)
     if (version === entry.expectedVersion) {
-      allowed += entry.occurrences
-      notes.push(`${entry.package}@${version} allows ${entry.occurrences}`)
+      entries.push(entry)
     } else {
       notes.push(
         `${entry.package} pinned@${entry.expectedVersion} but found ${version ?? 'not installed'} — allowance dropped`,
       )
     }
   }
-  return { allowed, notes }
+  return { entries, notes }
+}
+
+// The only file allowed to contain an allowance literal is the entry script declared by
+// dist/index.html. Resolving it from the HTML keeps the rule exact across hashed filenames.
+function resolveEntryFile(target) {
+  let html
+  try {
+    html = readFileSync(join(target, 'index.html'), 'utf8')
+  } catch {
+    return { file: null, note: 'index.html not found' }
+  }
+  const sources = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((match) =>
+    match[1].replace(/^\.?\//, '').split(/[\\/]/).join('/'),
+  )
+  if (sources.length !== 1) {
+    return { file: null, note: `expected exactly one script in index.html, found ${sources.length}` }
+  }
+  return { file: sources[0], note: null }
 }
 
 function readEnvValues() {
@@ -124,6 +150,10 @@ function countMatches(text, pattern) {
   return matches === null ? 0 : matches.length
 }
 
+function countOccurrences(text, literal) {
+  return text.split(literal).length - 1
+}
+
 async function main() {
   const target = parseArgs(process.argv.slice(2))
 
@@ -141,12 +171,18 @@ async function main() {
 
   const env = readEnvValues()
   const allowance = resolvedAllowance()
-  let findings = 0
+  const entry = resolveEntryFile(target)
+  let findings = allowance.notes.length
+  for (const note of allowance.notes) {
+    console.error(`check-dist: ${note}`)
+  }
   let localhostTotal = 0
+  let allowedTotal = 0
   const localhostByFile = []
 
   for (const file of files) {
     const text = await readFile(file, 'utf8')
+    const display = relative(target, file).split(sep).join('/')
     const hits = []
 
     for (const spec of PATTERNS) {
@@ -157,24 +193,46 @@ async function main() {
     const leaked = env.values.filter((value) => text.includes(value)).length
     if (leaked > 0) hits.push(`.env value x${leaked}`)
 
-    const localhost = countMatches(text, LOCALHOST_PATTERN)
-    localhostTotal += localhost
-    if (localhost > 0) localhostByFile.push({ file: relative(ROOT, file), count: localhost })
-
     if (hits.length > 0) {
       findings += hits.length
-      console.error(`check-dist: ${relative(ROOT, file)}: ${hits.join(', ')}`)
+      console.error(`check-dist: ${display}: ${hits.join(', ')}`)
     }
-  }
 
-  if (localhostTotal > allowance.allowed) {
-    findings += 1
-    console.error(
-      `check-dist: ${localhostTotal} localhost reference(s) across ${localhostByFile.length} file(s), ` +
-        `but only ${allowance.allowed} allowed [${allowance.notes.join('; ')}].`,
-    )
-    for (const entry of localhostByFile) {
-      console.error(`check-dist: ${entry.file}: localhost URL x${entry.count}`)
+    let localhost = countMatches(text, LOCALHOST_PATTERN)
+    if (localhost === 0) continue
+
+    localhostTotal += localhost
+    localhostByFile.push({ file: display, count: localhost })
+
+    if (entry.file === null || display !== entry.file) {
+      findings += 1
+      console.error(
+        `check-dist: ${display}: ${localhost} localhost reference(s) outside the entry bundle` +
+          `${entry.file === null ? ` (${entry.note})` : ` ${entry.file}`}.`,
+      )
+      continue
+    }
+
+    let residual = text
+    for (const spec of allowance.entries) {
+      const occurrences = countOccurrences(residual, spec.exact)
+      if (occurrences === 0) continue
+      if (occurrences !== 1) {
+        findings += 1
+        console.error(
+          `check-dist: ${display}: allowance literal for ${spec.package}@${spec.expectedVersion} ` +
+            `appears ${occurrences} times, expected exactly 1.`,
+        )
+        continue
+      }
+      allowedTotal += countMatches(spec.exact, LOCALHOST_PATTERN)
+      residual = residual.split(spec.exact).join('')
+    }
+
+    localhost = countMatches(residual, LOCALHOST_PATTERN)
+    if (localhost > 0) {
+      findings += 1
+      console.error(`check-dist: ${display}: ${localhost} localhost reference(s) not covered by an allowance.`)
     }
   }
 
@@ -186,9 +244,14 @@ async function main() {
   const envNote = env.present
     ? `.env present, ${env.values.length} value(s) of length >= ${MIN_ENV_VALUE_LENGTH} checked`
     : '.env absent'
+  const allowedNote = allowance.entries.length
+    ? `${allowedTotal} exact-match allowance(s): ${allowance.entries
+        .map((entrySpec) => `${entrySpec.package}@${entrySpec.expectedVersion} ${entrySpec.exact}`)
+        .join(' | ')}`
+    : 'no allowances'
   console.log(
     `check-dist: OK — ${files.length} file(s) scanned, ${envNote}, ` +
-      `${localhostTotal} localhost reference(s) (${allowance.allowed} allowed), 0 findings.`,
+      `${localhostTotal} localhost reference(s) in ${localhostByFile.length} file(s), ${allowedNote}, 0 findings.`,
   )
   return 0
 }

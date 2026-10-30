@@ -1,0 +1,35 @@
+#!/usr/bin/env node
+// Writes the fixtures whose exact bytes matter (encoding, BOM, line endings, empty file).
+// Hand-authored content, deterministic output: running this again rewrites identical bytes.
+import { writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)))
+const FIXTURES = join(ROOT, 'fixtures')
+
+const ascii = (text) => Buffer.from(text, 'latin1')
+const utf8 = (text) => Buffer.from(text, 'utf8')
+
+const FILES = new Map([
+  ['lf.csv', utf8('id,name\n1,A\n2,B\n')],
+  ['crlf.csv', utf8('id,name\r\n1,A\r\n2,B\r\n')],
+  ['no-trailing-newline.csv', utf8('id,name\n1,A\n2,B')],
+  ['utf8-bom.csv', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8('id,name\n1,Ada\n')])],
+  [
+    'windows-1252.csv',
+    Buffer.concat([
+      ascii('id,city\n1,Z'),
+      Buffer.from([0xfc]),
+      ascii('rich\n2,Caf'),
+      Buffer.from([0xe9]),
+      ascii('\n'),
+    ]),
+  ],
+  ['empty-file.csv', Buffer.alloc(0)],
+])
+
+for (const [name, bytes] of FILES) {
+  writeFileSync(join(FIXTURES, name), bytes)
+  console.log(`wrote ${relative(ROOT, join(FIXTURES, name))} (${bytes.length} bytes)`)
+}
