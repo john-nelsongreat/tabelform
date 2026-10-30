@@ -105,6 +105,9 @@ describe('buildDataset', () => {
         message:
           '2 data row(s) were wider than the header; 2 extra column(s) were added for the extra cells.',
         recordIndexes: [2, 3],
+        recordCount: 2,
+        columnPositions: [3, 4],
+        columnsAdded: 2,
       },
     ])
   })
@@ -174,6 +177,111 @@ describe('buildDataset', () => {
     const { warnings } = buildDataset([['id', 'name'], ['1', 'A']], 1)
 
     expect(warnings).toEqual([])
+  })
+})
+
+describe('structured warning data (BEHAVIOR section 10)', () => {
+  it('caps recordIndexes at 100 entries and reports the true recordCount', () => {
+    const records: string[][] = [['a', 'b', 'c']]
+    for (let index = 0; index < 150; index += 1) records.push(['1'])
+
+    const { warnings } = buildDataset(records, 1)
+    const short = warnings.find((warning) => warning.code === 'short-row-padded')
+
+    expect(short?.recordIndexes).toHaveLength(100)
+    expect(short?.recordIndexes?.[0]).toBe(1)
+    expect(short?.recordIndexes?.[99]).toBe(100)
+    expect(short?.recordCount).toBe(150)
+  })
+
+  it('reports a recordCount equal to the list when nothing is capped', () => {
+    const { warnings } = buildDataset(
+      [
+        ['a', 'b', 'c'],
+        ['1', '2'],
+        ['3', '4', '5'],
+      ],
+      1,
+    )
+
+    const short = warnings.find((warning) => warning.code === 'short-row-padded')
+    expect(short?.recordIndexes).toEqual([1])
+    expect(short?.recordCount).toBe(1)
+  })
+
+  it('gives extra-columns-added the number of columns added and their 1-based positions', () => {
+    const { warnings } = buildDataset(
+      [
+        ['a', 'b'],
+        ['1', '2'],
+        ['3', '4', '5', '6'],
+      ],
+      1,
+    )
+
+    const extra = warnings.find((warning) => warning.code === 'extra-columns-added')
+    expect(extra?.columnsAdded).toBe(2)
+    expect(extra?.columnPositions).toEqual([3, 4])
+    expect(extra?.recordIndexes).toEqual([2])
+    expect(extra?.recordCount).toBe(1)
+  })
+
+  it('gives empty-header the 1-based position of the unnamed column', () => {
+    const { warnings } = buildDataset(
+      [
+        ['a', '', 'c'],
+        ['1', '2', '3'],
+      ],
+      1,
+    )
+
+    const empty = warnings.find((warning) => warning.code === 'empty-header')
+    expect(empty?.columnPositions).toEqual([2])
+    expect(empty?.recordIndexes).toBeUndefined()
+    expect(empty?.recordCount).toBeUndefined()
+  })
+
+  it('gives duplicate-header every 1-based position that shares the repeated text', () => {
+    const { warnings } = buildDataset(
+      [
+        ['id', 'Name', 'Name', 'city'],
+        ['1', 'a', 'b', 'c'],
+      ],
+      1,
+    )
+
+    const duplicate = warnings.find((warning) => warning.code === 'duplicate-header')
+    expect(duplicate?.columnPositions).toEqual([2, 3])
+  })
+
+  it('emits one duplicate-header warning per repeated name, each with its own positions', () => {
+    const { warnings } = buildDataset(
+      [
+        ['x', 'x', 'y', 'y'],
+        ['1', '2', '3', '4'],
+      ],
+      1,
+    )
+
+    const duplicates = warnings.filter((warning) => warning.code === 'duplicate-header')
+    expect(duplicates).toHaveLength(2)
+    expect(duplicates.map((warning) => warning.columnPositions)).toEqual([
+      [1, 2],
+      [3, 4],
+    ])
+  })
+
+  it('lists every duplicate position for a header repeated three times', () => {
+    const { warnings } = buildDataset(
+      [
+        ['Name', 'Name', 'Name'],
+        ['a', 'b', 'c'],
+      ],
+      1,
+    )
+
+    const duplicate = warnings.find((warning) => warning.code === 'duplicate-header')
+    expect(duplicate?.columnPositions).toEqual([1, 2, 3])
   })
 })
 

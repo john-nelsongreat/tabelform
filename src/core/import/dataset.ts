@@ -9,6 +9,27 @@ export interface BuildDatasetResult {
 /** Matches a display name that already ends with a numeric suffix, as in `Name (2)`. */
 const TRAILING_SUFFIX = /^(.*) \((\d+)\)$/
 
+/** `ImportWarning.recordIndexes` never carries more than this many entries (BEHAVIOR section 10). */
+const RECORD_INDEX_LIMIT = 100
+
+/** Shared tail for record-scoped warnings: the first 100 indexes plus the true total. */
+function recordData(indexes: readonly number[]): Pick<ImportWarning, 'recordIndexes' | 'recordCount'> {
+  return { recordIndexes: indexes.slice(0, RECORD_INDEX_LIMIT), recordCount: indexes.length }
+}
+
+/** 1-based column positions of every header cell whose trimmed text is `name`. */
+function headerPositions(header: readonly Cell[]): Map<string, number[]> {
+  const positions = new Map<string, number[]>()
+  for (const [index, rawHeader] of header.entries()) {
+    const name = (rawHeader ?? '').trim()
+    if (name === '') continue
+    const list = positions.get(name)
+    if (list === undefined) positions.set(name, [index + 1])
+    else list.push(index + 1)
+  }
+  return positions
+}
+
 /**
  * Display names are unique within a dataset; recipe identity is not (see `Column`).
  * Names are decided left to right: the first column with a header text keeps that text,
@@ -81,6 +102,7 @@ export function buildDataset(records: Cell[][], headerRecordIndex: number): Buil
   const columns: Column[] = []
   const warnings: ImportWarning[] = []
   const occurrences = new Map<string, number>()
+  const positionsByHeaderName = headerPositions(header)
 
   const addColumn = (rawHeader: string, synthetic: boolean): void => {
     const name = rawHeader.trim()
@@ -99,15 +121,18 @@ export function buildDataset(records: Cell[][], headerRecordIndex: number): Buil
         message:
           `Empty header in column ${index + 1}; the column has no name and displays as ` +
           `"Column ${index + 1}" when that label is free.`,
+        columnPositions: [index + 1],
       })
       continue
     }
-    if (occurrences.get(name) === 2) {
+    const positions = positionsByHeaderName.get(name)
+    if (positions !== undefined && positions.length > 1 && occurrences.get(name) === positions.length) {
       warnings.push({
         code: 'duplicate-header',
         message:
           `Duplicate header "${name}"; columns after the first are referenced ` +
           'with occurrence 2, 3, and so on.',
+        columnPositions: positions,
       })
     }
   }
@@ -119,7 +144,8 @@ export function buildDataset(records: Cell[][], headerRecordIndex: number): Buil
     if (row.length > headerWidth) extraRows.push(index + 1)
     if (row.length > maxWidth) maxWidth = row.length
   }
-  for (let added = 0; added < maxWidth - headerWidth; added += 1) addColumn('', true)
+  const columnsAdded = maxWidth - headerWidth
+  for (let added = 0; added < columnsAdded; added += 1) addColumn('', true)
 
   const width = columns.length
   const shortRows: number[] = []
@@ -133,7 +159,7 @@ export function buildDataset(records: Cell[][], headerRecordIndex: number): Buil
     warnings.push({
       code: 'short-row-padded',
       message: `${shortRows.length} data row(s) had fewer cells than the header and were padded with empty strings.`,
-      recordIndexes: shortRows,
+      ...recordData(shortRows),
     })
   }
   if (extraRows.length > 0) {
@@ -142,7 +168,9 @@ export function buildDataset(records: Cell[][], headerRecordIndex: number): Buil
       message:
         `${extraRows.length} data row(s) were wider than the header; ` +
         `${width - headerWidth} extra column(s) were added for the extra cells.`,
-      recordIndexes: extraRows,
+      ...recordData(extraRows),
+      columnPositions: Array.from({ length: width - headerWidth }, (_, offset) => headerWidth + offset + 1),
+      columnsAdded: width - headerWidth,
     })
   }
 

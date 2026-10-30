@@ -260,6 +260,18 @@ const CASES: FixtureCase[] = [
     warningCodes: ['delimiter-undetectable'],
   },
   {
+    file: 'html-like-cells.csv',
+    headers: ['id', 'note', 'tag'],
+    rows: [
+      ['1', '<img src=x onerror=alert(1)>', 'a'],
+      ['2', '<script>alert(1)</script>', 'b'],
+      ['3', 'javascript:alert(1)', 'c'],
+      ['4', '[CleanSheet](https://example.com/privacy)', 'd'],
+      ['5', 'Ordinary text with no markup', 'e'],
+    ],
+    warningCodes: [],
+  },
+  {
     file: 'formula-like.csv',
     headers: ['id', 'value'],
     rows: [
@@ -332,6 +344,23 @@ describe('fixture details', () => {
     })
 
     expect(detected).toEqual([';', '\t', '|'])
+  })
+
+  it('keeps markup-shaped cells as plain text and detects the comma delimiter', () => {
+    const result = importFixture('html-like-cells.csv')
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.detected).toEqual({ delimiter: ',', delimiterSource: 'detected' })
+    expect(result.warnings).toEqual([])
+    expect(result.dataset.rows.map((row) => row[1])).toEqual([
+      '<img src=x onerror=alert(1)>',
+      '<script>alert(1)</script>',
+      'javascript:alert(1)',
+      '[CleanSheet](https://example.com/privacy)',
+      'Ordinary text with no markup',
+    ])
+    expect(result.dataset.columns.map((column) => column.synthetic)).toEqual([false, false, false])
   })
 
   it('strips the BOM from the raw first header as well as its display name', () => {
@@ -510,7 +539,7 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(30)
+    expect(onDisk).toHaveLength(31)
   })
 
   it('lists no fixture that is missing from disk', () => {
@@ -525,6 +554,6 @@ describe('fixtures manifest', () => {
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(30 + 2)
+    expect(tableRows).toHaveLength(31 + 2)
   })
 })
