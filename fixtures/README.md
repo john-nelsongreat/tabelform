@@ -9,7 +9,10 @@ reproducible. No fixture is generated from parser output.
 Expected values below are part of the test contract: tests assert them, and any change to a
 fixture must update this table in the same commit. Data records are counted after the
 header (and after any ignored records above it); indexes are 1-based data record indexes.
-Headers are display names, where a repeated header shows its occurrence: `Name (2)`.
+Headers are display names, which are unique inside one dataset: a repeated header shows its
+occurrence (`Name (2)`), an empty header reads `Column N` by its position, and a column that
+was added because some record was wider than the header reads `Extra k`. Where a generated
+name would repeat a literal header, it takes the next free numeric suffix instead.
 
 | File | Purpose | Expected headers | Data records | Expected warnings / errors |
 | --- | --- | --- | --- | --- |
@@ -30,13 +33,16 @@ Headers are display names, where a repeated header shows its occurrence: `Name (
 | `lf.csv` | LF line endings throughout | `id`, `name` | 2 | none |
 | `crlf.csv` | CRLF line endings throughout | `id`, `name` | 2 | none |
 | `no-trailing-newline.csv` | Final record has no line terminator | `id`, `name` | 2 | none |
-| `ragged.csv` | One short row and one long row | `id`, `name`, `city` | 4 | short-row-padded at record 2; long-row-extra-cells at record 3 |
+| `ragged.csv` | One short row and one long row | `id`, `name`, `city`, `Extra 1` | 4 | short-row-padded at record 2; extra-columns-added (1 column) at record 3 |
+| `ragged-long-only.csv` | Records wider than the header, none shorter | `id`, `name`, `city`, `Extra 1`, `Extra 2` | 3 | extra-columns-added (2 columns) at records 1 and 2 |
+| `header-collisions.csv` | Literal headers that collide with generated display names | `Name`, `Name (3)`, `Name (2)`, `Column 4 (2)`, `Column 4`, `Column 2` | 3 | duplicate-header; empty-header |
 | `duplicate-headers.csv` | Repeated `Name` header | `id`, `Name`, `Name (2)`, `city` | 2 | duplicate-header |
 | `empty-header.csv` | Empty second header cell | `id`, `Column 2`, `city` | 2 | empty-header |
 | `header-on-row-3.csv` | Two blank records above the header; use headerRecordIndex 3 | `id`, `name` | 2 | none (2 ignored records) |
 | `malformed-unterminated-quote.csv` | Unterminated quoted field | none (import rejected) | none | parse-error MissingQuotes at record 2 |
 | `empty-file.csv` | Zero-byte file | none (import rejected) | none | empty-file |
 | `headers-only.csv` | Header with no data records | `id`, `name`, `city` | 0 | none |
-| `single-column.csv` | No delimiter character present | `id` | 3 | delimiter-undetectable (comma fallback) |
+| `single-column.csv` | No delimiter character present | `id` | 3 | none (the comma fallback is silent when nothing could be split anyway) |
+| `delimiter-preamble-semicolon.csv` | Known limitation: a single-column preamble keeps detection from deciding, so semicolon text is never split | default `headerRecordIndex` 1: `Report export`; with delimiter `;` and `headerRecordIndex` 3: `id`, `name` | default: 4; override: 2 | default: delimiter-undetectable (comma fallback); override: none |
 | `formula-like.csv` | Cells starting with =, @, -, + for later export safety work | `id`, `value` | 4 | none on import |
 | `blank-lines.csv` | Blank lines between records | `id`, `name` | 4 | short-row-padded at records 1 and 3 |

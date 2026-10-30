@@ -29,8 +29,8 @@ export function decodeBytes(bytes: Uint8Array, encoding: Encoding): DecodeResult
     warnings.push({
       code: 'decode-replacement-characters',
       message:
-        'The file contains bytes that are not valid UTF-8 and were replaced with U+FFFD. ' +
-        'If the text looks wrong, try another encoding (Windows-1252 or ISO-8859-1).',
+        'The file may contain invalid bytes for UTF-8, so some characters were replaced with U+FFFD. ' +
+        'If the text looks wrong, try another encoding such as Windows-1252.',
     })
   }
 
