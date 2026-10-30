@@ -1,0 +1,15 @@
+import { expect, test } from '@playwright/test'
+
+test('home loads and shows the CleanSheet heading', async ({ page }) => {
+  await page.goto('/')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('CleanSheet')
+  await expect(page.getByText(/in development/i)).toBeVisible()
+  await expect(page).toHaveTitle('CleanSheet')
+})
+
+test('unknown route shows not found', async ({ page }) => {
+  await page.goto('/no-such-page')
+
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found')
+})
