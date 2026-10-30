@@ -29,6 +29,11 @@ Read this file first, before any other action.
 - Stop dev server -> build -> restart. Start in background, record PID, curl for 200, then stop.
 - Secrets: none expected. Never print or commit .env values; report presence yes/no only.
 
+## Run-time rules
+- No single command may run longer than 25 minutes.
+- Never wrap a command in a retry loop: one retry per failed command, then STOP and report the exact command, its duration, and the likely cause.
+- A dirty `main` at the start of a prompt means STOP and ask the human.
+
 ## Report must include
 What was done; how to run/stop; how to revert (git) and push (human); deviations and decisions; files touched;
 not verifiable and why; README delta; found-but-not-fixed; questions for planner.

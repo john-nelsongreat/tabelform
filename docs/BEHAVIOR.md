@@ -72,3 +72,17 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 
 ## 9. Deferred or awaiting approval
 - Case conversion; recipe JSON file export/import (needs approval); column rename mapping; Web Worker (only if measured).
+
+## 10. Amendments after P2 (supersede earlier text where they conflict)
+- Long rows: extra cells beyond the header width become synthetic columns (name "", rawHeader "", synthetic true, display "Extra 1", "Extra 2", ...). All rows are padded to the same width. One warning (extra-columns-added) is emitted. Nothing is ever dropped.
+- Short rows are padded with "" and warned about relative to the header width. Padding that only reaches a synthetic column is silent.
+- Column identity: Column.name is the trimmed header; recipes reference (name, occurrence). An empty header has name "" and display "Column N" (N = 1-based position). Empty and synthetic columns share one occurrence counter.
+- Display names are always unique, computed left to right by columnDisplayNames(columns). A header column always keeps its own literal text; collisions get the next free numeric suffix (e.g. headers Name, Name, Name (2) display as Name, Name (3), Name (2)).
+- Unnamed and synthetic columns cannot be selected by name as an operation scope in the MVP (shown greyed). "All columns" scopes include them.
+- Limits: MB means MiB (20 MiB warn, 50 MiB hard stop). Row limits count all parsed records including the header (500,000 hard stop triggers at 500,001 records).
+- Delimiter: detection samples the first 50 records. The comma-fallback warning is suppressed only when none of the candidate delimiter characters (comma, semicolon, tab, pipe) occurs anywhere in the decoded text. Known limitations: a single-column preamble above the header can mask the real delimiter (user must override); a candidate character only inside quoted fields still triggers the warning.
+- UTF-8 replacement warning is hedged ("may contain invalid bytes") and suggests Windows-1252.
+- Warnings carry structured data: columnPositions (1-based) and columnsAdded where relevant; recordIndexes are capped at 100 with recordCount giving the true total.
+- UI: the table preview shows the first 100 rows with the total row count; the header row picker offers the first 20 records; limits are shown before a file is chosen.
+- Web Worker: deferred until measured in a real browser. Trigger stays at about 200 ms main-thread blocking on the 100k-row fixture.
+- Fixtures: existing fixtures are frozen; new ones are append-only and must be listed in the manifest.
