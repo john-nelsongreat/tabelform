@@ -117,3 +117,13 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - Pagination (100 rows per page) is implemented as of P4 and applies to the import preview and the cleaning workspace.
 - The Home status line reads: "In development — CSV import and cleaning (trim, empty rows, duplicates, missing values) work; recipes and export are not built yet." Strings elsewhere that say cleaning is not built are updated to match.
 - A Web Worker for parsing and cleaning (with progress and cancellation) is planned after the four operations exist and before recipe replay is built.
+
+## 14. Amendments for the Web Worker
+- Parsing, cleaning and previews run in one long-lived module Web Worker, created lazily and reused. The worker is stateful: it caches the imported dataset for the current import revision, so apply and preview requests send only the operations and the revision.
+- The original bytes stay on the main thread (the download must return the exact original). The worker receives a copy of the bytes.
+- Requests carry an id; the main thread ignores results of superseded requests. Cooperative cancellation is not possible during synchronous work; this limitation is documented. There is no progress bar: the UI shows the same indeterminate status messages ("Reading and parsing…", "Applying steps…").
+- If the worker has no cached dataset for a revision (for example after a worker restart), it answers needImport and the main thread resends the bytes and repeats the request.
+- Results and errors are plain data, identical to the main-thread results.
+- If Web Workers are unavailable or the worker fails to start, the application falls back to running the same core functions on the main thread and shows a notice. It keeps working.
+- Preview freshness: "Add step" must add exactly the configuration that was previewed. If the form changes after a preview, the preview is marked out of date and "Add step" is disabled until the user previews again.
+- The worker does no network access and no code execution from imported data.
