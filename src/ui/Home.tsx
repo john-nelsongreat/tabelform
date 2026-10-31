@@ -5,7 +5,8 @@ export function Home() {
     <section className="flex flex-col gap-4">
       <h1 className="text-4xl font-semibold tracking-tight text-slate-900">CleanSheet</h1>
       <p className="text-slate-600">
-        In development &mdash; CSV import works; cleaning, recipes and export are not built yet.
+        In development &mdash; CSV import and cleaning (trim, empty rows, duplicates, missing
+        values) work; recipes and export are not built yet.
       </p>
       <p className="text-slate-600">
         <Link

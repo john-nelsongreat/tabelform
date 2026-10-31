@@ -49,8 +49,10 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `blank-lines.csv` | Blank lines between records | `id`, `name` | 4 | short-row-padded at records 1 and 3 |
 | `whitespace-variants.csv` | Leading/trailing spaces, tabs, NBSP, a quoted field with an embedded newline, and a zero-width space | `id`, `name`, `note` | 7 | none. Trim all: 9 values changed in records 1–4; leading zeros and the zero-width space survive. Remove empty rows: 0 removed. |
 | `empty-rows-variants.csv` | Blank lines, an all-comma row, a whitespace-only row, a quoted empty short row, and rows with data | `id`, `name`, `note` | 7 | short-row-padded at records 1 and 4. Trim all: 3 values changed in record 3. Remove empty rows: 4 removed (records 1–4); after a trim the cumulative values changed is 0 because record 3 is removed. |
+| `duplicates-variants.csv` | Duplicate detection: exact duplicates, case and whitespace variants, the same key with different other cells, a comma-join collision trap, all-empty keys, leading-zero IDs | `id`, `name`, `city`, `left`, `right` | 11 | none |
+| `missing-variants.csv` | Missing-value handling: exactly empty cells in several columns, whitespace-only cells, all-selected missing rows, leading-zero IDs | `id`, `name`, `email`, `note` | 10 | none |
 
-Cleaning expectations for the two append-only fixtures (authored by inspection, asserted by
+Cleaning expectations for the cleaning fixtures (authored by inspection, asserted by
 `tests/core/operations/`):
 
 - `whitespace-variants.csv` — record 1 has spaces around all three cells; record 2 has tabs
@@ -68,3 +70,24 @@ Cleaning expectations for the two append-only fixtures (authored by inspection, 
   row sources become 5, 6, and 7. Trim in all columns changes exactly 3 values, all in
   record 3. Trim followed by remove empty rows reports 3 values changed for the trim step but
   cumulative 0 values changed, because record 3 is removed; cumulative rows removed is 4.
+- `duplicates-variants.csv` — records 1 and 2 are identical; records 8 and 9 are all-empty;
+  records 10 and 11 have IDs `007` and `7` and stay distinct (no numeric coercion). Records
+  3 (`ada`), 4 (` Ada `), and 5–11 reuse the `Ada` name in case or whitespace variants.
+  Keys = all columns, keep first, case-sensitive, no trim comparison: records 2 and 9 are
+  removed. Keys = `name`, keep first, case-sensitive, no trim: records 2, 5, 7, 9, 10, and
+  11 are removed, keeping 1, 3, 4, 6, and 8. Adding trim comparison folds record 4 into
+  record 1 (7 removed, keeping 1, 3, 6, 8); ignoring case as well folds record 3 too (8
+  removed, keeping 1, 6, 8). Ignoring case without trim removes 2, 3, 5, 7, 9, 10, and 11
+  (keeping 1, 4, 6, 8). Keys = `id`: records 2 and 9 are removed, and `007` never equals
+  `7`. Keys = `left`, `right`: records 2, 9, 10, and 11 are removed; records 6 and 7 stay
+  distinct even though joining their key cells with commas would produce `a,b,c` for both.
+  Keys = all columns with keep last removes records 1 and 8 and keeps records 2 and 9 at
+  their own positions.
+- `missing-variants.csv` — missing means an exactly empty cell. Records 3 (note), 4 (name),
+  8 (email), and 9 (note) hold whitespace-only cells, which are not missing. All three
+  selected columns are missing at record 5. Dropping rows with an empty `email` removes
+  records 2, 4, 5, 7, and 9 (5 rows). Dropping rows when `name` or `email` is empty removes
+  records 1, 2, 4, 5, 7, 9, and 10 (7 rows); matching all selected columns removes only
+  record 5. Filling `email` changes 5 values. Filling `name`, `email`, and `note` changes 13
+  values; a fill value of `00` stays the text `00`, and the 4 whitespace-only cells in scope
+  remain untouched and are reported in a whitespace-only note with count 4.

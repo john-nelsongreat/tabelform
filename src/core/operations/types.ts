@@ -25,8 +25,18 @@ export interface ChangedValueExample {
 export interface RemovedRowExample {
   /** 1-based imported data-record index of the removed row. */
   rowSource: number
-  /** The row as it entered the step; Remove empty rows never changes cells. */
+  /** The row as it entered the step; duplicate removal never changes cells. */
   cells: Cell[]
+  /** The surviving duplicate's imported record index; absent for other removals. */
+  keptRowSource?: number
+}
+
+export type StepNoteCode = 'whitespace-only-cells-not-missing'
+
+export interface StepNote {
+  code: StepNoteCode
+  /** Number of whitespace-only cells found in the selected columns. */
+  count: number
 }
 
 /** Counts describe the complete step result; examples are capped at 20 each. */
@@ -42,6 +52,8 @@ export interface StepReport {
     changedValues: ChangedValueExample[]
     removedRows: RemovedRowExample[]
   }
+  /** Only present when the step observed whitespace-only cells in its selected columns. */
+  notes?: StepNote[]
 }
 
 /** Comparison of the final working dataset with the imported dataset. */

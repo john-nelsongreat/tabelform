@@ -230,9 +230,8 @@ export function ImportPage() {
         </h2>
         <p className="text-slate-700">CleanSheet cleans CSV files.</p>
         <p className="text-slate-700">
-          This screen is the import preview: it reads a file and shows the table it contains, but the
-          cleaning operations are not implemented yet and the file is processed locally in this browser,
-          never uploaded.
+          This screen is the import preview: it reads a file and shows the table it contains, and the
+          file is processed locally in this browser, never uploaded.
         </p>
       </section>
 

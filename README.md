@@ -17,7 +17,10 @@ late, imports run after a reading status instead of during render, Playwright ha
 timeouts, the disclosure and drop zone are more accessible, and `PERF_TARGET=preview` measures
 a production build. P4 added the `/clean` workspace: ordered trim and remove-empty-rows steps
 applied by a pure core with per-step and cumulative reports, a step preview, imported/cleaned
-views, and 100-rows-per-page pagination in both tables. Recipes and export do not exist yet.
+views, and 100-rows-per-page pagination in both tables. P5 added duplicate removal and
+missing-value handling (drop rows or fill empty cells), keeping first or last rows with
+optional case and surrounding-space comparison, duplicate reports naming the kept imported
+record, and a whitespace-only note. Recipes, export and a Web Worker do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -83,7 +86,7 @@ it prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 33 small, deterministic, read-only reference CSVs. Its
+`fixtures/` holds 35 small, deterministic, read-only reference CSVs. Its
 [README](fixtures/README.md) is the manifest: every file is listed with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the
 tests assert those values. Tests never write to `fixtures/`; the only writer is the
@@ -151,37 +154,51 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
 
 ## Operations core
 
-`src/core/schemas/operations.ts` defines the Zod schemas for the two implemented operations,
-and `src/core/operations/` applies them. Both are pure TypeScript: no React, no DOM, no
+`src/core/schemas/operations.ts` defines the Zod schemas for the four implemented operations,
+and `src/core/operations/` applies them. All of it is pure TypeScript: no React, no DOM, no
 mutation, deterministic, and safe to `structuredClone`.
 
 - **Operations.** `trim` takes `scope: { kind: "all" }` or
   `{ kind: "columns", columns: [{ name, occurrence }] }`; columns are referenced by header name
   plus occurrence, never by display name, and a selection must be non-empty with no duplicates.
-  `removeEmptyRows` takes no parameters. The discriminated union is built to accept more
-  operations later.
+  `removeEmptyRows` takes no parameters. `removeDuplicates` takes
+  `keys: { kind: "all" } | { kind: "columns", columns: [...] }`,
+  `keep: "first" | "last"`, and the comparison flags `caseSensitive` and `compareAfterTrim`.
+  `handleMissingValues` takes `action:` either
+  `{ kind: "dropRows", columns, match: "any" | "all" }` or
+  `{ kind: "fill", columns, value }`, where `value` is 1 to 1,000 characters. Every column
+  list follows the same non-empty, no-duplicates rule.
 - **Validation before running.** `applyOperations(dataset, operations)` validates every step
   first — schema shape, then that each named column exists, then that it is not synthetic — and
   on any failure returns `{ ok: false, errors }` naming the step and the reason. No step runs,
   so a recipe is never partially applied. Unnamed and synthetic columns are never selectable by
-  name.
+  name; "all columns" still includes them.
 - **Semantics.** Trim uses `String.prototype.trim`, so it removes the whitespace ECMAScript
   defines and leaves a zero-width space (U+200B) in place. Remove-empty-rows drops a row when
-  every cell is empty after trimming; it changes no cell values. Leading zeros and long digit
-  strings stay strings.
+  every cell is empty after trimming; it changes no cell values. Duplicate keys are compared as
+  whole arrays of strings (so joining cells with commas cannot collide), optionally trimmed and
+  case-folded for the comparison only — cells are never rewritten. Keep-first keeps the earliest
+  row of each key group and keep-last keeps the latest at its own position; survivors keep their
+  order and values. Missing means exactly an empty cell: whitespace-only cells are not missing
+  until a trim makes them empty. Dropping removes rows whose selected cells are any/all empty;
+  filling writes the literal value only into exactly empty cells, and leading zeros and
+  formula-like text stay plain strings.
 - **Reports.** Each step reports `rowsIn`, `rowsOut`, `rowsRemoved`, `valuesChanged`, the
-  affected column ids, and at most 20 changed-value and 20 removed-row examples.
-  `valuesChanged` counts cells of surviving rows only. The cumulative report compares the final
-  working dataset with the imported one through `rowSources` (1-based imported data-record
-  indexes), so a removed row cannot be double-counted; it is not the sum of the step counts.
+  affected column ids, and at most 20 changed-value and 20 removed-row examples. A duplicate
+  removal names the kept imported record for each removed-row example, and a missing-value step
+  adds a structured note when the selected columns contain whitespace-only cells, counting
+  cells rather than rows. `valuesChanged` counts cells of surviving rows only. The cumulative
+  report compares the final working dataset with the imported one through `rowSources` (1-based
+  imported data-record indexes), so a removed row cannot be double-counted; it is not the sum of
+  the step counts.
 - **Preview.** `previewStep(dataset, existing, candidate)` runs the same code path with the
   candidate appended and returns the candidate's step report without changing anything.
 
 ## Cleaning screen
 
 `/clean` (button "Continue to cleaning" after a successful import) is the workspace in
-`src/ui/CleanPage.tsx`, `src/ui/cleaning-session.tsx`, `src/ui/cleaning-session-context.ts`,
-and `src/ui/PagedTable.tsx`.
+`src/ui/CleanPage.tsx`, the components in `src/ui/clean/`, `src/ui/cleaning-session.tsx`,
+`src/ui/cleaning-session-context.ts`, and `src/ui/PagedTable.tsx`.
 
 - **Steps live in memory only.** The ordered step list is held by a cleaning session; adding,
   removing, or clearing a step recomputes the working dataset from the imported one with
@@ -191,9 +208,19 @@ and `src/ui/PagedTable.tsx`.
 - **Applying is announced.** The workspace shows a `role="status"` line `Applying steps…` and
   runs the synchronous apply after a macrotask; a request token discards a result that belongs
   to a superseded step list. This does not move the work off the main thread.
+- **Four operation forms.** Trim (all columns or selected named columns), remove empty rows,
+  remove duplicates, and handle missing values share one builder. Duplicates choose all or
+  selected key columns, keep first or last, and whether the comparison is case-sensitive
+  (default) or ignores leading/trailing spaces (default off); no cell is changed. Missing
+  values choose an action: remove rows where any/all selected cells are exactly empty, or fill
+  them with one literal value of 1–1,000 characters, validated as you type. A required column
+  checklist disables unnamed and added columns with the reason shown, and states that spaces-only
+  cells are not missing until a trim makes them empty.
 - **A preview is separate from the step list.** "Preview effect" shows the candidate's counts,
   changed values with spaces/tabs/line breaks made visible, and removed rows, and changes
-  nothing; "Cancel" closes it. Adding the previewed step produces the same report.
+  nothing; "Cancel" closes it. Removed duplicate rows name the kept imported record, and a
+  missing-value preview carries the whitespace-only note. Adding the previewed step produces
+  the same report, which also appears in the step list.
 - **A new import clears the steps with a visible notice.** The imported data is replaced, the
   step list resets, and the notice "Steps were cleared because the imported data changed."
   stays until dismissed. While nothing is imported the workspace links back to `/import`.
@@ -206,9 +233,9 @@ and `src/ui/PagedTable.tsx`.
   the import preview uses the same table. The builder only offers named, non-synthetic columns:
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
-- **Not built yet:** other operations such as duplicate removal, recipe save/replay, export,
-  undo beyond removing a step, multi-file sessions, and a Web Worker. A very large step list or
-  data set applies synchronously and can block the page.
+- **Not built yet:** recipe save/replay, export, undo beyond removing a step, reordering steps,
+  editing individual cells, sorting or filtering the table, multi-file sessions, and a Web
+  Worker. A very large step list or data set applies synchronously and can block the page.
 
 ## Import screen
 
@@ -293,25 +320,38 @@ measured about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s lo
 
 ## Measuring cleaning operations (Node)
 
-`npm run perf:ops` builds the same 100,000-row dataset in memory and times the implemented
-operations and a preview. It asserts nothing and is not part of `npm run verify`.
+`npm run perf:ops` builds the same 100,000-row dataset in memory and times each operation
+family and a preview. It asserts nothing and is not part of `npm run verify`.
 
 One run on the same 2-CPU Windows machine, with no other test suite running:
 
 | measurement | time | result |
 | --- | --- | --- |
-| trim all, clean data (no changes) | 106 ms | 0 values changed, 0 rows removed |
-| trim all, 600,000 padded cells | 424 ms | 600,000 values changed |
-| remove empty rows, 10,000 whitespace-only rows | 133 ms | 10,000 rows removed |
-| trim all then remove empty rows | 128 ms | 10,000 rows removed; cumulative 0 changed / 10,000 removed |
-| preview remove empty rows after trim all | 240 ms | 0 values changed, 0 rows removed |
+| trim all, clean data (no changes) | 215 ms | 0 values changed, 0 rows removed |
+| trim all, 600,000 padded cells | 1,069 ms | 600,000 values changed |
+| remove empty rows, 10,000 whitespace-only rows | 146 ms | 10,000 rows removed |
+| trim all then remove empty rows | 127 ms | 10,000 rows removed; cumulative 0 changed / 10,000 removed |
+| remove duplicates, 110,000 rows with 10,000 exact duplicates, keep first | 618 ms | 10,000 rows removed, 0 values changed |
+| remove duplicates, 110,000 rows with 10,000 exact duplicates, keep last | 551 ms | 10,000 rows removed, 0 values changed |
+| fill all columns, 600,000 exactly empty cells | 183 ms | 600,000 values changed |
+| preview remove empty rows after trim all | 241 ms | 0 values changed, 0 rows removed |
 
-These are single-run Node numbers, not a benchmark. They show the shape of the cost: changing
-600,000 cells costs more than scanning them. Machine load moves them a lot: a later run on the
-same machine, while other work was loading the CPU, measured 1,106 / 1,482 / 327 / 431 / 968 ms
-for the same five rows. Operations run synchronously on the browser main thread, so even the
-padded trim is far past the ~200 ms Web Worker trigger — P4 measures only, adds no worker, and
+These are single-run Node numbers, not a benchmark; the two duplicate runs do the same amount
+of scanning work. Machine load moves them a lot: an earlier run of the same script, while
+other work was loading the CPU, measured 1,137 / 569 / 146 / 482 / 2,015 / 292 / 156 / 537 ms
+for the same eight rows. Operations run synchronously on the browser main thread, so even the
+padded trim is far past the ~200 ms Web Worker trigger — P5 measures only, adds no worker, and
 does not optimize.
+
+## Dependency audit
+
+Read-only on 2026-10-31 with the committed lockfile: `npm audit` reports 12 moderate
+advisories and no low, high or critical ones. All 12 are the same dev-tooling chain —
+`minimatch < 11.0.1` (GHSA-g3hv-75wg-m249, a potential denial of service in glob
+expansion) reached through ESLint and typescript-eslint. `npm audit --omit=dev` reports
+0 vulnerabilities, so nothing that ships in `dist/` is affected. No fix was applied:
+npm's suggested `npm audit fix --force` would install typescript-eslint 8.14.0, a breaking
+change, and changing dependencies was out of scope.
 
 ## Layout
 
@@ -319,8 +359,10 @@ does not optimize.
 src/core/           pure TypeScript, no React imports
 src/core/import/    decode, delimiter detection, parse, dataset, limits, importCsv
 src/core/schemas/   Zod schemas for cleaning operations
-src/core/operations/ trim, removeEmptyRows, applyOperations, previewStep
+src/core/operations/ trim, removeEmptyRows, removeDuplicates, handleMissingValues,
+                    applyOperations, previewStep
 src/ui/             React components and session providers; only these call core
+src/ui/clean/       cleaning workspace builder, preview, steps and data panels
 fixtures/           read-only reference CSVs plus the manifest README
 scripts/            Node ESM guards, fixture generator, performance harnesses
 tests/              Vitest tests (kept out of src/ so the scope guard does not scan them)

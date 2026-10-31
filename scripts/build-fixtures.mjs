@@ -59,6 +59,45 @@ const FILES = new Map([
       ].join('\n'),
     ),
   ],
+  [
+    'duplicates-variants.csv',
+    utf8(
+      [
+        'id,name,city,left,right',
+        '1,Ada,London,a,b',
+        '1,Ada,London,a,b',
+        '2,ada,Paris,c,d',
+        '3," Ada ",London,e,f',
+        '4,Ada,London,g,h',
+        '5,Grace,Oslo,"a,b",c',
+        '6,Grace,Bergen,a,"b,c"',
+        ',,,,',
+        ',,,,',
+        '007,Ada,London,a,b',
+        '7,Ada,London,a,b',
+        '',
+      ].join('\n'),
+    ),
+  ],
+  [
+    'missing-variants.csv',
+    utf8(
+      [
+        'id,name,email,note',
+        '001,," Ada ",',
+        '002,Ada,,',
+        '003,Grace,grace@example.com,"   "',
+        '004," ",,',
+        '005,,,',
+        '006,Ada,ada@example.com,note',
+        '007,Ada,,note',
+        '008,Ada," ",note',
+        '009,Ada,,"   "',
+        '010,,ada@example.com,',
+        '',
+      ].join('\n'),
+    ),
+  ],
 ])
 
 for (const [name, bytes] of FILES) {

@@ -10,25 +10,28 @@ export const columnRefSchema = z.object({
   occurrence: z.number().int().min(1, 'The occurrence must be a whole number of 1 or more.'),
 })
 
-const columnsScopeSchema = z
-  .object({
-    kind: z.literal('columns'),
-    columns: z.array(columnRefSchema).min(1, 'Choose at least one column.'),
-  })
-  .superRefine((scope, context) => {
+const columnListSchema = z
+  .array(columnRefSchema)
+  .min(1, 'Choose at least one column.')
+  .superRefine((columns, context) => {
     const seen = new Set<string>()
-    for (const [index, column] of scope.columns.entries()) {
+    for (const [index, column] of columns.entries()) {
       const key = `${column.name}\u0000${column.occurrence}`
       if (seen.has(key)) {
         context.addIssue({
           code: 'custom',
-          path: ['columns', index],
+          path: [index],
           message: 'Each column can appear only once in a scope.',
         })
       }
       seen.add(key)
     }
   })
+
+const columnsScopeSchema = z.object({
+  kind: z.literal('columns'),
+  columns: columnListSchema,
+})
 
 export const trimScopeSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('all') }),
@@ -44,17 +47,57 @@ export const removeEmptyRowsOperationSchema = z.object({
   type: z.literal('removeEmptyRows'),
 })
 
+const duplicatesKeysSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('all') }),
+  z.object({ kind: z.literal('columns'), columns: columnListSchema }),
+])
+
+export const removeDuplicatesOperationSchema = z.object({
+  type: z.literal('removeDuplicates'),
+  keys: duplicatesKeysSchema,
+  keep: z.enum(['first', 'last']),
+  caseSensitive: z.boolean(),
+  compareAfterTrim: z.boolean(),
+})
+
+const missingValuesActionSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('dropRows'),
+    columns: columnListSchema,
+    match: z.enum(['any', 'all']),
+  }),
+  z.object({
+    kind: z.literal('fill'),
+    columns: columnListSchema,
+    value: z
+      .string()
+      .min(1, 'A fill value is required.')
+      .max(1000, 'The fill value must be 1000 characters or fewer.'),
+  }),
+])
+
+export const handleMissingValuesOperationSchema = z.object({
+  type: z.literal('handleMissingValues'),
+  action: missingValuesActionSchema,
+})
+
 /**
- * The operation union is discriminated on `type`. Future operations (remove duplicates,
- * handle missing values) are added as new members without changing the existing shapes.
+ * The operation union is discriminated on `type`. New operations are added as new members
+ * without changing the existing shapes.
  */
 export const operationSchema = z.discriminatedUnion('type', [
   trimOperationSchema,
   removeEmptyRowsOperationSchema,
+  removeDuplicatesOperationSchema,
+  handleMissingValuesOperationSchema,
 ])
 
 export type ColumnRef = z.infer<typeof columnRefSchema>
 export type TrimScope = z.infer<typeof trimScopeSchema>
 export type TrimOperation = z.infer<typeof trimOperationSchema>
 export type RemoveEmptyRowsOperation = z.infer<typeof removeEmptyRowsOperationSchema>
+export type DuplicatesKeys = z.infer<typeof duplicatesKeysSchema>
+export type RemoveDuplicatesOperation = z.infer<typeof removeDuplicatesOperationSchema>
+export type MissingValuesAction = z.infer<typeof missingValuesActionSchema>
+export type HandleMissingValuesOperation = z.infer<typeof handleMissingValuesOperationSchema>
 export type Operation = z.infer<typeof operationSchema>
