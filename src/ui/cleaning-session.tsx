@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 
-import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult, OperationError } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { Dataset } from '../core/types'
+import { useComputeEngine } from './compute/compute-engine-context'
 import {
   CleaningSessionContext,
   type CleaningSessionValue,
@@ -23,21 +23,29 @@ interface State {
   requestId: number
   preview: StepPreview | null
   previewErrors: OperationError[] | null
+  /** Identifies the latest preview request; older results are ignored. */
+  previewId: number
+  previewPending: boolean
   clearedNotice: string | null
+  engineError: string | null
 }
 
 type Action =
   | { type: 'add-step'; operation: Operation; revision: number }
   | { type: 'remove-step'; index: number; revision: number }
   | { type: 'clear-steps'; revision: number }
+  | { type: 'preview-started'; previewId: number; revision: number }
   | {
-      type: 'show-preview'
+      type: 'preview-finished'
+      previewId: number
       preview: StepPreview | null
       errors: OperationError[] | null
       revision: number
     }
+  | { type: 'clear-preview'; revision: number }
   | { type: 'dismiss-notice'; revision: number }
   | { type: 'applied'; revision: number; requestId: number; result: ApplyOperationsResult }
+  | { type: 'engine-failed'; revision: number; requestId: number; message: string }
 
 function initialState(revision: number): State {
   return {
@@ -48,7 +56,10 @@ function initialState(revision: number): State {
     requestId: 0,
     preview: null,
     previewErrors: null,
+    previewId: 0,
+    previewPending: false,
     clearedNotice: null,
+    engineError: null,
   }
 }
 
@@ -73,6 +84,7 @@ function reducer(state: State, action: Action): State {
         requestId: base.requestId + 1,
         preview: null,
         previewErrors: null,
+        previewPending: false,
       }
     }
     case 'remove-step': {
@@ -86,6 +98,7 @@ function reducer(state: State, action: Action): State {
         requestId: base.requestId + 1,
         preview: null,
         previewErrors: null,
+        previewPending: false,
       }
     }
     case 'clear-steps': {
@@ -98,11 +111,32 @@ function reducer(state: State, action: Action): State {
         requestId: base.requestId + 1,
         preview: null,
         previewErrors: null,
+        previewPending: false,
       }
     }
-    case 'show-preview': {
+    case 'preview-started': {
       const base = forRevision(state, action.revision)
-      return { ...base, preview: action.preview, previewErrors: action.errors }
+      return {
+        ...base,
+        preview: null,
+        previewErrors: null,
+        previewId: action.previewId,
+        previewPending: true,
+      }
+    }
+    case 'preview-finished': {
+      const base = forRevision(state, action.revision)
+      if (!base.previewPending || base.previewId !== action.previewId) return base
+      return {
+        ...base,
+        preview: action.preview,
+        previewErrors: action.errors,
+        previewPending: false,
+      }
+    }
+    case 'clear-preview': {
+      const base = forRevision(state, action.revision)
+      return { ...base, preview: null, previewErrors: null, previewPending: false }
     }
     case 'dismiss-notice': {
       const base = forRevision(state, action.revision)
@@ -111,8 +145,11 @@ function reducer(state: State, action: Action): State {
     case 'applied': {
       // A completion from an older request or an older import must not replace current state.
       if (action.revision !== state.revision || action.requestId !== state.requestId) return state
-      return { ...state, result: action.result, isApplying: false }
+      return { ...state, result: action.result, isApplying: false, engineError: null }
     }
+    case 'engine-failed':
+      if (action.revision !== state.revision || action.requestId !== state.requestId) return state
+      return { ...state, result: null, isApplying: false, engineError: action.message }
   }
 }
 
@@ -127,8 +164,10 @@ function importedOnlyResult(dataset: Dataset): ApplyOperationsResult {
 }
 
 export function CleaningSessionProvider({ children }: { children: ReactNode }) {
+  const engine = useComputeEngine()
   const { result: importResult, importRevision } = useImportSession()
   const [state, dispatch] = useReducer(reducer, importRevision, initialState)
+  const previewCounter = useRef(0)
 
   const imported = importResult !== null && importResult.ok ? importResult.dataset : null
   const stale = state.revision !== importRevision
@@ -156,21 +195,32 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (imported === null || operations.length === 0) return
     let cancelled = false
-    // A macrotask lets the "Applying steps…" status paint before the synchronous apply.
+    // A macrotask lets the "Applying steps…" status paint before the apply starts.
     const timer = window.setTimeout(() => {
       if (cancelled) return
-      dispatch({
-        type: 'applied',
-        revision: importRevision,
-        requestId,
-        result: applyOperations(imported, operations),
-      })
+      void engine.apply({ revision: importRevision, dataset: imported, operations }).then(
+        (result) => {
+          if (!cancelled) {
+            dispatch({ type: 'applied', revision: importRevision, requestId, result })
+          }
+        },
+        (error: unknown) => {
+          if (!cancelled) {
+            dispatch({
+              type: 'engine-failed',
+              revision: importRevision,
+              requestId,
+              message: error instanceof Error ? error.message : String(error),
+            })
+          }
+        },
+      )
     }, 0)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [imported, importRevision, operations, requestId])
+  }, [engine, imported, importRevision, operations, requestId])
 
   const value = useMemo<CleaningSessionValue>(
     () => ({
@@ -180,40 +230,74 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
       preview,
       previewErrors,
       clearedNotice,
+      engineError: state.engineError,
       addStep: (operation) =>
         dispatch({ type: 'add-step', operation, revision: importRevision }),
       removeStep: (index) => dispatch({ type: 'remove-step', index, revision: importRevision }),
       clearSteps: () => dispatch({ type: 'clear-steps', revision: importRevision }),
-      cancelPreview: () =>
-        dispatch({ type: 'show-preview', preview: null, errors: null, revision: importRevision }),
+      cancelPreview: () => dispatch({ type: 'clear-preview', revision: importRevision }),
       dismissNotice: () => dispatch({ type: 'dismiss-notice', revision: importRevision }),
       showPreview: (operation) => {
         if (imported === null) return
-        const previewResult = previewStep(imported, operations, operation)
-        if (previewResult.ok) {
-          dispatch({
-            type: 'show-preview',
-            preview: { operation, step: previewResult.step },
-            errors: null,
-            revision: importRevision,
-          })
-        } else {
-          dispatch({
-            type: 'show-preview',
-            preview: null,
-            errors: previewResult.errors,
-            revision: importRevision,
-          })
+        previewCounter.current += 1
+        const previewId = previewCounter.current
+        const input = {
+          revision: importRevision,
+          dataset: imported,
+          operations,
+          candidate: operation,
         }
+        dispatch({ type: 'preview-started', previewId, revision: importRevision })
+
+        if (engine.previewNow !== undefined) {
+          const previewResult = engine.previewNow(input)
+          dispatch({
+            type: 'preview-finished',
+            previewId,
+            preview: previewResult.ok ? { operation, step: previewResult.step } : null,
+            errors: previewResult.ok ? null : previewResult.errors,
+            revision: importRevision,
+          })
+          return
+        }
+
+        void engine.preview(input).then(
+          (previewResult) => {
+            dispatch({
+              type: 'preview-finished',
+              previewId,
+              preview: previewResult.ok ? { operation, step: previewResult.step } : null,
+              errors: previewResult.ok ? null : previewResult.errors,
+              revision: importRevision,
+            })
+          },
+          (error: unknown) => {
+            dispatch({
+              type: 'preview-finished',
+              previewId,
+              preview: null,
+              errors: [
+                {
+                  stepIndex: operations.length,
+                  code: 'invalid-operation',
+                  message: error instanceof Error ? error.message : String(error),
+                },
+              ],
+              revision: importRevision,
+            })
+          },
+        )
       },
     }),
     [
+      engine,
       operations,
       result,
       isApplying,
       preview,
       previewErrors,
       clearedNotice,
+      state.engineError,
       imported,
       importRevision,
     ],

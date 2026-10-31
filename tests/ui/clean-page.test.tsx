@@ -16,6 +16,7 @@ const TAB = String.fromCharCode(9)
 const MIDDLE_DOT = String.fromCharCode(0xb7)
 const RIGHT_ARROW = String.fromCharCode(0x2192)
 const CLEARED_NOTICE = 'Steps were cleared because the imported data changed.'
+const PREVIEW_OUT_OF_DATE = 'Preview is out of date — preview again'
 
 function setup(initialPath = '/clean') {
   let importSession: ImportSessionValue | undefined
@@ -202,6 +203,42 @@ describe('cleaning workspace summary and steps', () => {
 
     expect(screen.queryByRole('heading', { name: /Preview:/ })).toBeNull()
     expect(screen.getByText('1 value changed · 0 rows removed · Columns affected: name')).toBeInTheDocument()
+  })
+
+  it('marks a preview out of date when the form changes and adds exactly the previewed configuration', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview effect' }))
+    expect(
+      screen.getByRole('heading', { name: 'Preview: Trim whitespace (all columns)' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(PREVIEW_OUT_OF_DATE)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add step' })).toBeEnabled()
+
+    fireEvent.click(screen.getByLabelText('Selected columns'))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'name' }))
+
+    expect(screen.getByText(PREVIEW_OUT_OF_DATE)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add step' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Preview effect' })).toBeEnabled()
+    expect(harness.cleaning().operations).toEqual([])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview effect' }))
+    expect(screen.queryByText(PREVIEW_OUT_OF_DATE)).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: 'Preview: Trim whitespace (1 selected column)' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
+    await harness.waitForApply()
+
+    expect(harness.cleaning().operations).toEqual([
+      { type: 'trim', scope: { kind: 'columns', columns: [{ name: 'name', occurrence: 1 }] } },
+    ])
+    expect(screen.getByText('Step 1: Trim whitespace (1 selected column)')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Preview:/ })).toBeNull()
   })
 
   it('previews the rows a remove-empty-rows step would remove', async () => {

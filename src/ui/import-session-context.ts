@@ -27,6 +27,8 @@ export interface ImportSessionValue {
   importRevision: number
   /** True from the moment an input change is accepted until its result is committed. */
   isReading: boolean
+  /** Set when the compute engine itself failed; the import did not produce a result. */
+  engineError: string | null
   openFile: (fileName: string, bytes: Uint8Array) => void
   setDelimiter: (delimiter: SessionSettings['delimiter']) => void
   setEncoding: (encoding: Encoding) => void

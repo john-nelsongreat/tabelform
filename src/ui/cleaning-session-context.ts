@@ -21,6 +21,8 @@ export interface CleaningSessionValue {
   previewErrors: OperationError[] | null
   /** Set when a new import cleared the steps, until the user dismisses it. */
   clearedNotice: string | null
+  /** Set when the compute engine itself failed; no working data is available. */
+  engineError: string | null
   addStep: (operation: Operation) => void
   removeStep: (index: number) => void
   clearSteps: () => void

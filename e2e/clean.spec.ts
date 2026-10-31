@@ -6,6 +6,7 @@ const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixture
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 const MIDDLE_DOT = String.fromCharCode(0xb7)
+const PREVIEW_OUT_OF_DATE = 'Preview is out of date — preview again'
 
 async function openImportScreen(page: Page): Promise<void> {
   await page.goto('/import')
@@ -99,6 +100,44 @@ test.describe('cleaning workspace at 1440 px', () => {
     await expect(cleaned).toContainText('42')
     await expect(cleaned).toContainText('Ada')
     await expect(cleaned).toContainText('Grace')
+  })
+
+  test('marks the preview out of date when the form changes and adds exactly the previewed step', async ({
+    page,
+  }) => {
+    await openImportScreen(page)
+
+    // Input method for this upload: Playwright's setInputFiles on the labelled file input.
+    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await expect(page.getByRole('status')).toContainText('5 records')
+    await continueToCleaning(page)
+
+    await page.getByRole('button', { name: 'Preview effect' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Preview: Trim whitespace (all columns)' }),
+    ).toBeVisible()
+    await expect(page.getByText(PREVIEW_OUT_OF_DATE)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add step' })).toBeEnabled()
+
+    await page.getByRole('radio', { name: 'Selected columns' }).check()
+    await page.getByRole('checkbox', { name: 'name', exact: true }).check()
+    await expect(page.getByText(PREVIEW_OUT_OF_DATE)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Add step' })).toBeDisabled()
+    await expect(page.getByText('No steps yet.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Preview effect' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Preview: Trim whitespace (1 selected column)' }),
+    ).toBeVisible()
+    await expect(page.getByText(PREVIEW_OUT_OF_DATE)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Add step' })).toBeEnabled()
+
+    await page.getByRole('button', { name: 'Add step' }).click()
+    await expect(page.getByText('Step 1: Trim whitespace (1 selected column)')).toBeVisible()
+    await expect(
+      page.getByText('2 values changed · 0 rows removed · Columns affected: name'),
+    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Preview:/ })).toHaveCount(0)
   })
 
   test('leading zeros and long identifiers survive a trim unchanged', async ({ page }) => {

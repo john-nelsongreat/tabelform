@@ -20,7 +20,9 @@ applied by a pure core with per-step and cumulative reports, a step preview, imp
 views, and 100-rows-per-page pagination in both tables. P5 added duplicate removal and
 missing-value handling (drop rows or fill empty cells), keeping first or last rows with
 optional case and surrounding-space comparison, duplicate reports naming the kept imported
-record, and a whitespace-only note. Recipes, export and a Web Worker do not exist yet.
+record, and a whitespace-only note. P6 moved parsing, cleaning and previews into a module Web
+Worker with a main-thread fallback and a visible notice, and made a preview expire as soon as
+the form changes. Recipes and export do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -72,7 +74,7 @@ npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
 npm run perf:ops    # Node cleaning-operation timings only, not part of verify
-npm run perf:ui     # browser import timings against the dev server, not part of verify
+npm run perf:ui     # browser import and cleaning timings, not part of verify
 ```
 
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
@@ -141,8 +143,8 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: Web Worker, recipe
-storage, and export. Encoding is never auto-detected beyond the UTF-8 default; choose an
+Not implemented yet: recipe
+storage and export. Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
 must be re-imported with an explicit delimiter and header row —
@@ -194,6 +196,41 @@ mutation, deterministic, and safe to `structuredClone`.
 - **Preview.** `previewStep(dataset, existing, candidate)` runs the same code path with the
   candidate appended and returns the candidate's step report without changing anything.
 
+## Compute engine and Web Worker
+
+`src/compute/protocol.ts` defines plain, structured-clone-safe requests (`import`, `apply`,
+`preview`) and responses (`importResult`, `applyResult`, `previewResult`, `needImport`,
+`failed`). `ComputeEngine` is the async interface with two implementations:
+
+- `MainThreadEngine` calls the existing pure core functions in the calling task. It is the
+  default when a component tree has no provider, and the fallback when a worker cannot be used.
+- `WorkerEngine` owns exactly one lazily created module worker
+  (`src/worker/compute.worker.ts`, emitted as its own chunk), assigns a numeric id to every
+  request, and resolves the matching promise. A response whose id matches no pending request is
+  ignored. The worker entry only wires `onmessage` to `handle` and posts the response back; it
+  makes no network request and executes no imported data.
+
+`src/worker/handle-message.ts` is a pure function over `{ state, request }`: it imports through
+`importCsv`, caches the dataset keyed by the import revision, and answers `apply` and `preview`
+from that cache. On a cache miss it replies `needImport`; the engine then resends the retained
+import once — a fresh copy of the original bytes with the current settings — and repeats the
+request once. A second `needImport` rejects instead of looping.
+
+The original bytes stay on the main thread and are never transferred. Each import transfers a
+copy (`bytes.slice()`) to the worker; the retained bytes are the untouched original. Responses,
+including whole datasets and step reports, cross back by structured clone. No transferables are
+used. Results are therefore identical to the core functions, but a large result is copied and
+an import or apply cannot be cancelled midway.
+
+`ComputeEngineProvider` supplies the engine through React context. If `Worker` is missing, the
+worker constructor throws, or the worker fires `error`/`messageerror`, the engine rejects
+in-flight work with a plain message, terminates the worker, reports the fallback once, and
+serves every later call on the main thread. The app then shows the non-blocking notice:
+"Background processing is unavailable; CleanSheet is running on the main page, which may freeze
+on large files." In-flight work is not retried automatically; the user can re-import or re-apply.
+`check:scope` scans `src/worker/` like the rest of `src/`, and `check:dist` scans the emitted
+worker chunk too.
+
 ## Cleaning screen
 
 `/clean` (button "Continue to cleaning" after a successful import) is the workspace in
@@ -206,8 +243,9 @@ mutation, deterministic, and safe to `structuredClone`.
   for the session only: saving them as a recipe is not built yet, and reloading drops the file
   and the steps.
 - **Applying is announced.** The workspace shows a `role="status"` line `Applying steps…` and
-  runs the synchronous apply after a macrotask; a request token discards a result that belongs
-  to a superseded step list. This does not move the work off the main thread.
+  sends the apply to the compute engine after a macrotask; a request token discards a result
+  that belongs to a superseded step list. In the browser the engine is the Web Worker, so a
+  large apply no longer blocks the page; see "Compute engine and Web Worker".
 - **Four operation forms.** Trim (all columns or selected named columns), remove empty rows,
   remove duplicates, and handle missing values share one builder. Duplicates choose all or
   selected key columns, keep first or last, and whether the comparison is case-sensitive
@@ -220,7 +258,10 @@ mutation, deterministic, and safe to `structuredClone`.
   changed values with spaces/tabs/line breaks made visible, and removed rows, and changes
   nothing; "Cancel" closes it. Removed duplicate rows name the kept imported record, and a
   missing-value preview carries the whitespace-only note. Adding the previewed step produces
-  the same report, which also appears in the step list.
+  the same report, which also appears in the step list. Any form change after a preview marks
+  it "Preview is out of date — preview again" and disables Add step until Preview effect runs
+  again; Add step adds the previewed configuration, or the current form when no preview is
+  open.
 - **A new import clears the steps with a visible notice.** The imported data is replaced, the
   step list resets, and the notice "Steps were cleared because the imported data changed."
   stays until dismissed. While nothing is imported the workspace links back to `/import`.
@@ -234,8 +275,9 @@ mutation, deterministic, and safe to `structuredClone`.
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
 - **Not built yet:** recipe save/replay, export, undo beyond removing a step, reordering steps,
-  editing individual cells, sorting or filtering the table, multi-file sessions, and a Web
-  Worker. A very large step list or data set applies synchronously and can block the page.
+  editing individual cells, sorting or filtering the table, and multi-file sessions. There is no
+  cancellation or progress bar: a superseded apply is ignored, not stopped in the worker, and
+  each result is cloned back to the main thread in one piece.
 
 ## Import screen
 
@@ -254,12 +296,13 @@ mutation, deterministic, and safe to `structuredClone`.
   decoding as Windows-1252, per WHATWG), and header row (the first 20 records, default 1).
 - **Importing is announced and never stale.** Each import request (a newly read file or a
   settings change) clears the previous result immediately, shows `Reading and parsing <file name>…`
-  inside the summary `role="status"`, and runs `importCsv` after a macrotask so the status can
-  paint first. A per-change request token discards completions that belong to a superseded
-  setting, and the importer runs exactly once per upload or change, including under React
-  StrictMode. This does **not** move parsing off the main thread: a large file still blocks
-  the page while it is parsed, and there is no Web Worker, cancellation, or progress
-  percentage.
+  inside the summary `role="status"`, and sends the import to the compute engine after a
+  macrotask so the status can paint first. In the browser that engine is the Web Worker, so
+  parsing no longer blocks the page; the result is cloned back. A per-change request token
+  discards completions that belong to a superseded setting, and the importer runs exactly once
+  per upload or change, including under React StrictMode. There is no cancellation and no
+  progress percentage: a superseded import keeps running in the worker and its result is
+  dropped.
 - **Download hands back the original bytes.** "Download original file" creates a Blob of
   exactly the bytes that arrived, under the same file name. Its anchor and object URL are
   kept alive after the click (anchor removed after 1 s, URL revoked after 60 s, and both
@@ -299,24 +342,40 @@ $env:PERF_TARGET="preview"; npm run perf:ui   # build, then vite preview on http
 It uploads `.cache/large-100k.csv` (100,000 data rows, 6,320,519 bytes, generated on demand
 by `scripts/gen-large-fixture.mjs`), starts a `PerformanceObserver` for `longtask` before the
 page runs any app code, and prints the wall time from Playwright's `setInputFiles` until the
-preview table is visible, plus the long-task count, total and longest. The default target is
-the Vite dev server. `PERF_TARGET=preview` runs `npm run build` and then `vite preview` on the
-fixed, strict port 4173; it does not reuse an existing server, so the numbers always come from
-the bundle that run just built.
+preview table is visible, plus the long-task count, total and longest. It then continues to
+`/clean` and resets the observer before each of two Add step clicks — trim all, then remove
+duplicates with default settings — printing the wall time until the summary updates and the
+same long-task numbers. The default target is the Vite dev server. `PERF_TARGET=preview` runs
+`npm run build` and then `vite preview` on the fixed, strict port 4173; it does not reuse an
+existing server, so the numbers always come from the bundle that run just built.
 
 One run of each on the same 2-CPU Windows machine, with no other test suite running:
 
-| target | `setInputFiles` → preview visible | long tasks | long-task total | longest |
-| --- | --------------------------------- | ---------- | --------------- | ------- |
-| dev server (unminified React) | 3,278 ms | 5 | 2,331 ms | 1,192 ms |
-| production preview (built bundle) | 3,328 ms | 3 | 721 ms | 512 ms |
+| measurement | dev server (unminified React) | production preview (built bundle) |
+| --- | --- | --- |
+| import: `setInputFiles` → preview visible | 2,398 ms | 1,898 ms |
+| import long tasks | 5 tasks, 993 ms total, 292 ms longest | 4 tasks, 409 ms total, 151 ms longest |
+| trim: Add step → summary updated | 934 ms | 520 ms |
+| trim long tasks | 2 tasks, 251 ms total, 170 ms longest | 1 task, 74 ms |
+| duplicates: Add step → summary updated | 2,894 ms | 1,293 ms |
+| duplicates long tasks | 3 tasks, 372 ms total, 157 ms longest | 1 task, 128 ms |
 
-Read these as a comparison, not a benchmark. The wall time includes the Playwright round trip
-and the visibility poll, and it is similar for both targets; the blocking work is what drops.
-Even the preview run has long tasks far past the ~200 ms Web Worker trigger in
-[docs/BEHAVIOR.md](docs/BEHAVIOR.md). P3.1 measures only — no worker was added and nothing was
-optimized. Machine load moves these numbers a lot: an earlier dev run on the same machine
-measured about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s longest.
+Read these as a comparison, not a benchmark. The wall times include the Playwright round trip
+and the visibility poll, and they move with machine load. The import observer is installed
+before navigation and is not reset before the upload, so its long tasks include app boot and
+dev transforms as well as post-result work; the trim and duplicates rows are isolated to the
+click and its result. The core compute now runs in the worker, so the remaining main-thread
+long tasks are not parsing: they are message deserialization (structured clone) and React
+rendering. This measurement does not separate those two costs; the trim and duplicate results,
+which clone comparable 100,000-row datasets, recorded 74–251 ms in total, so the clone alone
+does not dominate at this size.
+
+Before P6 the same measurement was entirely main thread: dev 3,278 ms and 5 long tasks
+(2,331 ms total, 1,192 ms longest), preview 3,328 ms and 3 long tasks (721 ms total, 512 ms
+longest). The longest blocking task fell from 1,192 ms to 292 ms on dev and from 512 ms to
+151 ms on preview. Machine load moves these numbers a lot: an earlier pre-P6 dev run measured
+about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s longest. Nothing was
+optimized beyond moving the compute into the worker.
 
 ## Measuring cleaning operations (Node)
 
@@ -339,9 +398,8 @@ One run on the same 2-CPU Windows machine, with no other test suite running:
 These are single-run Node numbers, not a benchmark; the two duplicate runs do the same amount
 of scanning work. Machine load moves them a lot: an earlier run of the same script, while
 other work was loading the CPU, measured 1,137 / 569 / 146 / 482 / 2,015 / 292 / 156 / 537 ms
-for the same eight rows. Operations run synchronously on the browser main thread, so even the
-padded trim is far past the ~200 ms Web Worker trigger — P5 measures only, adds no worker, and
-does not optimize.
+for the same eight rows. This script still times the core functions synchronously in Node; in
+the browser the app now runs the same operations in the Web Worker.
 
 ## Dependency audit
 
@@ -361,6 +419,8 @@ src/core/import/    decode, delimiter detection, parse, dataset, limits, importC
 src/core/schemas/   Zod schemas for cleaning operations
 src/core/operations/ trim, removeEmptyRows, removeDuplicates, handleMissingValues,
                     applyOperations, previewStep
+src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
+src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core
 src/ui/clean/       cleaning workspace builder, preview, steps and data panels
 fixtures/           read-only reference CSVs plus the manifest README
