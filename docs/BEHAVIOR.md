@@ -94,3 +94,17 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - The preview shows 100 rows per page with page controls and the exact total row count. This replaces "first 100 rows" in section 10.
 - The Home status line reads: "In development — CSV import works; cleaning, recipes and export are not built yet."
 - End-to-end test timeouts: webServer timeout 120 s, per-test timeout 60 s. Assertions are never relaxed.
+
+## 12. Amendments for the cleaning workspace
+- Route /clean is the cleaning workspace. With no imported data it shows an empty state linking to /import.
+- Trim changes data cells only. Header names are not modified (Column.name is already the trimmed reference name; rawHeader is retained).
+- Core function applyOperations(dataset, operations) is pure and deterministic. It never mutates its input. It returns either { ok:true, dataset, rowSources, steps, cumulative } or { ok:false, errors } with the failing step index. Never partial application. All results are plain data (no classes or functions) so they can later cross a Worker boundary.
+- rowSources[i] is the 1-based imported data-record index of working row i. Removed rows are reported by imported-file record index.
+- Step reports contain exact counts for the complete result: rowsIn, rowsOut, rowsRemoved, valuesChanged, columnsAffected, plus capped examples (at most 20 changed values and 20 removed rows).
+- Cumulative figures compare the final working dataset with the imported dataset (not the sum of steps), using rowSources.
+- Steps are a user-built ordered list kept in memory. Removing a step recomputes the working dataset from the imported dataset; this is the undo. Reordering and saving as a recipe are not part of this milestone.
+- Previewing a step never changes the working dataset or the step list. Cancelling leaves them unchanged.
+- Steps are cleared, with a visible notice, when the imported data changes (new file, or changed import settings).
+- Unnamed and synthetic columns cannot be chosen by name as a Trim scope; they are shown greyed with the reason. "All columns" includes them.
+- The table in both Imported and Cleaned views shows 100 rows per page with page controls and the exact total row count.
+- Zod is used for operation parameter schemas (src/core/schemas); recipe schemas come later.
