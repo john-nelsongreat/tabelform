@@ -51,6 +51,8 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `empty-rows-variants.csv` | Blank lines, an all-comma row, a whitespace-only row, a quoted empty short row, and rows with data | `id`, `name`, `note` | 7 | short-row-padded at records 1 and 4. Trim all: 3 values changed in record 3. Remove empty rows: 4 removed (records 1–4); after a trim the cumulative values changed is 0 because record 3 is removed. |
 | `duplicates-variants.csv` | Duplicate detection: exact duplicates, case and whitespace variants, the same key with different other cells, a comma-join collision trap, all-empty keys, leading-zero IDs | `id`, `name`, `city`, `left`, `right` | 11 | none |
 | `missing-variants.csv` | Missing-value handling: exactly empty cells in several columns, whitespace-only cells, all-selected missing rows, leading-zero IDs | `id`, `name`, `email`, `note` | 10 | none |
+| `all-empty-column.csv` | Replay compatibility: `notes` exists but every value is empty | `id`, `name`, `notes` | 3 | none |
+| `duplicate-header-target.csv` | Replay compatibility: `Name` gains a second occurrence in the new file | `id`, `Name`, `Name (2)`, `city` | 2 | duplicate-header |
 
 Cleaning expectations for the cleaning fixtures (authored by inspection, asserted by
 `tests/core/operations/`):
@@ -91,3 +93,17 @@ Cleaning expectations for the cleaning fixtures (authored by inspection, asserte
   record 5. Filling `email` changes 5 values. Filling `name`, `email`, and `note` changes 13
   values; a fill value of `00` stays the text `00`, and the 4 whitespace-only cells in scope
   remain untouched and are reported in a whitespace-only note with count 4.
+
+## Recipe fixtures
+
+These files live in `fixtures/recipes/` and are read by
+`tests/core/recipes/fixtures.test.ts`. The list is part of the test contract.
+
+- `valid-minimal.json` — a valid v1 recipe with one trim step.
+- `valid-four-operations.json` — a valid v1 recipe using all four operation types.
+- `invalid-version.json` — schemaVersion 2, which this app rejects as unsupported.
+- `invalid-extra-key.json` — a valid recipe plus an unknown `fileData` field.
+- `invalid-empty-operations.json` — a recipe with no operations.
+- `invalid-name.json` — a name that is empty after trimming.
+- `invalid-unknown-operation.json` — an operation type that does not exist.
+- `corrupted-not-json.txt` — a truncated JSON document that cannot be parsed.

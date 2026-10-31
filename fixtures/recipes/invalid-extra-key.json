@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "recipe-minimal-01",
+  "name": "Trim customer names",
+  "importSettings": {
+    "delimiter": "auto",
+    "encoding": "utf-8",
+    "headerRecordIndex": 1
+  },
+  "operations": [
+    {
+      "type": "trim",
+      "scope": {
+        "kind": "columns",
+        "columns": [{ "name": "name", "occurrence": 1 }]
+      }
+    }
+  ],
+  "sourceColumns": [
+    { "name": "id", "occurrence": 1 },
+    { "name": "name", "occurrence": 1 },
+    { "name": "email", "occurrence": 1 },
+    { "name": "city", "occurrence": 1 }
+  ],
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "updatedAt": "2026-10-01T09:00:00.000Z",
+  "fileData": "id,name\n1,Ada"
+}
