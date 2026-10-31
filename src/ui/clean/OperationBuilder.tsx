@@ -39,6 +39,7 @@ interface OperationBuilderProps {
   onFillValueChange: (value: string) => void
   fillError: string | null
   canBuild: boolean
+  isPreviewOutOfDate: boolean
   onPreview: () => void
   onAddStep: () => void
   onCancel: () => void
@@ -73,6 +74,7 @@ export function OperationBuilder({
   onFillValueChange,
   fillError,
   canBuild,
+  isPreviewOutOfDate,
   onPreview,
   onAddStep,
   onCancel,
@@ -336,7 +338,7 @@ export function OperationBuilder({
         </button>
         <button
           type="button"
-          disabled={!canBuild}
+          disabled={!canBuild || isPreviewOutOfDate}
           onClick={onAddStep}
           className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
         >

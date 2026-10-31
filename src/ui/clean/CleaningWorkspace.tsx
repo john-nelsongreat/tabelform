@@ -46,6 +46,7 @@ export function CleaningWorkspace() {
     preview,
     previewErrors,
     clearedNotice,
+    engineError,
     addStep,
     removeStep,
     clearSteps,
@@ -70,6 +71,8 @@ export function CleaningWorkspace() {
   const [showHidden, setShowHidden] = useState(false)
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
+  const [formRevision, setFormRevision] = useState(0)
+  const [previewedAtRevision, setPreviewedAtRevision] = useState<number | null>(null)
 
   const imported = importResult !== null && importResult.ok ? importResult.dataset : null
   const warnings = importResult !== null && importResult.ok ? importResult.warnings : []
@@ -169,6 +172,7 @@ export function CleaningWorkspace() {
   }
 
   const candidateOperation = buildCandidateOperation()
+  const isPreviewOutOfDate = preview !== null && previewedAtRevision !== formRevision
 
   const okResult = result !== null && result.ok ? result : null
   const applyErrors = result !== null && !result.ok ? result.errors : []
@@ -185,18 +189,23 @@ export function CleaningWorkspace() {
     return cleaned.rows[rowIndex]?.[columnIndex] !== importedRow[columnIndex]
   }
 
+  function markFormChanged(): void {
+    setFormRevision((current) => current + 1)
+  }
+
   function onPreview(): void {
     if (candidateOperation === null) return
     showPreview(candidateOperation)
+    setPreviewedAtRevision(formRevision)
     setStatusMessage(null)
   }
 
   function onAddStep(): void {
-    if (candidateOperation === null) return
-    addStep(candidateOperation)
-    setStatusMessage(
-      `Added ${describeOperation(candidateOperation)} as step ${operations.length + 1}.`,
-    )
+    if (candidateOperation === null || isPreviewOutOfDate) return
+    const operation = preview?.operation ?? candidateOperation
+    addStep(operation)
+    setPreviewedAtRevision(null)
+    setStatusMessage(`Added ${describeOperation(operation)} as step ${operations.length + 1}.`)
     setConfirmRemoveAll(false)
   }
 
@@ -264,6 +273,19 @@ export function CleaningWorkspace() {
         </section>
       )}
 
+      {engineError !== null && (
+        <section
+          role="alert"
+          aria-labelledby="engine-error-heading"
+          className="rounded-lg border border-red-300 bg-red-50 p-4"
+        >
+          <h2 id="engine-error-heading" className="text-lg font-semibold text-red-800">
+            The cleaning steps could not be applied.
+          </h2>
+          <p className="mt-1 text-sm text-red-900">{engineError}</p>
+        </section>
+      )}
+
       {warnings.length > 0 && (
         <section
           aria-labelledby="import-warnings-heading"
@@ -293,41 +315,73 @@ export function CleaningWorkspace() {
         columns={imported.columns}
         displayNames={displayNames}
         choice={choice}
-        onChoiceChange={setChoice}
+        onChoiceChange={(nextChoice) => {
+          setChoice(nextChoice)
+          markFormChanged()
+        }}
         trimScope={trimScope}
-        onTrimScopeChange={setTrimScope}
+        onTrimScopeChange={(nextScope) => {
+          setTrimScope(nextScope)
+          markFormChanged()
+        }}
         trimColumnIds={trimColumnIds}
-        onToggleTrimColumn={(id, checked) =>
+        onToggleTrimColumn={(id, checked) => {
           setTrimColumnIds((current) => toggled(current, id, checked))
-        }
+          markFormChanged()
+        }}
         duplicateKeys={duplicateKeys}
-        onDuplicateKeysChange={setDuplicateKeys}
+        onDuplicateKeysChange={(nextKeys) => {
+          setDuplicateKeys(nextKeys)
+          markFormChanged()
+        }}
         duplicateKeyIds={duplicateKeyIds}
-        onToggleDuplicateKey={(id, checked) =>
+        onToggleDuplicateKey={(id, checked) => {
           setDuplicateKeyIds((current) => toggled(current, id, checked))
-        }
+          markFormChanged()
+        }}
         duplicateKeep={duplicateKeep}
-        onDuplicateKeepChange={setDuplicateKeep}
+        onDuplicateKeepChange={(nextKeep) => {
+          setDuplicateKeep(nextKeep)
+          markFormChanged()
+        }}
         duplicateCaseSensitive={duplicateCaseSensitive}
-        onDuplicateCaseSensitiveChange={setDuplicateCaseSensitive}
+        onDuplicateCaseSensitiveChange={(checked) => {
+          setDuplicateCaseSensitive(checked)
+          markFormChanged()
+        }}
         duplicateCompareAfterTrim={duplicateCompareAfterTrim}
-        onDuplicateCompareAfterTrimChange={setDuplicateCompareAfterTrim}
+        onDuplicateCompareAfterTrimChange={(checked) => {
+          setDuplicateCompareAfterTrim(checked)
+          markFormChanged()
+        }}
         missingAction={missingAction}
-        onMissingActionChange={setMissingAction}
+        onMissingActionChange={(nextAction) => {
+          setMissingAction(nextAction)
+          markFormChanged()
+        }}
         missingColumnIds={missingColumnIds}
-        onToggleMissingColumn={(id, checked) =>
+        onToggleMissingColumn={(id, checked) => {
           setMissingColumnIds((current) => toggled(current, id, checked))
-        }
+          markFormChanged()
+        }}
         missingMatch={missingMatch}
-        onMissingMatchChange={setMissingMatch}
+        onMissingMatchChange={(nextMatch) => {
+          setMissingMatch(nextMatch)
+          markFormChanged()
+        }}
         fillValue={fillValue}
-        onFillValueChange={setFillValue}
+        onFillValueChange={(value) => {
+          setFillValue(value)
+          markFormChanged()
+        }}
         fillError={fillError}
         canBuild={candidateOperation !== null}
+        isPreviewOutOfDate={isPreviewOutOfDate}
         onPreview={onPreview}
         onAddStep={onAddStep}
         onCancel={() => {
           cancelPreview()
+          setPreviewedAtRevision(null)
           setStatusMessage(null)
         }}
       />
@@ -336,6 +390,7 @@ export function CleaningWorkspace() {
         preview={preview}
         previewErrors={previewErrors}
         displayById={displayById}
+        isOutOfDate={isPreviewOutOfDate}
       />
 
       <StepsPanel

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react'
 
-import { importCsv } from '../core/import/import-csv'
 import type { Encoding, ImportResult, ImportSettings } from '../core/types'
+import { useComputeEngine } from './compute/compute-engine-context'
 import {
   ImportSessionContext,
   type ImportSessionValue,
@@ -22,6 +22,7 @@ interface State {
   result: ImportResult | null
   isReading: boolean
   requestId: number
+  engineError: string | null
 }
 
 const INITIAL_STATE: State = {
@@ -32,6 +33,7 @@ const INITIAL_STATE: State = {
   result: null,
   isReading: false,
   requestId: 0,
+  engineError: null,
 }
 
 type Action =
@@ -40,6 +42,7 @@ type Action =
   | { type: 'set-encoding'; encoding: Encoding }
   | { type: 'set-header-record'; headerRecordIndex: number }
   | { type: 'import-complete'; requestId: number; result: ImportResult }
+  | { type: 'engine-failed'; requestId: number; message: string }
 
 /**
  * Every input change starts a new request and drops the old result immediately, so the screen
@@ -52,6 +55,7 @@ function beginImport(state: State, changes: Partial<State>, hasBytes: boolean): 
     result: null,
     isReading: hasBytes,
     requestId: state.requestId + 1,
+    engineError: null,
   }
 }
 
@@ -91,7 +95,10 @@ function reducer(state: State, action: Action): State {
     case 'import-complete':
       // A completion from an older request must not replace the current input's result.
       if (action.requestId !== state.requestId) return state
-      return { ...state, result: action.result, isReading: false }
+      return { ...state, result: action.result, isReading: false, engineError: null }
+    case 'engine-failed':
+      if (action.requestId !== state.requestId) return state
+      return { ...state, result: null, isReading: false, engineError: action.message }
   }
 }
 
@@ -101,6 +108,7 @@ function toImportSettings(settings: SessionSettings): Partial<ImportSettings> {
 }
 
 export function ImportSessionProvider({ children }: { children: ReactNode }) {
+  const engine = useComputeEngine()
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE)
   const { bytes, isReading, requestId, settings } = state
 
@@ -108,17 +116,30 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
     if (!isReading || bytes === null) return
     let cancelled = false
     // A macrotask gives the browser a chance to paint the reading status before the
-    // synchronous parse takes the main thread.
+    // parse starts.
     const timer = window.setTimeout(() => {
       if (cancelled) return
-      const result = importCsv(bytes, toImportSettings(settings))
-      dispatch({ type: 'import-complete', requestId, result })
+      void engine
+        .import({ revision: requestId, bytes, settings: toImportSettings(settings) })
+        .then(
+          (result) => {
+            if (!cancelled) dispatch({ type: 'import-complete', requestId, result })
+          },
+          (error: unknown) => {
+            if (cancelled) return
+            dispatch({
+              type: 'engine-failed',
+              requestId,
+              message: error instanceof Error ? error.message : String(error),
+            })
+          },
+        )
     }, 0)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [bytes, isReading, requestId, settings])
+  }, [bytes, engine, isReading, requestId, settings])
 
   const value = useMemo<ImportSessionValue>(
     () => ({
@@ -129,6 +150,7 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
       result: state.result,
       importRevision: state.requestId,
       isReading: state.isReading,
+      engineError: state.engineError,
       openFile: (fileName, bytes) =>
         dispatch({ type: 'open-file', fileName, bytes, sizeBytes: bytes.byteLength }),
       setDelimiter: (delimiter) => dispatch({ type: 'set-delimiter', delimiter }),

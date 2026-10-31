@@ -7,9 +7,15 @@ interface PreviewPanelProps {
   preview: StepPreview | null
   previewErrors: OperationError[] | null
   displayById: ReadonlyMap<string, string>
+  isOutOfDate: boolean
 }
 
-export function PreviewPanel({ preview, previewErrors, displayById }: PreviewPanelProps) {
+export function PreviewPanel({
+  preview,
+  previewErrors,
+  displayById,
+  isOutOfDate,
+}: PreviewPanelProps) {
   return (
     <>
       {previewErrors !== null && previewErrors.length > 0 && (
@@ -37,6 +43,11 @@ export function PreviewPanel({ preview, previewErrors, displayById }: PreviewPan
           <h2 id="preview-heading" className="text-lg font-semibold text-slate-900">
             Preview: {describeOperation(preview.operation)}
           </h2>
+          {isOutOfDate && (
+            <p className="text-sm font-semibold text-amber-900">
+              Preview is out of date — preview again
+            </p>
+          )}
           <StepReportDetails step={preview.step} displayById={displayById} />
 
           <p className="text-sm text-slate-600">

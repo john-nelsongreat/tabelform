@@ -119,6 +119,7 @@ export function ImportPage() {
     settings,
     result,
     isReading,
+    engineError,
     openFile,
     setDelimiter,
     setEncoding,
@@ -455,6 +456,19 @@ export function ImportPage() {
               Choose another file
             </button>
           </div>
+        </section>
+      )}
+
+      {engineError !== null && (
+        <section
+          role="alert"
+          aria-labelledby="engine-error-heading"
+          className="rounded-lg border border-red-300 bg-red-50 p-4"
+        >
+          <h2 id="engine-error-heading" className="text-lg font-semibold text-red-800">
+            The file could not be processed.
+          </h2>
+          <p className="mt-1 text-sm text-red-900">{engineError}</p>
         </section>
       )}
 
