@@ -293,6 +293,34 @@ const CASES: FixtureCase[] = [
     ],
     warningCodes: ['short-row-padded'],
   },
+  {
+    file: 'whitespace-variants.csv',
+    headers: ['id', 'name', 'note'],
+    rows: [
+      [' 00123 ', '  Ada Lovelace  ', '  padded  '],
+      ['00456', '\tTabbed Name\t', 'tab\tinside'],
+      [' 00789 ', '\u00A0Zo\u00EB\u00A0', '\u00A0NBSP around\u00A0'],
+      ['00111', 'Multi\nLine ', 'note '],
+      ['00002', '\u200B', 'zero width space only'],
+      ['\u200B', '\u200B', '\u200B'],
+      ['00123', 'Clean Row', 'clean'],
+    ],
+    warningCodes: [],
+  },
+  {
+    file: 'empty-rows-variants.csv',
+    headers: ['id', 'name', 'note'],
+    rows: [
+      ['', '', ''],
+      ['', '', ''],
+      [' ', ' ', ' '],
+      ['', '', ''],
+      ['42', '', ''],
+      ['7', 'Ada', ''],
+      ['8', 'Grace', 'note'],
+    ],
+    warningCodes: ['short-row-padded'],
+  },
 ]
 
 describe('fixture datasets', () => {
@@ -539,7 +567,7 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(31)
+    expect(onDisk).toHaveLength(33)
   })
 
   it('lists no fixture that is missing from disk', () => {
@@ -554,6 +582,6 @@ describe('fixtures manifest', () => {
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(31 + 2)
+    expect(tableRows).toHaveLength(33 + 2)
   })
 })

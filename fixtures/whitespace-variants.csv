@@ -1,0 +1,9 @@
+id,name,note
+ 00123 ,  Ada Lovelace  ,  padded  
+"00456","	Tabbed Name	","tab	inside"
+" 00789 "," Zoë "," NBSP around "
+"00111","Multi
+Line ","note "
+00002,​,zero width space only
+​,​,​
+00123,Clean Row,clean

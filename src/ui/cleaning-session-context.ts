@@ -1,0 +1,40 @@
+import { createContext, useContext } from 'react'
+
+import type { ApplyOperationsResult, OperationError, StepReport } from '../core/operations/types'
+import type { Operation } from '../core/schemas/operations'
+
+export interface StepPreview {
+  operation: Operation
+  step: StepReport
+}
+
+export interface CleaningSessionValue {
+  /** The user-built, ordered steps; empty while the imported data is being replaced. */
+  operations: Operation[]
+  /**
+   * Working dataset and reports. Null while the imported file is reading/failing or while
+   * steps are being applied; never a result that belongs to older steps.
+   */
+  result: ApplyOperationsResult | null
+  isApplying: boolean
+  preview: StepPreview | null
+  previewErrors: OperationError[] | null
+  /** Set when a new import cleared the steps, until the user dismisses it. */
+  clearedNotice: string | null
+  addStep: (operation: Operation) => void
+  removeStep: (index: number) => void
+  clearSteps: () => void
+  showPreview: (operation: Operation) => void
+  cancelPreview: () => void
+  dismissNotice: () => void
+}
+
+export const CleaningSessionContext = createContext<CleaningSessionValue | null>(null)
+
+export function useCleaningSession(): CleaningSessionValue {
+  const value = useContext(CleaningSessionContext)
+  if (value === null) {
+    throw new Error('useCleaningSession must be used inside a CleaningSessionProvider')
+  }
+  return value
+}

@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
@@ -127,6 +128,7 @@ export function ImportPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
+  const navigate = useNavigate()
   const downloadUrl = useRef<string | null>(null)
   const downloadAnchor = useRef<HTMLAnchorElement | null>(null)
   const removeAnchorTimer = useRef<number | null>(null)
@@ -488,6 +490,20 @@ export function ImportPage() {
       )}
 
       {ok !== null && <PreviewTable dataset={ok.dataset} fileName={fileName} />}
+
+      {ok !== null && (
+        <p>
+          {/* A button rather than a link: the import page must render no anchors at all,
+              so markup-shaped cell text can never become a link. */}
+          <button
+            type="button"
+            onClick={() => navigate('/clean')}
+            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
+            Continue to cleaning
+          </button>
+        </p>
+      )}
 
       {bytes !== null && (
         <div className="flex flex-wrap gap-2">
