@@ -47,3 +47,24 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `html-like-cells.csv` | Cells shaped like HTML, a script, a javascript: URL and a markdown link, which must stay plain text | `id`, `note`, `tag` | 5 | none |
 | `formula-like.csv` | Cells starting with =, @, -, + for later export safety work | `id`, `value` | 4 | none on import |
 | `blank-lines.csv` | Blank lines between records | `id`, `name` | 4 | short-row-padded at records 1 and 3 |
+| `whitespace-variants.csv` | Leading/trailing spaces, tabs, NBSP, a quoted field with an embedded newline, and a zero-width space | `id`, `name`, `note` | 7 | none. Trim all: 9 values changed in records 1–4; leading zeros and the zero-width space survive. Remove empty rows: 0 removed. |
+| `empty-rows-variants.csv` | Blank lines, an all-comma row, a whitespace-only row, a quoted empty short row, and rows with data | `id`, `name`, `note` | 7 | short-row-padded at records 1 and 4. Trim all: 3 values changed in record 3. Remove empty rows: 4 removed (records 1–4); after a trim the cumulative values changed is 0 because record 3 is removed. |
+
+Cleaning expectations for the two append-only fixtures (authored by inspection, asserted by
+`tests/core/operations/`):
+
+- `whitespace-variants.csv` — record 1 has spaces around all three cells; record 2 has tabs
+  around the name and an internal tab in the note; record 3 has spaces around the ID and
+  NBSP around the other cells; record 4 has quoted cells with an embedded newline and a
+  trailing space; record 5 contains a single zero-width space (U+200B) as its name; record 6
+  has only zero-width spaces; record 7 is already clean. `String.prototype.trim` removes the
+  spaces, tabs, and NBSP but not U+200B. Trim in all columns changes exactly 9 values
+  (records 1–4) and affects all three columns. Trim in `name` only changes exactly 4 values.
+  Removing empty rows removes 0 rows: record 6 is not empty because U+200B is not
+  whitespace for `trim`. Leading-zero IDs (`00123`, `00456`, `00789`, `00002`) survive.
+- `empty-rows-variants.csv` — records 1 (blank line) and 4 (`""`) are short and padded to
+  three empty cells, hence the two `short-row-padded` indexes; record 2 is `,,` and record 3
+  is ` , , `. Remove empty rows removes records 1–4 (4 rows) and keeps records 5–7, whose
+  row sources become 5, 6, and 7. Trim in all columns changes exactly 3 values, all in
+  record 3. Trim followed by remove empty rows reports 3 values changed for the trim step but
+  cumulative 0 values changed, because record 3 is removed; cumulative rows removed is 4.

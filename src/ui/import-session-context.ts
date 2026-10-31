@@ -20,6 +20,11 @@ export interface ImportSessionValue {
   settings: SessionSettings
   /** Null while no file is open or while an import is running; never a stale result. */
   result: ImportResult | null
+  /**
+   * Increments whenever the imported data may change: a new file or a changed setting.
+   * Derived state (such as cleaning steps) uses it to notice that its source was replaced.
+   */
+  importRevision: number
   /** True from the moment an input change is accepted until its result is committed. */
   isReading: boolean
   openFile: (fileName: string, bytes: Uint8Array) => void

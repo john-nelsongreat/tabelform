@@ -27,6 +27,38 @@ const FILES = new Map([
     ]),
   ],
   ['empty-file.csv', Buffer.alloc(0)],
+  [
+    'whitespace-variants.csv',
+    utf8(
+      [
+        'id,name,note',
+        ' 00123 ,  Ada Lovelace  ,  padded  ',
+        '"00456","\tTabbed Name\t","tab\tinside"',
+        '" 00789 ","\u00A0Zo\u00EB\u00A0","\u00A0NBSP around\u00A0"',
+        '"00111","Multi\nLine ","note "',
+        '00002,\u200B,zero width space only',
+        '\u200B,\u200B,\u200B',
+        '00123,Clean Row,clean',
+        '',
+      ].join('\n'),
+    ),
+  ],
+  [
+    'empty-rows-variants.csv',
+    utf8(
+      [
+        'id,name,note',
+        '',
+        ',,',
+        ' , , ',
+        '""',
+        '42,,',
+        '7,Ada,',
+        '8,Grace,note',
+        '',
+      ].join('\n'),
+    ),
+  ],
 ])
 
 for (const [name, bytes] of FILES) {

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Browser-only CSV cleaning tool (private codename CleanSheet). Scaffold only.",
+  "description": "Browser-only CSV cleaning tool (private codename CleanSheet).",
   "engines": {
     "node": "^22.13.0 || >=24.0.0"
   },
@@ -20,6 +20,7 @@
     "check:dist": "node scripts/check-dist.mjs",
     "dev:check": "node scripts/dev-check.mjs",
     "perf:import": "node scripts/perf-import.mjs",
+    "perf:ops": "node scripts/perf-ops.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:scope && npm run check:dist && npm run dev:check"
   },
   "dependencies": {

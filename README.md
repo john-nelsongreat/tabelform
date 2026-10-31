@@ -4,7 +4,7 @@ Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplic
 handle missing values, then export the cleaned result as a recipe you can replay.
 No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen exists and is hardened; cleaning does not.** P0 landed the tooling (Vite,
+**Status: the import screen and the cleaning workspace exist; recipes and export do not.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -15,7 +15,9 @@ the parsed table, its warnings and errors, and download the original bytes back.
 that screen: the original-file download no longer gets cancelled when the browser starts it
 late, imports run after a reading status instead of during render, Playwright has realistic
 timeouts, the disclosure and drop zone are more accessible, and `PERF_TARGET=preview` measures
-a production build. Cleaning operations, recipes, and export do not exist yet.
+a production build. P4 added the `/clean` workspace: ordered trim and remove-empty-rows steps
+applied by a pure core with per-step and cumulative reports, a step preview, imported/cleaned
+views, and 100-rows-per-page pagination in both tables. Recipes and export do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -61,11 +63,12 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (jsdom)
-npm run test:e2e    # Playwright specs (chromium only): app shell smoke + import screen
+npm run test:e2e    # Playwright specs (chromium only): app shell, import, and cleaning screens
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
+npm run perf:ops    # Node cleaning-operation timings only, not part of verify
 npm run perf:ui     # browser import timings against the dev server, not part of verify
 ```
 
@@ -80,7 +83,7 @@ it prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 31 small, deterministic, read-only reference CSVs. Its
+`fixtures/` holds 33 small, deterministic, read-only reference CSVs. Its
 [README](fixtures/README.md) is the manifest: every file is listed with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the
 tests assert those values. Tests never write to `fixtures/`; the only writer is the
@@ -135,7 +138,7 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: cleaning operations, Web Worker, recipe
+Not implemented yet: Web Worker, recipe
 storage, and export. Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
@@ -145,6 +148,67 @@ must be re-imported with an explicit delimiter and header row —
 `npm run perf:import` writes the 100,000-row file and prints decode, delimiter detection,
 Papa parse, and dataset-build timings. It is a measurement, not a test: Node timings only
 approximate browser main-thread blocking, and no timing assertion is part of `npm test`.
+
+## Operations core
+
+`src/core/schemas/operations.ts` defines the Zod schemas for the two implemented operations,
+and `src/core/operations/` applies them. Both are pure TypeScript: no React, no DOM, no
+mutation, deterministic, and safe to `structuredClone`.
+
+- **Operations.** `trim` takes `scope: { kind: "all" }` or
+  `{ kind: "columns", columns: [{ name, occurrence }] }`; columns are referenced by header name
+  plus occurrence, never by display name, and a selection must be non-empty with no duplicates.
+  `removeEmptyRows` takes no parameters. The discriminated union is built to accept more
+  operations later.
+- **Validation before running.** `applyOperations(dataset, operations)` validates every step
+  first — schema shape, then that each named column exists, then that it is not synthetic — and
+  on any failure returns `{ ok: false, errors }` naming the step and the reason. No step runs,
+  so a recipe is never partially applied. Unnamed and synthetic columns are never selectable by
+  name.
+- **Semantics.** Trim uses `String.prototype.trim`, so it removes the whitespace ECMAScript
+  defines and leaves a zero-width space (U+200B) in place. Remove-empty-rows drops a row when
+  every cell is empty after trimming; it changes no cell values. Leading zeros and long digit
+  strings stay strings.
+- **Reports.** Each step reports `rowsIn`, `rowsOut`, `rowsRemoved`, `valuesChanged`, the
+  affected column ids, and at most 20 changed-value and 20 removed-row examples.
+  `valuesChanged` counts cells of surviving rows only. The cumulative report compares the final
+  working dataset with the imported one through `rowSources` (1-based imported data-record
+  indexes), so a removed row cannot be double-counted; it is not the sum of the step counts.
+- **Preview.** `previewStep(dataset, existing, candidate)` runs the same code path with the
+  candidate appended and returns the candidate's step report without changing anything.
+
+## Cleaning screen
+
+`/clean` (button "Continue to cleaning" after a successful import) is the workspace in
+`src/ui/CleanPage.tsx`, `src/ui/cleaning-session.tsx`, `src/ui/cleaning-session-context.ts`,
+and `src/ui/PagedTable.tsx`.
+
+- **Steps live in memory only.** The ordered step list is held by a cleaning session; adding,
+  removing, or clearing a step recomputes the working dataset from the imported one with
+  `applyOperations`, so removing a step is exact rather than an inverse operation. Steps last
+  for the session only: saving them as a recipe is not built yet, and reloading drops the file
+  and the steps.
+- **Applying is announced.** The workspace shows a `role="status"` line `Applying steps…` and
+  runs the synchronous apply after a macrotask; a request token discards a result that belongs
+  to a superseded step list. This does not move the work off the main thread.
+- **A preview is separate from the step list.** "Preview effect" shows the candidate's counts,
+  changed values with spaces/tabs/line breaks made visible, and removed rows, and changes
+  nothing; "Cancel" closes it. Adding the previewed step produces the same report.
+- **A new import clears the steps with a visible notice.** The imported data is replaced, the
+  step list resets, and the notice "Steps were cleared because the imported data changed."
+  stays until dismissed. While nothing is imported the workspace links back to `/import`.
+- **Two data views.** Imported shows the file as it arrived; Cleaned shows the working dataset.
+  Changed cells carry the word "Changed", a coloured background, and a `data-changed` attribute;
+  removed rows are counted ("N rows removed; removed rows are not shown."), not listed. The
+  hidden-character toggle applies to both views, and the import warnings keep their
+  imported-file record numbers after rows are removed.
+- **Pagination.** Both views show 100 rows per page with Previous/Next and the exact total, and
+  the import preview uses the same table. The builder only offers named, non-synthetic columns:
+  unnamed and added columns are disabled with the reason visible, and "All columns" includes
+  them.
+- **Not built yet:** other operations such as duplicate removal, recipe save/replay, export,
+  undo beyond removing a step, multi-file sessions, and a Web Worker. A very large step list or
+  data set applies synchronously and can block the page.
 
 ## Import screen
 
@@ -191,8 +255,9 @@ approximate browser main-thread blocking, and no timing assertion is part of `np
   plain React text nodes: markup-shaped content such as `<script>alert(1)</script>` in
   `fixtures/html-like-cells.csv` stays readable text and creates no element and no dialog.
   "Show hidden characters" replaces spaces, tabs, and line breaks with visible marks in the
-  preview only; the underlying data is untouched. Only the first 100 rows are shown: the
-  100-rows-per-page controls described in BEHAVIOR section 11 are not implemented yet.
+  preview only; the underlying data is untouched. The preview shows 100 rows per page with
+  Previous/Next controls and the exact total, matching the cleaning workspace (BEHAVIOR
+  section 11).
 
 ## Measuring in the browser
 
@@ -226,15 +291,38 @@ Even the preview run has long tasks far past the ~200 ms Web Worker trigger in
 optimized. Machine load moves these numbers a lot: an earlier dev run on the same machine
 measured about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s longest.
 
+## Measuring cleaning operations (Node)
+
+`npm run perf:ops` builds the same 100,000-row dataset in memory and times the implemented
+operations and a preview. It asserts nothing and is not part of `npm run verify`.
+
+One run on the same 2-CPU Windows machine, with no other test suite running:
+
+| measurement | time | result |
+| --- | --- | --- |
+| trim all, clean data (no changes) | 106 ms | 0 values changed, 0 rows removed |
+| trim all, 600,000 padded cells | 424 ms | 600,000 values changed |
+| remove empty rows, 10,000 whitespace-only rows | 133 ms | 10,000 rows removed |
+| trim all then remove empty rows | 128 ms | 10,000 rows removed; cumulative 0 changed / 10,000 removed |
+| preview remove empty rows after trim all | 240 ms | 0 values changed, 0 rows removed |
+
+These are single-run Node numbers, not a benchmark. They show the shape of the cost: changing
+600,000 cells costs more than scanning them. Machine load moves them a lot: a later run on the
+same machine, while other work was loading the CPU, measured 1,106 / 1,482 / 327 / 431 / 968 ms
+for the same five rows. Operations run synchronously on the browser main thread, so even the
+padded trim is far past the ~200 ms Web Worker trigger — P4 measures only, adds no worker, and
+does not optimize.
+
 ## Layout
 
 ```
 src/core/           pure TypeScript, no React imports
 src/core/import/    decode, delimiter detection, parse, dataset, limits, importCsv
-src/core/schemas/   Zod schemas, landing in a later prompt
-src/ui/             React components; only these call core
+src/core/schemas/   Zod schemas for cleaning operations
+src/core/operations/ trim, removeEmptyRows, applyOperations, previewStep
+src/ui/             React components and session providers; only these call core
 fixtures/           read-only reference CSVs plus the manifest README
-scripts/            Node ESM guards, fixture generator, performance harness
+scripts/            Node ESM guards, fixture generator, performance harnesses
 tests/              Vitest tests (kept out of src/ so the scope guard does not scan them)
 e2e/                Playwright specs
 e2e-perf/           Playwright browser performance measurement (npm run perf:ui)

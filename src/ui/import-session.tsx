@@ -127,6 +127,7 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
       sizeBytes: state.sizeBytes,
       settings: state.settings,
       result: state.result,
+      importRevision: state.requestId,
       isReading: state.isReading,
       openFile: (fileName, bytes) =>
         dispatch({ type: 'open-file', fileName, bytes, sizeBytes: bytes.byteLength }),

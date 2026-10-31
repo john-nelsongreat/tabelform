@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ImportSessionProvider } from '../../src/ui/import-session'
@@ -36,10 +37,12 @@ function setup() {
   }
 
   const { container } = render(
-    <ImportSessionProvider>
-      <ImportPage />
-      <Probe />
-    </ImportSessionProvider>,
+    <MemoryRouter>
+      <ImportSessionProvider>
+        <ImportPage />
+        <Probe />
+      </ImportSessionProvider>
+    </MemoryRouter>,
   )
 
   const session = (): ImportSessionValue => {
@@ -104,9 +107,11 @@ function setup() {
 
 function renderEmpty(): void {
   render(
-    <ImportSessionProvider>
-      <ImportPage />
-    </ImportSessionProvider>,
+    <MemoryRouter>
+      <ImportSessionProvider>
+        <ImportPage />
+      </ImportSessionProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -242,6 +247,31 @@ describe('import screen table preview', () => {
 
     expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(100)
     expect(screen.getByText('Showing 100 of 150 rows')).toBeInTheDocument()
+  })
+
+  it('pages through the preview while keeping the exact total', async () => {
+    const rows = Array.from({ length: 150 }, (_, index) => `${index},value ${index}`).join('\n')
+    const harness = setup()
+
+    await harness.upload(`id,name\n${rows}\n`)
+
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(50)
+    expect(screen.getByText('Showing 50 of 150 rows')).toBeInTheDocument()
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled()
+    expect(screen.getByRole('table')).toHaveTextContent('value 100')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+
+    expect(screen.getByRole('table').querySelectorAll('tbody tr')).toHaveLength(100)
+    expect(screen.getByText('Showing 100 of 150 rows')).toBeInTheDocument()
+    expect(screen.getByRole('table')).toHaveTextContent('value 0')
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled()
   })
 
   it('reveals hidden characters on request without touching the data', async () => {

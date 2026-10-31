@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { importCsv } from '../../src/core/import/import-csv'
@@ -25,10 +26,12 @@ function renderPage(strict = false): () => ImportSessionValue {
   }
 
   const page = (
-    <ImportSessionProvider>
-      <ImportPage />
-      <Probe />
-    </ImportSessionProvider>
+    <MemoryRouter>
+      <ImportSessionProvider>
+        <ImportPage />
+        <Probe />
+      </ImportSessionProvider>
+    </MemoryRouter>
   )
   render(strict ? <StrictMode>{page}</StrictMode> : page)
 
