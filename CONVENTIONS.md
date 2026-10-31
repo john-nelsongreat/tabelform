@@ -16,7 +16,10 @@ Read this file first, before any other action.
 
 ## Workflow
 - One branch per prompt (name given in the prompt). Tag pre-<id> before starting.
-- One commit per verified prompt. Never commit to main. Never merge or push.
+- One commit per verified prompt. Never commit to main. Never merge.
+- Push rule: after the verification is fully green and the single commit exists, push ONLY the prompt branch with `git push -u origin <branch>`, with GIT_TERMINAL_PROMPT=0 set for that command (so it fails instead of waiting for a login). Never push main. Never push tags. Never force-push. If the push fails, retry once, then stop and report the exact error; no loops. If there is no origin remote, skip the push and report that. Never print a remote URL that contains credentials.
+- If verification is red: do not commit and do not push.
+- The human merges to main, pushes main and tags, and creates the baseline tags.
 - If the branch or partial work exists: inspect, do not recreate or reset. Do only PARTIAL/TODO.
 - Never rewrite a DONE file. Respect the prompt's FEATURE FREEZE list.
 
