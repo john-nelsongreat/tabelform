@@ -108,3 +108,12 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - Unnamed and synthetic columns cannot be chosen by name as a Trim scope; they are shown greyed with the reason. "All columns" includes them.
 - The table in both Imported and Cleaned views shows 100 rows per page with page controls and the exact total row count.
 - Zod is used for operation parameter schemas (src/core/schemas); recipe schemas come later.
+
+## 13. Amendments for duplicates and missing values
+- Remove duplicates: options are key scope (all columns, or selected named columns), keepFirst/keepLast, caseSensitive (default true), compareAfterTrim (default false). Trim and case apply to comparison only; cells are never modified by this operation. Surviving rows keep original relative order. Keys are built collision-free (no ambiguity between ["a,b","c"] and ["a","b,c"]). Case-insensitive comparison uses toLowerCase (not locale-aware; documented limitation). Rows whose key cells are all "" are equal to each other.
+- Duplicate report: rowsRemoved; examples (max 20) of removed rows with their imported record index and keptRowSource; valuesChanged 0; columnsAffected = key columns when rows were removed.
+- Handle missing values: missing means "" only. Whitespace-only is not missing unless trimmed first; the preview notes how many whitespace-only cells exist in scope. Modes: dropRows (match any or all selected columns) and fill (literal value). Scope is explicit named columns only. Fill value is a string of 1 to 1000 characters.
+- Missing-value report: fill -> valuesChanged = cells filled, columnsAffected = columns with at least one fill; dropRows -> rowsRemoved, columnsAffected = scope columns.
+- Pagination (100 rows per page) is implemented as of P4 and applies to the import preview and the cleaning workspace.
+- The Home status line reads: "In development — CSV import and cleaning (trim, empty rows, duplicates, missing values) work; recipes and export are not built yet." Strings elsewhere that say cleaning is not built are updated to match.
+- A Web Worker for parsing and cleaning (with progress and cancellation) is planned after the four operations exist and before recipe replay is built.
