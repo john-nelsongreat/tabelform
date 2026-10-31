@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
 const LARGE_FIXTURE_ROWS = 100_000
+const TARGET = process.env.PERF_TARGET === 'preview' ? 'production preview (built bundle)' : 'dev server (unminified React)'
 
 interface LongTaskRecord {
   startTime: number
@@ -53,7 +54,8 @@ test('measures a 100,000-row import through the real UI (no timing assertions)',
   const summary = await page.getByRole('status').innerText()
 
   console.log('')
-  console.log('browser import measurement (chromium, 1440x900, dev server, no Web Worker)')
+  console.log('browser import measurement (chromium, 1440x900, no Web Worker)')
+  console.log(`  target                     ${TARGET}`)
   console.log(`  file                       ${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} data rows, ${fileBytes.toLocaleString('en-US')} bytes`)
   console.log(`  setInputFiles -> preview   ${previewMs.toLocaleString('en-US')} ms (includes Playwright round trip + visibility poll)`)
   console.log(`  long tasks                 ${longTasks.length} task(s), ${Math.round(totalMs).toLocaleString('en-US')} ms total, ${Math.round(longestMs).toLocaleString('en-US')} ms longest`)

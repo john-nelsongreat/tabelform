@@ -155,7 +155,11 @@ test.describe('import screen at 1440 px', () => {
       page.waitForEvent('download'),
       page.getByRole('button', { name: 'Download original file' }).click(),
     ])
-    const downloadedPath = await download.path()
+    // Diagnostics only: the assertions below are unchanged. A canceled download otherwise
+    // reports "download.path: canceled" and nothing about what the browser actually did.
+    const downloadedPath = await download.path().catch(async (error: unknown) => {
+      throw new Error(`${String(error)} (browser failure: ${await download.failure()})`)
+    })
     if (downloadedPath === null) throw new Error('the download produced no file to read')
 
     expect(readFileSync(downloadedPath).toString('base64')).toBe(expected.toString('base64'))

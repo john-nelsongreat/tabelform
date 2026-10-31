@@ -86,3 +86,11 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - UI: the table preview shows the first 100 rows with the total row count; the header row picker offers the first 20 records; limits are shown before a file is chosen.
 - Web Worker: deferred until measured in a real browser. Trigger stays at about 200 ms main-thread blocking on the 100k-row fixture.
 - Fixtures: existing fixtures are frozen; new ones are append-only and must be listed in the manifest.
+
+## 11. Amendments after P3
+- The session keeps the imported dataset immutable. The working dataset is derived by a pure function applyOperations(dataset, operations), which also returns per-step reports.
+- A row is empty if every cell is "" after trimming (this includes padded short rows).
+- Import warnings keep imported-file record indexes and are labelled as such. They are never renumbered after row removal.
+- The preview shows 100 rows per page with page controls and the exact total row count. This replaces "first 100 rows" in section 10.
+- The Home status line reads: "In development — CSV import works; cleaning, recipes and export are not built yet."
+- End-to-end test timeouts: webServer timeout 120 s, per-test timeout 60 s. Assertions are never relaxed.

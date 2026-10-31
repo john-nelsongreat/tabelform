@@ -1,11 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  ImportSessionProvider,
-  useImportSession,
-  type ImportSessionValue,
-} from '../../src/ui/import-session'
+import { ImportSessionProvider } from '../../src/ui/import-session'
+import { useImportSession, type ImportSessionValue } from '../../src/ui/import-session-context'
 import { ImportPage } from '../../src/ui/ImportPage'
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
@@ -49,28 +46,41 @@ function setup() {
     if (current === undefined) throw new Error('probe never rendered')
     return current
   }
+  const waitForResult = async (): Promise<void> => {
+    await waitFor(
+      () => {
+        if (session().result === null) throw new Error('the import is still running')
+      },
+      { timeout: 3_000 },
+    )
+  }
 
   return {
     container,
     session,
+    waitForResult,
     async uploadBytes(fileName: string, bytes: Uint8Array): Promise<void> {
       const input = screen.getByLabelText('Choose a CSV file')
       // The page reads the file asynchronously, so the promise must settle inside act.
       await act(async () => {
         fireEvent.change(input, { target: { files: [new File([bytes.slice()], fileName)] } })
       })
+      await waitForResult()
     },
     async upload(text: string, fileName = 'sample.csv'): Promise<void> {
       await this.uploadBytes(fileName, encode(text))
     },
-    setDelimiter: (value: string) => {
+    setDelimiter: async (value: string) => {
       fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value } })
+      await waitForResult()
     },
-    setEncoding: (value: string) => {
+    setEncoding: async (value: string) => {
       fireEvent.change(screen.getByLabelText('Encoding'), { target: { value } })
+      await waitForResult()
     },
-    setHeaderRow: (value: string) => {
+    setHeaderRow: async (value: string) => {
       fireEvent.change(screen.getByLabelText('Header row'), { target: { value } })
+      await waitForResult()
     },
     rows(): string[][] {
       const result = session().result
@@ -155,6 +165,15 @@ describe('import screen drop zone', () => {
     return { dataTransfer: { files, items: [], types: [] } }
   }
 
+  it('has one short accessible name that matches its visible text', () => {
+    renderEmpty()
+
+    const zone = screen.getByRole('button', {
+      name: 'Drop a CSV file here, or press Enter to choose a file',
+    })
+    expect(zone.textContent?.trim()).toBe('Drop a CSV file here, or press Enter to choose a file')
+  })
+
   it('opens the file picker from the keyboard', () => {
     const harness = setup()
     const zone = dropZone()
@@ -177,6 +196,7 @@ describe('import screen drop zone', () => {
     await act(async () => {
       fireEvent.drop(dropZone(), dropped([file]))
     })
+    await harness.waitForResult()
 
     expect(harness.session().fileName).toBe('dropped.csv')
     expect(harness.headerCells()).toEqual(['id', 'city'])
@@ -291,7 +311,7 @@ describe('import screen summary', () => {
     const harness = setup()
 
     await harness.upload('title block\ndate stamp\nid,name\n1,Ada\n', 'report.csv')
-    harness.setHeaderRow('3')
+    await harness.setHeaderRow('3')
 
     const disclosure = screen.getByRole('button', { name: /ignored records \(2\)/i })
     expect(disclosure.getAttribute('aria-expanded')).toBe('false')
@@ -301,6 +321,23 @@ describe('import screen summary', () => {
     expect(disclosure.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByText('title block')).toBeInTheDocument()
     expect(screen.getByText('date stamp')).toBeInTheDocument()
+  })
+
+  it('points the ignored-records disclosure at the list it toggles', async () => {
+    const harness = setup()
+
+    await harness.upload('title\nid,name\n1,Ada\n', 'report.csv')
+    await harness.setHeaderRow('2')
+
+    const disclosure = screen.getByRole('button', { name: /ignored records \(1\)/i })
+    expect(disclosure.getAttribute('aria-controls')).toBe('ignored-records')
+    expect(document.getElementById('ignored-records')).toBeNull()
+
+    fireEvent.click(disclosure)
+
+    const list = document.getElementById('ignored-records')
+    expect(list).not.toBeNull()
+    expect(list).toHaveTextContent('title')
   })
 })
 
@@ -379,6 +416,20 @@ describe('import screen errors', () => {
     expect(screen.getByLabelText('Delimiter')).toHaveFocus()
   })
 
+  it('moves focus to the file input when its recovery action is used', async () => {
+    const harness = setup()
+
+    await harness.upload('id,name\n1,"oops\n')
+    const input = screen.getByLabelText('Choose a CSV file')
+    const open = vi.spyOn(input, 'click').mockImplementation(() => {})
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose another file' }))
+
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(input).toHaveFocus()
+    open.mockRestore()
+  })
+
   it('keeps the settings and the download available while an import has failed', async () => {
     const harness = setup()
 
@@ -399,12 +450,12 @@ describe('import screen settings', () => {
     const retained = harness.session().bytes
     const snapshot = Array.from(retained ?? new Uint8Array())
 
-    harness.setDelimiter(',')
+    await harness.setDelimiter(',')
     expect(harness.headerCells()).toEqual(['id;name'])
     expect(harness.session().bytes).toBe(retained)
     expect(Array.from(harness.session().bytes ?? new Uint8Array())).toEqual(snapshot)
 
-    harness.setDelimiter('auto')
+    await harness.setDelimiter('auto')
     expect(harness.headerCells()).toEqual(['id', 'name'])
   })
 
@@ -419,7 +470,7 @@ describe('import screen settings', () => {
     await harness.uploadBytes('latin.csv', latin)
     expect(harness.tableText()).toContain(`Z${REPLACEMENT}rich`)
 
-    harness.setEncoding('windows-1252')
+    await harness.setEncoding('windows-1252')
     expect(harness.tableText()).toContain(`Z${U_GRAVE}rich`)
     expect(harness.rows()).toEqual([['1', `Z${U_GRAVE}rich`]])
   })
@@ -430,7 +481,7 @@ describe('import screen settings', () => {
     await harness.upload('title\nid,name\n1,Ada\n')
     expect(harness.headerCells()[0]).toBe('title')
 
-    harness.setHeaderRow('2')
+    await harness.setHeaderRow('2')
     expect(harness.headerCells()).toEqual(['id', 'name'])
   })
 
@@ -470,6 +521,8 @@ describe('import screen original download', () => {
   })
 
   afterEach(() => {
+    // Unmount while the URL mocks still exist: cleanup revokes the retained object URL.
+    cleanup()
     Reflect.deleteProperty(URL, 'createObjectURL')
     Reflect.deleteProperty(URL, 'revokeObjectURL')
   })
@@ -485,5 +538,20 @@ describe('import screen original download', () => {
     expect(blob).toBeInstanceOf(Blob)
     if (blob === undefined) throw new Error('the page created no object URL')
     expect(Array.from(new Uint8Array(await blob.arrayBuffer()))).toEqual(Array.from(encode(text)))
+  })
+
+  it('keeps the anchor and object URL alive immediately after the click', async () => {
+    const harness = setup()
+
+    await harness.upload('id,name\n1,Ada\n', 'staff.csv')
+    fireEvent.click(screen.getByRole('button', { name: 'Download original file' }))
+
+    const links = document.querySelectorAll<HTMLAnchorElement>('a[download]')
+    expect(links).toHaveLength(1)
+    const link = links[0]
+    if (link === undefined) throw new Error('the page left no download anchor in the document')
+    expect(link.download).toBe('staff.csv')
+    expect(blobs.size).toBe(1)
+    expect(blobs.has(link.getAttribute('href') ?? '')).toBe(true)
   })
 })

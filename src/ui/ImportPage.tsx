@@ -1,8 +1,16 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
-import { useImportSession } from './import-session'
+import { useImportSession } from './import-session-context'
 import { PreviewTable } from './PreviewTable'
 
 /** BEHAVIOR section 10: the header row picker offers the first 20 records. */
@@ -103,15 +111,50 @@ function WarningRecords({ warning }: { warning: ImportWarning }) {
 }
 
 export function ImportPage() {
-  const { fileName, bytes, sizeBytes, settings, result, openFile, setDelimiter, setEncoding, setHeaderRecordIndex } =
-    useImportSession()
+  const {
+    fileName,
+    bytes,
+    sizeBytes,
+    settings,
+    result,
+    isReading,
+    openFile,
+    setDelimiter,
+    setEncoding,
+    setHeaderRecordIndex,
+  } = useImportSession()
 
   const fileInput = useRef<HTMLInputElement>(null)
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const downloadUrl = useRef<string | null>(null)
+  const downloadAnchor = useRef<HTMLAnchorElement | null>(null)
+  const removeAnchorTimer = useRef<number | null>(null)
+  const revokeUrlTimer = useRef<number | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [ignoredOpen, setIgnoredOpen] = useState(false)
+
+  // The browser may not start the download until after the click handler returns, so neither
+  // the anchor nor the object URL may be released synchronously. Cleanup happens on the next
+  // download, on unmount, or after the long revoke delay.
+  const releaseDownload = useCallback(() => {
+    if (removeAnchorTimer.current !== null) {
+      window.clearTimeout(removeAnchorTimer.current)
+      removeAnchorTimer.current = null
+    }
+    if (revokeUrlTimer.current !== null) {
+      window.clearTimeout(revokeUrlTimer.current)
+      revokeUrlTimer.current = null
+    }
+    downloadAnchor.current?.remove()
+    downloadAnchor.current = null
+    if (downloadUrl.current !== null) {
+      URL.revokeObjectURL(downloadUrl.current)
+      downloadUrl.current = null
+    }
+  }, [])
+
+  useEffect(() => releaseDownload, [releaseDownload])
 
   async function readAndOpen(file: File | undefined): Promise<void> {
     if (file === undefined) return
@@ -139,14 +182,14 @@ export function ImportPage() {
     }
   }
 
-  function focusControl(select: HTMLSelectElement | null): void {
-    select?.focus()
+  function focusControl(control: HTMLElement | null): void {
+    control?.focus()
   }
 
   function downloadOriginal(): void {
     if (bytes === null) return
-    // At most one object URL is alive at a time: the previous one is revoked before the next.
-    if (downloadUrl.current !== null) URL.revokeObjectURL(downloadUrl.current)
+    // At most one object URL is alive at a time: the previous one is released first.
+    releaseDownload()
     // slice() hands the Blob a copy, so the retained bytes stay untouched and the
     // ArrayBuffer-backed view BlobPart requires.
     const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'text/csv' }))
@@ -154,9 +197,19 @@ export function ImportPage() {
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = fileName
+    downloadAnchor.current = anchor
     document.body.append(anchor)
     anchor.click()
-    anchor.remove()
+    removeAnchorTimer.current = window.setTimeout(() => {
+      anchor.remove()
+      if (downloadAnchor.current === anchor) downloadAnchor.current = null
+      removeAnchorTimer.current = null
+    }, 1_000)
+    revokeUrlTimer.current = window.setTimeout(() => {
+      URL.revokeObjectURL(url)
+      if (downloadUrl.current === url) downloadUrl.current = null
+      revokeUrlTimer.current = null
+    }, 60_000)
   }
 
   const ok = result !== null && result.ok ? result : null
@@ -197,6 +250,7 @@ export function ImportPage() {
         <div
           role="button"
           tabIndex={0}
+          aria-label="Drop a CSV file here, or press Enter to choose a file"
           onClick={() => fileInput.current?.click()}
           onDragOver={(event) => {
             event.preventDefault()
@@ -209,7 +263,7 @@ export function ImportPage() {
             isDragging ? 'border-slate-600 bg-slate-50' : 'border-slate-300'
           }`}
         >
-          <p className="text-sm text-slate-700">Drop a CSV file here, or press Enter to choose one</p>
+          <p className="text-sm text-slate-700">Drop a CSV file here, or press Enter to choose a file</p>
           {bytes !== null && <p className="text-sm font-medium text-slate-900">{fileName}</p>}
         </div>
 
@@ -302,6 +356,7 @@ export function ImportPage() {
             Import summary
           </h2>
           <ul className="mt-1 flex flex-col gap-1 text-sm text-slate-700">
+            {isReading && <li className="font-medium">{`Reading and parsing ${fileName}…`}</li>}
             <li>File: {fileName}</li>
             <li>
               Size: {sizeBytes.toLocaleString('en-US')} bytes ({(sizeBytes / MiB).toFixed(2)} MiB)
@@ -333,13 +388,17 @@ export function ImportPage() {
           <button
             type="button"
             aria-expanded={ignoredOpen}
+            aria-controls="ignored-records"
             onClick={() => setIgnoredOpen((current) => !current)}
             className="self-start rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
           >
             {`${ignoredOpen ? 'Hide' : 'Show'} ignored records (${ok.ignoredRecords.length})`}
           </button>
           {ignoredOpen && (
-            <ul className="flex flex-col gap-1 rounded-md border border-slate-200 p-3 text-sm text-slate-700">
+            <ul
+              id="ignored-records"
+              className="flex flex-col gap-1 rounded-md border border-slate-200 p-3 text-sm text-slate-700"
+            >
               {ok.ignoredRecords.map((record, index) => (
                 <li key={index}>
                   <span className="text-slate-500">{`Record ${index + 1}:`}</span>
@@ -386,7 +445,10 @@ export function ImportPage() {
             </button>
             <button
               type="button"
-              onClick={() => fileInput.current?.click()}
+              onClick={() => {
+                fileInput.current?.click()
+                focusControl(fileInput.current)
+              }}
               className="rounded-md border border-red-400 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               Choose another file

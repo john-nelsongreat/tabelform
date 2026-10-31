@@ -17,7 +17,11 @@ describe('app shell', () => {
     renderAt('/')
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('CleanSheet')
-    expect(screen.getByText(/in development/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'In development — CSV import works; cleaning, recipes and export are not built yet.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('renders not found for an unknown route', () => {

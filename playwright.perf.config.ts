@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 5173
+// PERF_TARGET=preview measures the built bundle served by `vite preview` instead of the dev
+// server, so the numbers are not inflated by unminified React and Vite's dev transforms.
+const IS_PREVIEW = process.env.PERF_TARGET === 'preview'
+const PORT = IS_PREVIEW ? 4173 : 5173
 
 // The measurement run is kept out of playwright.config.ts on purpose: `npm run test:e2e` must
 // stay a fast assertion suite, and this spec prints numbers instead of asserting on them.
@@ -22,10 +25,14 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
   webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
+    command: IS_PREVIEW
+      ? `npm run build && npm run preview -- --port ${PORT} --strictPort`
+      : `npm run dev -- --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}/`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    // A preview measurement must run against the bundle this command just built. Reusing a
+    // server that happens to answer on the port could measure stale or unrelated output.
+    reuseExistingServer: IS_PREVIEW ? false : !process.env.CI,
+    timeout: 120_000,
     stdout: 'pipe',
     stderr: 'pipe',
   },
