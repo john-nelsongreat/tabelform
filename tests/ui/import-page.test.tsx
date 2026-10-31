@@ -137,7 +137,7 @@ describe('import screen empty state', () => {
 
     const text = screen.getByRole('region', { name: 'About CleanSheet' }).textContent ?? ''
     expect(text).toContain('CleanSheet cleans CSV files.')
-    expect(text).toMatch(/not implemented yet/)
+    expect(text).toMatch(/shows the table it contains/)
     expect(text.split('.').filter((part) => part.trim() !== '')).toHaveLength(2)
   })
 

@@ -1,9 +1,12 @@
 import { operationSchema } from '../schemas/operations.ts'
-import type { Operation, TrimOperation } from '../schemas/operations.ts'
+import type { ColumnRef, Operation } from '../schemas/operations.ts'
 import type { Cell, Column, Dataset } from '../types.ts'
+import { applyHandleMissingValues } from './handleMissingValues.ts'
 import { applyRemoveEmptyRows } from './removeEmptyRows.ts'
+import { applyRemoveDuplicates } from './removeDuplicates.ts'
 import { applyTrim } from './trim.ts'
 import type {
+  AppliedStep,
   ApplyOperationsResult,
   CumulativeReport,
   OperationError,
@@ -11,7 +14,22 @@ import type {
   StepReport,
 } from './types.ts'
 
-type ResolvedStep = { type: 'trim'; columnIndexes: number[] } | { type: 'removeEmptyRows' }
+type ResolvedStep =
+  | { type: 'trim'; columnIndexes: number[] }
+  | { type: 'removeEmptyRows' }
+  | {
+      type: 'removeDuplicates'
+      keyColumnIndexes: number[]
+      keyColumnIds: string[]
+      keep: 'first' | 'last'
+      caseSensitive: boolean
+      compareAfterTrim: boolean
+    }
+  | {
+      type: 'handleMissingValues'
+      columnIndexes: number[]
+      action: { kind: 'dropRows'; match: 'any' | 'all' } | { kind: 'fill'; value: string }
+    }
 
 type Resolution = { ok: true; steps: ResolvedStep[] } | { ok: false; errors: OperationError[] }
 
@@ -19,17 +37,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+function columnRefsOf(operation: unknown): unknown[] {
+  if (!isRecord(operation)) return []
+
+  if (operation.type === 'trim') {
+    const scope = operation.scope
+    if (!isRecord(scope) || scope.kind !== 'columns' || !Array.isArray(scope.columns)) return []
+    return scope.columns
+  }
+
+  if (operation.type === 'removeDuplicates') {
+    const keys = operation.keys
+    if (!isRecord(keys) || keys.kind !== 'columns' || !Array.isArray(keys.columns)) return []
+    return keys.columns
+  }
+
+  if (operation.type === 'handleMissingValues') {
+    const action = operation.action
+    if (!isRecord(action) || !Array.isArray(action.columns)) return []
+    return action.columns
+  }
+
+  return []
+}
+
 /**
  * An empty name fails the ColumnRef schema too, but the specific reason is more
  * useful here and matches the UI rule that unnamed columns are not selectable.
  */
 function emptyNameRefIndexes(operation: unknown): number[] {
-  if (!isRecord(operation) || operation.type !== 'trim') return []
-  const scope = operation.scope
-  if (!isRecord(scope) || scope.kind !== 'columns' || !Array.isArray(scope.columns)) return []
-
   const indexes: number[] = []
-  for (const [index, ref] of scope.columns.entries()) {
+  for (const [index, ref] of columnRefsOf(operation).entries()) {
     if (isRecord(ref) && ref.name === '') indexes.push(index)
   }
   return indexes
@@ -39,18 +77,16 @@ function stepLabel(stepIndex: number): string {
   return `Step ${stepIndex + 1}`
 }
 
-function resolveTrimColumns(
+function resolveColumnRefs(
   columns: readonly Column[],
-  step: TrimOperation,
+  refs: readonly ColumnRef[],
   stepIndex: number,
   errors: OperationError[],
 ): number[] | null {
-  if (step.scope.kind === 'all') return columns.map((_, index) => index)
-
   const indexes: number[] = []
   let failed = false
 
-  for (const ref of step.scope.columns) {
+  for (const ref of refs) {
     const index = columns.findIndex(
       (column) => column.name === ref.name && column.occurrence === ref.occurrence,
     )
@@ -80,6 +116,15 @@ function resolveTrimColumns(
   }
 
   return failed ? null : indexes
+}
+
+function idsForIndexes(columns: readonly Column[], indexes: readonly number[]): string[] {
+  const ids: string[] = []
+  for (const columnIndex of [...indexes].sort((left, right) => left - right)) {
+    const column = columns[columnIndex]
+    if (column !== undefined) ids.push(column.id)
+  }
+  return ids
 }
 
 /** Validates every step before anything runs; no partial application is possible. */
@@ -120,8 +165,44 @@ function resolveOperations(
       continue
     }
 
-    const columnIndexes = resolveTrimColumns(dataset.columns, parsed.data, stepIndex, errors)
-    if (columnIndexes !== null) steps.push({ type: 'trim', columnIndexes })
+    if (parsed.data.type === 'trim') {
+      const columnIndexes =
+        parsed.data.scope.kind === 'all'
+          ? dataset.columns.map((_, index) => index)
+          : resolveColumnRefs(dataset.columns, parsed.data.scope.columns, stepIndex, errors)
+      if (columnIndexes !== null) steps.push({ type: 'trim', columnIndexes })
+      continue
+    }
+
+    if (parsed.data.type === 'removeDuplicates') {
+      const keyColumnIndexes =
+        parsed.data.keys.kind === 'all'
+          ? dataset.columns.map((_, index) => index)
+          : resolveColumnRefs(dataset.columns, parsed.data.keys.columns, stepIndex, errors)
+      if (keyColumnIndexes === null) continue
+      steps.push({
+        type: 'removeDuplicates',
+        keyColumnIndexes,
+        keyColumnIds: idsForIndexes(dataset.columns, keyColumnIndexes),
+        keep: parsed.data.keep,
+        caseSensitive: parsed.data.caseSensitive,
+        compareAfterTrim: parsed.data.compareAfterTrim,
+      })
+      continue
+    }
+
+    const columnIndexes = resolveColumnRefs(
+      dataset.columns,
+      parsed.data.action.columns,
+      stepIndex,
+      errors,
+    )
+    if (columnIndexes === null) continue
+    const action =
+      parsed.data.action.kind === 'fill'
+        ? { kind: 'fill' as const, value: parsed.data.action.value }
+        : { kind: 'dropRows' as const, match: parsed.data.action.match }
+    steps.push({ type: 'handleMissingValues', columnIndexes, action })
   }
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, steps }
@@ -174,10 +255,32 @@ export function applyOperations(
   const steps: StepReport[] = []
 
   for (const step of resolution.steps) {
-    const applied =
-      step.type === 'trim'
-        ? applyTrim(dataset.columns, rows, rowSources, step.columnIndexes)
-        : applyRemoveEmptyRows(rows, rowSources)
+    let applied: AppliedStep
+
+    switch (step.type) {
+      case 'trim':
+        applied = applyTrim(dataset.columns, rows, rowSources, step.columnIndexes)
+        break
+      case 'removeEmptyRows':
+        applied = applyRemoveEmptyRows(rows, rowSources)
+        break
+      case 'removeDuplicates':
+        applied = applyRemoveDuplicates(rows, rowSources, {
+          keyColumnIndexes: step.keyColumnIndexes,
+          keyColumnIds: step.keyColumnIds,
+          keep: step.keep,
+          caseSensitive: step.caseSensitive,
+          compareAfterTrim: step.compareAfterTrim,
+        })
+        break
+      case 'handleMissingValues':
+        applied = applyHandleMissingValues(dataset.columns, rows, rowSources, {
+          columnIndexes: step.columnIndexes,
+          action: step.action,
+        })
+        break
+    }
+
     rows = applied.rows
     rowSources = applied.rowSources
     steps.push(applied.report)

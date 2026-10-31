@@ -31,6 +31,33 @@ const sparse = {
   ),
 }
 
+/** Every tenth source row is repeated once: 110,000 rows with 10,000 exact duplicates. */
+const duplicated = {
+  columns: dataset.columns,
+  rows: dataset.rows.flatMap((row, index) => (index % 10 === 9 ? [row, row] : [row])),
+}
+
+/** All 600,000 cells are exactly empty, so a fill rewrites every one of them. */
+const allMissing = {
+  columns: dataset.columns,
+  rows: dataset.rows.map((row) => row.map(() => '')),
+}
+
+const allColumnRefs = dataset.columns.map(({ name, occurrence }) => ({ name, occurrence }))
+
+const removeDuplicates = (keep) => ({
+  type: 'removeDuplicates',
+  keys: { kind: 'all' },
+  keep,
+  caseSensitive: true,
+  compareAfterTrim: false,
+})
+
+const fillAllMissing = {
+  type: 'handleMissingValues',
+  action: { kind: 'fill', columns: allColumnRefs, value: 'unknown' },
+}
+
 const timed = (label, run) => {
   const start = performance.now()
   const value = run()
@@ -69,6 +96,21 @@ const chained = timed('trim all then remove empty rows', () =>
   applyOperations(sparse, [trimAll, removeEmptyRows]),
 )
 describe('trim all then remove empty rows', chained)
+
+const dedupeFirst = timed('remove duplicates, all columns, keep first (110,000 rows)', () =>
+  applyOperations(duplicated, [removeDuplicates('first')]),
+)
+describe('remove duplicates, all columns, keep first (110,000 rows)', dedupeFirst)
+
+const dedupeLast = timed('remove duplicates, all columns, keep last (110,000 rows)', () =>
+  applyOperations(duplicated, [removeDuplicates('last')]),
+)
+describe('remove duplicates, all columns, keep last (110,000 rows)', dedupeLast)
+
+const filled = timed('fill all columns (600,000 empty cells)', () =>
+  applyOperations(allMissing, [fillAllMissing]),
+)
+describe('fill all columns (600,000 empty cells)', filled)
 
 const preview = timed('preview remove empty rows after trim all', () =>
   previewStep(padded, [trimAll], removeEmptyRows),
