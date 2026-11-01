@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useReducer, type ReactNode } from 'react'
 
+import { nextRevision } from '../compute/revisions'
 import type { Encoding, ImportResult, ImportSettings } from '../core/types'
 import { useComputeEngine } from './compute/compute-engine-context'
 import {
   ImportSessionContext,
+  type AdoptedImport,
   type ImportSessionValue,
   type SessionSettings,
 } from './import-session-context'
@@ -37,24 +39,36 @@ const INITIAL_STATE: State = {
 }
 
 type Action =
-  | { type: 'open-file'; fileName: string; bytes: Uint8Array; sizeBytes: number }
-  | { type: 'set-delimiter'; delimiter: SessionSettings['delimiter'] }
-  | { type: 'set-encoding'; encoding: Encoding }
-  | { type: 'set-header-record'; headerRecordIndex: number }
+  | {
+      type: 'open-file'
+      fileName: string
+      bytes: Uint8Array
+      sizeBytes: number
+      revision: number
+    }
+  | { type: 'set-delimiter'; delimiter: SessionSettings['delimiter']; revision: number }
+  | { type: 'set-encoding'; encoding: Encoding; revision: number }
+  | { type: 'set-header-record'; headerRecordIndex: number; revision: number }
   | { type: 'import-complete'; requestId: number; result: ImportResult }
   | { type: 'engine-failed'; requestId: number; message: string }
+  | ({ type: 'adopt-import' } & AdoptedImport)
 
 /**
  * Every input change starts a new request and drops the old result immediately, so the screen
  * never shows a result that belongs to settings the user has already replaced.
  */
-function beginImport(state: State, changes: Partial<State>, hasBytes: boolean): State {
+function beginImport(
+  state: State,
+  changes: Partial<State>,
+  hasBytes: boolean,
+  revision: number,
+): State {
   return {
     ...state,
     ...changes,
     result: null,
     isReading: hasBytes,
-    requestId: state.requestId + 1,
+    requestId: revision,
     engineError: null,
   }
 }
@@ -73,25 +87,41 @@ function reducer(state: State, action: Action): State {
           settings: DEFAULT_SETTINGS,
         },
         true,
+        action.revision,
       )
     case 'set-delimiter':
       return beginImport(
         state,
         { settings: { ...state.settings, delimiter: action.delimiter } },
         state.bytes !== null,
+        action.revision,
       )
     case 'set-encoding':
       return beginImport(
         state,
         { settings: { ...state.settings, encoding: action.encoding } },
         state.bytes !== null,
+        action.revision,
       )
     case 'set-header-record':
       return beginImport(
         state,
         { settings: { ...state.settings, headerRecordIndex: action.headerRecordIndex } },
         state.bytes !== null,
+        action.revision,
       )
+    case 'adopt-import':
+      // The replay flow already imported and committed these bytes; nothing is read again.
+      return {
+        fileName: action.fileName,
+        bytes: action.bytes,
+        sizeBytes: action.sizeBytes,
+        settings: action.settings,
+        result: action.result,
+        isReading: false,
+        requestId: action.revision,
+        engineError: null,
+      }
     case 'import-complete':
       // A completion from an older request must not replace the current input's result.
       if (action.requestId !== state.requestId) return state
@@ -152,11 +182,20 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
       isReading: state.isReading,
       engineError: state.engineError,
       openFile: (fileName, bytes) =>
-        dispatch({ type: 'open-file', fileName, bytes, sizeBytes: bytes.byteLength }),
-      setDelimiter: (delimiter) => dispatch({ type: 'set-delimiter', delimiter }),
-      setEncoding: (encoding) => dispatch({ type: 'set-encoding', encoding }),
+        dispatch({
+          type: 'open-file',
+          fileName,
+          bytes,
+          sizeBytes: bytes.byteLength,
+          revision: nextRevision(),
+        }),
+      setDelimiter: (delimiter) =>
+        dispatch({ type: 'set-delimiter', delimiter, revision: nextRevision() }),
+      setEncoding: (encoding) =>
+        dispatch({ type: 'set-encoding', encoding, revision: nextRevision() }),
       setHeaderRecordIndex: (headerRecordIndex) =>
-        dispatch({ type: 'set-header-record', headerRecordIndex }),
+        dispatch({ type: 'set-header-record', headerRecordIndex, revision: nextRevision() }),
+      adoptImport: (input) => dispatch({ type: 'adopt-import', ...input }),
     }),
     [state],
   )

@@ -12,6 +12,18 @@ export interface SessionSettings {
   headerRecordIndex: number
 }
 
+export type SuccessfulImportResult = Extract<ImportResult, { ok: true }>
+
+/** A staged import that has already been committed to the workspace by the replay flow. */
+export interface AdoptedImport {
+  fileName: string
+  bytes: Uint8Array
+  sizeBytes: number
+  settings: SessionSettings
+  result: SuccessfulImportResult
+  revision: number
+}
+
 export interface ImportSessionValue {
   fileName: string
   /** The uploaded bytes, kept for re-import and for the original-file download. Never mutated. */
@@ -21,8 +33,9 @@ export interface ImportSessionValue {
   /** Null while no file is open or while an import is running; never a stale result. */
   result: ImportResult | null
   /**
-   * Increments whenever the imported data may change: a new file or a changed setting.
-   * Derived state (such as cleaning steps) uses it to notice that its source was replaced.
+   * A never-reused revision from the shared allocator, new for every import attempt and for
+   * an adopted replay. Derived state (such as cleaning steps) uses it to notice that its
+   * source was replaced.
    */
   importRevision: number
   /** True from the moment an input change is accepted until its result is committed. */
@@ -33,6 +46,8 @@ export interface ImportSessionValue {
   setDelimiter: (delimiter: SessionSettings['delimiter']) => void
   setEncoding: (encoding: Encoding) => void
   setHeaderRecordIndex: (headerRecordIndex: number) => void
+  /** Installs an already-imported file as the workspace without importing it again. */
+  adoptImport: (input: AdoptedImport) => void
 }
 
 export const ImportSessionContext = createContext<ImportSessionValue | null>(null)

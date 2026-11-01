@@ -26,6 +26,11 @@ export interface CleaningSessionValue {
   addStep: (operation: Operation) => void
   removeStep: (index: number) => void
   clearSteps: () => void
+  /**
+   * Installs steps that already belong to a committed replay. They are applied through the
+   * normal path, and no clearing notice is shown because the data and steps arrived together.
+   */
+  adoptSteps: (operations: Operation[], revision: number) => void
   showPreview: (operation: Operation) => void
   cancelPreview: () => void
   dismissNotice: () => void

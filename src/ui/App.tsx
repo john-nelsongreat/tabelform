@@ -9,6 +9,7 @@ import { ImportSessionProvider } from './import-session'
 import { NotFound } from './NotFound'
 import { RecipesPage } from './RecipesPage'
 import { RecipeStoreProvider } from './recipes/RecipeStoreProvider'
+import { ReplayPage } from './replay/ReplayPage'
 
 export function App() {
   return (
@@ -24,6 +25,7 @@ export function App() {
                 <Route path="/import" element={<ImportPage />} />
                 <Route path="/clean" element={<CleanPage />} />
                 <Route path="/recipes" element={<RecipesPage />} />
+                <Route path="/replay/:recipeId" element={<ReplayPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </main>

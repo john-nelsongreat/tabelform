@@ -30,8 +30,8 @@ export function StepsPanel({
         Cleaning steps
       </h2>
       <p className="text-sm text-slate-600">
-        Steps are kept only for this session. You can save them as a recipe now; replaying a
-        recipe on another file is not built yet.
+        Steps are kept only for this session. Save them as a recipe, then replay it on another
+        file from the recipes page.
       </p>
 
       {operations.length === 0 ? (

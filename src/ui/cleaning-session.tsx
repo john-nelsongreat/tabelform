@@ -44,6 +44,7 @@ type Action =
     }
   | { type: 'clear-preview'; revision: number }
   | { type: 'dismiss-notice'; revision: number }
+  | { type: 'adopt-steps'; operations: Operation[]; revision: number }
   | { type: 'applied'; revision: number; requestId: number; result: ApplyOperationsResult }
   | { type: 'engine-failed'; revision: number; requestId: number; message: string }
 
@@ -142,6 +143,16 @@ function reducer(state: State, action: Action): State {
       const base = forRevision(state, action.revision)
       return { ...base, clearedNotice: null }
     }
+    case 'adopt-steps': {
+      // The steps arrived with the data they belong to, so nothing was cleared for the user.
+      const base = initialState(action.revision)
+      return {
+        ...base,
+        operations: action.operations,
+        isApplying: action.operations.length > 0,
+        requestId: base.requestId + 1,
+      }
+    }
     case 'applied': {
       // A completion from an older request or an older import must not replace current state.
       if (action.revision !== state.revision || action.requestId !== state.requestId) return state
@@ -235,6 +246,8 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'add-step', operation, revision: importRevision }),
       removeStep: (index) => dispatch({ type: 'remove-step', index, revision: importRevision }),
       clearSteps: () => dispatch({ type: 'clear-steps', revision: importRevision }),
+      adoptSteps: (operations, revision) =>
+        dispatch({ type: 'adopt-steps', operations, revision }),
       cancelPreview: () => dispatch({ type: 'clear-preview', revision: importRevision }),
       dismissNotice: () => dispatch({ type: 'dismiss-notice', revision: importRevision }),
       showPreview: (operation) => {
