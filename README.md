@@ -4,7 +4,7 @@ Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplic
 handle missing values, then export the cleaned result as a recipe you can replay.
 No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen and the cleaning workspace exist; recipes and export do not.** P0 landed the tooling (Vite,
+**Status: the import screen and the cleaning workspace exist, and the recipe core is implemented; the recipe UI and export do not.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -22,7 +22,9 @@ missing-value handling (drop rows or fill empty cells), keeping first or last ro
 optional case and surrounding-space comparison, duplicate reports naming the kept imported
 record, and a whitespace-only note. P6 moved parsing, cleaning and previews into a module Web
 Worker with a main-thread fallback and a visible notice, and made a preview expire as soon as
-the form changes. Recipes and export do not exist yet.
+the form changes. P7 added the recipe core: a strict v1 schema, a storage layer behind an
+injected `localStorage`-shaped interface, and a replay compatibility check. The recipe UI,
+replay, and export do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -88,11 +90,12 @@ it prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 35 small, deterministic, read-only reference CSVs. Its
-[README](fixtures/README.md) is the manifest: every file is listed with its purpose,
+`fixtures/` holds 37 small, deterministic, read-only reference CSVs, plus
+`fixtures/recipes/` for the recipe JSON fixtures and one deliberately corrupted file. The
+CSV [manifest](fixtures/README.md) lists every CSV with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the
-tests assert those values. Tests never write to `fixtures/`; the only writer is the
-fixture generator described below.
+tests assert those values; the same file has a separate section for the recipe fixtures.
+Tests never write to `fixtures/`; the only writer is the fixture generator described below.
 
 Most fixtures were hand-authored. The byte-sensitive ones (UTF-8 BOM, Windows-1252,
 LF/CRLF variants, missing final newline, zero-byte file) are written by
@@ -143,8 +146,7 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: recipe
-storage and export. Encoding is never auto-detected beyond the UTF-8 default; choose an
+Not implemented yet: the recipe UI, replay, export, and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
 must be re-imported with an explicit delimiter and header row —
@@ -195,6 +197,58 @@ mutation, deterministic, and safe to `structuredClone`.
   the step counts.
 - **Preview.** `previewStep(dataset, existing, candidate)` runs the same code path with the
   candidate appended and returns the candidate's step report without changing anything.
+
+## Recipes (core)
+
+`src/core/schemas/recipe.ts` and `src/core/recipes/` implement the recipe core: a strict v1
+schema, a storage layer over an injected key-value interface, and a replay compatibility
+check. All of it is pure TypeScript — no React, no DOM, no `window` and no `localStorage`
+in `src/core` — with no mutation and deterministic, structured-clone-safe results.
+
+- **Schema.** A recipe has `schemaVersion: 1`, an `id` of 8–64 letters, digits and hyphens,
+  a display `name` trimmed to 1–80 characters, `importSettings` (delimiter `auto` or one of
+  comma, semicolon, tab, pipe; the three existing encodings; `headerRecordIndex` 1–20),
+  1–50 operations from the existing operation schema, up to 500 `sourceColumns` recording
+  the imported columns at save time, and ISO-8601 `createdAt`/`updatedAt`. Unknown keys are
+  rejected at every level, so file data cannot ride along in a recipe. `parseRecipe`
+  returns `{ ok: true, recipe }` or `{ ok: false, errors }` with a code and a path per
+  error; a `schemaVersion` other than 1 is reported once as
+  `unsupported-schema-version` instead of a field-by-field failure. `migrateRecipe` accepts
+  v1 only (there is no older version to migrate). `createRecipe` and `renameRecipe` take an
+  injected clock and id source, so tests never depend on the real time.
+- **Storage.** `createRecipeStore(storage)` needs only the `localStorage`-shaped methods
+  `getItem`, `setItem`, `removeItem`, `key` and `length`; the caller supplies the object.
+  Keys are `cleansheet:recipes:v1:index` (an array of ids) and
+  `cleansheet:recipes:v1:item:<id>`. A store holds at most 50 recipes and rejects a
+  serialized recipe above 100 KiB, and recipe names are unique ignoring case — a
+  conflicting save or rename returns a `duplicate-name` error instead of silently adding a
+  suffix. Writes go item-first, then index, and a failed index write restores the previous
+  item, so the index never points at a half-written recipe; a quota or blocked-storage
+  failure comes back as a typed error and is never thrown. A corrupt item is isolated and
+  reported by `list` but never deleted automatically; a missing or corrupt index is rebuilt
+  by scanning the item keys, persisted when the storage allows it, and reported with an
+  `index-rebuilt` problem. `discardProblem` is the only way to drop a broken entry, and
+  `remove` on an absent id succeeds with `removed: false`.
+- **Compatibility.** `checkCompatibility(recipe, targetDataset, importWarnings)` never
+  mutates its inputs and never remaps a column. A referenced column that is missing from
+  the new file blocks the whole replay — one entry per distinct `(name, occurrence)`
+  reference naming every step that uses it, so there is no partial replay. Target columns
+  that the recipe never referenced, reordered columns, and source columns that were never
+  referenced and are absent are reported as harmless info. Warnings are the target's own
+  import warnings (codes unchanged), `column-all-empty` for a referenced column whose every
+  cell is exactly empty, and `duplicate-header-occurrences-changed` when a referenced name
+  now has a different number of occurrences than `sourceColumns` recorded. All output is
+  ordered deterministically. There are no data-type checks: every cell is a string.
+  `preflightImport` returns `import-failed` when the new file could not be imported at all.
+
+Not built yet: the recipe UI (naming and saving from the workspace), replay against a new
+file with its staged confirmation, the worker's projected-result path, recipe JSON
+export/import, sharing, and column remapping.
+
+Privacy: recipes live only in browser `localStorage`, under the keys above. A recipe
+contains its name, the import settings, the operations (including any fill value) and the
+column names and occurrences it references — never cell values, file contents or file
+names, which stay in memory for the session only.
 
 ## Compute engine and Web Worker
 
@@ -416,14 +470,16 @@ change, and changing dependencies was out of scope.
 ```
 src/core/           pure TypeScript, no React imports
 src/core/import/    decode, delimiter detection, parse, dataset, limits, importCsv
-src/core/schemas/   Zod schemas for cleaning operations
+src/core/schemas/   Zod schemas for cleaning operations and the recipe
 src/core/operations/ trim, removeEmptyRows, removeDuplicates, handleMissingValues,
                     applyOperations, previewStep
+src/core/recipes/   recipe store over an injected key-value interface, replay compatibility
 src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
 src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core
 src/ui/clean/       cleaning workspace builder, preview, steps and data panels
 fixtures/           read-only reference CSVs plus the manifest README
+fixtures/recipes/   recipe JSON fixtures and one deliberately corrupted file
 scripts/            Node ESM guards, fixture generator, performance harnesses
 tests/              Vitest tests (kept out of src/ so the scope guard does not scan them)
 e2e/                Playwright specs

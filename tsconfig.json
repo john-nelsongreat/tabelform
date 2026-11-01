@@ -26,5 +26,6 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "e2e", "e2e-perf", "vite.config.ts", "playwright.config.ts", "playwright.perf.config.ts"]
+  "include": ["src", "tests", "e2e", "e2e-perf", "vite.config.ts", "playwright.config.ts", "playwright.perf.config.ts"],
+  "exclude": [".cache"]
 }

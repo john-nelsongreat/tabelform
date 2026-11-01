@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "recipe-minimal-01",
+  "name": "Trim customer names",
+  "importSettings": {
+    "delimiter": "auto",
+    "encoding": "utf-8",
+    "headerRecordIndex": 1
+  },
+  "operations": [],
+  "sourceColumns": [
+    { "name": "id", "occurrence": 1 },
+    { "name": "name", "occurrence": 1 }
+  ],
+  "createdAt": "2026-10-01T09:00:00.000Z",
+  "updatedAt": "2026-10-01T09:00:00.000Z"
+}
