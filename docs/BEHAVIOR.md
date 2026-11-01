@@ -136,3 +136,13 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - Compatibility (pure core function): blocking = any referenced column (name, occurrence) missing in the new file (listed with step index); the whole replay is blocked, with no partial replay and no remapping in the MVP. Harmless (listed) = extra columns, reordered columns, source columns that are absent but not referenced. Warnings = import warnings of the new file, a referenced column that is entirely empty, a changed occurrence count for a referenced duplicate header. No data-type checks exist because all cells are text.
 - After a passing compatibility check, the full projected result and per-step and cumulative reports are computed by the worker before the user confirms.
 - Recipe JSON export/import, remapping of renamed columns, and recipe sharing are not part of the MVP.
+
+## 16. Amendments for the recipe screens
+- Recipe importSettings store the user's choices: delimiter "auto" or the literal character (, ; tab |) as chosen, the encoding, and headerRecordIndex. Words like "comma" in section 15 are labels.
+- A recipe is saved from the cleaning workspace ("Save steps as recipe", needs at least one step) and managed on /recipes (list, rename, delete, view steps, show problems with discard). There is no replay on these screens until the replay milestone.
+- sourceColumns = all named columns (name, occurrence) of the imported dataset; if the dataset has more than 500 named columns it is stored as an empty list.
+- When a name collides (case-insensitive) the UI may suggest a free name, but the user confirms it; the store never renames silently. At the 50-recipe limit saving is blocked with a message to delete one; nothing is evicted automatically.
+- Deleting a recipe and discarding a corrupted item each require a two-step inline confirmation.
+- The UI reads the store on load, after every change, and on the browser "storage" event (changes from other tabs). If browser storage is unavailable, the screens say so and the rest of the app keeps working.
+- Steps whose scope is "all columns" (Trim all, Remove duplicates with all-columns keys) are not column references and never block. When a recipe containing such a step is replayed on a file with a different column count, the preflight shows a warning (code all-columns-scope-column-count-changed) because the result can differ.
+- The Home status line after the recipe screens: "In development — CSV import, cleaning and saving recipes work; replaying recipes and export are not built yet."
