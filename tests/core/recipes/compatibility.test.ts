@@ -326,6 +326,212 @@ describe('checkCompatibility', () => {
     expect(result.warnings).toEqual([])
   })
 
+  it('warns when an all-columns step meets a file with a different named-column count', () => {
+    const recipe = makeRecipe({
+      operations: [{ type: 'trim', scope: { kind: 'all' } }],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'name', occurrence: 1 },
+        { name: 'email', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+
+    const result = checkCompatibility(
+      recipe,
+      datasetOf('customers-messy-extra-column.csv'),
+      [],
+    )
+
+    expect(result.status).toBe('compatible')
+    expect(result.blocking).toEqual([])
+    expect(result.warnings).toEqual([
+      {
+        code: 'all-columns-scope-column-count-changed',
+        sourceColumnCount: 4,
+        targetColumnCount: 5,
+        stepIndexes: [0],
+        message:
+          'This recipe applies a step to all columns and was saved with 4 named columns; ' +
+          'the new file has 5.',
+      },
+    ])
+  })
+
+  it('warns for all-columns duplicate keys and lists every all-columns step', () => {
+    const recipe = makeRecipe({
+      operations: [
+        {
+          type: 'removeDuplicates',
+          keys: { kind: 'all' },
+          keep: 'first',
+          caseSensitive: false,
+          compareAfterTrim: true,
+        },
+        { type: 'removeEmptyRows' },
+        { type: 'trim', scope: { kind: 'all' } },
+      ],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'name', occurrence: 1 },
+        { name: 'email', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+
+    const result = checkCompatibility(
+      recipe,
+      datasetOf('customers-messy-extra-column.csv'),
+      [],
+    )
+
+    expect(result.warnings).toEqual([
+      {
+        code: 'all-columns-scope-column-count-changed',
+        sourceColumnCount: 4,
+        targetColumnCount: 5,
+        stepIndexes: [0, 2],
+        message:
+          'This recipe applies a step to all columns and was saved with 4 named columns; ' +
+          'the new file has 5.',
+      },
+    ])
+  })
+
+  it('does not warn about an all-columns scope when the named-column counts match', () => {
+    const recipe = makeRecipe({
+      operations: [{ type: 'trim', scope: { kind: 'all' } }],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'name', occurrence: 1 },
+        { name: 'email', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+
+    const result = checkCompatibility(recipe, datasetOf('customers-clean.csv'), [])
+
+    expect(result.warnings).toEqual([])
+  })
+
+  it('does not warn about a changed column count without an all-columns step', () => {
+    const recipe = makeRecipe({
+      operations: [
+        {
+          type: 'trim',
+          scope: { kind: 'columns', columns: [{ name: 'city', occurrence: 1 }] },
+        },
+      ],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'name', occurrence: 1 },
+        { name: 'email', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+
+    const result = checkCompatibility(
+      recipe,
+      datasetOf('customers-messy-extra-column.csv'),
+      [],
+    )
+
+    expect(result.status).toBe('compatible')
+    expect(result.warnings).toEqual([])
+  })
+
+  it('does not warn about an all-columns scope when no source columns were recorded', () => {
+    const recipe = makeRecipe({
+      operations: [{ type: 'trim', scope: { kind: 'all' } }],
+      sourceColumns: [],
+    })
+
+    const result = checkCompatibility(
+      recipe,
+      datasetOf('customers-messy-extra-column.csv'),
+      [],
+    )
+
+    expect(result.status).toBe('compatible')
+    expect(result.warnings).toEqual([])
+  })
+
+  it('orders the all-columns warning after column-all-empty and before occurrence changes', () => {
+    const emptyRecipe = makeRecipe({
+      operations: [
+        { type: 'trim', scope: { kind: 'all' } },
+        {
+          type: 'trim',
+          scope: { kind: 'columns', columns: [{ name: 'notes', occurrence: 1 }] },
+        },
+      ],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'notes', occurrence: 1 },
+      ],
+    })
+
+    const emptyResult = checkCompatibility(emptyRecipe, datasetOf('all-empty-column.csv'), [])
+
+    expect(emptyResult.warnings.map((warning) => warning.code)).toEqual([
+      'column-all-empty',
+      'all-columns-scope-column-count-changed',
+    ])
+
+    const imported = importFixture('duplicate-header-target.csv')
+    if (!imported.ok) throw new Error('duplicate-header-target.csv should import')
+    const duplicateRecipe = makeRecipe({
+      operations: [
+        { type: 'trim', scope: { kind: 'all' } },
+        {
+          type: 'trim',
+          scope: { kind: 'columns', columns: [{ name: 'Name', occurrence: 1 }] },
+        },
+      ],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'Name', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+
+    const duplicateResult = checkCompatibility(
+      duplicateRecipe,
+      imported.dataset,
+      imported.warnings,
+    )
+
+    expect(duplicateResult.warnings.map((warning) => warning.code)).toEqual([
+      'duplicate-header',
+      'all-columns-scope-column-count-changed',
+      'duplicate-header-occurrences-changed',
+    ])
+  })
+
+  it('is deterministic and does not mutate inputs when warning about an all-columns scope', () => {
+    const recipe = makeRecipe({
+      operations: [{ type: 'trim', scope: { kind: 'all' } }],
+      sourceColumns: [
+        { name: 'id', occurrence: 1 },
+        { name: 'name', occurrence: 1 },
+        { name: 'email', occurrence: 1 },
+        { name: 'city', occurrence: 1 },
+      ],
+    })
+    const imported = importFixture('customers-messy-extra-column.csv')
+    if (!imported.ok) throw new Error('customers-messy-extra-column.csv should import')
+    deepFreeze(recipe)
+    deepFreeze(imported.dataset)
+    deepFreeze(imported.warnings)
+
+    const first = checkCompatibility(recipe, imported.dataset, imported.warnings)
+    const second = checkCompatibility(recipe, imported.dataset, imported.warnings)
+
+    expect(first.warnings).toHaveLength(1)
+    expect(second).toEqual(first)
+    expect(structuredClone(first)).toEqual(first)
+  })
+
   it('forwards import warnings, then warns about a changed duplicate-header occurrence count', () => {
     const imported = importFixture('duplicate-header-target.csv')
     if (!imported.ok) throw new Error('duplicate-header-target.csv should import')

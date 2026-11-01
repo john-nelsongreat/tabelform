@@ -26,7 +26,40 @@ export interface PreviewRequest {
   candidate: Operation
 }
 
-export type ComputeRequest = ImportRequest | ApplyRequest | PreviewRequest
+export interface StageImportRequest {
+  id: number
+  type: 'stageImport'
+  revision: number
+  bytes: Uint8Array
+  settings: Partial<ImportSettings>
+}
+
+export interface ProjectReplayRequest {
+  id: number
+  type: 'projectReplay'
+  revision: number
+  operations: Operation[]
+}
+
+export interface CommitStagedRequest {
+  id: number
+  type: 'commitStaged'
+  revision: number
+}
+
+export interface DiscardStagedRequest {
+  id: number
+  type: 'discardStaged'
+}
+
+export type ComputeRequest =
+  | ImportRequest
+  | ApplyRequest
+  | PreviewRequest
+  | StageImportRequest
+  | ProjectReplayRequest
+  | CommitStagedRequest
+  | DiscardStagedRequest
 
 export interface ImportResultResponse {
   id: number
@@ -55,6 +88,37 @@ export interface NeedImportResponse {
   revision: number
 }
 
+export interface StagedImportResultResponse {
+  id: number
+  type: 'stagedImportResult'
+  revision: number
+  result: ImportResult
+}
+
+export interface ProjectResultResponse {
+  id: number
+  type: 'projectResult'
+  revision: number
+  result: ApplyOperationsResult
+}
+
+export interface NeedStagedImportResponse {
+  id: number
+  type: 'needStagedImport'
+  revision: number
+}
+
+export interface CommittedResponse {
+  id: number
+  type: 'committed'
+  revision: number
+}
+
+export interface DiscardedResponse {
+  id: number
+  type: 'discarded'
+}
+
 export interface FailedResponse {
   id: number
   type: 'failed'
@@ -66,4 +130,9 @@ export type ComputeResponse =
   | ApplyResultResponse
   | PreviewResultResponse
   | NeedImportResponse
+  | StagedImportResultResponse
+  | ProjectResultResponse
+  | NeedStagedImportResponse
+  | CommittedResponse
+  | DiscardedResponse
   | FailedResponse

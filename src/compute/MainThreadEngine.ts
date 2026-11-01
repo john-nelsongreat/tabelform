@@ -1,11 +1,27 @@
 import { importCsv } from '../core/import/import-csv'
 import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
-import type { ImportResult } from '../core/types'
-import type { ApplyInput, ComputeEngine, ImportInput, PreviewInput } from './compute-engine'
+import type { Dataset, ImportResult } from '../core/types'
+import type {
+  ApplyInput,
+  CommitStagedInput,
+  ComputeEngine,
+  ImportInput,
+  PreviewInput,
+  ProjectReplayInput,
+} from './compute-engine'
+
+interface DatasetSlot {
+  revision: number
+  dataset: Dataset
+}
+
+const MISSING_STAGED = 'The staged import is not available for this revision.'
 
 /** The same pure core functions the app always used, behind the engine interface. */
 export class MainThreadEngine implements ComputeEngine {
+  private staged: DatasetSlot | null = null
+
   import(input: ImportInput): Promise<ImportResult> {
     return Promise.resolve(importCsv(input.bytes, input.settings))
   }
@@ -20,5 +36,33 @@ export class MainThreadEngine implements ComputeEngine {
 
   previewNow(input: PreviewInput): PreviewStepResult {
     return previewStep(input.dataset, input.operations, input.candidate)
+  }
+
+  stageImport(input: ImportInput): Promise<ImportResult> {
+    const result = importCsv(input.bytes, input.settings)
+    this.staged = result.ok ? { revision: input.revision, dataset: result.dataset } : null
+    return Promise.resolve(result)
+  }
+
+  projectReplay(input: ProjectReplayInput): Promise<ApplyOperationsResult> {
+    const staged = this.staged
+    if (staged === null || staged.revision !== input.revision) {
+      return Promise.reject(new Error(MISSING_STAGED))
+    }
+    return Promise.resolve(applyOperations(staged.dataset, input.operations))
+  }
+
+  commitStaged(input: CommitStagedInput): Promise<void> {
+    const staged = this.staged
+    if (staged === null || staged.revision !== input.revision) {
+      return Promise.reject(new Error(MISSING_STAGED))
+    }
+    this.staged = null
+    return Promise.resolve()
+  }
+
+  discardStaged(): Promise<void> {
+    this.staged = null
+    return Promise.resolve()
   }
 }

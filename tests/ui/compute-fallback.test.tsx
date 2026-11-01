@@ -83,6 +83,10 @@ describe('compute fallback', () => {
       import: () => Promise.reject(new Error('The compute engine crashed.')),
       apply: () => Promise.reject(new Error('apply is not used here')),
       preview: () => Promise.reject(new Error('preview is not used here')),
+      stageImport: () => Promise.reject(new Error('stageImport is not used here')),
+      projectReplay: () => Promise.reject(new Error('projectReplay is not used here')),
+      commitStaged: () => Promise.reject(new Error('commitStaged is not used here')),
+      discardStaged: () => Promise.reject(new Error('discardStaged is not used here')),
     }
     const session = renderImportPage({ engine })
 
