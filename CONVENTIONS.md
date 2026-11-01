@@ -43,6 +43,7 @@ not verifiable and why; README delta; found-but-not-fixed; questions for planner
 
 ## Verification commands (all must exist as npm scripts after Prompt 0)
 - npm run typecheck | lint | test | build | test:e2e
+- npm run test:e2e builds the production bundle and serves it with vite preview (strict port 4173) so end-to-end tests never run against the dev server. npm run dev is for development only. A failing e2e test is never accepted as "flaky" without a reproduction attempt (repeat run with traces) and a documented root cause or an explicit planner decision.
 - npm run check:scope   (scans src/ for banned patterns: eval, new Function, innerHTML, dangerouslySetInnerHTML, fetch(, XMLHttpRequest, WebSocket, sendBeacon, analytics)
 - npm run check:dist    (scans dist/ for .env values, localhost URLs, leftover debug logs)
 - npm run dev:check     (starts dev server in background, waits for HTTP 200, stops it; OS-neutral)

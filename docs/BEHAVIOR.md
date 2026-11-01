@@ -155,3 +155,15 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - New non-blocking warning all-columns-scope-column-count-changed: the recipe contains a step with an "all columns" scope (Trim all, or Remove duplicates with all-columns keys), the recipe's sourceColumns is not empty, and the number of named columns in the new file differs from the number of named columns in sourceColumns.
 - Determinism: the same recipe, the same file and the same settings always give identical reports.
 - The Home status line after the replay screen: "In development — CSV import, cleaning and recipes (save and replay) work; export is not built yet."
+
+## 18. Amendments for the replay screen
+- Route /replay/:recipeId is entered from the "Replay" button on /recipes. An unknown or invalid recipe id shows a clear message with a link back to /recipes.
+- Flow and states: choose a file; staging ("Reading and parsing <file>…", role=status); import failed (the normal import error panel with recovery: choose another file or change the import settings for this file); blocked (missing referenced columns listed with step numbers; no confirm control exists); projecting ("Applying the recipe…"); ready (cumulative summary, per-step reports, warnings, info, paged projected table with an Imported/Projected toggle and changed-cell markers, Confirm and Cancel); confirming.
+- The file is imported with the recipe's saved import settings. The user may override delimiter, encoding and header row for this file; an override restages the file and is listed as a note.
+- Revisions: one monotonically increasing integer is allocated for every import attempt (active or staged) and never reused. The import session and the replay session keep activeRevision and stagedRevision separately, and every response is compared with the revision captured when the request was made.
+- Staged imports are serialized: a newer file or settings change supersedes the older one; the rejection of the superseded request is ignored.
+- Confirm calls commitStaged, then the import session and cleaning session adopt the staged import result and the recipe's steps WITHOUT importing again and WITHOUT showing the "steps cleared" notice. The workspace is then shown on /clean with a status message naming the recipe and the file. If a workspace with a file already exists, the confirm area states that its file and steps will be replaced.
+- Cancel, a route change or unmounting the screen calls discardStaged and leaves the current workspace untouched.
+- If the worker is lost while a staged import is held, the screen restages once automatically from the retained bytes; if that fails it shows an error with a "Try again" control.
+- The replay screen shows the same cumulative numbers and per-step reports that the workspace shows after confirming.
+- The Home status line after the replay screen: "In development — CSV import, cleaning and recipes (save and replay) work; export is not built yet."
