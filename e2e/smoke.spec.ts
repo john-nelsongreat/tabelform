@@ -6,7 +6,7 @@ test('home loads and shows the CleanSheet heading', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('CleanSheet')
   await expect(
     page.getByText(
-      'In development — CSV import and cleaning (trim, empty rows, duplicates, missing values) work; recipes and export are not built yet.',
+      'In development — CSV import, cleaning and saving recipes work; replaying recipes and export are not built yet.',
     ),
   ).toBeVisible()
   await expect(page).toHaveTitle('CleanSheet')

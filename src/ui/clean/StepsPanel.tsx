@@ -1,5 +1,6 @@
 import type { StepReport } from '../../core/operations/types'
 import type { Operation } from '../../core/schemas/operations'
+import { SaveRecipePanel } from '../recipes/SaveRecipePanel'
 import { describeNote, describeOperation, formatColumns, plural } from './descriptions'
 
 interface StepsPanelProps {
@@ -29,7 +30,8 @@ export function StepsPanel({
         Cleaning steps
       </h2>
       <p className="text-sm text-slate-600">
-        Steps are kept only for this session. Saving them as a recipe is not built yet.
+        Steps are kept only for this session. You can save them as a recipe now; replaying a
+        recipe on another file is not built yet.
       </p>
 
       {operations.length === 0 ? (
@@ -110,6 +112,8 @@ export function StepsPanel({
           )}
         </>
       )}
+
+      <SaveRecipePanel operations={operations} />
     </section>
   )
 }

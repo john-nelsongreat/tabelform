@@ -115,6 +115,14 @@ export function CleaningWorkspace() {
             Import a CSV file
           </Link>
         </p>
+        <p>
+          <Link
+            to="/recipes"
+            className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
+            Saved recipes
+          </Link>
+        </p>
       </section>
     )
   }
@@ -239,6 +247,14 @@ export function CleaningWorkspace() {
         <p className="text-slate-700">
           <span className="font-medium text-slate-900">{fileName}</span> — {summary};{' '}
           {plural(operations.length, 'step')}.
+        </p>
+        <p className="text-sm">
+          <Link
+            to="/recipes"
+            className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
+            Saved recipes
+          </Link>
         </p>
       </section>
 
