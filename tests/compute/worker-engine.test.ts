@@ -47,6 +47,10 @@ class FakeWorker {
     this.onerror?.({ message } as ErrorEvent)
   }
 
+  corruptMessage(): void {
+    this.onmessageerror?.({} as MessageEvent)
+  }
+
   terminate(): void {
     this.terminated = true
   }
@@ -285,5 +289,173 @@ describe('WorkerEngine', () => {
     fake.autoRespond = true
     const bytes = encode('id,name\n1,Ada\n')
     expect(await engine.import({ revision: 2, bytes, settings: {} })).toEqual(importCsv(bytes, {}))
+  })
+})
+
+describe('WorkerEngine staged imports', () => {
+  beforeEach(() => {
+    FakeWorker.instances = []
+  })
+
+  it("sends a transferred copy of the staged bytes and never touches the caller's buffer", async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    const original = encode('id,city\n1,London\n')
+    const snapshot = Array.from(original)
+
+    await engine.stageImport({ revision: 1, bytes: original, settings: {} })
+
+    const entry = fake.received[0]
+    if (entry === undefined || entry.message.type !== 'stageImport') {
+      throw new Error('no staged import was posted')
+    }
+    expect(entry.message.bytes).not.toBe(original)
+    expect(entry.message.bytes.buffer).not.toBe(original.buffer)
+    expect(Array.from(entry.message.bytes)).toEqual(snapshot)
+    expect(entry.transfer).toEqual([entry.message.bytes.buffer])
+    expect(original.buffer.byteLength).toBe(snapshot.length)
+    expect(Array.from(original)).toEqual(snapshot)
+  })
+
+  it('resends the retained staged import once when the worker lost it', async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    const stagedBytes = encode('id, city \n1, London \n')
+    const staged = await engine.stageImport({ revision: 2, bytes: stagedBytes, settings: {} })
+    if (!staged.ok) throw new Error('the staged import should succeed')
+
+    fake.state = { current: fake.state.current, staged: null }
+
+    const projected = await engine.projectReplay({ revision: 2, operations: [TRIM_ALL] })
+
+    expect(fake.received.map((entry) => entry.message.type)).toEqual([
+      'stageImport',
+      'projectReplay',
+      'stageImport',
+      'projectReplay',
+    ])
+    const resent = fake.received[2]?.message
+    if (resent === undefined || resent.type !== 'stageImport') {
+      throw new Error('no staged import was resent')
+    }
+    expect(resent.revision).toBe(2)
+    expect(Array.from(resent.bytes)).toEqual(Array.from(stagedBytes))
+    expect(projected).toEqual(applyOperations(staged.dataset, [TRIM_ALL]))
+  })
+
+  it('rejects when the worker asks for the staged import a second time', async () => {
+    const fake = new FakeWorker()
+    fake.autoRespond = false
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+
+    const staging = engine.stageImport({
+      revision: 2,
+      bytes: encode('id, city \n1, London \n'),
+      settings: {},
+    })
+    replyWithHandle(fake, lastRequest(fake))
+    const staged = await staging
+    if (!staged.ok) throw new Error('the staged import should succeed')
+
+    const projection = engine.projectReplay({ revision: 2, operations: [TRIM_ALL] })
+    const rejected = expect(projection).rejects.toThrow('a second time')
+
+    fake.respond({ id: lastRequest(fake).id, type: 'needStagedImport', revision: 2 })
+    await flush()
+    const resend = lastRequest(fake)
+    expect(resend.type).toBe('stageImport')
+    replyWithHandle(fake, resend)
+    await flush()
+
+    const repeated = lastRequest(fake)
+    expect(repeated.type).toBe('projectReplay')
+    fake.respond({ id: repeated.id, type: 'needStagedImport', revision: 2 })
+    await rejected
+  })
+
+  it('releases the staged bytes after a commit', async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    await engine.stageImport({
+      revision: 2,
+      bytes: encode('id,city\n1,London\n'),
+      settings: {},
+    })
+    await engine.commitStaged({ revision: 2 })
+
+    await expect(engine.projectReplay({ revision: 2, operations: [] })).rejects.toThrow(
+      'no copy was kept',
+    )
+  })
+
+  it('releases the staged bytes after a discard', async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    await engine.stageImport({
+      revision: 2,
+      bytes: encode('id,city\n1,London\n'),
+      settings: {},
+    })
+    await engine.discardStaged()
+
+    await expect(engine.projectReplay({ revision: 2, operations: [] })).rejects.toThrow(
+      'no copy was kept',
+    )
+  })
+
+  it('rejects a superseded staged import and delivers only the latest', async () => {
+    const fake = new FakeWorker()
+    fake.autoRespond = false
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+
+    const first = engine.stageImport({ revision: 1, bytes: encode('id\n1\n'), settings: {} })
+    const firstRequest = lastRequest(fake)
+    const second = engine.stageImport({ revision: 2, bytes: encode('id\n2\n'), settings: {} })
+    const secondRequest = lastRequest(fake)
+    const rejectedFirst = expect(first).rejects.toThrow(
+      'A newer staged import replaced this one.',
+    )
+
+    // The superseded request's response arrives late and must be ignored.
+    replyWithHandle(fake, firstRequest)
+    replyWithHandle(fake, secondRequest)
+
+    await rejectedFirst
+    const latest = await second
+    if (!latest.ok) throw new Error('the latest staged import should succeed')
+    expect(latest.dataset.rows).toEqual([['2']])
+  })
+
+  it('rejects a pending staged import as a plain error when the worker stops', async () => {
+    const fake = new FakeWorker()
+    fake.autoRespond = false
+    const onFallback = vi.fn()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker(), onFallback })
+
+    const staging = engine.stageImport({ revision: 1, bytes: encode('id\n1\n'), settings: {} })
+    const rejected = expect(staging).rejects.toThrow(
+      'The background worker stopped unexpectedly: boom',
+    )
+    fake.crash('boom')
+    await rejected
+    expect(onFallback).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects pending staged work as a plain error when a message cannot be read', async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    await engine.stageImport({
+      revision: 1,
+      bytes: encode('id, city \n1, London \n'),
+      settings: {},
+    })
+
+    fake.autoRespond = false
+    const projection = engine.projectReplay({ revision: 1, operations: [TRIM_ALL] })
+    const rejected = expect(projection).rejects.toThrow(
+      'The background worker sent a message that could not be read.',
+    )
+    fake.corruptMessage()
+    await rejected
   })
 })

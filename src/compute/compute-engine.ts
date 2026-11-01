@@ -18,10 +18,27 @@ export interface PreviewInput extends ApplyInput {
   candidate: Operation
 }
 
+export interface ProjectReplayInput {
+  revision: number
+  operations: Operation[]
+}
+
+export interface CommitStagedInput {
+  revision: number
+}
+
 export interface ComputeEngine {
   import(input: ImportInput): Promise<ImportResult>
   apply(input: ApplyInput): Promise<ApplyOperationsResult>
   preview(input: PreviewInput): Promise<PreviewStepResult>
+  /** Imports into the replay slot without touching the workspace dataset. */
+  stageImport(input: ImportInput): Promise<ImportResult>
+  /** Applies operations to the staged dataset only. */
+  projectReplay(input: ProjectReplayInput): Promise<ApplyOperationsResult>
+  /** Makes the staged dataset the current one and clears the staged slot. */
+  commitStaged(input: CommitStagedInput): Promise<void>
+  /** Clears the staged slot; safe to call when nothing is staged. */
+  discardStaged(): Promise<void>
   /**
    * Present only when the engine computes locally. It keeps previews in the
    * calling task for main-thread engines; a worker round trip is always async.

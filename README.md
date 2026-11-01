@@ -25,8 +25,11 @@ Worker with a main-thread fallback and a visible notice, and made a preview expi
 the form changes. P7 added the recipe core: a strict v1 schema, a storage layer behind an
 injected `localStorage`-shaped interface, and a replay compatibility check. P8 added the recipe
 screens: save the ordered steps from the cleaning workspace as a named recipe in this browser,
-then list, rename, view, delete and repair stored recipes on `/recipes`. Replaying a recipe on
-a new file and export do not exist yet.
+then list, rename, view, delete and repair stored recipes on `/recipes`. P9 added the replay
+engine behind the compute interface: the worker can stage an import, project a recipe onto
+it, then commit or discard it, and the compatibility check warns when an all-columns step
+meets a file with a different named-column count. The replay screen itself and export do
+not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -84,7 +87,7 @@ npm run perf:ui     # browser import and cleaning timings, not part of verify
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
 perf config keeps its own 300 s budget for the 100,000-row measurement.
 
-At P8 the suite is 476 Vitest tests in 32 files and 36 Playwright tests.
+At P9 the suite is 509 Vitest tests in 33 files and 36 Playwright tests.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -240,9 +243,12 @@ in `src/core` — with no mutation and deterministic, structured-clone-safe resu
   that the recipe never referenced, reordered columns, and source columns that were never
   referenced and are absent are reported as harmless info. Warnings are the target's own
   import warnings (codes unchanged), `column-all-empty` for a referenced column whose every
-  cell is exactly empty, and `duplicate-header-occurrences-changed` when a referenced name
-  now has a different number of occurrences than `sourceColumns` recorded. All output is
-  ordered deterministically. There are no data-type checks: every cell is a string.
+  cell is exactly empty, `all-columns-scope-column-count-changed` when a step covers all
+  columns and the new file's named-column count differs from `sourceColumns` (the message
+  states both counts), and `duplicate-header-occurrences-changed` when a referenced name
+  now has a different number of occurrences than `sourceColumns` recorded. Warnings keep
+  that order, and all output is ordered deterministically. There are no data-type checks:
+  every cell is a string.
   `preflightImport` returns `import-failed` when the new file could not be imported at all.
 
 Not built yet: replay against a new file with its staged confirmation, the worker's
@@ -294,8 +300,9 @@ descriptions render as plain text; nothing from a file is executed or inserted a
 ## Compute engine and Web Worker
 
 `src/compute/protocol.ts` defines plain, structured-clone-safe requests (`import`, `apply`,
-`preview`) and responses (`importResult`, `applyResult`, `previewResult`, `needImport`,
-`failed`). `ComputeEngine` is the async interface with two implementations:
+`preview`, plus the staged replay requests described under "Replay engine") and responses
+(`importResult`, `applyResult`, `previewResult`, `needImport`, `failed`, plus the staged
+responses). `ComputeEngine` is the async interface with two implementations:
 
 - `MainThreadEngine` calls the existing pure core functions in the calling task. It is the
   default when a component tree has no provider, and the fallback when a worker cannot be used.
@@ -325,6 +332,36 @@ serves every later call on the main thread. The app then shows the non-blocking 
 on large files." In-flight work is not retried automatically; the user can re-import or re-apply.
 `check:scope` scans `src/worker/` like the rest of `src/`, and `check:dist` scans the emitted
 worker chunk too.
+
+## Replay engine
+
+`src/worker/handle-message.ts` holds two independent dataset slots. `current` is the
+workspace file: `import` writes it and `apply`/`preview` read it. `staged` is the replay
+candidate: `stageImport` writes it and `projectReplay` reads it. `commitStaged` moves the
+staged dataset into `current` and clears `staged`; `discardStaged` clears `staged` and is
+safe to call when nothing is staged. A request never touches both slots, so projecting a
+recipe cannot disturb the workspace before the user confirms.
+
+The protocol adds four requests with one response each: `stageImport` →
+`stagedImportResult` (the same `ImportResult` shape, `ok: false` also clears `staged`),
+`projectReplay` → `projectResult` (an `ApplyOperationsResult` computed from the staged
+dataset only), `commitStaged` → `committed`, and `discardStaged` → `discarded`. A staged
+request for a revision the worker does not hold is answered with `needStagedImport`; the
+engine resends the retained staged bytes once and repeats the request once, and a second
+`needStagedImport` rejects with a plain error instead of looping. `apply` and `preview`
+never read the staged slot, and importing a new workspace file leaves it alone.
+
+`MainThreadEngine` implements the same two-slot semantics over the pure core functions, so
+both engines satisfy one contract suite. `WorkerEngine` remembers the staged bytes by
+reference to the caller's array — no extra copy — and releases that reference on commit,
+discard, a failed staged import or a newer `stageImport`. Each `stageImport` still transfers
+a copy to the worker exactly like `import`, so the caller's buffer is never transferred or
+mutated. A newer staged import rejects the pending older one ("A newer staged import
+replaced this one."), and its late response is ignored. A worker error or unreadable message
+clears both slots' retained data and rejects pending staged work with a plain error.
+
+Not built yet: there is no replay screen or route, nothing in `src/ui/` calls the staged
+methods, and a committed replay cannot be exported.
 
 ## Cleaning screen
 

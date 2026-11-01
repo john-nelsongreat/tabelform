@@ -48,9 +48,9 @@ describe('worker import', () => {
       revision: 3,
       result: direct,
     })
-    expect(outcome.state.revision).toBe(3)
+    expect(outcome.state.current?.revision).toBe(3)
     if (!direct.ok) throw new Error('the fixture must import')
-    expect(outcome.state.dataset).toEqual(direct.dataset)
+    expect(outcome.state.current?.dataset).toEqual(direct.dataset)
   })
 
   it('caches nothing after a failed import and still reports the failure', () => {
@@ -71,8 +71,7 @@ describe('worker import', () => {
       revision: 5,
       result: direct,
     })
-    expect(outcome.state.revision).toBeNull()
-    expect(outcome.state.dataset).toBeNull()
+    expect(outcome.state.current).toBeNull()
   })
 
   it('replaces the cached dataset when a newer revision is imported', () => {
@@ -86,8 +85,8 @@ describe('worker import', () => {
       settings: SETTINGS,
     })
 
-    expect(second.state.revision).toBe(9)
-    expect(second.state.dataset?.rows).toEqual([['1', ' Grace']])
+    expect(second.state.current?.revision).toBe(9)
+    expect(second.state.current?.dataset.rows).toEqual([['1', ' Grace']])
 
     const staleApply = handle(second.state, {
       id: 3,
@@ -178,6 +177,252 @@ describe('worker apply and preview', () => {
   })
 })
 
+const STAGED_CSV = 'id, city \n1, London \n2,Paris\n'
+
+function stagedState(): { state: WorkerState; result: ReturnType<typeof importCsv> } {
+  const current = importedState()
+  const outcome = handle(current.state, {
+    id: 50,
+    type: 'stageImport',
+    revision: 5,
+    bytes: encode(STAGED_CSV),
+    settings: SETTINGS,
+  })
+  if (outcome.response.type !== 'stagedImportResult' || !outcome.response.result.ok) {
+    throw new Error('the test staged import did not produce a dataset')
+  }
+  return { state: outcome.state, result: outcome.response.result }
+}
+
+describe('worker staged imports', () => {
+  it('stores a staged import without touching the current dataset', () => {
+    const current = importedState()
+    const stagedBytes = encode(STAGED_CSV)
+    const direct = importCsv(stagedBytes, SETTINGS)
+
+    const outcome = handle(current.state, {
+      id: 51,
+      type: 'stageImport',
+      revision: 5,
+      bytes: stagedBytes,
+      settings: SETTINGS,
+    })
+
+    expect(outcome.response).toEqual({
+      id: 51,
+      type: 'stagedImportResult',
+      revision: 5,
+      result: direct,
+    })
+    if (!direct.ok) throw new Error('the staged fixture must import')
+    expect(outcome.state.staged).toEqual({ revision: 5, dataset: direct.dataset })
+    expect(outcome.state.current).toBe(current.state.current)
+  })
+
+  it('replaces an earlier staged import', () => {
+    const staged = stagedState()
+    const replacement = encode('id, city \n9,Paris\n')
+
+    const outcome = handle(staged.state, {
+      id: 52,
+      type: 'stageImport',
+      revision: 6,
+      bytes: replacement,
+      settings: SETTINGS,
+    })
+
+    expect(outcome.state.staged?.revision).toBe(6)
+    expect(outcome.state.staged?.dataset.rows).toEqual([['9', 'Paris']])
+    expect(outcome.state.current).toBe(staged.state.current)
+  })
+
+  it('clears the staged slot after a failed staged import and keeps current', () => {
+    const staged = stagedState()
+
+    const outcome = handle(staged.state, {
+      id: 53,
+      type: 'stageImport',
+      revision: 6,
+      bytes: encode('id,name\n1,"oops'),
+      settings: SETTINGS,
+    })
+
+    if (outcome.response.type !== 'stagedImportResult') {
+      throw new Error('a staged import should answer stagedImportResult')
+    }
+    expect(outcome.response.result.ok).toBe(false)
+    expect(outcome.state.staged).toBeNull()
+    expect(outcome.state.current).toBe(staged.state.current)
+  })
+
+  it('projects on the staged dataset exactly like the core function and leaves current alone', () => {
+    const staged = stagedState()
+    if (!staged.result.ok) throw new Error('the staged fixture must import')
+    const operations: Operation[] = [TRIM_ALL, { type: 'removeEmptyRows' }]
+
+    const outcome = handle(staged.state, {
+      id: 54,
+      type: 'projectReplay',
+      revision: 5,
+      operations,
+    })
+
+    expect(outcome.response).toEqual({
+      id: 54,
+      type: 'projectResult',
+      revision: 5,
+      result: applyOperations(staged.result.dataset, operations),
+    })
+    expect(outcome.state).toBe(staged.state)
+    expect(outcome.state.current).toBe(staged.state.current)
+  })
+
+  it('answers needStagedImport for an unknown staged revision', () => {
+    const staged = stagedState()
+
+    const outcome = handle(staged.state, {
+      id: 55,
+      type: 'projectReplay',
+      revision: 99,
+      operations: [],
+    })
+
+    expect(outcome.response).toEqual({ id: 55, type: 'needStagedImport', revision: 99 })
+    expect(outcome.state).toBe(staged.state)
+  })
+
+  it('answers needStagedImport before any staged import', () => {
+    const outcome = handle(initialWorkerState, {
+      id: 56,
+      type: 'projectReplay',
+      revision: 1,
+      operations: [],
+    })
+
+    expect(outcome.response).toEqual({ id: 56, type: 'needStagedImport', revision: 1 })
+    expect(outcome.state).toBe(initialWorkerState)
+  })
+
+  it('commits staged into current and later apply and preview use the new dataset', () => {
+    const staged = stagedState()
+    if (!staged.result.ok) throw new Error('the staged fixture must import')
+
+    const committed = handle(staged.state, {
+      id: 57,
+      type: 'commitStaged',
+      revision: 5,
+    })
+
+    expect(committed.response).toEqual({ id: 57, type: 'committed', revision: 5 })
+    expect(committed.state.current).toEqual({ revision: 5, dataset: staged.result.dataset })
+    expect(committed.state.staged).toBeNull()
+
+    const applied = handle(committed.state, {
+      id: 58,
+      type: 'apply',
+      revision: 5,
+      operations: [TRIM_ALL],
+    })
+    expect(applied.response).toEqual({
+      id: 58,
+      type: 'applyResult',
+      revision: 5,
+      result: applyOperations(staged.result.dataset, [TRIM_ALL]),
+    })
+
+    const previewed = handle(committed.state, {
+      id: 59,
+      type: 'preview',
+      revision: 5,
+      operations: [],
+      candidate: TRIM_ALL,
+    })
+    expect(previewed.response).toEqual({
+      id: 59,
+      type: 'previewResult',
+      revision: 5,
+      result: previewStep(staged.result.dataset, [], TRIM_ALL),
+    })
+
+    const oldRevision = handle(committed.state, {
+      id: 60,
+      type: 'apply',
+      revision: 4,
+      operations: [],
+    })
+    expect(oldRevision.response).toEqual({ id: 60, type: 'needImport', revision: 4 })
+  })
+
+  it('refuses to commit a revision the staged slot does not hold', () => {
+    const staged = stagedState()
+
+    const outcome = handle(staged.state, {
+      id: 61,
+      type: 'commitStaged',
+      revision: 99,
+    })
+
+    expect(outcome.response).toEqual({ id: 61, type: 'needStagedImport', revision: 99 })
+    expect(outcome.state).toBe(staged.state)
+  })
+
+  it('discards staged idempotently and keeps current', () => {
+    const staged = stagedState()
+
+    const first = handle(staged.state, { id: 62, type: 'discardStaged' })
+    expect(first.response).toEqual({ id: 62, type: 'discarded' })
+    expect(first.state.staged).toBeNull()
+    expect(first.state.current).toBe(staged.state.current)
+
+    const second = handle(first.state, { id: 63, type: 'discardStaged' })
+    expect(second.response).toEqual({ id: 63, type: 'discarded' })
+    expect(second.state.staged).toBeNull()
+    expect(second.state.current).toBe(staged.state.current)
+  })
+
+  it('keeps the staged slot across imports, apply and preview', () => {
+    const staged = stagedState()
+    const stagedSnapshot = structuredClone(staged.state.staged)
+
+    const reimported = handle(staged.state, {
+      id: 64,
+      type: 'import',
+      revision: 7,
+      bytes: encode('id\n7\n'),
+      settings: SETTINGS,
+    })
+    expect(reimported.state.current?.revision).toBe(7)
+    expect(reimported.state.staged).toEqual(stagedSnapshot)
+
+    const applied = handle(reimported.state, {
+      id: 65,
+      type: 'apply',
+      revision: 7,
+      operations: [],
+    })
+    expect(applied.state.staged).toEqual(stagedSnapshot)
+
+    const previewed = handle(reimported.state, {
+      id: 66,
+      type: 'preview',
+      revision: 7,
+      operations: [],
+      candidate: TRIM_ALL,
+    })
+    expect(previewed.state.staged).toEqual(stagedSnapshot)
+
+    const failed = handle(reimported.state, {
+      id: 67,
+      type: 'import',
+      revision: 8,
+      bytes: encode('id\n1,"oops'),
+      settings: SETTINGS,
+    })
+    expect(failed.state.current).toBeNull()
+    expect(failed.state.staged).toEqual(stagedSnapshot)
+  })
+})
+
 describe('worker data safety', () => {
   it('produces responses that survive a structured-clone round trip unchanged', () => {
     const bytes = encode(CSV)
@@ -213,6 +458,56 @@ describe('worker data safety', () => {
     }
   })
 
+  it('produces staged responses that survive a structured-clone round trip unchanged', () => {
+    const staged = handle(importedState().state, {
+      id: 70,
+      type: 'stageImport',
+      revision: 5,
+      bytes: encode(STAGED_CSV),
+      settings: SETTINGS,
+    })
+    const projected = handle(staged.state, {
+      id: 71,
+      type: 'projectReplay',
+      revision: 5,
+      operations: [TRIM_ALL],
+    })
+    const missing = handle(staged.state, {
+      id: 72,
+      type: 'projectReplay',
+      revision: 6,
+      operations: [],
+    })
+    const committed = handle(staged.state, { id: 73, type: 'commitStaged', revision: 5 })
+    const discarded = handle(staged.state, { id: 74, type: 'discardStaged' })
+
+    for (const outcome of [staged, projected, missing, committed, discarded]) {
+      expect(structuredClone(outcome.response)).toEqual(outcome.response)
+    }
+  })
+
+  it('never mutates staged request inputs or the staged dataset', () => {
+    const current = importedState()
+    const bytes = encode(STAGED_CSV)
+    const bytesSnapshot = Array.from(bytes)
+    const staged = handle(current.state, {
+      id: 80,
+      type: 'stageImport',
+      revision: 5,
+      bytes,
+      settings: SETTINGS,
+    })
+    expect(Array.from(bytes)).toEqual(bytesSnapshot)
+
+    const stagedSnapshot = structuredClone(staged.state.staged)
+    const operations: Operation[] = [TRIM_ALL, { type: 'removeEmptyRows' }]
+    handle(staged.state, { id: 81, type: 'projectReplay', revision: 5, operations })
+
+    expect(staged.state.staged).toEqual(stagedSnapshot)
+    expect(staged.state.current).toBe(current.state.current)
+    expect(operations).toEqual([TRIM_ALL, { type: 'removeEmptyRows' }])
+  })
+
   it('never mutates the request bytes or the cached dataset', () => {
     const bytes = encode(CSV)
     const bytesSnapshot = Array.from(bytes)
@@ -225,7 +520,7 @@ describe('worker data safety', () => {
     })
     expect(Array.from(bytes)).toEqual(bytesSnapshot)
 
-    const datasetSnapshot = structuredClone(imported.state.dataset)
+    const datasetSnapshot = structuredClone(imported.state.current?.dataset)
     const operations: Operation[] = [TRIM_ALL, { type: 'removeEmptyRows' }]
 
     handle(imported.state, { id: 31, type: 'apply', revision: 8, operations })
@@ -237,7 +532,7 @@ describe('worker data safety', () => {
       candidate: TRIM_ALL,
     })
 
-    expect(imported.state.dataset).toEqual(datasetSnapshot)
+    expect(imported.state.current?.dataset).toEqual(datasetSnapshot)
     expect(operations).toEqual([TRIM_ALL, { type: 'removeEmptyRows' }])
   })
 

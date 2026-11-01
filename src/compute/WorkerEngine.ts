@@ -1,12 +1,21 @@
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { ImportResult, ImportSettings } from '../core/types'
-import type { ApplyInput, ComputeEngine, ImportInput, PreviewInput } from './compute-engine'
+import type {
+  ApplyInput,
+  CommitStagedInput,
+  ComputeEngine,
+  ImportInput,
+  PreviewInput,
+  ProjectReplayInput,
+} from './compute-engine'
 import { MainThreadEngine } from './MainThreadEngine'
 import type {
   ApplyRequest,
+  CommitStagedRequest,
   ComputeRequest,
   ComputeResponse,
   PreviewRequest,
+  ProjectReplayRequest,
 } from './protocol'
 
 interface PendingRequest {
@@ -21,6 +30,7 @@ interface RetainedImport {
 }
 
 type StepRequest = ApplyRequest | PreviewRequest
+type StagedStepRequest = ProjectReplayRequest | CommitStagedRequest
 
 export interface WorkerEngineOptions {
   /** Test seam; production uses the bundled module worker. */
@@ -30,6 +40,7 @@ export interface WorkerEngineOptions {
 }
 
 const UNEXPECTED_RESPONSE = 'The background worker returned an unexpected response.'
+const SUPERSEDED_STAGE = 'A newer staged import replaced this one.'
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error))
@@ -44,6 +55,12 @@ export class WorkerEngine implements ComputeEngine {
   private nextId = 1
   private readonly pending = new Map<number, PendingRequest>()
   private retainedImport: RetainedImport | null = null
+  /**
+   * Staged bytes are held by reference, never copied: the replay screen owns them until a
+   * commit, a discard, a failed staged import or a newer staged import releases the slot.
+   */
+  private retainedStaged: RetainedImport | null = null
+  private pendingStageId: number | null = null
 
   constructor(options: WorkerEngineOptions = {}) {
     if (options.createWorker !== undefined) {
@@ -99,6 +116,85 @@ export class WorkerEngine implements ComputeEngine {
     return response.result
   }
 
+  async stageImport(input: ImportInput): Promise<ImportResult> {
+    if (this.pendingStageId !== null) {
+      const superseded = this.pendingStageId
+      this.pendingStageId = null
+      const pending = this.pending.get(superseded)
+      this.pending.delete(superseded)
+      pending?.reject(new Error(SUPERSEDED_STAGE))
+    }
+
+    const retained: RetainedImport = {
+      revision: input.revision,
+      bytes: input.bytes,
+      settings: input.settings,
+    }
+    this.retainedStaged = retained
+    const id = this.nextId++
+    this.pendingStageId = id
+    try {
+      const response = await this.send({
+        id,
+        type: 'stageImport',
+        revision: input.revision,
+        bytes: input.bytes,
+        settings: input.settings,
+      })
+      if (response === null) {
+        // No worker will be used again; the main thread keeps its own staged slot.
+        if (this.retainedStaged === retained) this.retainedStaged = null
+        return this.mainThread.stageImport(input)
+      }
+      if (response.type !== 'stagedImportResult') throw new Error(UNEXPECTED_RESPONSE)
+      if (!response.result.ok && this.retainedStaged === retained) {
+        this.retainedStaged = null
+      }
+      return response.result
+    } catch (error) {
+      if (this.retainedStaged === retained) this.retainedStaged = null
+      throw toError(error)
+    } finally {
+      if (this.pendingStageId === id) this.pendingStageId = null
+    }
+  }
+
+  async projectReplay(input: ProjectReplayInput): Promise<ApplyOperationsResult> {
+    const response = await this.stagedStepRequest({
+      id: this.nextId++,
+      type: 'projectReplay',
+      revision: input.revision,
+      operations: input.operations,
+    })
+    if (response === null) return this.mainThread.projectReplay(input)
+    if (response.type !== 'projectResult') throw new Error(UNEXPECTED_RESPONSE)
+    return response.result
+  }
+
+  async commitStaged(input: CommitStagedInput): Promise<void> {
+    const response = await this.stagedStepRequest({
+      id: this.nextId++,
+      type: 'commitStaged',
+      revision: input.revision,
+    })
+    if (response === null) {
+      await this.mainThread.commitStaged(input)
+      return
+    }
+    if (response.type !== 'committed') throw new Error(UNEXPECTED_RESPONSE)
+    this.retainedStaged = null
+  }
+
+  async discardStaged(): Promise<void> {
+    this.retainedStaged = null
+    const response = await this.send({ id: this.nextId++, type: 'discardStaged' })
+    if (response === null) {
+      await this.mainThread.discardStaged()
+      return
+    }
+    if (response.type !== 'discarded') throw new Error(UNEXPECTED_RESPONSE)
+  }
+
   /**
    * Sends a step request; if the worker no longer holds the dataset, resends the retained
    * import once and repeats the request once. Null means the worker is gone and the
@@ -133,6 +229,43 @@ export class WorkerEngine implements ComputeEngine {
     return repeat
   }
 
+  /** The staged counterpart of stepRequest: resends the staged bytes at most once. */
+  private async stagedStepRequest(
+    request: StagedStepRequest,
+  ): Promise<ComputeResponse | null> {
+    const first = await this.send(request)
+    if (first === null || first.type !== 'needStagedImport') return first
+    const retained = this.retainedStaged
+    if (retained === null) {
+      throw new Error(
+        'The background worker no longer has the staged import, and no copy was kept.',
+      )
+    }
+
+    const importResponse = await this.send({
+      id: this.nextId++,
+      type: 'stageImport',
+      revision: retained.revision,
+      bytes: retained.bytes,
+      settings: retained.settings,
+    })
+    if (importResponse === null) return null
+    if (importResponse.type !== 'stagedImportResult') {
+      throw new Error('The background worker could not restore the staged import.')
+    }
+    if (!importResponse.result.ok) {
+      if (this.retainedStaged === retained) this.retainedStaged = null
+      throw new Error('The background worker could not restore the staged import.')
+    }
+
+    const repeat = await this.send({ ...request, id: this.nextId++ })
+    if (repeat === null) return repeat
+    if (repeat.type === 'needStagedImport') {
+      throw new Error('The background worker lost the staged import a second time.')
+    }
+    return repeat
+  }
+
   private send(request: ComputeRequest): Promise<ComputeResponse | null> {
     const worker = this.ensureWorker()
     if (worker === null) return Promise.resolve(null)
@@ -140,7 +273,7 @@ export class WorkerEngine implements ComputeEngine {
     return new Promise<ComputeResponse | null>((resolve, reject) => {
       let message: ComputeRequest = request
       const transfer: Transferable[] = []
-      if (request.type === 'import') {
+      if (request.type === 'import' || request.type === 'stageImport') {
         // The caller keeps its bytes; the worker receives an owned copy that is transferred.
         const copy = request.bytes.slice()
         message = { ...request, bytes: copy }
@@ -204,6 +337,8 @@ export class WorkerEngine implements ComputeEngine {
     this.worker = null
     worker?.terminate()
     this.retainedImport = null
+    this.retainedStaged = null
+    this.pendingStageId = null
     const requests = [...this.pending.values()]
     this.pending.clear()
     for (const request of requests) request.reject(error)

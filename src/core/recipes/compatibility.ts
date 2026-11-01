@@ -31,9 +31,18 @@ export interface DuplicateHeaderOccurrencesChangedWarning {
   message: string
 }
 
+export interface AllColumnsScopeColumnCountChangedWarning {
+  code: 'all-columns-scope-column-count-changed'
+  sourceColumnCount: number
+  targetColumnCount: number
+  stepIndexes: number[]
+  message: string
+}
+
 export type CompatibilityWarning =
   | ImportWarning
   | ColumnAllEmptyWarning
+  | AllColumnsScopeColumnCountChangedWarning
   | DuplicateHeaderOccurrencesChangedWarning
 
 export interface CompatibilityInfo {
@@ -73,6 +82,12 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
     case 'removeEmptyRows':
       return []
   }
+}
+
+function usesAllColumns(operation: Operation): boolean {
+  if (operation.type === 'trim') return operation.scope.kind === 'all'
+  if (operation.type === 'removeDuplicates') return operation.keys.kind === 'all'
+  return false
 }
 
 function collectReferences(
@@ -171,6 +186,29 @@ export function checkCompatibility(
     emptyColumnWarnings.sort((left, right) => compareReferences(left, right))
   }
 
+  const allColumnsStepIndexes: number[] = []
+  for (const [stepIndex, operation] of recipe.operations.entries()) {
+    if (usesAllColumns(operation)) allColumnsStepIndexes.push(stepIndex)
+  }
+
+  const allColumnsWarnings: AllColumnsScopeColumnCountChangedWarning[] = []
+  if (allColumnsStepIndexes.length > 0 && recipe.sourceColumns.length > 0) {
+    const targetColumnCount = targetDataset.columns.filter(
+      (column) => column.name !== '',
+    ).length
+    if (targetColumnCount !== recipe.sourceColumns.length) {
+      allColumnsWarnings.push({
+        code: 'all-columns-scope-column-count-changed',
+        sourceColumnCount: recipe.sourceColumns.length,
+        targetColumnCount,
+        stepIndexes: allColumnsStepIndexes,
+        message:
+          `This recipe applies a step to all columns and was saved with ` +
+          `${recipe.sourceColumns.length} named columns; the new file has ${targetColumnCount}.`,
+      })
+    }
+  }
+
   const sourceCounts = new Map<string, number>()
   for (const ref of recipe.sourceColumns) {
     sourceCounts.set(ref.name, (sourceCounts.get(ref.name) ?? 0) + 1)
@@ -228,7 +266,12 @@ export function checkCompatibility(
   return {
     status: blocking.length > 0 ? 'blocked' : 'compatible',
     blocking,
-    warnings: [...importWarnings, ...emptyColumnWarnings, ...occurrenceWarnings],
+    warnings: [
+      ...importWarnings,
+      ...emptyColumnWarnings,
+      ...allColumnsWarnings,
+      ...occurrenceWarnings,
+    ],
     info: { extraColumns, reordered, absentUnreferencedSourceColumns },
   }
 }
