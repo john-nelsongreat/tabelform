@@ -4,7 +4,7 @@ Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplic
 handle missing values, then export the cleaned result as a recipe you can replay.
 No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen and the cleaning workspace exist, and the recipe core is implemented; the recipe UI and export do not.** P0 landed the tooling (Vite,
+**Status: the import screen, the cleaning workspace and the recipe screens exist; replay and export do not.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -23,8 +23,10 @@ optional case and surrounding-space comparison, duplicate reports naming the kep
 record, and a whitespace-only note. P6 moved parsing, cleaning and previews into a module Web
 Worker with a main-thread fallback and a visible notice, and made a preview expire as soon as
 the form changes. P7 added the recipe core: a strict v1 schema, a storage layer behind an
-injected `localStorage`-shaped interface, and a replay compatibility check. The recipe UI,
-replay, and export do not exist yet.
+injected `localStorage`-shaped interface, and a replay compatibility check. P8 added the recipe
+screens: save the ordered steps from the cleaning workspace as a named recipe in this browser,
+then list, rename, view, delete and repair stored recipes on `/recipes`. Replaying a recipe on
+a new file and export do not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -70,7 +72,7 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (jsdom)
-npm run test:e2e    # Playwright specs (chromium only): app shell, import, and cleaning screens
+npm run test:e2e    # Playwright specs (chromium only): app shell, import, cleaning and recipe screens
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
@@ -81,6 +83,8 @@ npm run perf:ui     # browser import and cleaning timings, not part of verify
 
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
 perf config keeps its own 300 s budget for the 100,000-row measurement.
+
+At P8 the suite is 476 Vitest tests in 32 files and 36 Playwright tests.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -241,14 +245,51 @@ in `src/core` — with no mutation and deterministic, structured-clone-safe resu
   ordered deterministically. There are no data-type checks: every cell is a string.
   `preflightImport` returns `import-failed` when the new file could not be imported at all.
 
-Not built yet: the recipe UI (naming and saving from the workspace), replay against a new
-file with its staged confirmation, the worker's projected-result path, recipe JSON
-export/import, sharing, and column remapping.
+Not built yet: replay against a new file with its staged confirmation, the worker's
+projected-result path, recipe JSON export/import, sharing, and column remapping.
 
 Privacy: recipes live only in browser `localStorage`, under the keys above. A recipe
 contains its name, the import settings, the operations (including any fill value) and the
 column names and occurrences it references — never cell values, file contents or file
 names, which stay in memory for the session only.
+
+## Recipes (screens)
+
+Saving lives in the cleaning workspace (`src/ui/recipes/SaveRecipePanel.tsx`). "Save steps as
+a recipe" is disabled with the reason "Add at least one step to save a recipe." until a step
+exists. It then opens an inline form (no modal, no dependency) with the next free suggested
+name ("Cleaning recipe", then "Cleaning recipe (2)", ... compared ignoring case), the ordered
+plain-language steps, the import settings as you chose them (an automatic delimiter stays
+`auto`), how many column names will be recorded, and the explicit statement that the file
+name and its data are not saved. `sourceColumns` records every named imported column as
+`(name, occurrence)`; above 500 named columns an empty list is stored instead of a truncated
+one. Inline `role="alert"` messages cover an empty name, more than 80 characters, a duplicate
+name ignoring case (with a one-click suggested free name, never applied automatically), the
+50-recipe limit (with a link to `/recipes`), a recipe above 100 KiB, unavailable storage and a
+full quota. On success a `role="status"` line says "Recipe saved." with a link to `/recipes`;
+saving never changes the steps or the working data.
+
+The `/recipes` page (`src/ui/RecipesPage.tsx`) lists every stored recipe with its name, created
+and updated dates (the date part of the stored timestamp), step count and a one-line arrow
+summary. Each recipe can be renamed inline (same validation and messages as saving), viewed
+read-only (every step in plain language, the saved import settings and the recorded column
+names) and deleted only after a second "Confirm delete" step that "Keep" cancels. Damaged
+stored items appear separately under "Problems" with the store's reason and can be discarded
+after a second confirmation, while healthy recipes stay visible. The page states what is
+stored: recipes live only in this browser, contain column names and step settings (including
+fill values) but never file data or file names, and replaying a recipe on another file is not
+built yet. There is deliberately no Replay control.
+
+`RecipeStoreProvider` (`src/ui/recipes/RecipeStoreProvider.tsx`) is the only place that reads
+`window.localStorage`, inside a try/catch, so blocked storage becomes the store's typed
+`storage-unavailable` error instead of a crash. It keeps one `createRecipeStore` for the tab,
+refreshes after every successful save, rename, remove or problem discard, and refreshes on the
+browser `storage` event so another tab's changes appear. An injected storage can replace the
+browser's, which the tests use. `src/core` still never touches `window` or `localStorage`.
+
+The store's 50-recipe and 100 KiB limits, case-insensitive unique names, item-then-index
+writes and typed errors are described under "Recipes (core)". Recipe names and step
+descriptions render as plain text; nothing from a file is executed or inserted as HTML.
 
 ## Compute engine and Web Worker
 
@@ -293,9 +334,9 @@ worker chunk too.
 
 - **Steps live in memory only.** The ordered step list is held by a cleaning session; adding,
   removing, or clearing a step recomputes the working dataset from the imported one with
-  `applyOperations`, so removing a step is exact rather than an inverse operation. Steps last
-  for the session only: saving them as a recipe is not built yet, and reloading drops the file
-  and the steps.
+  `applyOperations`, so removing a step is exact rather than an inverse operation. Steps are
+  kept for the session only and can be saved as a recipe from this screen (see "Recipes
+  (screens)"); reloading drops the file and the steps.
 - **Applying is announced.** The workspace shows a `role="status"` line `Applying steps…` and
   sends the apply to the compute engine after a macrotask; a request token discards a result
   that belongs to a superseded step list. In the browser the engine is the Web Worker, so a
@@ -328,7 +369,7 @@ worker chunk too.
   the import preview uses the same table. The builder only offers named, non-synthetic columns:
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
-- **Not built yet:** recipe save/replay, export, undo beyond removing a step, reordering steps,
+- **Not built yet:** recipe replay, export, undo beyond removing a step, reordering steps,
   editing individual cells, sorting or filtering the table, and multi-file sessions. There is no
   cancellation or progress bar: a superseded apply is ignored, not stopped in the worker, and
   each result is cloned back to the main thread in one piece.
@@ -478,6 +519,7 @@ src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
 src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core
 src/ui/clean/       cleaning workspace builder, preview, steps and data panels
+src/ui/recipes/     recipe store provider, save panel and shared recipe descriptions
 fixtures/           read-only reference CSVs plus the manifest README
 fixtures/recipes/   recipe JSON fixtures and one deliberately corrupted file
 scripts/            Node ESM guards, fixture generator, performance harnesses
