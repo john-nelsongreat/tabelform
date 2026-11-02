@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { act, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -87,6 +89,8 @@ describe('compute fallback', () => {
       projectReplay: () => Promise.reject(new Error('projectReplay is not used here')),
       commitStaged: () => Promise.reject(new Error('commitStaged is not used here')),
       discardStaged: () => Promise.reject(new Error('discardStaged is not used here')),
+      analyzeExport: () => Promise.reject(new Error('analyzeExport is not used here')),
+      exportCsv: () => Promise.reject(new Error('exportCsv is not used here')),
     }
     const session = renderImportPage({ engine })
 

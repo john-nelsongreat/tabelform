@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -446,8 +448,6 @@ describe('cleaning workspace data view', () => {
     expect(result.dataset.rows).toEqual([['1', `a${TAB}b`]])
   })
 
-  // Rendering 250 rows through both 100-row tables can exceed the 5 s default on a
-  // loaded machine; the condition waits still fail fast, so this only covers render time.
   it('paginates both views by 100 rows and keeps the exact total', async () => {
     const harness = setup()
 
@@ -491,7 +491,7 @@ describe('cleaning workspace data view', () => {
     expect(bodyRows(region)).toHaveLength(100)
     expect(bodyRows(region)[0]?.textContent).toContain('value 100')
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument()
-  }, 15_000)
+  })
 })
 
 describe('cleaning workspace navigation', () => {

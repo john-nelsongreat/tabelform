@@ -1,3 +1,5 @@
+import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
+import type { SerializeOptions } from '../core/export/serialize'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { Dataset, ImportResult, ImportSettings } from '../core/types'
@@ -27,10 +29,24 @@ export interface CommitStagedInput {
   revision: number
 }
 
+export interface AnalyzeExportInput {
+  revision: number
+  dataset: Dataset
+  operations: Operation[]
+}
+
+export interface ExportCsvInput extends AnalyzeExportInput {
+  options: SerializeOptions
+}
+
 export interface ComputeEngine {
   import(input: ImportInput): Promise<ImportResult>
   apply(input: ApplyInput): Promise<ApplyOperationsResult>
   preview(input: PreviewInput): Promise<PreviewStepResult>
+  /** Summarizes the final working data without producing bytes. */
+  analyzeExport(input: AnalyzeExportInput): Promise<ExportAnalysisResult>
+  /** Serializes the final working data; worker engines return transferred bytes. */
+  exportCsv(input: ExportCsvInput): Promise<ExportFileResult>
   /** Imports into the replay slot without touching the workspace dataset. */
   stageImport(input: ImportInput): Promise<ImportResult>
   /** Applies operations to the staged dataset only. */

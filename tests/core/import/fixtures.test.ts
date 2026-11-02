@@ -283,6 +283,21 @@ const CASES: FixtureCase[] = [
     warningCodes: [],
   },
   {
+    file: 'export-edge-cases.csv',
+    headers: ['id', 'note', 'detail', 'value'],
+    rows: [
+      ['001', 'alpha, beta; gamma', 'say "hi"', '-12.5'],
+      ['002', 'line one\nline two', 'plain', '+234 803 000 0000'],
+      ['003', 'line A\r\nline B', ' padded ', '+5'],
+      ['004', '=1+2', '@SUM(A1)', '-3'],
+      ['005', 'José 李', '😀', ''],
+      ['006', '', 'plain', ''],
+      ['007', '-2+3', '+1-1', '-A1'],
+      ['008', 'tab\tinside', ' leading', 'trailing '],
+    ],
+    warningCodes: [],
+  },
+  {
     file: 'blank-lines.csv',
     headers: ['id', 'name'],
     rows: [
@@ -567,7 +582,7 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(37)
+    expect(onDisk).toHaveLength(38)
   })
 
   it('lists no fixture that is missing from disk', () => {
@@ -582,6 +597,6 @@ describe('fixtures manifest', () => {
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(37 + 2)
+    expect(tableRows).toHaveLength(38 + 2)
   })
 })

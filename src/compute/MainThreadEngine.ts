@@ -1,11 +1,15 @@
+import { createExportFile, createExportSummary } from '../core/export/result'
+import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
 import { importCsv } from '../core/import/import-csv'
 import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { Dataset, ImportResult } from '../core/types'
 import type {
+  AnalyzeExportInput,
   ApplyInput,
   CommitStagedInput,
   ComputeEngine,
+  ExportCsvInput,
   ImportInput,
   PreviewInput,
   ProjectReplayInput,
@@ -36,6 +40,24 @@ export class MainThreadEngine implements ComputeEngine {
 
   previewNow(input: PreviewInput): PreviewStepResult {
     return previewStep(input.dataset, input.operations, input.candidate)
+  }
+
+  analyzeExport(input: AnalyzeExportInput): Promise<ExportAnalysisResult> {
+    const applied = applyOperations(input.dataset, input.operations)
+    return Promise.resolve(
+      applied.ok
+        ? { ok: true, summary: createExportSummary(applied.dataset, applied.rowSources) }
+        : { ok: false, errors: applied.errors },
+    )
+  }
+
+  exportCsv(input: ExportCsvInput): Promise<ExportFileResult> {
+    const applied = applyOperations(input.dataset, input.operations)
+    return Promise.resolve(
+      applied.ok
+        ? createExportFile(applied.dataset, applied.rowSources, input.options)
+        : { ok: false, errors: applied.errors },
+    )
   }
 
   stageImport(input: ImportInput): Promise<ImportResult> {

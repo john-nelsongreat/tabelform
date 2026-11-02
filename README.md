@@ -4,7 +4,7 @@ Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplic
 handle missing values, save the ordered steps as a recipe, and replay that recipe on another
 file. No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen, the cleaning workspace, the recipe screens and the replay screen exist; export does not.** P0 landed the tooling (Vite,
+**Status: the import screen, the cleaning workspace, the recipe screens and the replay screen exist; the export core and engine requests exist, but there is no export screen.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -32,7 +32,11 @@ meets a file with a different named-column count. P10 added the replay screen at
 `/replay/:recipeId`: choose a file, stage it next to the workspace file, review the
 compatibility result and the projected data, then apply it or cancel. P10 also moved the
 Playwright suite onto the production build served by `vite preview`, after three runs against
-the dev server flaked, and extended `perf:ui` to measure a replay. Export does not exist yet.
+the dev server flaked, and extended `perf:ui` to measure a replay. P11 fixed the test
+infrastructure (Vitest's default environment, Playwright server reuse) and added the export
+core: formula-like detection, the CSV serializer and filename helper, `analyzeExport` and
+`exportCsv` on both compute engines, and transfer of exported bytes from the worker. The
+export screen is not built yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -77,13 +81,14 @@ pkill -f "vite.*5173"
 ## Test
 
 ```bash
-npm run test        # Vitest unit/component tests (jsdom)
+npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
 npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, recipe and replay screens
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
 npm run perf:ops    # Node cleaning-operation timings only, not part of verify
+npm run perf:export # Node export-core timings only, not part of verify
 npm run perf:ui     # browser import, cleaning and replay timings, not part of verify
 ```
 
@@ -98,7 +103,12 @@ server's on-demand transforms and unminified React made the timing budgets unrel
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
 perf config keeps its own 300 s budget for the 100,000-row measurements.
 
-At P10 the suite is 542 Vitest tests in 37 files and 46 Playwright tests.
+At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it is 631
+Vitest tests in 44 files and the same 46 Playwright tests. Vitest's default environment is
+Node; the 13 suites that render components opt in with a `// @vitest-environment jsdom`
+docblock. Test and hook timeouts are 15 s, which covers jsdom startup under CPU load.
+Playwright never reuses an already running server, so `npm run test:e2e` always measures the
+bundle that run just built; the perf config starts its own target too.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -108,7 +118,7 @@ it prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 37 small, deterministic, read-only reference CSVs, plus
+`fixtures/` holds 38 small, deterministic, read-only reference CSVs, plus
 `fixtures/recipes/` for the recipe JSON fixtures and one deliberately corrupted file. The
 CSV [manifest](fixtures/README.md) lists every CSV with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the
@@ -164,7 +174,8 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: export and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
+Not implemented yet: the export screen (the export core and worker requests exist; see
+"Export engine") and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
 must be re-imported with an explicit delimiter and header row —
@@ -215,6 +226,53 @@ mutation, deterministic, and safe to `structuredClone`.
   the step counts.
 - **Preview.** `previewStep(dataset, existing, candidate)` runs the same code path with the
   candidate appended and returns the candidate's step report without changing anything.
+
+## Export engine
+
+`src/core/export/` implements the export core in pure TypeScript, with no React and no DOM
+beyond `TextEncoder`:
+
+- **Format.** `serializeCsv(dataset, options)` writes the working dataset as comma-separated
+  CSV. Defaults are UTF-8 without a BOM and CRLF line endings; the options switch the BOM on
+  and choose CRLF or LF. A field is quoted when it contains a comma, a double quote, CR or LF,
+  or has leading or trailing whitespace; inner quotes are doubled and nothing else is escaped.
+  Every record, including the last, ends with the chosen terminator. The serialized text never
+  contains a BOM; `createExportFile` prepends the three UTF-8 BOM bytes when the option is on.
+- **Headers.** An original column exports its raw imported header exactly — empty and
+  duplicate headers are kept as they were — while a synthetic column exports its generated
+  display name (`Extra 1`, ...). `describeHeaderNotes` counts empty, duplicate and generated
+  headers so the screen can state them.
+- **Formula-like values.** `isFormulaLike` flags a value only by its first character: `=`,
+  `@`, a tab or a carriage return; `+` or `-` only when the value is not a plain number, not
+  phone-like (`^\+[\d\s().-]{5,}$`) and not a lone sign. Values that merely contain those
+  characters later are not flagged. `summarizeFormulaLike(headers, rows, columns, rowSources)`
+  checks the final working values and the headers, and returns the counts, the affected column
+  ids in dataset order, and at most 20 examples in row-major order then headers; each example
+  carries the 1-based imported record index through `rowSources` (or `null` for headers and
+  when no row sources are supplied).
+- **Mitigation is opt-in.** `serializeCsvWithStats` counts and prefixes flagged fields with an
+  apostrophe only when `mitigateFormulaLike` is true; nothing changes automatically.
+  `createExportSummary` builds `{ rowCount, columnCount, headerNotes, formula }`, and
+  `createExportFile` builds the bytes plus `byteLength`, `rowCount`, `columnCount`,
+  `mitigatedCount` and the same summary. `exportFileName` turns the original name into
+  `<stem>-cleaned.csv`, replacing characters invalid in Windows file names with `-` and
+  falling back to `cleaned.csv`.
+- **Engine requests.** `analyzeExport` returns the summary without bytes; `exportCsv` returns
+  the file result. Both compute the working dataset by applying the caller's operations to the
+  engine's current dataset, so a failed apply returns plain errors and no bytes. The
+  main-thread and worker engines share one contract and produce byte-identical output. The
+  worker keeps the last apply result keyed by the dataset revision and a canonical JSON form of
+  the operations, so the order of object keys does not matter; the cache is cleared by
+  `import` and `commitStaged`, survives `stageImport` and `discardStaged`, and is not
+  populated by `apply` or `preview`. A request for a revision the worker does not hold gets
+  the usual `needImport` resend-once handling. A successful worker export transfers its byte
+  buffer to the main thread; failed and unrelated responses transfer nothing.
+
+Not built yet: the export screen, downloading cleaned data, and verification of specific
+exported files in Excel or LibreOffice. Formula detection is a first-character heuristic, not
+a security guarantee, and no claim of universal spreadsheet protection is made. There is no
+byte-identical export: quoting, line endings, encoding and BOM may differ from the input, and
+no column remapping or case conversion is performed.
 
 ## Recipes (core)
 
@@ -345,7 +403,7 @@ settings but never file data, file names or cell values.
 - **Limits.** There is no column remapping: a missing referenced column always blocks instead
   of matching a similar name. Confirming cannot be undone — the workspace keeps the recipe's
   steps, so removing them recomputes the newly imported file, but the previous workspace file
-  and steps are gone. Recipes cannot be exchanged as JSON and export is not built. Staging and
+  and steps are gone. Recipes cannot be exchanged as JSON and the export screen is not built. Staging and
   projection cannot be cancelled midway and show no progress bar.
 
 At 375 px the page scrolls only inside its data table, not sideways as a whole; the e2e suite
@@ -354,9 +412,10 @@ asserts this for both the blocked and the ready state.
 ## Compute engine and Web Worker
 
 `src/compute/protocol.ts` defines plain, structured-clone-safe requests (`import`, `apply`,
-`preview`, plus the staged replay requests described under "Replay engine") and responses
-(`importResult`, `applyResult`, `previewResult`, `needImport`, `failed`, plus the staged
-responses). `ComputeEngine` is the async interface with two implementations:
+`preview`, plus the staged replay requests described under "Replay engine" and the export
+requests described under "Export engine") and responses (`importResult`, `applyResult`,
+`previewResult`, `needImport`, `failed`, plus the staged and export responses). `ComputeEngine`
+is the async interface with two implementations:
 
 - `MainThreadEngine` calls the existing pure core functions in the calling task. It is the
   default when a component tree has no provider, and the fallback when a worker cannot be used.
@@ -367,16 +426,18 @@ responses). `ComputeEngine` is the async interface with two implementations:
   makes no network request and executes no imported data.
 
 `src/worker/handle-message.ts` is a pure function over `{ state, request }`: it imports through
-`importCsv`, caches the dataset keyed by the import revision, and answers `apply` and `preview`
-from that cache. On a cache miss it replies `needImport`; the engine then resends the retained
-import once — a fresh copy of the original bytes with the current settings — and repeats the
-request once. A second `needImport` rejects instead of looping.
+`importCsv`, caches the dataset keyed by the import revision, and answers `apply`, `preview`,
+`analyzeExport` and `exportCsv` from that cache. On a cache miss it replies `needImport`; the
+engine then resends the retained import once — a fresh copy of the original bytes with the
+current settings — and repeats the request once. A second `needImport` rejects instead of
+looping.
 
 The original bytes stay on the main thread and are never transferred. Each import transfers a
 copy (`bytes.slice()`) to the worker; the retained bytes are the untouched original. Responses,
-including whole datasets and step reports, cross back by structured clone. No transferables are
-used. Results are therefore identical to the core functions, but a large result is copied and
-an import or apply cannot be cancelled midway.
+including whole datasets and step reports, cross back by structured clone; a successful export
+is the one exception, because its byte buffer is transferred. Results are therefore identical
+to the core functions, but an exported file is moved rather than copied, and an import or apply
+cannot be cancelled midway.
 
 `ComputeEngineProvider` supplies the engine through React context. If `Worker` is missing, the
 worker constructor throws, or the worker fires `error`/`messageerror`, the engine rejects
@@ -460,7 +521,7 @@ only caller of the staged methods; see "Replay screen" below.
   the import preview uses the same table. The builder only offers named, non-synthetic columns:
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
-- **Not built yet:** export, undo beyond removing a step, reordering steps, editing individual
+- **Not built yet:** the export screen, undo beyond removing a step, reordering steps, editing individual
   cells, sorting or filtering the table, and multi-file sessions. There is no cancellation or
   progress bar: a superseded apply is ignored, not stopped in the worker, and each result is
   cloned back to the main thread in one piece. A confirmed replay replaces the workspace and
@@ -599,6 +660,28 @@ other work was loading the CPU, measured 1,137 / 569 / 146 / 482 / 2,015 / 292 /
 for the same eight rows. This script still times the core functions synchronously in Node; in
 the browser the app now runs the same operations in the Web Worker.
 
+## Measuring export (Node)
+
+`npm run perf:export` reads `.cache/large-100k.csv` (generating it first when missing),
+imports it, applies trim all and remove empty rows, and times formula detection, CSV
+serialization and file creation. It asserts nothing and is not part of `npm run verify`.
+
+One run on the same 2-CPU Windows machine:
+
+| measurement | time | result |
+| --- | --- | --- |
+| import (importCsv) | 454 ms | 100,000 rows, 6 columns |
+| apply operations (trim all, remove empty rows) | 140 ms | no values changed, no rows removed |
+| formula detection + export summary | 70 ms | 0 flagged cells, 0 flagged headers |
+| serialize CSV, default (UTF-8, CRLF, no BOM) | 199 ms | 6,420,520 bytes |
+| serialize CSV, mitigation on | 214 ms | 6,420,520 bytes, 0 mitigated cells |
+| export file (serialize + encode + summary) | 284 ms | 6,420,520 bytes |
+
+These are single-run Node numbers, not a benchmark, and this is the export core in Node rather
+than the browser worker path. The fixture is already clean, so the mitigation run scans every
+value without changing one; a file with flagged cells grows by one byte per mitigated field.
+Machine load moves these numbers a lot.
+
 ## Dependency audit
 
 Read-only on 2026-10-31 with the committed lockfile: `npm audit` reports 12 moderate
@@ -617,6 +700,7 @@ src/core/import/    decode, delimiter detection, parse, dataset, limits, importC
 src/core/schemas/   Zod schemas for cleaning operations and the recipe
 src/core/operations/ trim, removeEmptyRows, removeDuplicates, handleMissingValues,
                     applyOperations, previewStep
+src/core/export/    formula-like detection, CSV serialization, export filename and results
 src/core/recipes/   recipe store over an injected key-value interface, replay compatibility
 src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
 src/worker/         module worker entry and its pure message handler
