@@ -1,16 +1,9 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ChangeEvent,
-  type DragEvent,
-  type KeyboardEvent,
-} from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
+import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
 import { PreviewTable } from './PreviewTable'
 
@@ -134,7 +127,6 @@ export function ImportPage() {
   const downloadAnchor = useRef<HTMLAnchorElement | null>(null)
   const removeAnchorTimer = useRef<number | null>(null)
   const revokeUrlTimer = useRef<number | null>(null)
-  const [isDragging, setIsDragging] = useState(false)
   const [ignoredOpen, setIgnoredOpen] = useState(false)
 
   // The browser may not start the download until after the click handler returns, so neither
@@ -159,30 +151,10 @@ export function ImportPage() {
 
   useEffect(() => releaseDownload, [releaseDownload])
 
-  async function readAndOpen(file: File | undefined): Promise<void> {
-    if (file === undefined) return
+  async function readAndOpen(file: File): Promise<void> {
     // The bytes are retained as they arrived; every later re-import reads them again.
     const buffer = await file.arrayBuffer()
     openFile(file.name, new Uint8Array(buffer))
-  }
-
-  function onFileChange(event: ChangeEvent<HTMLInputElement>): void {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    void readAndOpen(file)
-  }
-
-  function onDrop(event: DragEvent<HTMLElement>): void {
-    event.preventDefault()
-    setIsDragging(false)
-    void readAndOpen(event.dataTransfer.files[0])
-  }
-
-  function onDropZoneKeys(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      fileInput.current?.click()
-    }
   }
 
   function focusControl(control: HTMLElement | null): void {
@@ -249,36 +221,10 @@ export function ImportPage() {
           warns, and above {MAX_RECORD_COUNT.toLocaleString('en-US')} the file is refused.
         </p>
 
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label="Drop a CSV file here, or press Enter to choose a file"
-          onClick={() => fileInput.current?.click()}
-          onDragOver={(event) => {
-            event.preventDefault()
-            setIsDragging(true)
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={onDrop}
-          onKeyDown={onDropZoneKeys}
-          className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 ${
-            isDragging ? 'border-slate-600 bg-slate-50' : 'border-slate-300'
-          }`}
-        >
-          <p className="text-sm text-slate-700">Drop a CSV file here, or press Enter to choose a file</p>
-          {bytes !== null && <p className="text-sm font-medium text-slate-900">{fileName}</p>}
-        </div>
-
-        <label htmlFor="csv-file" className="text-sm font-medium text-slate-700">
-          Choose a CSV file
-        </label>
-        <input
-          id="csv-file"
-          ref={fileInput}
-          type="file"
-          accept=".csv,.txt,text/csv"
-          onChange={onFileChange}
-          className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+        <FileChooser
+          fileName={bytes !== null ? fileName : null}
+          onFile={(file) => void readAndOpen(file)}
+          inputRef={fileInput}
         />
       </section>
 

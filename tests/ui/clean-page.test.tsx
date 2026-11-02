@@ -135,7 +135,7 @@ describe('cleaning workspace summary and steps', () => {
     expect(screen.getByText(/0 steps/)).toBeInTheDocument()
     expect(screen.getByText('No steps yet.')).toBeInTheDocument()
     expect(screen.getByText(/Steps are kept only for this session/)).toBeInTheDocument()
-    expect(screen.getByText(/replaying a recipe on another file is not built yet/)).toBeInTheDocument()
+    expect(screen.getByText(/replay it on another file from the recipes page/)).toBeInTheDocument()
   })
 
   it('adds a trim step and shows cleaned values with changed markers', async () => {

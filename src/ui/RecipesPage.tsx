@@ -17,8 +17,8 @@ import {
 
 export const RECIPES_PRIVACY_NOTE =
   'Recipes are stored only in this browser. They record column names and step settings ' +
-  '(including fill values) but never file data or file names. Replaying a recipe on another ' +
-  'file is not built yet.'
+  '(including fill values) but never file data or file names. Replay applies a saved recipe ' +
+  'to a file you choose without changing the recipe.'
 
 const PRIMARY_BUTTON =
   'rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
@@ -148,6 +148,9 @@ function RecipeCard({
           <p className="text-sm text-slate-700">{recipeStepSummary(recipe.operations)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link to={`/replay/${recipe.id}`} className={SECONDARY_BUTTON}>
+            Replay
+          </Link>
           <button
             ref={renameTriggerRef}
             type="button"

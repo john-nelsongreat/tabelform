@@ -21,8 +21,8 @@ afterEach(cleanup)
 
 const PRIVACY_NOTE =
   'Recipes are stored only in this browser. They record column names and step settings ' +
-  '(including fill values) but never file data or file names. Replaying a recipe on another ' +
-  'file is not built yet.'
+  '(including fill values) but never file data or file names. Replay applies a saved recipe ' +
+  'to a file you choose without changing the recipe.'
 
 function setup(storage: KeyValueStorage) {
   render(
@@ -44,25 +44,24 @@ function cardFor(name: string): HTMLElement {
 }
 
 describe('recipes page', () => {
-  it('lists saved recipes with dates, step count and a one-line summary, and offers no replay control', () => {
+  it('lists saved recipes with dates, step count and a one-line summary, and links each recipe to its replay screen', () => {
     const storage = new MemoryStorage()
-    seedRecipes(storage, [
-      makeRecipe({
-        name: 'Trim and dedupe',
-        operations: [
-          { type: 'trim', scope: { kind: 'all' } },
-          {
-            type: 'removeDuplicates',
-            keys: { kind: 'all' },
-            keep: 'first',
-            caseSensitive: false,
-            compareAfterTrim: true,
-          },
-        ],
-        createdAt: '2026-11-01T09:00:00.000Z',
-        updatedAt: '2026-11-02T10:00:00.000Z',
-      }),
-    ])
+    const recipe = makeRecipe({
+      name: 'Trim and dedupe',
+      operations: [
+        { type: 'trim', scope: { kind: 'all' } },
+        {
+          type: 'removeDuplicates',
+          keys: { kind: 'all' },
+          keep: 'first',
+          caseSensitive: false,
+          compareAfterTrim: true,
+        },
+      ],
+      createdAt: '2026-11-01T09:00:00.000Z',
+      updatedAt: '2026-11-02T10:00:00.000Z',
+    })
+    seedRecipes(storage, [recipe])
 
     setup(storage)
 
@@ -81,10 +80,14 @@ describe('recipes page', () => {
     expect(screen.getByText(/stored only in this browser/i)).toBeInTheDocument()
     expect(screen.getByText(/never file data or file names/i)).toBeInTheDocument()
     expect(
-      screen.getByText(/Replaying a recipe on another file is not built yet/),
+      screen.getByText(/Replay applies a saved recipe to a file you choose/),
     ).toBeInTheDocument()
+    expect(within(list).getByRole('link', { name: 'Replay' })).toHaveAttribute(
+      'href',
+      `/replay/${recipe.id}`,
+    )
     expect(screen.queryByRole('button', { name: /replay/i })).toBeNull()
-    expect(screen.queryByRole('link', { name: /replay/i })).toBeNull()
+    expect(screen.queryByText(/not built yet/)).toBeNull()
   })
 
   it('shows every saved step, the import settings and recorded columns in a read-only view', () => {
@@ -219,6 +222,8 @@ describe('recipes page', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: 'Working recipe' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Problems' })).toBeInTheDocument()
+    const problems = screen.getByRole('region', { name: 'Problems' })
+    expect(within(problems).queryByRole('link', { name: 'Replay' })).toBeNull()
     expect(
       screen.getByText('Stored recipe "broken-recipe" is unreadable or invalid.'),
     ).toBeInTheDocument()

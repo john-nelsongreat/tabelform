@@ -1,10 +1,10 @@
 # CleanSheet
 
 Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplicate rows,
-handle missing values, then export the cleaned result as a recipe you can replay.
-No backend, no accounts, no uploads — the file never leaves the browser.
+handle missing values, save the ordered steps as a recipe, and replay that recipe on another
+file. No backend, no accounts, no uploads — the file never leaves the browser.
 
-**Status: the import screen, the cleaning workspace and the recipe screens exist; replay and export do not.** P0 landed the tooling (Vite,
+**Status: the import screen, the cleaning workspace, the recipe screens and the replay screen exist; export does not.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -28,8 +28,11 @@ screens: save the ordered steps from the cleaning workspace as a named recipe in
 then list, rename, view, delete and repair stored recipes on `/recipes`. P9 added the replay
 engine behind the compute interface: the worker can stage an import, project a recipe onto
 it, then commit or discard it, and the compatibility check warns when an all-columns step
-meets a file with a different named-column count. The replay screen itself and export do
-not exist yet.
+meets a file with a different named-column count. P10 added the replay screen at
+`/replay/:recipeId`: choose a file, stage it next to the workspace file, review the
+compatibility result and the projected data, then apply it or cancel. P10 also moved the
+Playwright suite onto the production build served by `vite preview`, after three runs against
+the dev server flaked, and extended `perf:ui` to measure a replay. Export does not exist yet.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -75,19 +78,27 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (jsdom)
-npm run test:e2e    # Playwright specs (chromium only): app shell, import, cleaning and recipe screens
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, recipe and replay screens
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
 npm run perf:ops    # Node cleaning-operation timings only, not part of verify
-npm run perf:ui     # browser import and cleaning timings, not part of verify
+npm run perf:ui     # browser import, cleaning and replay timings, not part of verify
 ```
 
-The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
-perf config keeps its own 300 s budget for the 100,000-row measurement.
+`npm run test:e2e` builds the app and serves the production bundle with `vite preview` on the
+strict port 4173. At P10 three baseline runs against the dev server produced four failures in
+three distinct shapes — a "Reading and parsing…" status that never completed, an error panel
+that did not appear within 5 s, and a click that hit the 60 s test timeout — while three runs
+against the built bundle passed 36/36 (1.2 m, 1.2 m, 56.4 s). The tests drive the real UI,
+worker and `localStorage`, so the artifact users download is the honest target; the dev
+server's on-demand transforms and unminified React made the timing budgets unreliable.
 
-At P9 the suite is 509 Vitest tests in 33 files and 36 Playwright tests.
+The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
+perf config keeps its own 300 s budget for the 100,000-row measurements.
+
+At P10 the suite is 542 Vitest tests in 37 files and 46 Playwright tests.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -153,7 +164,7 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: the recipe UI, replay, export, and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
+Not implemented yet: export and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
 must be re-imported with an explicit delimiter and header row —
@@ -251,8 +262,7 @@ in `src/core` — with no mutation and deterministic, structured-clone-safe resu
   every cell is a string.
   `preflightImport` returns `import-failed` when the new file could not be imported at all.
 
-Not built yet: replay against a new file with its staged confirmation, the worker's
-projected-result path, recipe JSON export/import, sharing, and column remapping.
+Not built yet: recipe JSON export/import, sharing, and column remapping.
 
 Privacy: recipes live only in browser `localStorage`, under the keys above. A recipe
 contains its name, the import settings, the operations (including any fill value) and the
@@ -283,8 +293,9 @@ names) and deleted only after a second "Confirm delete" step that "Keep" cancels
 stored items appear separately under "Problems" with the store's reason and can be discarded
 after a second confirmation, while healthy recipes stay visible. The page states what is
 stored: recipes live only in this browser, contain column names and step settings (including
-fill values) but never file data or file names, and replaying a recipe on another file is not
-built yet. There is deliberately no Replay control.
+fill values) but never file data or file names. Each healthy recipe has a Replay link to
+`/replay/<id>`; entries under Problems have none. Replaying applies the saved settings and steps
+to a file you choose without changing the recipe.
 
 `RecipeStoreProvider` (`src/ui/recipes/RecipeStoreProvider.tsx`) is the only place that reads
 `window.localStorage`, inside a try/catch, so blocked storage becomes the store's typed
@@ -296,6 +307,49 @@ browser's, which the tests use. `src/core` still never touches `window` or `loca
 The store's 50-recipe and 100 KiB limits, case-insensitive unique names, item-then-index
 writes and typed errors are described under "Recipes (core)". Recipe names and step
 descriptions render as plain text; nothing from a file is executed or inserted as HTML.
+
+## Replay screen
+
+`/replay/:recipeId` (`src/ui/replay/ReplayPage.tsx` and `src/ui/replay/replay-session.ts`)
+opens from the Replay link on a healthy recipe card; an unknown id shows "Recipe not found"
+with a link back to `/recipes`. The page names the recipe, lists its saved import settings and
+ordered steps in plain language, and repeats that a recipe records column names and step
+settings but never file data, file names or cell values.
+
+- **Staging never touches the workspace.** Choosing or dropping a file sends a staged import
+  to the compute engine while a `role="status"` line says `Reading and parsing <file>…` and
+  then `Applying the recipe…`. The worker's staged slot holds the imported dataset; the
+  workspace file and steps stay exactly as they were. The saved import settings are used
+  unless changed here, and a change applies to this replay only — the recipe is never
+  modified. Changing a setting re-stages the retained bytes, and a superseded import is
+  rejected ("A newer staged import replaced this one.") rather than racing the newer one.
+- **Preflight blocks before projecting.** `checkCompatibility` runs on the staged dataset. A
+  referenced column missing from the new file blocks the replay, naming the column, its
+  occurrence and every step that uses it; nothing is projected and nothing is applied. The
+  panel says "This recipe cannot be applied to this file." and offers "Choose a different
+  file" plus a link back to `/recipes`. An unreadable file gets the importer's own alert, and
+  an engine failure gets an alert with "Try again".
+- **The projected result is read-only.** A ready replay shows "Replay result" with records in,
+  records after the recipe, rows removed, values changed and affected columns; the recipe's
+  import warnings and every compatibility warning; extra, reordered and absent-but-unreferenced
+  source columns as harmless info; the ordered steps; and Imported/Projected views of the
+  staged data with the same 100-row pagination and hidden-character toggle as the rest of the
+  app. The page says that nothing in the workspace has changed yet.
+- **Confirm or cancel.** "Apply to my workspace" commits the staged dataset and adopts the
+  recipe's steps without importing again or showing the "Steps were cleared…" notice, then
+  opens `/clean` with the projected data and a notice: `Applied "<recipe name>" to <file
+  name>. The recipe steps are in the cleaning workspace.` If the workspace already holds a
+  file and steps, the page says applying replaces them and Cancel keeps them. Cancel discards
+  the staged dataset and returns to `/recipes`; unmounting the screen also discards a staged
+  slot it touched. The workspace is untouched either way.
+- **Limits.** There is no column remapping: a missing referenced column always blocks instead
+  of matching a similar name. Confirming cannot be undone — the workspace keeps the recipe's
+  steps, so removing them recomputes the newly imported file, but the previous workspace file
+  and steps are gone. Recipes cannot be exchanged as JSON and export is not built. Staging and
+  projection cannot be cancelled midway and show no progress bar.
+
+At 375 px the page scrolls only inside its data table, not sideways as a whole; the e2e suite
+asserts this for both the blocked and the ready state.
 
 ## Compute engine and Web Worker
 
@@ -360,8 +414,8 @@ mutated. A newer staged import rejects the pending older one ("A newer staged im
 replaced this one."), and its late response is ignored. A worker error or unreadable message
 clears both slots' retained data and rejects pending staged work with a plain error.
 
-Not built yet: there is no replay screen or route, nothing in `src/ui/` calls the staged
-methods, and a committed replay cannot be exported.
+The replay screen (`src/ui/replay/ReplayPage.tsx` and `src/ui/replay/replay-session.ts`) is the
+only caller of the staged methods; see "Replay screen" below.
 
 ## Cleaning screen
 
@@ -406,10 +460,11 @@ methods, and a committed replay cannot be exported.
   the import preview uses the same table. The builder only offers named, non-synthetic columns:
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
-- **Not built yet:** recipe replay, export, undo beyond removing a step, reordering steps,
-  editing individual cells, sorting or filtering the table, and multi-file sessions. There is no
-  cancellation or progress bar: a superseded apply is ignored, not stopped in the worker, and
-  each result is cloned back to the main thread in one piece.
+- **Not built yet:** export, undo beyond removing a step, reordering steps, editing individual
+  cells, sorting or filtering the table, and multi-file sessions. There is no cancellation or
+  progress bar: a superseded apply is ignored, not stopped in the worker, and each result is
+  cloned back to the main thread in one piece. A confirmed replay replaces the workspace and
+  its steps and cannot be undone; see "Replay screen".
 
 ## Import screen
 
@@ -477,37 +532,48 @@ page runs any app code, and prints the wall time from Playwright's `setInputFile
 preview table is visible, plus the long-task count, total and longest. It then continues to
 `/clean` and resets the observer before each of two Add step clicks — trim all, then remove
 duplicates with default settings — printing the wall time until the summary updates and the
-same long-task numbers. The default target is the Vite dev server. `PERF_TARGET=preview` runs
-`npm run build` and then `vite preview` on the fixed, strict port 4173; it does not reuse an
-existing server, so the numbers always come from the bundle that run just built.
+same long-task numbers. A second measurement seeds a stored recipe with trim all and remove
+duplicates on `email`, opens `/replay/<id>`, resets the observer, uploads the same file and
+prints the wall time until "Replay result" is visible (staging, preflight and projection
+together), the same long-task numbers, and the result summary. Confirming is not timed. The
+default target is the Vite dev server. `PERF_TARGET=preview` runs `npm run build` and then
+`vite preview` on the fixed, strict port 4173; it does not reuse an existing server, so the
+numbers always come from the bundle that run just built.
 
-One run of each on the same 2-CPU Windows machine, with no other test suite running:
+One run of each target back-to-back at the end of P10 on the same 2-CPU Windows machine:
 
 | measurement | dev server (unminified React) | production preview (built bundle) |
 | --- | --- | --- |
-| import: `setInputFiles` → preview visible | 2,398 ms | 1,898 ms |
-| import long tasks | 5 tasks, 993 ms total, 292 ms longest | 4 tasks, 409 ms total, 151 ms longest |
-| trim: Add step → summary updated | 934 ms | 520 ms |
-| trim long tasks | 2 tasks, 251 ms total, 170 ms longest | 1 task, 74 ms |
-| duplicates: Add step → summary updated | 2,894 ms | 1,293 ms |
-| duplicates long tasks | 3 tasks, 372 ms total, 157 ms longest | 1 task, 128 ms |
+| import: `setInputFiles` → preview visible | 2,921 ms | 3,765 ms |
+| import long tasks | 5 tasks, 1,172 ms total, 476 ms longest | 3 tasks, 723 ms total, 333 ms longest |
+| trim: Add step → summary updated | 853 ms | 732 ms |
+| trim long tasks | 2 tasks, 234 ms total, 123 ms longest | 1 task, 75 ms |
+| duplicates: Add step → summary updated | 1,094 ms | 2,539 ms |
+| duplicates long tasks | 2 tasks, 210 ms total, 117 ms longest | 1 task, 162 ms |
+| replay: `setInputFiles` → result visible | 2,580 ms | 2,557 ms |
+| replay long tasks | 3 tasks, 382 ms total, 160 ms longest | 2 tasks, 273 ms total, 197 ms longest |
 
 Read these as a comparison, not a benchmark. The wall times include the Playwright round trip
-and the visibility poll, and they move with machine load. The import observer is installed
-before navigation and is not reset before the upload, so its long tasks include app boot and
-dev transforms as well as post-result work; the trim and duplicates rows are isolated to the
-click and its result. The core compute now runs in the worker, so the remaining main-thread
-long tasks are not parsing: they are message deserialization (structured clone) and React
-rendering. This measurement does not separate those two costs; the trim and duplicate results,
-which clone comparable 100,000-row datasets, recorded 74–251 ms in total, so the clone alone
-does not dominate at this size.
+and the visibility poll, and they move with machine load — this pair was measured while the
+editor, a browser and the agent were also running, so it is slower than the P9 preview column
+it replaces. The import observer is installed before navigation and is not reset before the
+upload, so its long tasks include app boot and dev transforms as well as post-result work; the
+trim, duplicates and replay rows are isolated to the upload or click and its result. The core
+compute now runs in the worker, so the remaining main-thread long tasks are not parsing: they
+are message deserialization (structured clone) and React rendering. The replay row adds the
+staged import and the compatibility check before the projection, and it measures a recipe
+whose trim and duplicate steps change no values (the fixture is already clean and unique), so
+the numbers describe scanning and cloning work only. A later repeat of the preview target under
+a lighter load measured 1,255 ms for the import, 557 ms for trim, 1,563 ms for duplicates and
+2,266 ms for the replay, which shows the size of the load effect.
 
-Before P6 the same measurement was entirely main thread: dev 3,278 ms and 5 long tasks
+Before P6 the same import measurement was entirely main thread: dev 3,278 ms and 5 long tasks
 (2,331 ms total, 1,192 ms longest), preview 3,328 ms and 3 long tasks (721 ms total, 512 ms
-longest). The longest blocking task fell from 1,192 ms to 292 ms on dev and from 512 ms to
-151 ms on preview. Machine load moves these numbers a lot: an earlier pre-P6 dev run measured
-about 1.7 s wall time with 3 long tasks totaling 1.47 s and a 1.15 s longest. Nothing was
-optimized beyond moving the compute into the worker.
+longest). In the P9 run the longest blocking import task was 292 ms on dev and 151 ms on
+preview; under the heavier load of this P10 pair it was 476 ms and 333 ms. Machine load moves
+these numbers a lot: an earlier pre-P6 dev run measured about 1.7 s wall time with 3 long
+tasks totaling 1.47 s and a 1.15 s longest. Nothing was optimized beyond moving the compute
+into the worker and, in P10, the replay screen on top of it.
 
 ## Measuring cleaning operations (Node)
 
@@ -557,6 +623,7 @@ src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core
 src/ui/clean/       cleaning workspace builder, preview, steps and data panels
 src/ui/recipes/     recipe store provider, save panel and shared recipe descriptions
+src/ui/replay/      replay screen and its staged-import session
 fixtures/           read-only reference CSVs plus the manifest README
 fixtures/recipes/   recipe JSON fixtures and one deliberately corrupted file
 scripts/            Node ESM guards, fixture generator, performance harnesses

@@ -9,6 +9,28 @@ const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
 const LARGE_FIXTURE_ROWS = 100_000
 const TARGET = process.env.PERF_TARGET === 'preview' ? 'production preview (built bundle)' : 'dev server (unminified React)'
 
+const RECIPE_KEY_PREFIX = 'cleansheet:recipes:v1:'
+const REPLAY_RECIPE_ID = 'recipe-e2e-perf-large'
+const REPLAY_RECIPE_NAME = 'Perf replay: trim and deduplicate'
+const LARGE_COLUMNS = [
+  { name: 'id', occurrence: 1 },
+  { name: 'name', occurrence: 1 },
+  { name: 'email', occurrence: 1 },
+  { name: 'city', occurrence: 1 },
+  { name: 'amount', occurrence: 1 },
+  { name: 'tag', occurrence: 1 },
+]
+const REPLAY_OPERATIONS = [
+  { type: 'trim', scope: { kind: 'all' } },
+  {
+    type: 'removeDuplicates',
+    keys: { kind: 'columns', columns: [{ name: 'email', occurrence: 1 }] },
+    keep: 'first',
+    caseSensitive: true,
+    compareAfterTrim: false,
+  },
+]
+
 interface LongTaskRecord {
   startTime: number
   duration: number
@@ -44,13 +66,32 @@ function taskSummary(tasks: LongTaskRecord[]): string {
   return `${tasks.length} task(s), ${Math.round(totalMs).toLocaleString('en-US')} ms total, ${Math.round(longestMs).toLocaleString('en-US')} ms longest`
 }
 
-test('measures a 100,000-row import and cleaning through the real UI (no timing assertions)', async ({ page }) => {
-  test.slow()
-
+function ensureLargeFixture(): number {
   if (!existsSync(LARGE_FIXTURE)) {
     execFileSync(process.execPath, ['scripts/gen-large-fixture.mjs'], { cwd: ROOT, stdio: 'inherit' })
   }
-  const fileBytes = statSync(LARGE_FIXTURE).size
+  return statSync(LARGE_FIXTURE).size
+}
+
+// The replay screen keeps this recipe in localStorage only; the test removes exactly the
+// keys it can create there.
+test.afterEach(async ({ page }) => {
+  await page
+    .evaluate((prefix) => {
+      const keys: string[] = []
+      for (let index = 0; index < localStorage.length; index += 1) {
+        const key = localStorage.key(index)
+        if (key !== null && key.startsWith(prefix)) keys.push(key)
+      }
+      for (const key of keys) localStorage.removeItem(key)
+    }, RECIPE_KEY_PREFIX)
+    .catch(() => undefined)
+})
+
+test('measures a 100,000-row import and cleaning through the real UI (no timing assertions)', async ({ page }) => {
+  test.slow()
+
+  const fileBytes = ensureLargeFixture()
 
   await page.addInitScript(observeLongTasks)
   await page.goto('/import')
@@ -111,5 +152,68 @@ test('measures a 100,000-row import and cleaning through the real UI (no timing 
   console.log(`           report                            ${duplicatesReport.replace(/\s+/g, ' ')}`)
   console.log('  Import parsing, cleaning and previews run in the module worker; results cross the')
   console.log('  boundary by structured clone. No transferables, paging or cancellation were added.')
+  console.log('')
+})
+
+test('measures a trim and deduplicate replay on the same 100,000-row file (no timing assertions)', async ({
+  page,
+}) => {
+  test.slow()
+
+  const fileBytes = ensureLargeFixture()
+
+  await page.addInitScript(observeLongTasks)
+  await page.goto('/recipes')
+  await page.evaluate((data) => {
+    const recipe = {
+      schemaVersion: 1,
+      id: data.id,
+      name: data.name,
+      importSettings: { delimiter: 'auto', encoding: 'utf-8', headerRecordIndex: 1 },
+      operations: data.operations,
+      sourceColumns: data.sourceColumns,
+      createdAt: '2026-11-01T09:00:00.000Z',
+      updatedAt: '2026-11-01T09:00:00.000Z',
+    }
+    const prefix = 'cleansheet:recipes:v1:'
+    localStorage.setItem(`${prefix}index`, JSON.stringify([recipe.id]))
+    localStorage.setItem(`${prefix}item:${recipe.id}`, JSON.stringify(recipe))
+  }, {
+    id: REPLAY_RECIPE_ID,
+    name: REPLAY_RECIPE_NAME,
+    operations: REPLAY_OPERATIONS,
+    sourceColumns: LARGE_COLUMNS,
+  })
+
+  await page.goto(`/replay/${REPLAY_RECIPE_ID}`)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(REPLAY_RECIPE_NAME)
+
+  await resetLongTasks(page)
+  const startedAt = Date.now()
+  await page.setInputFiles('#csv-file', LARGE_FIXTURE)
+  await expect(page.getByRole('heading', { name: 'Replay result' })).toBeVisible({
+    timeout: 120_000,
+  })
+  const replayMs = Date.now() - startedAt
+  const replayTasks = await longTasks(page)
+
+  const resultRegion = page.getByRole('region', { name: 'Replay result' })
+  await expect(resultRegion.getByText('Records in: 100,000 records')).toBeVisible()
+  const resultSummary = (await resultRegion.innerText()).replace(/\s+/g, ' ')
+
+  console.log('')
+  console.log('replay measurement (chromium, 1440x900, web worker)')
+  console.log(`  target                          ${TARGET}`)
+  console.log(
+    `  file                            ${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} data rows, ${fileBytes.toLocaleString('en-US')} bytes`,
+  )
+  console.log('  recipe                          Trim whitespace (all columns) -> Remove duplicates (1 selected column; keep first)')
+  console.log(
+    `  replay   setInputFiles -> result visible    ${replayMs.toLocaleString('en-US')} ms (staging, preflight and projection; includes Playwright round trip + visibility poll)`,
+  )
+  console.log(`           long tasks                        ${taskSummary(replayTasks)}`)
+  console.log(`           summary                           ${resultSummary}`)
+  console.log('  The staged import and the projection run in the module worker; confirming is not')
+  console.log('  part of this measurement, so no workspace adoption is timed here.')
   console.log('')
 })
