@@ -74,7 +74,7 @@ describe('worker analyzeExport', () => {
       id: 2,
       type: 'analyzeResult',
       revision: 7,
-      ...expected,
+      result: expected,
     })
     expect(outcome.state.current).toBe(state.current)
     expect(outcome.state.staged).toBe(state.staged)
@@ -85,12 +85,12 @@ describe('worker analyzeExport', () => {
 
     const outcome = analyze(state, 3, 7, [TRIM_ALL])
 
-    if (outcome.response.type !== 'analyzeResult' || !outcome.response.ok) {
+    if (outcome.response.type !== 'analyzeResult' || !outcome.response.result.ok) {
       throw new Error('the export analysis should succeed')
     }
-    expect(outcome.response.summary.rowCount).toBe(3)
-    expect(outcome.response.summary.columnCount).toBe(2)
-    expect(outcome.response.summary.formula).toEqual({
+    expect(outcome.response.result.summary.rowCount).toBe(3)
+    expect(outcome.response.result.summary.columnCount).toBe(2)
+    expect(outcome.response.result.summary.formula).toEqual({
       flaggedCellCount: 1,
       flaggedHeaderCount: 0,
       flaggedColumnIds: ['col2'],
@@ -121,7 +121,7 @@ describe('worker analyzeExport', () => {
       id: 5,
       type: 'analyzeResult',
       revision: 7,
-      ...expected,
+      result: expected,
     })
   })
 })
@@ -143,15 +143,15 @@ describe('worker exportCsv', () => {
       id: 6,
       type: 'exportResult',
       revision: 7,
-      ...expected,
+      result: expected,
     })
-    if (outcome.response.type !== 'exportResult' || !outcome.response.ok) {
+    if (outcome.response.type !== 'exportResult' || !outcome.response.result.ok) {
       throw new Error('the export should succeed')
     }
-    expect(new TextDecoder().decode(outcome.response.bytes)).toBe(
+    expect(new TextDecoder().decode(outcome.response.result.bytes)).toBe(
       serializeCsv(applied.dataset, OPTIONS),
     )
-    expect(outcome.response.byteLength).toBe(expected.byteLength)
+    expect(outcome.response.result.byteLength).toBe(expected.byteLength)
   })
 
   it('adds the UTF-8 BOM only when requested', () => {
@@ -161,22 +161,22 @@ describe('worker exportCsv', () => {
     const withBom = exportCsv(state, 8, 7, [TRIM_ALL], { ...OPTIONS, bom: true })
     if (
       without.response.type !== 'exportResult' ||
-      !without.response.ok ||
+      !without.response.result.ok ||
       withBom.response.type !== 'exportResult' ||
-      !withBom.response.ok
+      !withBom.response.result.ok
     ) {
       throw new Error('both exports should succeed')
     }
 
-    expect(Array.from(without.response.bytes.slice(0, 3))).not.toEqual([0xef, 0xbb, 0xbf])
-    expect(Array.from(withBom.response.bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf])
-    expect(withBom.response.byteLength).toBe(without.response.byteLength + 3)
-    expect(new TextDecoder().decode(withBom.response.bytes)).toBe(
-      new TextDecoder().decode(without.response.bytes),
+    expect(Array.from(without.response.result.bytes.slice(0, 3))).not.toEqual([0xef, 0xbb, 0xbf])
+    expect(Array.from(withBom.response.result.bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf])
+    expect(withBom.response.result.byteLength).toBe(without.response.result.byteLength + 3)
+    expect(new TextDecoder().decode(withBom.response.result.bytes)).toBe(
+      new TextDecoder().decode(without.response.result.bytes),
     )
     expect(
       new TextDecoder('utf-8', { ignoreBOM: true })
-        .decode(withBom.response.bytes)
+        .decode(withBom.response.result.bytes)
         .charCodeAt(0),
     ).toBe(0xfeff)
   })
@@ -203,10 +203,10 @@ describe('worker exportCsv', () => {
       id: 10,
       type: 'exportResult',
       revision: 7,
-      ...expected,
+      result: expected,
     })
     if (outcome.response.type !== 'exportResult') throw new Error('unexpected response type')
-    expect('bytes' in outcome.response).toBe(false)
+    expect('bytes' in outcome.response.result).toBe(false)
   })
 })
 
@@ -225,13 +225,13 @@ describe('worker export cache', () => {
     expect(applySpy).toHaveBeenCalledTimes(1)
     if (
       analyzed.response.type !== 'analyzeResult' ||
-      !analyzed.response.ok ||
+      !analyzed.response.result.ok ||
       exported.response.type !== 'exportResult' ||
-      !exported.response.ok
+      !exported.response.result.ok
     ) {
       throw new Error('both export requests should succeed')
     }
-    expect(exported.response.summary).toEqual(analyzed.response.summary)
+    expect(exported.response.result.summary).toEqual(analyzed.response.result.summary)
   })
 
   it('treats operations with the same content but a different key order as a cache hit', () => {
@@ -284,7 +284,7 @@ describe('worker export cache', () => {
       id: 19,
       type: 'analyzeResult',
       revision: 8,
-      ...expected,
+      result: expected,
     })
   })
 
@@ -313,7 +313,7 @@ describe('worker export cache', () => {
       id: 23,
       type: 'analyzeResult',
       revision: 9,
-      ...expected,
+      result: expected,
     })
   })
 

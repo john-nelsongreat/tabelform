@@ -134,9 +134,7 @@ export class WorkerEngine implements ComputeEngine {
     })
     if (response === null) return this.mainThread.analyzeExport(input)
     if (response.type !== 'analyzeResult') throw new Error(UNEXPECTED_RESPONSE)
-    return response.ok
-      ? { ok: true, summary: response.summary }
-      : { ok: false, errors: response.errors }
+    return response.result
   }
 
   async exportCsv(input: ExportCsvInput): Promise<ExportFileResult> {
@@ -149,17 +147,7 @@ export class WorkerEngine implements ComputeEngine {
     })
     if (response === null) return this.mainThread.exportCsv(input)
     if (response.type !== 'exportResult') throw new Error(UNEXPECTED_RESPONSE)
-    return response.ok
-      ? {
-          ok: true,
-          bytes: response.bytes,
-          byteLength: response.byteLength,
-          rowCount: response.rowCount,
-          columnCount: response.columnCount,
-          mitigatedCount: response.mitigatedCount,
-          summary: response.summary,
-        }
-      : { ok: false, errors: response.errors }
+    return response.result
   }
 
   async stageImport(input: ImportInput): Promise<ImportResult> {

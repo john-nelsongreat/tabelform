@@ -1,10 +1,11 @@
 # CleanSheet
 
 Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplicate rows,
-handle missing values, save the ordered steps as a recipe, and replay that recipe on another
-file. No backend, no accounts, no uploads — the file never leaves the browser.
+handle missing values, save the ordered steps as a recipe, replay that recipe on another
+file, and download the cleaned file or the original bytes. No backend, no accounts, no
+uploads — the file never leaves the browser.
 
-**Status: the import screen, the cleaning workspace, the recipe screens and the replay screen exist; the export core and engine requests exist, but there is no export screen.** P0 landed the tooling (Vite,
+**Status: the import screen, the cleaning workspace with its export section, the recipe screens and the replay screen exist.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
 routes. P1 added read-only CSV fixtures and the pure-TypeScript import core (decode,
 delimiter detection, parsing, dataset building, limits). P2 refined that core: columns
@@ -35,8 +36,12 @@ Playwright suite onto the production build served by `vite preview`, after three
 the dev server flaked, and extended `perf:ui` to measure a replay. P11 fixed the test
 infrastructure (Vitest's default environment, Playwright server reuse) and added the export
 core: formula-like detection, the CSV serializer and filename helper, `analyzeExport` and
-`exportCsv` on both compute engines, and transfer of exported bytes from the worker. The
-export screen is not built yet.
+`exportCsv` on both compute engines, and transfer of exported bytes from the worker. P12 added
+the export screen on `/clean`: automatic analysis of the working data (rows, columns, header
+notes and formula-like values), BOM and line-ending options, opt-in apostrophe mitigation, the
+cleaned download through a shared download lifecycle, and a separate original download. P12
+also normalized every result response so its payload sits under `result`, matching `apply` and
+`preview`.
 
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
@@ -82,14 +87,14 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
-npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, recipe and replay screens
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
 npm run perf:import # Node import-core timings only, not part of verify
 npm run perf:ops    # Node cleaning-operation timings only, not part of verify
 npm run perf:export # Node export-core timings only, not part of verify
-npm run perf:ui     # browser import, cleaning and replay timings, not part of verify
+npm run perf:ui     # browser import, cleaning, export and replay timings, not part of verify
 ```
 
 `npm run test:e2e` builds the app and serves the production bundle with `vite preview` on the
@@ -103,10 +108,11 @@ server's on-demand transforms and unminified React made the timing budgets unrel
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
 perf config keeps its own 300 s budget for the 100,000-row measurements.
 
-At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it is 631
-Vitest tests in 44 files and the same 46 Playwright tests. Vitest's default environment is
-Node; the 13 suites that render components opt in with a `// @vitest-environment jsdom`
-docblock. Test and hook timeouts are 15 s, which covers jsdom startup under CPU load.
+At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it was 631
+Vitest tests in 44 files; at P12 it is 660 Vitest tests in 47 files and 57 Playwright tests in
+8 files. Vitest's default environment is Node; the 16 suites that render components or use DOM
+APIs opt in with a `// @vitest-environment jsdom` docblock. Test and hook timeouts are 15 s,
+which covers jsdom startup under CPU load.
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
 
@@ -174,8 +180,8 @@ Implemented and verified in `src/core/import/` (pure TypeScript, no React, no DO
   (`ok: true` with dataset, warnings, settings used, detection info, ignored records; or
   `ok: false` with errors). It never mutates the input bytes and is deterministic.
 
-Not implemented yet: the export screen (the export core and worker requests exist; see
-"Export engine") and recipe JSON import/export. Encoding is never auto-detected beyond the UTF-8 default; choose an
+Not implemented yet: recipe JSON import/export. The export screen is described under
+"Export screen". Encoding is never auto-detected beyond the UTF-8 default; choose an
 override in the import screen when the decode warning appears. Detection samples the first 50 records only, so a
 file whose delimiter appears solely below a single-column preamble falls back to comma and
 must be re-imported with an explicit delimiter and header row —
@@ -268,11 +274,10 @@ beyond `TextEncoder`:
   the usual `needImport` resend-once handling. A successful worker export transfers its byte
   buffer to the main thread; failed and unrelated responses transfer nothing.
 
-Not built yet: the export screen, downloading cleaned data, and verification of specific
-exported files in Excel or LibreOffice. Formula detection is a first-character heuristic, not
-a security guarantee, and no claim of universal spreadsheet protection is made. There is no
-byte-identical export: quoting, line endings, encoding and BOM may differ from the input, and
-no column remapping or case conversion is performed.
+The export screen uses this engine; see "Export screen". Formula detection is a
+first-character heuristic, not a security guarantee, and no claim of universal spreadsheet
+protection is made. There is no byte-identical export: quoting, line endings, encoding and BOM
+may differ from the input, and no column remapping or case conversion is performed.
 
 ## Recipes (core)
 
@@ -403,7 +408,7 @@ settings but never file data, file names or cell values.
 - **Limits.** There is no column remapping: a missing referenced column always blocks instead
   of matching a similar name. Confirming cannot be undone — the workspace keeps the recipe's
   steps, so removing them recomputes the newly imported file, but the previous workspace file
-  and steps are gone. Recipes cannot be exchanged as JSON and the export screen is not built. Staging and
+  and steps are gone. Recipes cannot be exchanged as JSON. Staging and
   projection cannot be cancelled midway and show no progress bar.
 
 At 375 px the page scrolls only inside its data table, not sideways as a whole; the e2e suite
@@ -414,7 +419,11 @@ asserts this for both the blocked and the ready state.
 `src/compute/protocol.ts` defines plain, structured-clone-safe requests (`import`, `apply`,
 `preview`, plus the staged replay requests described under "Replay engine" and the export
 requests described under "Export engine") and responses (`importResult`, `applyResult`,
-`previewResult`, `needImport`, `failed`, plus the staged and export responses). `ComputeEngine`
+`previewResult`, `stagedImportResult`, `projectResult`, `analyzeResult`, `exportResult`,
+`committed`, `discarded`, `needImport`, `needStagedImport`, `failed`). Every result response
+wraps its payload in `result`, so a successful and a discriminated failed result have one
+shape; `needImport`, `needStagedImport`, `committed`, `discarded` and `failed` carry no
+payload. `ComputeEngine`
 is the async interface with two implementations:
 
 - `MainThreadEngine` calls the existing pure core functions in the calling task. It is the
@@ -521,11 +530,56 @@ only caller of the staged methods; see "Replay screen" below.
   the import preview uses the same table. The builder only offers named, non-synthetic columns:
   unnamed and added columns are disabled with the reason visible, and "All columns" includes
   them.
-- **Not built yet:** the export screen, undo beyond removing a step, reordering steps, editing individual
+- **The export section sits below the steps panel.** It analyzes the working data and downloads
+  it; see "Export screen".
+- **Not built yet:** undo beyond removing a step, reordering steps, editing individual
   cells, sorting or filtering the table, and multi-file sessions. There is no cancellation or
   progress bar: a superseded apply is ignored, not stopped in the worker, and each result is
   cloned back to the main thread in one piece. A confirmed replay replaces the workspace and
   its steps and cannot be undone; see "Replay screen".
+
+## Export screen
+
+The "Export cleaned CSV" section on `/clean` (`src/ui/export/ExportPanel.tsx` and
+`src/ui/export/use-export-analysis.ts`) rebuilds the working dataset from the current steps and
+downloads it. It is available with zero steps too, where it re-serializes the imported data and
+says so.
+
+- **Analysis follows the data and the steps.** The panel asks `analyzeExport` for the row and
+  column counts, header notes and formula-like summary whenever the import revision or the step
+  list changes, and ignores a late result that belongs to an older pair. The download button
+  stays disabled until the analysis matches the current data and steps, with a visible reason
+  (checking, a failed check, or why there is nothing to export yet). The transient
+  "Checking the export…" status is only shown after 200 ms, so a fast analysis never flashes a
+  status line.
+- **Options.** "Export options" is a collapsed disclosure. It holds the UTF-8 BOM checkbox
+  (default off, with the Excel-on-Windows explanation) and the line-ending choice, Windows
+  CRLF (default) or Unix LF. Changing an option does not re-run the analysis; it applies to the
+  next download.
+- **Formula-like warning.** When values or headers start with a formula character, an amber
+  panel shows the counts, the affected columns by display name, and up to 20 examples as
+  imported record number (or "Header"), column and value with spaces, tabs and line breaks made
+  visible. It always states that the check covers common patterns only and that CleanSheet
+  cannot guarantee a file is safe to open in every spreadsheet program. An opt-in checkbox
+  ("Prefix these values with an apostrophe so spreadsheets read them as text", default off)
+  states how many values will change in the exported file and that the data in CleanSheet is
+  not changed. With nothing found, the panel shows only the no-findings sentence.
+- **Header notes.** When empty, duplicate or generated headers exist, one line gives the counts;
+  otherwise no line is shown.
+- **Download.** "Download CSV" builds the file through `exportCsv`, shows "Preparing the file…"
+  while it waits, then downloads the bytes under `exportFileName(fileName)` with the MIME type
+  `text/csv;charset=utf-8`. The success line names the file, rows, columns, bytes and, when
+  mitigation was applied, the number of prefixed values; a failed export or check uses an
+  alert and downloads nothing. "Download original file (unchanged)" returns the retained
+  original bytes under the original name, exactly like the import screen.
+- **One download lifecycle.** `src/ui/download.ts` is shared with the import screen: it makes a
+  Blob from a copy of the bytes, clicks a temporary anchor, removes the anchor after 1 s and
+  revokes the URL after 60 s, and releases both on unmount or the next download. Releasing them
+  synchronously cancelled the download in Chromium when the browser started the transfer late.
+- **Limits.** There is no progress bar and no cancellation: a superseded analysis or export is
+  ignored, not stopped in the worker, and the worker keeps one full export result in memory.
+  Exported files were not opened in Excel or LibreOffice as part of verification. At 375 px the
+  page does not scroll sideways, including when the warning table is visible.
 
 ## Import screen
 
@@ -555,7 +609,9 @@ only caller of the staged methods; see "Replay screen" below.
   exactly the bytes that arrived, under the same file name. Its anchor and object URL are
   kept alive after the click (anchor removed after 1 s, URL revoked after 60 s, and both
   released on unmount or the next download). Releasing them synchronously cancelled the
-  download in Chromium when the browser started the transfer late.
+  download in Chromium when the browser started the transfer late. The helper in
+  `src/ui/download.ts` is shared with the export screen, and starting a download releases the
+  previous one.
 - **What you see after an import.** A `role="status"` summary names the file, its size, the
   record and column counts, and which delimiter and encoding were used — saying whether the
   delimiter was detected by CleanSheet, set by you, or a fallback. Warnings are grouped by
@@ -596,7 +652,11 @@ duplicates with default settings — printing the wall time until the summary up
 same long-task numbers. A second measurement seeds a stored recipe with trim all and remove
 duplicates on `email`, opens `/replay/<id>`, resets the observer, uploads the same file and
 prints the wall time until "Replay result" is visible (staging, preflight and projection
-together), the same long-task numbers, and the result summary. Confirming is not timed. The
+together), the same long-task numbers, and the result summary. Confirming is not timed. A third
+measurement opens the cleaning workspace, resets the observer and times the export analysis
+until the summary is visible, then resets it again and times "Download CSV" until the browser
+download event and the success status, printing the same long-task numbers and the downloaded
+size. The
 default target is the Vite dev server. `PERF_TARGET=preview` runs `npm run build` and then
 `vite preview` on the fixed, strict port 4173; it does not reuse an existing server, so the
 numbers always come from the bundle that run just built.
@@ -627,6 +687,14 @@ whose trim and duplicate steps change no values (the fixture is already clean an
 the numbers describe scanning and cloning work only. A later repeat of the preview target under
 a lighter load measured 1,255 ms for the import, 557 ms for trim, 1,563 ms for duplicates and
 2,266 ms for the replay, which shows the size of the load effect.
+
+At the end of P12 the preview target measured 705 ms from Continue until the export summary is
+visible (workspace mount, the initial apply and the export analysis, with 0 long tasks) and
+405 ms from the Download CSV click until the browser download event, plus 20 ms until the
+success status, again with 0 long tasks, writing 6,420,520 bytes. The first number is
+cumulative work before the export screen can be used; the second is serialization, transfer
+and the anchor click. Like the rows above, it was measured with the editor, a browser and the
+agent running.
 
 Before P6 the same import measurement was entirely main thread: dev 3,278 ms and 5 long tasks
 (2,331 ms total, 1,192 ms longest), preview 3,328 ms and 3 long tasks (721 ms total, 512 ms
@@ -706,6 +774,7 @@ src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
 src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core
 src/ui/clean/       cleaning workspace builder, preview, steps and data panels
+src/ui/export/      export panel and its analysis hook
 src/ui/recipes/     recipe store provider, save panel and shared recipe descriptions
 src/ui/replay/      replay screen and its staged-import session
 fixtures/           read-only reference CSVs plus the manifest README

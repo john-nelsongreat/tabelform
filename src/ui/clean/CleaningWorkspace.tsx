@@ -5,6 +5,7 @@ import { columnDisplayNames } from '../../core/import/dataset'
 import type { ColumnRef, Operation } from '../../core/schemas/operations'
 import type { Column } from '../../core/types'
 import { useCleaningSession } from '../cleaning-session-context'
+import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
 import { ClearedNotice } from './ClearedNotice'
 import { DataPanel, type TableView } from './DataPanel'
@@ -419,6 +420,8 @@ export function CleaningWorkspace() {
         onCancelRemoveAll={() => setConfirmRemoveAll(false)}
         onRemoveAll={onRemoveAll}
       />
+
+      <ExportPanel />
 
       <DataPanel
         fileName={fileName}
