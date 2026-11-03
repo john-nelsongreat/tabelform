@@ -1,19 +1,24 @@
+import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { ImportResult, ImportSettings } from '../core/types'
 import type {
+  AnalyzeExportInput,
   ApplyInput,
   CommitStagedInput,
   ComputeEngine,
+  ExportCsvInput,
   ImportInput,
   PreviewInput,
   ProjectReplayInput,
 } from './compute-engine'
 import { MainThreadEngine } from './MainThreadEngine'
 import type {
+  AnalyzeExportRequest,
   ApplyRequest,
   CommitStagedRequest,
   ComputeRequest,
   ComputeResponse,
+  ExportCsvRequest,
   PreviewRequest,
   ProjectReplayRequest,
 } from './protocol'
@@ -29,7 +34,11 @@ interface RetainedImport {
   settings: Partial<ImportSettings>
 }
 
-type StepRequest = ApplyRequest | PreviewRequest
+type StepRequest =
+  | ApplyRequest
+  | PreviewRequest
+  | AnalyzeExportRequest
+  | ExportCsvRequest
 type StagedStepRequest = ProjectReplayRequest | CommitStagedRequest
 
 export interface WorkerEngineOptions {
@@ -114,6 +123,43 @@ export class WorkerEngine implements ComputeEngine {
     if (response === null) return this.mainThread.preview(input)
     if (response.type !== 'previewResult') throw new Error(UNEXPECTED_RESPONSE)
     return response.result
+  }
+
+  async analyzeExport(input: AnalyzeExportInput): Promise<ExportAnalysisResult> {
+    const response = await this.stepRequest({
+      id: this.nextId++,
+      type: 'analyzeExport',
+      revision: input.revision,
+      operations: input.operations,
+    })
+    if (response === null) return this.mainThread.analyzeExport(input)
+    if (response.type !== 'analyzeResult') throw new Error(UNEXPECTED_RESPONSE)
+    return response.ok
+      ? { ok: true, summary: response.summary }
+      : { ok: false, errors: response.errors }
+  }
+
+  async exportCsv(input: ExportCsvInput): Promise<ExportFileResult> {
+    const response = await this.stepRequest({
+      id: this.nextId++,
+      type: 'exportCsv',
+      revision: input.revision,
+      operations: input.operations,
+      options: input.options,
+    })
+    if (response === null) return this.mainThread.exportCsv(input)
+    if (response.type !== 'exportResult') throw new Error(UNEXPECTED_RESPONSE)
+    return response.ok
+      ? {
+          ok: true,
+          bytes: response.bytes,
+          byteLength: response.byteLength,
+          rowCount: response.rowCount,
+          columnCount: response.columnCount,
+          mitigatedCount: response.mitigatedCount,
+          summary: response.summary,
+        }
+      : { ok: false, errors: response.errors }
   }
 
   async stageImport(input: ImportInput): Promise<ImportResult> {

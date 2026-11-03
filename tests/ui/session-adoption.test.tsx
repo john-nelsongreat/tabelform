@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
@@ -40,6 +42,8 @@ function createEngine(): {
     projectReplay: () => Promise.reject(new Error('projectReplay is not used in this test')),
     commitStaged: () => Promise.reject(new Error('commitStaged is not used in this test')),
     discardStaged: () => Promise.resolve(),
+    analyzeExport: () => Promise.reject(new Error('analyzeExport is not used in this test')),
+    exportCsv: () => Promise.reject(new Error('exportCsv is not used in this test')),
   }
   return { engine, imports, applies }
 }

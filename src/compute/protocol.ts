@@ -1,4 +1,10 @@
-import type { PreviewStepResult, ApplyOperationsResult } from '../core/operations/types'
+import type { ExportFileSuccess, ExportSummary } from '../core/export/result'
+import type { SerializeOptions } from '../core/export/serialize'
+import type {
+  OperationError,
+  PreviewStepResult,
+  ApplyOperationsResult,
+} from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { ImportResult, ImportSettings } from '../core/types'
 
@@ -52,6 +58,21 @@ export interface DiscardStagedRequest {
   type: 'discardStaged'
 }
 
+export interface AnalyzeExportRequest {
+  id: number
+  type: 'analyzeExport'
+  revision: number
+  operations: Operation[]
+}
+
+export interface ExportCsvRequest {
+  id: number
+  type: 'exportCsv'
+  revision: number
+  operations: Operation[]
+  options: SerializeOptions
+}
+
 export type ComputeRequest =
   | ImportRequest
   | ApplyRequest
@@ -60,6 +81,8 @@ export type ComputeRequest =
   | ProjectReplayRequest
   | CommitStagedRequest
   | DiscardStagedRequest
+  | AnalyzeExportRequest
+  | ExportCsvRequest
 
 export interface ImportResultResponse {
   id: number
@@ -119,6 +142,32 @@ export interface DiscardedResponse {
   type: 'discarded'
 }
 
+export type AnalyzeResultResponse =
+  | {
+      id: number
+      type: 'analyzeResult'
+      revision: number
+      ok: true
+      summary: ExportSummary
+    }
+  | {
+      id: number
+      type: 'analyzeResult'
+      revision: number
+      ok: false
+      errors: OperationError[]
+    }
+
+export type ExportResultResponse =
+  | ({ id: number; type: 'exportResult'; revision: number } & ExportFileSuccess)
+  | {
+      id: number
+      type: 'exportResult'
+      revision: number
+      ok: false
+      errors: OperationError[]
+    }
+
 export interface FailedResponse {
   id: number
   type: 'failed'
@@ -135,4 +184,6 @@ export type ComputeResponse =
   | NeedStagedImportResponse
   | CommittedResponse
   | DiscardedResponse
+  | AnalyzeResultResponse
+  | ExportResultResponse
   | FailedResponse

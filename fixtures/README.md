@@ -53,6 +53,18 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `missing-variants.csv` | Missing-value handling: exactly empty cells in several columns, whitespace-only cells, all-selected missing rows, leading-zero IDs | `id`, `name`, `email`, `note` | 10 | none |
 | `all-empty-column.csv` | Replay compatibility: `notes` exists but every value is empty | `id`, `name`, `notes` | 3 | none |
 | `duplicate-header-target.csv` | Replay compatibility: `Name` gains a second occurrence in the new file | `id`, `Name`, `Name (2)`, `city` | 2 | duplicate-header |
+| `export-edge-cases.csv` | Export quoting and detection: commas, semicolons, quoted quotes, embedded LF and CRLF, leading/trailing spaces, Unicode, leading-zero IDs, empty cells, formula-like values beside legitimate negatives and phones | `id`, `note`, `detail`, `value` | 8 | none |
+
+Export safety expectations, authored by inspection of the files:
+
+- `formula-like.csv` — 2 flagged cells, 0 flagged headers, affected column `value` (column id
+  `col2`), examples in record order: record 1 `=1+2`, record 2 `@SUM(A1)`. `-42` and
+  `+234 803 000 0000` are not flagged.
+- `export-edge-cases.csv` — 5 flagged cells, 0 flagged headers, affected columns `note`,
+  `detail`, `value` (column ids `col2`–`col4`): record 4 has `=1+2` and `@SUM(A1)`, record 7
+  has `-2+3`, `+1-1`, and `-A1`. The legitimate values `-12.5`, `-3`, `+5`, and
+  `+234 803 000 0000` are not flagged. Export with mitigation adds five apostrophes; the
+  fields holding commas, quotes, embedded LF/CRLF, or leading/trailing spaces are quoted.
 
 Cleaning expectations for the cleaning fixtures (authored by inspection, asserted by
 `tests/core/operations/`):

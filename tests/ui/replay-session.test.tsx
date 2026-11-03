@@ -1,10 +1,14 @@
+// @vitest-environment jsdom
+
 import { act, cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type {
+  AnalyzeExportInput,
   ApplyInput,
   CommitStagedInput,
   ComputeEngine,
+  ExportCsvInput,
   ImportInput,
   PreviewInput,
   ProjectReplayInput,
@@ -77,6 +81,14 @@ class CountingEngine implements ComputeEngine {
 
   preview(input: PreviewInput) {
     return this.delegate.preview(input)
+  }
+
+  analyzeExport(input: AnalyzeExportInput) {
+    return this.delegate.analyzeExport(input)
+  }
+
+  exportCsv(input: ExportCsvInput) {
+    return this.delegate.exportCsv(input)
   }
 
   stageImport(input: ImportInput): Promise<ImportResult> {

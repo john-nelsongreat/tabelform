@@ -21,6 +21,7 @@
     "dev:check": "node scripts/dev-check.mjs",
     "perf:import": "node scripts/perf-import.mjs",
     "perf:ops": "node scripts/perf-ops.mjs",
+    "perf:export": "node scripts/perf-export.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:scope && npm run check:dist && npm run dev:check"
   },
   "dependencies": {

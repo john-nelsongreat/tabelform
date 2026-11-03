@@ -80,6 +80,23 @@ const FILES = new Map([
     ),
   ],
   [
+    'export-edge-cases.csv',
+    utf8(
+      [
+        'id,note,detail,value',
+        '001,"alpha, beta; gamma","say ""hi""",-12.5',
+        '002,"line one\nline two",plain,+234 803 000 0000',
+        '003,"line A\r\nline B"," padded ",+5',
+        '004,=1+2,@SUM(A1),-3',
+        '005,José 李,😀,',
+        '006,,plain,',
+        '007,-2+3,+1-1,-A1',
+        '008,"tab\tinside"," leading","trailing "',
+        '',
+      ].join('\n'),
+    ),
+  ],
+  [
     'missing-variants.csv',
     utf8(
       [

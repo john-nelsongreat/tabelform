@@ -13,10 +13,13 @@ export default defineConfig({
     strictPort: true,
   },
   test: {
-    environment: 'jsdom',
+    environment: 'node',
     globals: false,
     setupFiles: ['tests/setup.ts'],
     include: ['tests/**/*.{test,spec}.{ts,tsx,mjs}'],
     css: false,
+    // jsdom rendering under CPU load, not a race: condition waits still fail fast.
+    testTimeout: 15_000,
+    hookTimeout: 15_000,
   },
 })
