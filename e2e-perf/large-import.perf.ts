@@ -155,10 +155,72 @@ test('measures a 100,000-row import and cleaning through the real UI (no timing 
   console.log('')
 })
 
+test('measures a 100,000-row export through the real UI (no timing assertions)', async ({ page }) => {
+  test.slow()
+
+  const fileBytes = ensureLargeFixture()
+
+  await page.addInitScript(observeLongTasks)
+  await page.goto('/import')
+  await page.setInputFiles('#csv-file', LARGE_FIXTURE)
+  await expect(page.getByRole('table')).toBeVisible()
+
+  await resetLongTasks(page)
+  const analysisStartedAt = Date.now()
+  await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+  await expect(page.getByText('The export will contain 100,000 rows × 6 columns.')).toBeVisible({
+    timeout: 120_000,
+  })
+  const analysisMs = Date.now() - analysisStartedAt
+  const analysisTasks = await longTasks(page)
+
+  const button = page.getByRole('button', { name: 'Download CSV' })
+  await expect(button).toBeEnabled({ timeout: 120_000 })
+  await resetLongTasks(page)
+  const exportStartedAt = Date.now()
+  const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+  const downloadEventMs = Date.now() - exportStartedAt
+
+  const status = page.getByRole('status').filter({ hasText: 'Downloaded large-100k-cleaned.csv' })
+  await expect(status).toBeVisible({ timeout: 120_000 })
+  const statusMs = Date.now() - exportStartedAt
+  const exportTasks = await longTasks(page)
+
+  const downloadedPath = await download.path()
+  if (downloadedPath === null) throw new Error('the download produced no file to read')
+  const downloadedBytes = statSync(downloadedPath).size
+  const successMessage = (await status.innerText()).replace(/\s+/g, ' ')
+
+  console.log('')
+  console.log('export measurement (chromium, 1440x900, web worker)')
+  console.log(`  target                          ${TARGET}`)
+  console.log(
+    `  file                            ${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} data rows, ${fileBytes.toLocaleString('en-US')} bytes`,
+  )
+  console.log(
+    `  analyze  Continue -> summary visible        ${analysisMs.toLocaleString('en-US')} ms (workspace mount, initial apply and export analysis; includes Playwright round trip + visibility poll)`,
+  )
+  console.log(`           long tasks                        ${taskSummary(analysisTasks)}`)
+  console.log(
+    `  export   Download CSV -> download event     ${downloadEventMs.toLocaleString('en-US')} ms (serialization, transfer and anchor click)`,
+  )
+  console.log(
+    `           download event -> status visible  ${(statusMs - downloadEventMs).toLocaleString('en-US')} ms`,
+  )
+  console.log(`           long tasks                        ${taskSummary(exportTasks)}`)
+  console.log(
+    `           file                              ${download.suggestedFilename()}, ${downloadedBytes.toLocaleString('en-US')} bytes`,
+  )
+  console.log(`           summary                           ${successMessage}`)
+  console.log('  The export analysis and serialization run in the module worker; the page receives the')
+  console.log('  finished byte buffer and hands it to the browser download. There is no progress bar')
+  console.log('  and no cancellation, and the worker keeps one full export result in memory.')
+  console.log('')
+})
+
 test('measures a trim and deduplicate replay on the same 100,000-row file (no timing assertions)', async ({
   page,
-}) => {
-  test.slow()
+}) => {  test.slow()
 
   const fileBytes = ensureLargeFixture()
 

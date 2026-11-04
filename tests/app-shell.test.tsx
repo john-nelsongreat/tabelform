@@ -21,7 +21,7 @@ describe('app shell', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('CleanSheet')
     expect(
       screen.getByText(
-        'In development — CSV import, cleaning and recipes (save and replay) work; export is not built yet.',
+        'In development — CSV import, cleaning, recipes and export work; polish and deployment are still in progress.',
       ),
     ).toBeInTheDocument()
   })

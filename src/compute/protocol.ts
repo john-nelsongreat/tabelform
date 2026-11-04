@@ -1,10 +1,6 @@
-import type { ExportFileSuccess, ExportSummary } from '../core/export/result'
+import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
 import type { SerializeOptions } from '../core/export/serialize'
-import type {
-  OperationError,
-  PreviewStepResult,
-  ApplyOperationsResult,
-} from '../core/operations/types'
+import type { PreviewStepResult, ApplyOperationsResult } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { ImportResult, ImportSettings } from '../core/types'
 
@@ -142,31 +138,19 @@ export interface DiscardedResponse {
   type: 'discarded'
 }
 
-export type AnalyzeResultResponse =
-  | {
-      id: number
-      type: 'analyzeResult'
-      revision: number
-      ok: true
-      summary: ExportSummary
-    }
-  | {
-      id: number
-      type: 'analyzeResult'
-      revision: number
-      ok: false
-      errors: OperationError[]
-    }
+export interface AnalyzeResultResponse {
+  id: number
+  type: 'analyzeResult'
+  revision: number
+  result: ExportAnalysisResult
+}
 
-export type ExportResultResponse =
-  | ({ id: number; type: 'exportResult'; revision: number } & ExportFileSuccess)
-  | {
-      id: number
-      type: 'exportResult'
-      revision: number
-      ok: false
-      errors: OperationError[]
-    }
+export interface ExportResultResponse {
+  id: number
+  type: 'exportResult'
+  revision: number
+  result: ExportFileResult
+}
 
 export interface FailedResponse {
   id: number

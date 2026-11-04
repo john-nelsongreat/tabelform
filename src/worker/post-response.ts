@@ -5,8 +5,8 @@ export interface ResponseScope {
 }
 
 export function responseTransfer(response: ComputeResponse): Transferable[] {
-  if (response.type === 'exportResult' && response.ok) {
-    return [response.bytes.buffer as ArrayBuffer]
+  if (response.type === 'exportResult' && response.result.ok) {
+    return [response.result.bytes.buffer as ArrayBuffer]
   }
   return []
 }

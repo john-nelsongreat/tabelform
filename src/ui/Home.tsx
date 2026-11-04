@@ -5,8 +5,8 @@ export function Home() {
     <section className="flex flex-col gap-4">
       <h1 className="text-4xl font-semibold tracking-tight text-slate-900">CleanSheet</h1>
       <p className="text-slate-600">
-        In development &mdash; CSV import, cleaning and recipes (save and replay) work; export
-        is not built yet.
+        In development &mdash; CSV import, cleaning, recipes and export work; polish and
+        deployment are still in progress.
       </p>
       <p className="text-slate-600">
         <Link

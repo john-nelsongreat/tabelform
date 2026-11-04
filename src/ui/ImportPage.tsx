@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
+import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
 import { PreviewTable } from './PreviewTable'
@@ -123,33 +124,9 @@ export function ImportPage() {
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const navigate = useNavigate()
-  const downloadUrl = useRef<string | null>(null)
-  const downloadAnchor = useRef<HTMLAnchorElement | null>(null)
-  const removeAnchorTimer = useRef<number | null>(null)
-  const revokeUrlTimer = useRef<number | null>(null)
   const [ignoredOpen, setIgnoredOpen] = useState(false)
 
-  // The browser may not start the download until after the click handler returns, so neither
-  // the anchor nor the object URL may be released synchronously. Cleanup happens on the next
-  // download, on unmount, or after the long revoke delay.
-  const releaseDownload = useCallback(() => {
-    if (removeAnchorTimer.current !== null) {
-      window.clearTimeout(removeAnchorTimer.current)
-      removeAnchorTimer.current = null
-    }
-    if (revokeUrlTimer.current !== null) {
-      window.clearTimeout(revokeUrlTimer.current)
-      revokeUrlTimer.current = null
-    }
-    downloadAnchor.current?.remove()
-    downloadAnchor.current = null
-    if (downloadUrl.current !== null) {
-      URL.revokeObjectURL(downloadUrl.current)
-      downloadUrl.current = null
-    }
-  }, [])
-
-  useEffect(() => releaseDownload, [releaseDownload])
+  useEffect(() => releaseDownload, [])
 
   async function readAndOpen(file: File): Promise<void> {
     // The bytes are retained as they arrived; every later re-import reads them again.
@@ -163,28 +140,7 @@ export function ImportPage() {
 
   function downloadOriginal(): void {
     if (bytes === null) return
-    // At most one object URL is alive at a time: the previous one is released first.
-    releaseDownload()
-    // slice() hands the Blob a copy, so the retained bytes stay untouched and the
-    // ArrayBuffer-backed view BlobPart requires.
-    const url = URL.createObjectURL(new Blob([bytes.slice()], { type: 'text/csv' }))
-    downloadUrl.current = url
-    const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = fileName
-    downloadAnchor.current = anchor
-    document.body.append(anchor)
-    anchor.click()
-    removeAnchorTimer.current = window.setTimeout(() => {
-      anchor.remove()
-      if (downloadAnchor.current === anchor) downloadAnchor.current = null
-      removeAnchorTimer.current = null
-    }, 1_000)
-    revokeUrlTimer.current = window.setTimeout(() => {
-      URL.revokeObjectURL(url)
-      if (downloadUrl.current === url) downloadUrl.current = null
-      revokeUrlTimer.current = null
-    }, 60_000)
+    downloadBytes(bytes, fileName, 'text/csv')
   }
 
   const ok = result !== null && result.ok ? result : null

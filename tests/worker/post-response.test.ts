@@ -22,13 +22,15 @@ function successfulExport(bytes: Uint8Array): ExportResultResponse {
     id: 1,
     type: 'exportResult',
     revision: 1,
-    ok: true,
-    bytes,
-    byteLength: bytes.byteLength,
-    rowCount: 0,
-    columnCount: 0,
-    mitigatedCount: 0,
-    summary: SUMMARY,
+    result: {
+      ok: true,
+      bytes,
+      byteLength: bytes.byteLength,
+      rowCount: 0,
+      columnCount: 0,
+      mitigatedCount: 0,
+      summary: SUMMARY,
+    },
   }
 }
 
@@ -42,8 +44,7 @@ describe('worker response transfer', () => {
         id: 2,
         type: 'exportResult',
         revision: 1,
-        ok: false,
-        errors: [],
+        result: { ok: false, errors: [] },
       }),
     ).toEqual([])
     expect(responseTransfer({ id: 3, type: 'discarded' })).toEqual([])
@@ -68,10 +69,10 @@ describe('worker response transfer', () => {
     expect(scope.postMessage).toHaveBeenCalledTimes(1)
     expect(scope.postMessage.mock.calls[0]?.[1]).toEqual([bytes.buffer])
     const delivered = received.response
-    if (delivered === null || delivered.type !== 'exportResult' || !delivered.ok) {
+    if (delivered === null || delivered.type !== 'exportResult' || !delivered.result.ok) {
       throw new Error('the scope should receive a successful export response')
     }
-    expect(Array.from(delivered.bytes)).toEqual(snapshot)
-    expect(delivered.byteLength).toBe(snapshot.length)
+    expect(Array.from(delivered.result.bytes)).toEqual(snapshot)
+    expect(delivered.result.byteLength).toBe(snapshot.length)
   })
 })

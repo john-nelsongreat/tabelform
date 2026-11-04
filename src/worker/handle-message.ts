@@ -5,6 +5,7 @@ import type {
   ExportResultResponse,
 } from '../compute/protocol'
 import { createExportFile, createExportSummary } from '../core/export/result'
+import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
 import { importCsv } from '../core/import/import-csv'
 import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult } from '../core/operations/types'
@@ -214,21 +215,15 @@ export function handle(state: WorkerState, request: ComputeRequest): HandleResul
         }
       }
       const { result } = working
-      const response: AnalyzeResultResponse = result.ok
-        ? {
-            id: request.id,
-            type: 'analyzeResult',
-            revision: request.revision,
-            ok: true,
-            summary: createExportSummary(result.dataset, result.rowSources),
-          }
-        : {
-            id: request.id,
-            type: 'analyzeResult',
-            revision: request.revision,
-            ok: false,
-            errors: result.errors,
-          }
+      const analyzed: ExportAnalysisResult = result.ok
+        ? { ok: true, summary: createExportSummary(result.dataset, result.rowSources) }
+        : { ok: false, errors: result.errors }
+      const response: AnalyzeResultResponse = {
+        id: request.id,
+        type: 'analyzeResult',
+        revision: request.revision,
+        result: analyzed,
+      }
       return { state: working.state, response }
     }
 
@@ -241,20 +236,15 @@ export function handle(state: WorkerState, request: ComputeRequest): HandleResul
         }
       }
       const { result } = working
-      const response: ExportResultResponse = result.ok
-        ? {
-            id: request.id,
-            type: 'exportResult',
-            revision: request.revision,
-            ...createExportFile(result.dataset, result.rowSources, request.options),
-          }
-        : {
-            id: request.id,
-            type: 'exportResult',
-            revision: request.revision,
-            ok: false,
-            errors: result.errors,
-          }
+      const exported: ExportFileResult = result.ok
+        ? createExportFile(result.dataset, result.rowSources, request.options)
+        : { ok: false, errors: result.errors }
+      const response: ExportResultResponse = {
+        id: request.id,
+        type: 'exportResult',
+        revision: request.revision,
+        result: exported,
+      }
       return { state: working.state, response }
     }
   }
