@@ -194,6 +194,18 @@ async function waitForReady(harness: Harness, summary: string): Promise<void> {
   )
 }
 
+/** The analysis is scheduled from an effect, so it is not necessarily pending when the import resolves. */
+async function waitForPending(engine: ManualAnalysisEngine, count: number): Promise<void> {
+  await waitFor(
+    () => {
+      if (engine.pending.length !== count) {
+        throw new Error(`expected ${count} pending analyses, got ${engine.pending.length}`)
+      }
+    },
+    { timeout: 3_000 },
+  )
+}
+
 function openOptions(): void {
   fireEvent.click(screen.getByRole('button', { name: 'Export options' }))
 }
@@ -238,6 +250,7 @@ describe('export panel readiness', () => {
     expect(harness.download()).toBeDisabled()
     expect(screen.getByText('The export is still being checked.')).toBeInTheDocument()
 
+    await waitForPending(engine, 1)
     const pending = engine.pending[0]
     if (pending === undefined) throw new Error('no pending analysis')
     const result = await new MainThreadEngine().analyzeExport(pending.input)
@@ -289,6 +302,7 @@ describe('export panel readiness', () => {
     const harness = setup(engine)
 
     await harness.openCsv('id,name\n1,Ada\n , \n2,Grace\n')
+    await waitForPending(engine, 1)
     const first = engine.pending[0]
     if (first === undefined) throw new Error('no first analysis')
     const firstResult = await new MainThreadEngine().analyzeExport(first.input)
@@ -298,9 +312,7 @@ describe('export panel readiness', () => {
     await waitForReady(harness, 'The export will contain 3 rows × 2 columns.')
 
     await harness.addStep(REMOVE_EMPTY_ROWS)
-    await waitFor(() => {
-      if (engine.pending.length !== 2) throw new Error('no replacement analysis')
-    })
+    await waitForPending(engine, 2)
     await waitFor(() => {
       if (screen.queryByText('Checking the export…') === null) throw new Error('no checking status')
     })
