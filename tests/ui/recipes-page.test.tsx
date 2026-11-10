@@ -316,4 +316,50 @@ describe('recipes page', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'First recipe' })).toBeInTheDocument()
     expect(storedRecipes(storage).map((recipe) => recipe.name)).toEqual(['First recipe'])
   })
+
+  it('associates the inline rename error with the new-name input', () => {
+    const storage = new MemoryStorage()
+    seedRecipes(storage, [
+      makeRecipe({ name: 'First recipe' }),
+      makeRecipe({ name: 'Second recipe' }),
+    ])
+    setup(storage)
+
+    const card = cardFor('First recipe')
+    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    const form = within(card).getByRole('form', { name: 'Rename recipe' })
+    const input = within(form).getByLabelText('New name')
+    expect(input).not.toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save name' }))
+
+    const alert = within(form).getByRole('alert')
+    expect(alert.id).not.toBe('')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAttribute('aria-describedby', alert.id)
+    expect(input).toHaveAccessibleDescription('Enter a recipe name.')
+  })
+
+  it('associates the inline duplicate-name rename error with the new-name input', () => {
+    const storage = new MemoryStorage()
+    seedRecipes(storage, [
+      makeRecipe({ name: 'First recipe' }),
+      makeRecipe({ name: 'Second recipe' }),
+    ])
+    setup(storage)
+
+    const card = cardFor('First recipe')
+    fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
+    const form = within(card).getByRole('form', { name: 'Rename recipe' })
+    const input = within(form).getByLabelText('New name')
+
+    fireEvent.change(input, { target: { value: 'second RECIPE' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save name' }))
+
+    const alert = within(form).getByRole('alert')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input).toHaveAttribute('aria-describedby', alert.id)
+    expect(input).toHaveAccessibleDescription(/already exists/i)
+  })
 })

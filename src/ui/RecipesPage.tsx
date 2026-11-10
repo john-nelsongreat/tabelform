@@ -195,12 +195,20 @@ function RecipeCard({
             id={`rename-input-${recipe.id}`}
             ref={nameInputRef}
             value={name}
+            aria-invalid={renameError !== null}
+            aria-describedby={
+              renameError !== null ? `rename-error-${recipe.id}` : undefined
+            }
             onChange={(event) => setName(event.target.value)}
             className={INPUT}
           />
           {renameError !== null && (
             <div className="flex flex-col items-start gap-2">
-              <p role="alert" className="text-sm font-medium text-red-800">
+              <p
+                role="alert"
+                id={`rename-error-${recipe.id}`}
+                className="text-sm font-medium text-red-800"
+              >
                 {renameError.message}
               </p>
               {suggestion !== undefined && (

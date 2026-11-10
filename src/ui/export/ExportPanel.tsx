@@ -223,11 +223,11 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
         </p>
       )}
 
-      {analysis.status === 'checking' && (
-        <p aria-live="polite" className="text-sm font-medium text-slate-700">
-          Checking the export…
-        </p>
-      )}
+      {/* Kept in the DOM so the text change is announced; a live region created with its
+          message already present is often missed by screen readers. */}
+      <p aria-live="polite" className="text-sm font-medium text-slate-700">
+        {analysis.status === 'checking' ? 'Checking the export…' : ''}
+      </p>
       {analysis.status === 'error' && (
         <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4">
           <p className="font-medium text-red-800">The export check failed.</p>
@@ -256,7 +256,12 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
           <p className="text-sm text-amber-900">
             Columns affected: {affectedColumns.join(', ')}.
           </p>
-          <div className="max-w-full overflow-x-auto">
+          <div
+            role="region"
+            aria-label="Formula-like values table, scrollable"
+            tabIndex={0}
+            className="max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          >
             <table className="min-w-full text-left text-sm text-amber-900">
               <thead>
                 <tr>

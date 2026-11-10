@@ -87,7 +87,7 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
-npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens, plus axe accessibility checks
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
@@ -109,10 +109,14 @@ The Playwright config allows 60 s per e2e test and 120 s for the web server to s
 perf config keeps its own 300 s budget for the 100,000-row measurements.
 
 At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it was 631
-Vitest tests in 44 files; at P12 it is 660 Vitest tests in 47 files and 57 Playwright tests in
-8 files. Vitest's default environment is Node; the 16 suites that render components or use DOM
-APIs opt in with a `// @vitest-environment jsdom` docblock. Test and hook timeouts are 15 s,
-which covers jsdom startup under CPU load.
+Vitest tests in 44 files; at P12 it was 660 Vitest tests in 47 files and 57 Playwright tests in
+8 files. At P13 it is 678 Vitest tests in 48 files and 80 Playwright tests in 9 files. Vitest's
+default environment is Node; the 17 suites that render components or use DOM APIs opt in with a
+`// @vitest-environment jsdom` docblock (31 suites run in Node). Test and hook timeouts are 15 s,
+which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
+configured once in `tests/setup.ts`, so a slow machine does not fail a condition that would
+have settled; explicit `{ timeout: ... }` arguments below 10 s were removed from `tests/ui/`
+so every wait follows that one budget.
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
 
@@ -620,8 +624,9 @@ says so.
   parser's own message, the record it happened in, and recovery actions that move focus to
   the delimiter or encoding control, or open the file picker again and focus the file input.
   Records above the header row are listed in a collapsed disclosure whose button carries
-  `aria-controls`; the drop zone's accessible name matches its visible text: "Drop a CSV file
-  here, or press Enter to choose a file".
+  `aria-controls`; the drop zone takes its accessible name from its visible text ("Drop a CSV
+  file here, or press Enter to choose a file", plus the file name once one is open), so the
+  name never drifts from what is shown.
 - **The table is a preview, not an editor.** The first 100 data rows are rendered with
   headers from `columnDisplayNames(columns)`, `th scope="col"`, a caption, and a badge word
   ("Added", "No header") next to a synthetic or header-less column. It sits in its own
@@ -632,6 +637,87 @@ says so.
   preview only; the underlying data is untouched. The preview shows 100 rows per page with
   Previous/Next controls and the exact total, matching the cleaning workspace (BEHAVIOR
   section 11).
+
+## Download reliability
+
+Playwright's `download.path()` sometimes failed with `download.path: canceled (browser
+failure: canceled)` after the `download` event had already fired with the right blob URL and
+the right suggested file name: the browser offered the file, then the save was cancelled, and
+the root cause stayed unproven. P13 measured it with `--repeat-each=20 --workers=1`, twice per
+condition (idle CPU and under a CPU burner), on the import "Download original" test (40 runs
+per condition) and the eight export download tests (160 runs per condition):
+
+| variant of `src/ui/download.ts` | import idle | import burner | export idle | export burner |
+| --- | --- | --- | --- | --- |
+| control (anchor removed after 1 s, URL after 60 s) | 0/40 | 0/40 | 2/160 | 6/160 |
+| anchor 10 s, URL 300 s | 0/40 | 0/40 | 1/160 | 1/160 |
+| anchor never removed, URL 300 s | 0/40 | 0/40 | 0/160 | 6/160 |
+| anchor kept, `rel="noopener"` | 0/40 | 0/40 | 1/160 | 0/160 |
+| anchor kept, `target="_self"` | 0/40 | 0/40 | 0/160 | 4/160 |
+
+Every failure carried the same cancellation message. No variant removed the failure in both
+conditions, so the helper keeps the control behaviour. Following BEHAVIOR section 21, the
+download tests assert file contents by capturing the Blob the page hands to the anchor
+(installed with `page.addInitScript`), keeping the byte-for-byte comparisons against the real
+export path; one separate test per flow only asserts that a real `download` event fires with
+the expected `suggestedFilename()`, without calling `download.path()`. One export measurement
+was discarded because the laptop went to sleep mid-run (3,113 s, 3 cancelled); the clean
+re-run is the 0/160 shown above. Under the burner, four workspace-opening waits also hit
+their 5 s expect timeout while the import status still said "Reading and parsing…" — load
+slowness on a different path, not the download cancellation.
+
+## Accessibility
+
+Every route shares one shell in `src/ui/App.tsx`:
+
+- **Landmarks and skip link.** The page has a `header` banner with a navigation landmark named
+  "Main", one `main` (id `main`, `tabindex="-1"`), and a `footer` contentinfo. The skip link
+  "Skip to main content" is the first focusable element, visible only while it has focus, and
+  targets `#main`.
+- **Headings and titles.** Every route renders exactly one `h1`, and headings never skip a
+  level. The document title is set per route: "CleanSheet" on home and "Import - CleanSheet",
+  "Cleaning - CleanSheet", "Recipes - CleanSheet", "Replay - CleanSheet" and
+  "Not found - CleanSheet" elsewhere; a `/replay/:id` address gets the Replay title before the
+  recipe loads.
+- **Focus follows navigation.** After a client-side route change, focus moves to the new `h1`
+  (each `h1` has `tabindex="-1"`). The first page load does not steal focus, hash navigation
+  does not move it, and programmatic focus targets show no focus ring while interactive
+  controls keep theirs (`src/index.css`).
+- **Scrollable tables are regions.** The paged data table and the formula-like warning table
+  each sit in a `role="region"` with a name, `tabindex="0"` and a visible focus ring, so a
+  keyboard user can scroll them.
+- **Status is announced.** "Reading and parsing…", "Applying steps…" and "Preparing the
+  file…" are `role="status"`; errors are `role="alert"`. "Checking the export…" is a polite
+  live region that exists empty from the panel's first paint and changes text in place, so a
+  screen reader announces the change instead of missing a region created with its message
+  already inside.
+- **Forms.** Every control has a label; the save-recipe name, the rename field and the fill
+  value expose `aria-invalid` and point `aria-describedby` at their message, so the error is
+  read with the field. Radio groups (trim scope, compare, keep, remove-a-row-when, export
+  line endings) are `fieldset`/`legend` groups with unique ids per group.
+- **The file drop zone** (`role="button"`) takes its accessible name from its visible text
+  rather than an `aria-label`, so the name always matches what is shown — including the file
+  name after a file is opened.
+- **No colour-only meaning, no motion.** Warnings and errors carry words, not just colour.
+  There are no animations or transitions, so `prefers-reduced-motion` needs no override.
+- **No sideways page scroll at 375 px or 640 px** (a 200% zoom proxy) on any route; wide
+  tables scroll inside their own region.
+
+`npm run test:e2e` includes `e2e/a11y.spec.ts`, which runs axe-core
+(`@axe-core/playwright`, the only dependency added in P13) with the WCAG 2.1 A and AA rule
+tags on home, the import screen empty / loaded / with decode warnings, the cleaning screen
+with a step and the export panel open showing formula-like findings, the recipes screen empty
+and with a recipe saved through the UI, the replay screen blocked and ready, and the not-found
+screen — each at 1440 px and 375 px — plus the 640 px no-sideways-scroll check. It fails on
+serious or critical findings and prints moderate and minor ones; at P13 it reports none of
+any impact, with no exclusions. Component tests for the same behaviour live in
+`tests/ui/app-a11y.test.tsx`, `tests/ui/export-panel.test.tsx`, `tests/ui/save-recipe.test.tsx`,
+`tests/ui/recipes-page.test.tsx` and `tests/ui/import-page.test.tsx`.
+
+These checks do not prove that the app is fully accessible. P13 did not run a screen-reader
+session, did not walk through the app keyboard-only beyond what the tests drive, and did not
+test on a real mobile device or a second browser; axe only reports the rule violations it
+knows about and cannot judge whether a name or an announcement makes sense to a person.
 
 ## Measuring in the browser
 
@@ -759,6 +845,10 @@ expansion) reached through ESLint and typescript-eslint. `npm audit --omit=dev` 
 0 vulnerabilities, so nothing that ships in `dist/` is affected. No fix was applied:
 npm's suggested `npm audit fix --force` would install typescript-eslint 8.14.0, a breaking
 change, and changing dependencies was out of scope.
+
+After P13 added `@axe-core/playwright` ^4.14.0 as a devDependency (the only dependency change
+in P13), a fresh read-only audit on 2026-11-10 reports 10 moderate advisories in the same
+dev-tooling chain and 0 for `npm audit --omit=dev`.
 
 ## Layout
 

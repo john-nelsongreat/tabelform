@@ -1,1 +1,7 @@
 @import "tailwindcss";
+
+/* Programmatic focus targets (main, route headings) must not show a focus ring. */
+main:focus,
+main h1:focus {
+  outline: none;
+}

@@ -148,7 +148,9 @@ export function ImportPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Import a CSV</h1>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
+        Import a CSV
+      </h1>
 
       <section
         aria-labelledby="about-cleansheet-heading"
