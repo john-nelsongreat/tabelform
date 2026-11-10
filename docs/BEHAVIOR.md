@@ -188,3 +188,12 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - Download: the file name comes from exportFileName; messages: "Preparing the file…" (status), then success naming the file, rows, columns, bytes and the number of prefixed values; errors use an alert. A separate, clearly labelled "Download original file (unchanged)" button in the same section returns the exact retained bytes using the same download lifecycle as the import screen.
 - Protocol: analyzeExport and exportCsv responses wrap their payload in "result" like apply and preview responses. The exported bytes are transferred.
 - The Home status line after the export screen: "In development — CSV import, cleaning, recipes and export work; polish and deployment are still in progress."
+
+## 21. Amendments for the accessibility pass
+- Every page has a skip link to the main content, the landmarks header, nav, main and footer, exactly one h1 and no skipped heading levels. The document title includes the page name ("Import - CleanSheet" and so on); the Home title stays "CleanSheet".
+- After a route change focus moves to the new page's h1.
+- Every horizontally scrollable container (data tables, example tables, replay tables) is keyboard focusable (tabindex 0), has role "region" and an accessible name.
+- Live regions that announce progress exist in the page before their content changes.
+- Choices that affect safety are never hidden behind a disclosure: when formula-like values are found the apostrophe-prefix option and its count are visible without opening anything. Purely cosmetic options (BOM, line ending) may stay in a disclosure.
+- Automated checks: axe-core runs in the end-to-end suite on every route and key state at 1440 px and 375 px and must report no serious or critical violations. Automated checks do not prove full accessibility; the README says so.
+- Download flake rule: a download test that fails is investigated with repeated runs and traces; byte-level assertions may read the same bytes from the Blob the page creates, provided one separate test per flow proves that a real browser download event fires with the correct suggested file name.
