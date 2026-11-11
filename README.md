@@ -110,7 +110,9 @@ perf config keeps its own 300 s budget for the 100,000-row measurements.
 
 At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it was 631
 Vitest tests in 44 files; at P12 it was 660 Vitest tests in 47 files and 57 Playwright tests in
-8 files. At P13 it is 678 Vitest tests in 48 files and 80 Playwright tests in 9 files. Vitest's
+8 files. At P13 it is 678 Vitest tests in 48 files and 80 Playwright tests in 9 files. At P13b
+it is 738 Vitest tests in 51 files (the 60 new tests cover the spreadsheet verification
+scripts) and still 80 Playwright tests in 9 files. Vitest's
 default environment is Node; the 17 suites that render components or use DOM APIs opt in with a
 `// @vitest-environment jsdom` docblock (31 suites run in Node). Test and hook timeouts are 15 s,
 which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
@@ -282,6 +284,29 @@ The export screen uses this engine; see "Export screen". Formula detection is a
 first-character heuristic, not a security guarantee, and no claim of universal spreadsheet
 protection is made. There is no byte-identical export: quoting, line endings, encoding and BOM
 may differ from the input, and no column remapping or case conversion is performed.
+
+### Spreadsheet verification
+
+`npm run verify:spreadsheets` generates seven small, harmless CSV cases with the real export
+core, opens them in the spreadsheet applications installed on this Windows machine, and writes
+the observed cell values to `.cache/spreadsheet-verification/`. The command is manual: it is
+not part of `npm run verify` and not part of CI. It needs LibreOffice and/or Excel; an
+application that is missing (or an Excel that is already running) is skipped. Only the
+generated harmless files are opened; no fixture is ever opened in a spreadsheet application,
+because a fixture may contain non-harmless formula-like payloads.
+
+On 2026-11-11 the cases were checked in LibreOffice 26.8.2.2 and Excel 16.0 build 20430 on
+Windows 11 Pro (en-US, comma list separator, Windows-1252 ANSI code page). The full evidence,
+including observed strings for accented and Yoruba text, number and date changes, and the
+apostrophe mitigation, is in [verification/spreadsheets.md](verification/spreadsheets.md).
+In short: LibreOffice read UTF-8 with or without a BOM; Excel needed the BOM for non-ASCII
+text. Both applications converted leading-zero and long numeric identifiers and date-looking
+values. Without mitigation LibreOffice evaluated only `=`-prefixed values, while Excel also
+evaluated `+`, `-` and `@` shapes; with the opt-in apostrophe prefix all seven flagged shapes
+stayed text in both, with the apostrophe visible in the cell. Other applications, versions,
+locales and security settings, and any hyperlink, DDE or external-data payloads, were not
+tested. This evidence does not change the statement that CleanSheet cannot guarantee a file
+is safe to open in every spreadsheet program.
 
 ## Recipes (core)
 
@@ -582,8 +607,10 @@ says so.
   synchronously cancelled the download in Chromium when the browser started the transfer late.
 - **Limits.** There is no progress bar and no cancellation: a superseded analysis or export is
   ignored, not stopped in the worker, and the worker keeps one full export result in memory.
-  Exported files were not opened in Excel or LibreOffice as part of verification. At 375 px the
-  page does not scroll sideways, including when the warning table is visible.
+  Exported files were opened in LibreOffice 26.8.2.2 and Excel 16.0 build 20430 on one Windows
+  11 machine; [verification/spreadsheets.md](verification/spreadsheets.md) records what that
+  covers and what it does not. At 375 px the page does not scroll sideways, including when the
+  warning table is visible.
 
 ## Import screen
 
