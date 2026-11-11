@@ -77,7 +77,6 @@ function setup(storage: KeyValueStorage) {
       () => {
         if (imported().result === null || imported().isReading) throw new Error('import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -86,7 +85,6 @@ function setup(storage: KeyValueStorage) {
       () => {
         if (cleaning().result === null || cleaning().isApplying) throw new Error('steps still applying')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -342,5 +340,24 @@ describe('saving steps as a recipe', () => {
     expect(screen.getByRole('button', { name: SAVE_FORM })).toHaveFocus()
     expect(harness.storage.getItem(RECIPE_INDEX_KEY)).toBeNull()
     expect(harness.cleaning().operations).toHaveLength(1)
+  })
+
+  it('associates the inline name error with the recipe name input', async () => {
+    const harness = setup(new MemoryStorage())
+    await harness.openCsv('id,name\n1,Ada\n')
+    await harness.addTrimStep()
+
+    const form = harness.openSaveForm()
+    const nameInput = within(form).getByLabelText('Recipe name')
+    expect(nameInput).not.toHaveAttribute('aria-invalid', 'true')
+
+    fireEvent.change(nameInput, { target: { value: '   ' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Save recipe' }))
+
+    const alert = screen.getByRole('alert')
+    expect(alert.id).not.toBe('')
+    expect(nameInput).toHaveAttribute('aria-invalid', 'true')
+    expect(nameInput).toHaveAttribute('aria-describedby', alert.id)
+    expect(nameInput).toHaveAccessibleDescription('Enter a recipe name.')
   })
 })

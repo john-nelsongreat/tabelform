@@ -35,10 +35,11 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
 
   return (
     <>
+      {/* The name comes from the visible text so it always matches, including the file
+          name once a file is open. */}
       <div
         role="button"
         tabIndex={0}
-        aria-label="Drop a CSV file here, or press Enter to choose a file"
         onClick={() => fileInput.current?.click()}
         onDragOver={(event) => {
           event.preventDefault()

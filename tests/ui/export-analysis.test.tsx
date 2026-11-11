@@ -197,7 +197,6 @@ function setup(engine: ComputeEngine): Harness {
       () => {
         if (imported().result === null || imported().isReading) throw new Error('import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -209,7 +208,6 @@ function setup(engine: ComputeEngine): Harness {
       () => {
         if (cleaning().result === null || cleaning().isApplying) throw new Error('steps still applying')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -218,7 +216,6 @@ function setup(engine: ComputeEngine): Harness {
       () => {
         if (hook().status !== 'ready') throw new Error(`export status is ${hook().status}`)
       },
-      { timeout: 3_000 },
     )
   }
 

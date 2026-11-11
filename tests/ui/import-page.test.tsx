@@ -56,7 +56,6 @@ function setup() {
       () => {
         if (session().result === null) throw new Error('the import is still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -179,6 +178,16 @@ describe('import screen drop zone', () => {
       name: 'Drop a CSV file here, or press Enter to choose a file',
     })
     expect(zone.textContent?.trim()).toBe('Drop a CSV file here, or press Enter to choose a file')
+  })
+
+  it('keeps the accessible name equal to its visible text once a file is open', async () => {
+    const harness = setup()
+
+    await harness.upload('id,name\n1,Ada\n', 'staff.csv')
+
+    expect(dropZone()).toHaveAccessibleName(
+      'Drop a CSV file here, or press Enter to choose a file staff.csv',
+    )
   })
 
   it('opens the file picker from the keyboard', () => {

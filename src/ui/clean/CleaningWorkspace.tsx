@@ -88,7 +88,7 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
           Cleaning workspace
         </h1>
         {isReading && (
@@ -242,7 +242,7 @@ export function CleaningWorkspace() {
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
           Cleaning workspace
         </h1>
         <p className="text-slate-700">

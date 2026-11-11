@@ -141,7 +141,6 @@ function setup(engine: ComputeEngine = new MainThreadEngine()): Harness {
       () => {
         if (imported().result === null || imported().isReading) throw new Error('import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -157,7 +156,6 @@ function setup(engine: ComputeEngine = new MainThreadEngine()): Harness {
       () => {
         if (cleaning().result === null || cleaning().isApplying) throw new Error('steps still applying')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -168,7 +166,6 @@ function setup(engine: ComputeEngine = new MainThreadEngine()): Harness {
       () => {
         if (downloads.length < count) throw new Error(`expected ${count} downloads, got ${downloads.length}`)
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -180,7 +177,6 @@ async function waitForSummary(text: string): Promise<void> {
     () => {
       if (screen.queryByText(text) === null) throw new Error(`missing summary: ${text}`)
     },
-    { timeout: 3_000 },
   )
 }
 
@@ -190,7 +186,6 @@ async function waitForReady(harness: Harness, summary: string): Promise<void> {
     () => {
       if (harness.download().disabled) throw new Error('download is still disabled')
     },
-    { timeout: 3_000 },
   )
 }
 
@@ -202,7 +197,6 @@ async function waitForPending(engine: ManualAnalysisEngine, count: number): Prom
         throw new Error(`expected ${count} pending analyses, got ${engine.pending.length}`)
       }
     },
-    { timeout: 3_000 },
   )
 }
 
@@ -560,5 +554,59 @@ describe('export panel formula-like warning', () => {
     const after = harness.cleaning().result
     if (after === null || !after.ok) throw new Error('no working data after the export')
     expect(after.dataset.rows).toEqual(rowsBefore)
+  })
+})
+
+describe('export panel accessibility', () => {
+  it('keeps the checking live region in the DOM before its text changes', async () => {
+    const engine = new ManualAnalysisEngine()
+    const harness = setup(engine)
+
+    const live = document.querySelector('p[aria-live="polite"]')
+    expect(live).not.toBeNull()
+    expect(live?.textContent).toBe('')
+
+    await harness.openCsv('id,name\n1,Ada\n')
+    await waitForPending(engine, 1)
+
+    expect(document.querySelector('p[aria-live="polite"]')).toBe(live)
+    expect(live).toHaveTextContent('Checking the export…')
+
+    const pending = engine.pending[0]
+    if (pending === undefined) throw new Error('no pending analysis')
+    const result = await new MainThreadEngine().analyzeExport(pending.input)
+    await act(async () => {
+      pending.resolve(result)
+    })
+
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+    expect(document.querySelector('p[aria-live="polite"]')).toBe(live)
+    expect(live?.textContent).toBe('')
+  })
+
+  it('makes the formula-like warning table a named, focusable scroll region', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,value\n1,=1+2\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    const region = screen.getByRole('region', {
+      name: 'Formula-like values table, scrollable',
+    })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(within(region).getByRole('table')).toBeInTheDocument()
+  })
+
+  it('shows the apostrophe-prefix choice before the export options are opened', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,value\n1,=1+2\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    const options = screen.getByRole('button', { name: 'Export options' })
+    expect(options).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByLabelText(MITIGATION_LABEL)).toBeVisible()
+    expect(screen.getByText(/Prefixing will change/)).toBeVisible()
+    expect(screen.queryByLabelText(BOM_LABEL)).toBeNull()
   })
 })

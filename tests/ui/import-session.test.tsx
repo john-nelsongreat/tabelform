@@ -67,7 +67,6 @@ function setup() {
       () => {
         if (session().result === null) throw new Error('the import is still running')
       },
-      { timeout: 3_000 },
     )
   }
 

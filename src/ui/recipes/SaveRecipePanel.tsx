@@ -154,6 +154,8 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
               id="recipe-name"
               ref={nameRef}
               value={name}
+              aria-invalid={error !== null}
+              aria-describedby={error !== null ? 'recipe-name-error' : undefined}
               onChange={(event) => {
                 setName(event.target.value)
                 setError(null)
@@ -176,7 +178,7 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
 
           {error !== null && (
             <div className="flex flex-col gap-1 rounded-md border border-red-300 bg-red-50 p-2">
-              <p role="alert" className="text-sm text-red-900">
+              <p role="alert" id="recipe-name-error" className="text-sm text-red-900">
                 {error.message}
               </p>
               {error.suggestion !== null && error.suggestion !== name.trim() && (

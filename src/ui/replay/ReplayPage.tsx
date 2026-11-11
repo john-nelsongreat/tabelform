@@ -165,7 +165,9 @@ function CompatibilityNotes({ compatibility }: { compatibility: CompatibilityRes
 function UnknownRecipe({ listError }: { listError: string | null }) {
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Recipe not found</h1>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
+        Recipe not found
+      </h1>
       {listError === null ? (
         <p className="text-slate-700">
           No saved recipe with this address exists in this browser. It may have been deleted.
@@ -264,7 +266,10 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             Back to recipes
           </Link>
         </p>
-        <h1 className="break-words text-3xl font-semibold tracking-tight text-slate-900">
+        <h1
+          tabIndex={-1}
+          className="break-words text-3xl font-semibold tracking-tight text-slate-900"
+        >
           {recipe.name}
         </h1>
         <p className="text-slate-700">

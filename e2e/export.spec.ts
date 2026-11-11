@@ -33,19 +33,95 @@ async function openWorkspace(page: Page, file: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
 }
 
-async function downloadFrom(
-  page: Page,
-  buttonName: string,
-): Promise<{ name: string; bytes: Buffer }> {
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: buttonName }).click(),
-  ])
-  const downloadedPath = await download.path().catch(async (error: unknown) => {
-    throw new Error(`${String(error)} (browser failure: ${await download.failure()})`)
+interface CapturedDownload {
+  name: string
+  bytes: Buffer
+}
+
+/**
+ * BEHAVIOR section 21 fallback: the browser sometimes cancels its own download after the
+ * `download` event fires (download.path() then reports "canceled"), so content checks read
+ * the Blob the app actually handed to the object URL instead of the browser's saved copy.
+ * The Blob is captured in the page; the real download event is still covered by the
+ * separate download-event test below.
+ */
+async function installDownloadCapture(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    interface InPageDownload {
+      name: string
+      blob: Blob
+    }
+    const store: { downloads: InPageDownload[] } = { downloads: [] }
+    ;(
+      window as unknown as { __cleansheetCapturedDownloads: { downloads: InPageDownload[] } }
+    ).__cleansheetCapturedDownloads = store
+    const blobs = new Map<string, Blob>()
+    const originalCreateObjectURL = URL.createObjectURL.bind(URL)
+    URL.createObjectURL = (object: Blob | MediaSource): string => {
+      const url = originalCreateObjectURL(object)
+      if (object instanceof Blob) blobs.set(url, object)
+      return url
+    }
+    const originalClick = HTMLAnchorElement.prototype.click
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement): void {
+      const blob = blobs.get(this.getAttribute('href') ?? '') ?? blobs.get(this.href)
+      if (blob !== undefined && this.download !== '') {
+        store.downloads.push({ name: this.download, blob })
+      }
+      originalClick.call(this)
+    }
   })
-  if (downloadedPath === null) throw new Error('the download produced no file to read')
-  return { name: download.suggestedFilename(), bytes: readFileSync(downloadedPath) }
+}
+
+function capturedCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      (
+        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
+      ).__cleansheetCapturedDownloads?.downloads.length ?? 0,
+  )
+}
+
+async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDownload> {
+  const before = await capturedCount(page)
+  await page.getByRole('button', { name: buttonName }).click()
+  await page.waitForFunction(
+    (count) => {
+      const capture = (
+        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
+      ).__cleansheetCapturedDownloads
+      return (capture?.downloads.length ?? 0) > count
+    },
+    before,
+    { timeout: 60_000 },
+  )
+  const captured = await page.evaluate(async () => {
+    const capture = (
+      window as unknown as {
+        __cleansheetCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
+      }
+    ).__cleansheetCapturedDownloads
+    if (capture === undefined) throw new Error('the download capture is missing')
+    const last = capture.downloads[capture.downloads.length - 1]
+    if (last === undefined) throw new Error('the download was not captured')
+    const base64 = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onerror = () =>
+        reject(
+          new Error(
+            `the captured blob could not be read (${reader.error?.name ?? 'unknown'}: ${reader.error?.message ?? 'no detail'})`,
+          ),
+        )
+      reader.onload = () => {
+        const result = String(reader.result)
+        const comma = result.indexOf(',')
+        resolve(comma === -1 ? '' : result.slice(comma + 1))
+      }
+      reader.readAsDataURL(last.blob)
+    })
+    return { name: last.name, base64 }
+  })
+  return { name: captured.name, bytes: Buffer.from(captured.base64, 'base64') }
 }
 
 test.describe('export screen at 1440 px', () => {
@@ -79,6 +155,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('downloads the cleaned CSV with default options and reports the size', async ({ page }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'formula-like.csv')
     await expect(page.getByText('The export will contain 4 rows × 2 columns.')).toBeVisible()
     const button = page.getByRole('button', { name: 'Download CSV' })
@@ -103,6 +180,7 @@ test.describe('export screen at 1440 px', () => {
   test('prefixes only flagged values with an apostrophe when mitigation is chosen', async ({
     page,
   }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'export-edge-cases.csv')
     await expect(page.getByText('The export will contain 8 rows × 4 columns.')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
@@ -140,6 +218,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('honors the BOM and line-ending options', async ({ page }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'formula-like.csv')
     await expect(page.getByText('The export will contain 4 rows × 2 columns.')).toBeVisible()
 
@@ -157,6 +236,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('names the cleaned file after the imported file', async ({ page }) => {
+    await installDownloadCapture(page)
     await page.goto('/import')
     await page.setInputFiles('#csv-file', {
       name: 'Staff Data (final).csv',
@@ -174,6 +254,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('round-trips the downloaded CSV back into the importer', async ({ page }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'formula-like.csv')
     await expect(page.getByText('The export will contain 4 rows × 2 columns.')).toBeVisible()
     const download = await downloadFrom(page, 'Download CSV')
@@ -196,6 +277,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('exports exactly the rows left after a step', async ({ page }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'empty-rows-variants.csv')
 
     await page.selectOption('#operation', 'removeEmptyRows')
@@ -216,6 +298,7 @@ test.describe('export screen at 1440 px', () => {
   })
 
   test('downloads the original file unchanged from the cleaning workspace', async ({ page }) => {
+    await installDownloadCapture(page)
     await openWorkspace(page, 'formula-like.csv')
     const expected = readFileSync(fixture('formula-like.csv'))
 
@@ -225,7 +308,22 @@ test.describe('export screen at 1440 px', () => {
     expect(download.bytes.toString('base64')).toBe(expected.toString('base64'))
   })
 
+  // BEHAVIOR section 21: one real browser download per flow, checked only through the
+  // download event — download.path() is the part that this browser sometimes cancels.
+  test('delivers a real download event with the cleaned file name', async ({ page }) => {
+    await openWorkspace(page, 'formula-like.csv')
+    await expect(page.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download CSV' }).click(),
+    ])
+
+    expect(download.suggestedFilename()).toBe('formula-like-cleaned.csv')
+  })
+
   test('shows the fallback notice and still exports without a worker', async ({ page }) => {
+    await installDownloadCapture(page)
     await page.addInitScript(() => {
       Object.defineProperty(window, 'Worker', {
         configurable: true,
@@ -248,6 +346,7 @@ test.describe('export screen at 1440 px', () => {
 
   test('exports 100,000 rows through the real worker', async ({ page }) => {
     test.slow()
+    await installDownloadCapture(page)
     ensureLargeFixture()
 
     await page.goto('/import')

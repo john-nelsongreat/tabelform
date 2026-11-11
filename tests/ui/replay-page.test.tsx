@@ -198,14 +198,13 @@ function setup(recipe: Recipe, options: HarnessOptions = {}) {
   }
 
   async function waitForReady(): Promise<HTMLElement> {
-    return screen.findByRole('heading', { name: 'Replay result' }, { timeout: 3_000 })
+    return screen.findByRole('heading', { name: 'Replay result' })
   }
 
   async function waitForBlocked(): Promise<HTMLElement> {
     return screen.findByRole(
       'heading',
       { name: 'This recipe cannot be applied to this file.' },
-      { timeout: 3_000 },
     )
   }
 
@@ -217,7 +216,6 @@ function setup(recipe: Recipe, options: HarnessOptions = {}) {
       () => {
         if (importSession().result === null) throw new Error('workspace import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -230,7 +228,6 @@ function setup(recipe: Recipe, options: HarnessOptions = {}) {
         const value = cleaningSession()
         if (value.isApplying || value.result === null) throw new Error('apply still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -404,7 +401,7 @@ describe('replay screen import recovery', () => {
     const harness = setup(trimRecipe())
 
     await harness.chooseFile('id,name\n1,"oops\n', 'broken.csv')
-    const alert = await screen.findByRole('alert', {}, { timeout: 3_000 })
+    const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The file could not be read as CSV.')
     expect(within(alert).getByRole('button', { name: 'Try a different delimiter' })).toBeVisible()
     expect(within(alert).getByRole('button', { name: 'Try another encoding' })).toBeVisible()
@@ -523,7 +520,7 @@ describe('replay screen confirm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to my workspace' }))
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' }, { timeout: 3_000 }),
+      await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' }),
     ).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -566,7 +563,7 @@ describe('replay screen confirm', () => {
     fireEvent.click(within(confirmArea).getByRole('button', { name: 'Apply to my workspace' }))
 
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' }, { timeout: 3_000 }),
+      await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' }),
     ).toBeInTheDocument()
     await waitFor(() => {
       expect(harness.importSession().fileName).toBe('replacement.csv')

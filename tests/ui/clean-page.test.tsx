@@ -61,7 +61,6 @@ function setup(initialPath = '/clean') {
       () => {
         if (imported().result === null || imported().isReading) throw new Error('import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -70,7 +69,6 @@ function setup(initialPath = '/clean') {
       () => {
         if (cleaning().result === null || cleaning().isApplying) throw new Error('steps still applying')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -508,7 +506,7 @@ describe('cleaning workspace navigation', () => {
     setup('/import')
 
     await uploadViaInput('staff.csv', 'id,name\n1,Ada\n')
-    const button = await screen.findByRole('button', { name: 'Continue to cleaning' }, { timeout: 3_000 })
+    const button = await screen.findByRole('button', { name: 'Continue to cleaning' })
     fireEvent.click(button)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
@@ -521,7 +519,7 @@ describe('cleaning workspace navigation', () => {
 
     await uploadViaInput('broken.csv', 'id,name\n1,"oops\n')
 
-    expect(await screen.findByRole('alert', {}, { timeout: 3_000 })).toHaveTextContent(
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'The file could not be read as CSV.',
     )
     expect(screen.queryByRole('button', { name: 'Continue to cleaning' })).toBeNull()

@@ -53,7 +53,6 @@ function setup() {
       () => {
         if (imported().result === null || imported().isReading) throw new Error('import still running')
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -65,7 +64,6 @@ function setup() {
           throw new Error('steps still applying')
         }
       },
-      { timeout: 3_000 },
     )
   }
 
@@ -251,6 +249,27 @@ describe('missing values form', () => {
     expect(changed[0]?.textContent).toContain('00')
     expect(changed[0]?.textContent).toContain('Changed')
   })
+
+  it('associates the fill-value guidance and error with the fill input', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,name\n1,Ada\n2,\n')
+    fireEvent.change(screen.getByLabelText('Operation'), {
+      target: { value: 'handleMissingValues' },
+    })
+    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'fill' } })
+
+    const fillInput = screen.getByLabelText('Fill value')
+    expect(fillInput).toHaveAttribute('aria-invalid', 'true')
+    expect(fillInput).toHaveAccessibleDescription('Enter a value to fill missing cells.')
+
+    fireEvent.change(fillInput, { target: { value: 'n/a' } })
+    expect(fillInput).toHaveAttribute('aria-invalid', 'false')
+    expect(fillInput).toHaveAccessibleDescription(
+      '1 to 1000 characters. The value is stored as plain text.',
+    )
+  })
+
 
   it('removes rows for any missing value and for all missing values with exact counts', async () => {
     const harness = setup()

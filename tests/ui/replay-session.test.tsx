@@ -268,7 +268,6 @@ async function waitForStatus(harness: Harness, status: ReplaySessionValue['statu
         throw new Error(`the replay status is ${harness.session().status}`)
       }
     },
-    { timeout: 3_000 },
   )
 }
 
