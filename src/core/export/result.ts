@@ -1,5 +1,5 @@
 import type { OperationError } from '../operations/types.ts'
-import type { Dataset } from '../types.ts'
+import type { Cell, Dataset } from '../types.ts'
 import type { FormulaSummary } from './formula-like.ts'
 import { summarizeFormulaLike } from './formula-like.ts'
 import type { HeaderNotes, SerializeOptions } from './serialize.ts'
@@ -9,6 +9,8 @@ export interface ExportSummary {
   rowCount: number
   columnCount: number
   headerNotes: HeaderNotes
+  /** Cells and headers containing at least one character above U+007F, counted once each. */
+  nonAsciiCellCount: number
   formula: FormulaSummary
 }
 
@@ -32,6 +34,31 @@ const UTF8_BOM = [0xef, 0xbb, 0xbf] as const
 
 const encoder = new TextEncoder()
 
+/** `for...of` iterates code points, so a supplementary character is one test, not two. */
+function containsNonAscii(value: Cell): boolean {
+  for (const character of value) {
+    if ((character.codePointAt(0) ?? 0) > 0x7f) return true
+  }
+  return false
+}
+
+/** Cells and headers with a character above U+007F, counted once per cell or header. */
+function countNonAsciiCells(
+  headers: readonly string[],
+  rows: readonly (readonly Cell[])[],
+): number {
+  let count = 0
+  for (const row of rows) {
+    for (const value of row) {
+      if (containsNonAscii(value)) count += 1
+    }
+  }
+  for (const header of headers) {
+    if (containsNonAscii(header)) count += 1
+  }
+  return count
+}
+
 export function createExportSummary(
   dataset: Dataset,
   rowSources?: readonly number[],
@@ -46,6 +73,7 @@ export function createExportSummary(
     rowCount: dataset.rows.length,
     columnCount: dataset.columns.length,
     headerNotes: describeHeaderNotes(dataset.columns),
+    nonAsciiCellCount: countNonAsciiCells(headers, dataset.rows),
     formula,
   }
 }

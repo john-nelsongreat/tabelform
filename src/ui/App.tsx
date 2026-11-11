@@ -4,6 +4,7 @@ import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
 import { ComputeEngineProvider } from './compute/ComputeEngineProvider'
+import { ErrorBoundary } from './ErrorBoundary'
 import { Home } from './Home'
 import { ImportPage } from './ImportPage'
 import { ImportSessionProvider } from './import-session'
@@ -11,6 +12,8 @@ import { NotFound } from './NotFound'
 import { RecipesPage } from './RecipesPage'
 import { RecipeStoreProvider } from './recipes/RecipeStoreProvider'
 import { ReplayPage } from './replay/ReplayPage'
+
+const ERROR_TITLE = 'Error - CleanSheet'
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'CleanSheet',
@@ -34,7 +37,9 @@ function RouteMeta() {
   const lastPath = useRef<string | null>(null)
 
   useEffect(() => {
-    document.title = routeTitle(pathname)
+    // The error boundary's fallback wins over the route title whenever it is mounted.
+    const errored = document.querySelector<HTMLElement>('#main [data-error-screen]') !== null
+    document.title = errored ? ERROR_TITLE : routeTitle(pathname)
     const previous = lastPath.current
     lastPath.current = pathname
     if (previous === null || previous === pathname) return
@@ -56,6 +61,26 @@ const NAV_ITEMS: { to: string; label: string; end: boolean }[] = [
   { to: '/clean', label: 'Cleaning', end: false },
   { to: '/recipes', label: 'Recipes', end: false },
 ]
+
+/**
+ * The boundary is keyed by pathname, so navigating away from a crashed page
+ * unmounts the error screen and starts the next route with a clean slate.
+ */
+function RoutedContent() {
+  const { pathname } = useLocation()
+  return (
+    <ErrorBoundary key={pathname}>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/import" element={<ImportPage />} />
+        <Route path="/clean" element={<CleanPage />} />
+        <Route path="/recipes" element={<RecipesPage />} />
+        <Route path="/replay/:recipeId" element={<ReplayPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </ErrorBoundary>
+  )
+}
 
 export function App() {
   return (
@@ -97,14 +122,7 @@ export function App() {
                 tabIndex={-1}
                 className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16 focus:outline-none"
               >
-                <Routes>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/import" element={<ImportPage />} />
-                  <Route path="/clean" element={<CleanPage />} />
-                  <Route path="/recipes" element={<RecipesPage />} />
-                  <Route path="/replay/:recipeId" element={<ReplayPage />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
+                <RoutedContent />
               </main>
               <footer className="border-t border-slate-200">
                 <p className="mx-auto w-full max-w-2xl px-6 py-4 text-sm text-slate-600">

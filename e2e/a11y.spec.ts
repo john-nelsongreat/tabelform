@@ -130,6 +130,32 @@ for (const width of [1440, 375] as const) {
       if (width <= 640) await expectNoPageSidewaysScroll(page, `import loaded at ${width}`)
     })
 
+    test('import screen with the sample loaded', async ({ page }) => {
+      await page.goto('/import')
+      await page.getByRole('button', { name: 'Try the sample file' }).click()
+      await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
+      await expect(page.getByRole('status')).toContainText('30 records')
+      await failOnSeriousViolations(page, `import sample at ${width}`)
+      if (width <= 640) await expectNoPageSidewaysScroll(page, `import sample at ${width}`)
+    })
+
+    test('cleaning screen with the sample loaded and the export copy visible', async ({ page }) => {
+      await page.goto('/import')
+      await page.getByRole('button', { name: 'Try the sample file' }).click()
+      await expect(page.getByRole('status')).toContainText('30 records')
+      await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+      await expect(page.getByText('The export will contain 30 rows × 6 columns.')).toBeVisible()
+      await expect(
+        page.getByText(
+          '8 values contain non-ASCII characters. Excel on Windows shows them garbled unless the BOM option is on.',
+        ),
+      ).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Formula-like values found' })).toBeVisible()
+      await failOnSeriousViolations(page, `cleaning sample at ${width}`)
+      if (width <= 640) await expectNoPageSidewaysScroll(page, `cleaning sample at ${width}`)
+    })
+
     test('import screen with decode warnings', async ({ page }) => {
       await page.goto('/import')
       await page.setInputFiles('#csv-file', fixture('windows-1252.csv'))

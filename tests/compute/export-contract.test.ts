@@ -78,6 +78,7 @@ describe.each(engines)('%s export contract', (_name, createEngine) => {
         rowCount: 4,
         columnCount: 2,
         headerNotes: { emptyHeaderCount: 0, duplicateHeaderCount: 0, generatedHeaderCount: 0 },
+        nonAsciiCellCount: 0,
         formula: {
           flaggedCellCount: 2,
           flaggedHeaderCount: 0,
@@ -89,6 +90,30 @@ describe.each(engines)('%s export contract', (_name, createEngine) => {
         },
       },
     })
+  })
+
+  it('reports the non-ASCII cell count of the final working data', async () => {
+    const engine = createEngine()
+    const bytes = new TextEncoder().encode('id,name\n1,José\n2,Adékúnlé\n3,Grace\n')
+    const imported = await engine.import({ revision: 1, bytes, settings: {} })
+    if (!imported.ok) throw new Error('the fixture should import')
+
+    const analyzed = await engine.analyzeExport({
+      revision: 1,
+      dataset: imported.dataset,
+      operations: [TRIM_ALL],
+    })
+    if (!analyzed.ok) throw new Error('the analysis should succeed')
+    expect(analyzed.summary.nonAsciiCellCount).toBe(2)
+
+    const exported = await engine.exportCsv({
+      revision: 1,
+      dataset: imported.dataset,
+      operations: [TRIM_ALL],
+      options: OPTION_COMBINATIONS[0]!,
+    })
+    if (!exported.ok) throw new Error('the export should succeed')
+    expect(exported.summary.nonAsciiCellCount).toBe(2)
   })
 
   it('produces identical bytes and figures for every option combination', async () => {

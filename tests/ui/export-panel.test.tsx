@@ -34,6 +34,19 @@ const LIMITATION =
 const NO_FINDINGS = 'No values starting with formula characters were found by this check.'
 const BOM_BYTES = [0xef, 0xbb, 0xbf]
 
+// Built from code points so the special characters never have to appear in this file.
+const RSQUO = String.fromCodePoint(0x2019)
+const BOM_EXPLANATION =
+  'Excel on Windows needs a BOM to read any non-ASCII text (accents, Yoruba and other scripts, emoji). Some other tools do not expect a BOM.'
+const APOSTROPHE_VISIBILITY =
+  'In spreadsheet programs the apostrophe stays visible in the cell, and it becomes part of the value if the file is imported into another system.'
+const REFORMAT_NOTE =
+  `Spreadsheet programs may reformat values when they open a CSV: leading zeros, long numbers and date-like text can change. The file keeps your values as they are; to keep them as text, use the program${RSQUO}s text import instead of opening the file directly.`
+const nonAsciiSentence = (count: number): string =>
+  `${count.toLocaleString('en-US')} value${count === 1 ? '' : 's'} ${
+    count === 1 ? 'contains' : 'contain'
+  } non-ASCII characters. Excel on Windows shows them garbled unless the BOM option is on.`
+
 function fixtureBytes(name: string): Uint8Array {
   return new Uint8Array(readFileSync(join(process.cwd(), 'fixtures', name)))
 }
@@ -327,6 +340,7 @@ describe('export panel readiness', () => {
           rowCount: 99,
           columnCount: 99,
           headerNotes: { emptyHeaderCount: 0, duplicateHeaderCount: 0, generatedHeaderCount: 0 },
+          nonAsciiCellCount: 0,
           formula: {
             flaggedCellCount: 0,
             flaggedHeaderCount: 0,
@@ -607,6 +621,73 @@ describe('export panel accessibility', () => {
     expect(options).toHaveAttribute('aria-expanded', 'false')
     expect(screen.getByLabelText(MITIGATION_LABEL)).toBeVisible()
     expect(screen.getByText(/Prefixing will change/)).toBeVisible()
+    expect(screen.queryByLabelText(BOM_LABEL)).toBeNull()
+  })
+})
+
+describe('export panel evidence-driven copy', () => {
+  it('explains the BOM in the options and keeps it off by default', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,Ada\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    openOptions()
+    expect(screen.getByText(BOM_EXPLANATION)).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: BOM_LABEL })).not.toBeChecked()
+  })
+
+  it('warns that the apostrophe stays visible and becomes part of the value', async () => {
+    const harness = setup()
+    await harness.openCsv('id,value\n1,=1+2\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    expect(screen.getByRole('button', { name: 'Export options' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+    expect(screen.getByText(APOSTROPHE_VISIBILITY)).toBeInTheDocument()
+  })
+
+  it('notes near the download that spreadsheet programs may reformat values', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,Ada\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    expect(screen.getByText(REFORMAT_NOTE)).toBeInTheDocument()
+  })
+
+  it('says how many values contain non-ASCII characters', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,José\n2,Adékúnlé\n3,Grace\n')
+    await waitForReady(harness, 'The export will contain 3 rows × 2 columns.')
+
+    expect(screen.getByText(nonAsciiSentence(2))).toBeInTheDocument()
+  })
+
+  it('uses the singular form for exactly one non-ASCII value', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,José\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    expect(screen.getByText(nonAsciiSentence(1))).toBeInTheDocument()
+  })
+
+  it('does not mention non-ASCII characters when every value is ASCII', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,Ada\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    expect(screen.queryByText(/non-ASCII characters/)).toBeNull()
+  })
+
+  it('shows the non-ASCII hint without opening the export options', async () => {
+    const harness = setup()
+    await harness.openCsv('id,name\n1,José\n')
+    await waitForReady(harness, 'The export will contain 1 row × 2 columns.')
+
+    const options = screen.getByRole('button', { name: 'Export options' })
+    expect(options).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(nonAsciiSentence(1))).toBeInTheDocument()
     expect(screen.queryByLabelText(BOM_LABEL)).toBeNull()
   })
 })

@@ -1,6 +1,9 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { SampleDataBlock } from './sample-data'
 
 export function Home() {
+  const navigate = useNavigate()
   return (
     <section className="flex flex-col gap-4">
       <h1 tabIndex={-1} className="text-4xl font-semibold tracking-tight text-slate-900">
@@ -26,6 +29,7 @@ export function Home() {
           Saved recipes
         </Link>
       </p>
+      <SampleDataBlock onOpened={() => navigate('/import')} />
     </section>
   )
 }
