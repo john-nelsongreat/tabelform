@@ -7,6 +7,7 @@ import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
 import { PreviewTable } from './PreviewTable'
+import { SampleDataBlock } from './sample-data'
 
 /** BEHAVIOR section 10: the header row picker offers the first 20 records. */
 const HEADER_ROW_CHOICES = 20
@@ -185,6 +186,8 @@ export function ImportPage() {
           inputRef={fileInput}
         />
       </section>
+
+      {bytes === null && <SampleDataBlock />}
 
       {bytes !== null && (
         <section aria-labelledby="settings-heading" className="flex flex-col gap-3">

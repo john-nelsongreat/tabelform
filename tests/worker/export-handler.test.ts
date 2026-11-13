@@ -98,6 +98,32 @@ describe('worker analyzeExport', () => {
     })
   })
 
+  it('reports the non-ASCII cell count in the analysis and export summaries', () => {
+    const bytes = encode('id,name\n1,José\n2,Adékúnlé\n3,Grace\n')
+    const imported = handle(initialWorkerState, {
+      id: 35,
+      type: 'import',
+      revision: 7,
+      bytes,
+      settings: {},
+    })
+    if (imported.response.type !== 'importResult' || !imported.response.result.ok) {
+      throw new Error('the non-ASCII fixture should import')
+    }
+
+    const analyzed = analyze(imported.state, 36, 7, [TRIM_ALL])
+    if (analyzed.response.type !== 'analyzeResult' || !analyzed.response.result.ok) {
+      throw new Error('the export analysis should succeed')
+    }
+    expect(analyzed.response.result.summary.nonAsciiCellCount).toBe(2)
+
+    const exported = exportCsv(imported.state, 37, 7, [TRIM_ALL])
+    if (exported.response.type !== 'exportResult' || !exported.response.result.ok) {
+      throw new Error('the export should succeed')
+    }
+    expect(exported.response.result.summary.nonAsciiCellCount).toBe(2)
+  })
+
   it('answers needImport for an unknown revision and leaves the state untouched', () => {
     const { state } = importedState()
 

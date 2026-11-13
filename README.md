@@ -87,7 +87,7 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
-npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens, plus axe accessibility checks
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens, the sample-data journey, plus axe accessibility checks
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
@@ -112,9 +112,12 @@ At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P1
 Vitest tests in 44 files; at P12 it was 660 Vitest tests in 47 files and 57 Playwright tests in
 8 files. At P13 it is 678 Vitest tests in 48 files and 80 Playwright tests in 9 files. At P13b
 it is 738 Vitest tests in 51 files (the 60 new tests cover the spreadsheet verification
-scripts) and still 80 Playwright tests in 9 files. Vitest's
-default environment is Node; the 17 suites that render components or use DOM APIs opt in with a
-`// @vitest-environment jsdom` docblock (31 suites run in Node). Test and hook timeouts are 15 s,
+scripts) and still 80 Playwright tests in 9 files. At P14 it is 778 Vitest tests in 55 files
+(the 40 new tests cover the non-ASCII export count, the bundled sample dataset and the error
+boundary) and 89 Playwright tests in 10 files (the 9 new tests cover the sample journey and
+the sample-loaded accessibility states). Vitest's
+default environment is Node; the 19 suites that render components or use DOM APIs opt in with a
+`// @vitest-environment jsdom` docblock (36 suites run in Node). Test and hook timeouts are 15 s,
 which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
 configured once in `tests/setup.ts`, so a slow machine does not fail a condition that would
 have settled; explicit `{ timeout: ... }` arguments below 10 s were removed from `tests/ui/`
@@ -264,11 +267,13 @@ beyond `TextEncoder`:
   when no row sources are supplied).
 - **Mitigation is opt-in.** `serializeCsvWithStats` counts and prefixes flagged fields with an
   apostrophe only when `mitigateFormulaLike` is true; nothing changes automatically.
-  `createExportSummary` builds `{ rowCount, columnCount, headerNotes, formula }`, and
-  `createExportFile` builds the bytes plus `byteLength`, `rowCount`, `columnCount`,
-  `mitigatedCount` and the same summary. `exportFileName` turns the original name into
-  `<stem>-cleaned.csv`, replacing characters invalid in Windows file names with `-` and
-  falling back to `cleaned.csv`.
+  `createExportSummary` builds `{ rowCount, columnCount, headerNotes, nonAsciiCellCount, formula }`.
+  `nonAsciiCellCount` counts cells and headers that contain a character above U+007F — each
+  cell or header counted once, counting code points rather than UTF-16 units, on the final
+  working data — and `createExportFile` builds the bytes plus `byteLength`, `rowCount`,
+  `columnCount`, `mitigatedCount` and the same summary. `exportFileName` turns the original
+  name into `<stem>-cleaned.csv`, replacing characters invalid in Windows file names with `-`
+  and falling back to `cleaned.csv`.
 - **Engine requests.** `analyzeExport` returns the summary without bytes; `exportCsv` returns
   the file result. Both compute the working dataset by applying the caller's operations to the
   engine's current dataset, so a failed apply returns plain errors and no bytes. The
@@ -305,8 +310,8 @@ values. Without mitigation LibreOffice evaluated only `=`-prefixed values, while
 evaluated `+`, `-` and `@` shapes; with the opt-in apostrophe prefix all seven flagged shapes
 stayed text in both, with the apostrophe visible in the cell. Other applications, versions,
 locales and security settings, and any hyperlink, DDE or external-data payloads, were not
-tested. This evidence does not change the statement that CleanSheet cannot guarantee a file
-is safe to open in every spreadsheet program.
+tested. That evidence is from one machine and one locale; it does not change the statement
+that CleanSheet cannot guarantee a file is safe to open in every spreadsheet program.
 
 ## Recipes (core)
 
@@ -582,9 +587,9 @@ says so.
   "Checking the export…" status is only shown after 200 ms, so a fast analysis never flashes a
   status line.
 - **Options.** "Export options" is a collapsed disclosure. It holds the UTF-8 BOM checkbox
-  (default off, with the Excel-on-Windows explanation) and the line-ending choice, Windows
-  CRLF (default) or Unix LF. Changing an option does not re-run the analysis; it applies to the
-  next download.
+  (default off, with the explanation that Excel on Windows needs a BOM to read any non-ASCII
+  text) and the line-ending choice, Windows CRLF (default) or Unix LF. Changing an option does
+  not re-run the analysis; it applies to the next download.
 - **Formula-like warning.** When values or headers start with a formula character, an amber
   panel shows the counts, the affected columns by display name, and up to 20 examples as
   imported record number (or "Header"), column and value with spaces, tabs and line breaks made
@@ -592,7 +597,13 @@ says so.
   cannot guarantee a file is safe to open in every spreadsheet program. An opt-in checkbox
   ("Prefix these values with an apostrophe so spreadsheets read them as text", default off)
   states how many values will change in the exported file and that the data in CleanSheet is
-  not changed. With nothing found, the panel shows only the no-findings sentence.
+  not changed, and adds that in spreadsheet programs the apostrophe stays visible in the cell
+  and becomes part of the value if the file is imported into another system. With nothing
+  found, the panel shows only the no-findings sentence.
+- **Non-ASCII hint.** When `nonAsciiCellCount` is greater than zero, the export summary shows
+  one sentence with the count (singular wording for one value) saying Excel on Windows shows
+  those characters garbled unless the BOM option is on. It is visible without opening the
+  export options, and nothing turns the BOM on automatically.
 - **Header notes.** When empty, duplicate or generated headers exist, one line gives the counts;
   otherwise no line is shown.
 - **Download.** "Download CSV" builds the file through `exportCsv`, shows "Preparing the file…"
@@ -600,7 +611,11 @@ says so.
   `text/csv;charset=utf-8`. The success line names the file, rows, columns, bytes and, when
   mitigation was applied, the number of prefixed values; a failed export or check uses an
   alert and downloads nothing. "Download original file (unchanged)" returns the retained
-  original bytes under the original name, exactly like the import screen.
+  original bytes under the original name, exactly like the import screen. A note next to the
+  download button states that spreadsheet programs may reformat values when they open a CSV
+  (leading zeros, long numbers and date-like text can change), that the file keeps the values
+  as they are, and that the program's text import keeps them as text instead of opening the
+  file directly.
 - **One download lifecycle.** `src/ui/download.ts` is shared with the import screen: it makes a
   Blob from a copy of the bytes, clicks a temporary anchor, removes the anchor after 1 s and
   revokes the URL after 60 s, and releases both on unmount or the next download. Releasing them
@@ -664,6 +679,39 @@ says so.
   preview only; the underlying data is untouched. The preview shows 100 rows per page with
   Previous/Next controls and the exact total, matching the cleaning workspace (BEHAVIOR
   section 11).
+
+## Sample data
+
+"Try the sample file" appears on the home page and in the import empty state under the
+heading "Sample data (fictional)". It loads `src/assets/sample-customers.csv` — bundled by
+the build, so it needs no network — through the same import path as an uploaded file: the
+file name shown is "sample-customers.csv", the retained bytes are the bundled bytes, and
+"Download original file" hands them back unchanged. The 30 records are fictional customers
+with deliberately messy rows: extra spaces, blank rows, exact and case-variant duplicates,
+missing values, leading-zero identifiers, a value containing a comma, non-ASCII names and
+three harmless formula-like notes. Every email uses example.com/.org/.net and every phone
+is an obviously fake 0800 000 00NN number, so nothing in the file looks like real personal
+data. The block's helper text names what the sample supports: trimming, removing empty rows
+and duplicates, filling missing values, saving a recipe, replaying the recipe on the sample,
+and exporting. Tests in `tests/core/sample-data.test.ts`, `tests/ui/sample-data.test.tsx`
+and `e2e/sample.spec.ts` pin the record, column, blank-row, duplicate, formula-like and
+non-ASCII counts, the email and phone shapes, the byte-identical original download, the
+trim + remove-duplicates journey down to 28 rows, the recipe replay on the same bundled
+file, and the exported bytes.
+
+## Error handling
+
+A top-level React error boundary (`src/ui/ErrorBoundary.tsx`, `src/ui/ErrorScreen.tsx`)
+wraps only the routed content: the skip link, header, navigation and footer stay outside it
+and keep working when a page crashes. If a route throws while rendering, the boundary shows
+a friendly screen — a focusable "Something went wrong" heading that receives focus, the line
+"CleanSheet could not show this page. Your files never left this device.", a "Reload the
+page" button (`window.location.reload()`), a link back to Home, and the technical error
+message inside a collapsed "Technical details" disclosure — while the document title becomes
+"Error - CleanSheet". The boundary sends nothing over the network, and it resets when the
+route changes (it is keyed by pathname), so navigating away from a crashed page recovers
+without a reload. It covers render crashes of routed pages only; the existing worker and
+engine failure panels are unchanged. Tests: `tests/ui/error-boundary.test.tsx`.
 
 ## Download reliability
 
@@ -732,14 +780,16 @@ Every route shares one shell in `src/ui/App.tsx`:
 
 `npm run test:e2e` includes `e2e/a11y.spec.ts`, which runs axe-core
 (`@axe-core/playwright`, the only dependency added in P13) with the WCAG 2.1 A and AA rule
-tags on home, the import screen empty / loaded / with decode warnings, the cleaning screen
-with a step and the export panel open showing formula-like findings, the recipes screen empty
-and with a recipe saved through the UI, the replay screen blocked and ready, and the not-found
-screen — each at 1440 px and 375 px — plus the 640 px no-sideways-scroll check. It fails on
-serious or critical findings and prints moderate and minor ones; at P13 it reports none of
-any impact, with no exclusions. Component tests for the same behaviour live in
-`tests/ui/app-a11y.test.tsx`, `tests/ui/export-panel.test.tsx`, `tests/ui/save-recipe.test.tsx`,
-`tests/ui/recipes-page.test.tsx` and `tests/ui/import-page.test.tsx`.
+tags on home, the import screen empty / loaded / with decode warnings / with the sample
+loaded, the cleaning screen with a step and the export panel open showing formula-like
+findings, the cleaning screen with the sample loaded and the non-ASCII hint visible, the
+recipes screen empty and with a recipe saved through the UI, the replay screen blocked and
+ready, and the not-found screen — each at 1440 px and 375 px — plus the 640 px
+no-sideways-scroll check. It fails on serious or critical findings and prints moderate and
+minor ones; at P13 it reports none of any impact, with no exclusions. Component tests for
+the same behaviour live in `tests/ui/app-a11y.test.tsx`, `tests/ui/export-panel.test.tsx`,
+`tests/ui/save-recipe.test.tsx`, `tests/ui/recipes-page.test.tsx`,
+`tests/ui/import-page.test.tsx` and `tests/ui/sample-data.test.tsx`.
 
 These checks do not prove that the app is fully accessible. P13 did not run a screen-reader
 session, did not walk through the app keyboard-only beyond what the tests drive, and did not
@@ -887,6 +937,7 @@ src/core/operations/ trim, removeEmptyRows, removeDuplicates, handleMissingValue
                     applyOperations, previewStep
 src/core/export/    formula-like detection, CSV serialization, export filename and results
 src/core/recipes/   recipe store over an injected key-value interface, replay compatibility
+src/assets/         the bundled fictional sample dataset
 src/compute/        engine interface, protocol, MainThreadEngine, WorkerEngine
 src/worker/         module worker entry and its pure message handler
 src/ui/             React components and session providers; only these call core

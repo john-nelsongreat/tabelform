@@ -9,6 +9,7 @@ const SUMMARY: ExportSummary = {
   rowCount: 0,
   columnCount: 0,
   headerNotes: { emptyHeaderCount: 0, duplicateHeaderCount: 0, generatedHeaderCount: 0 },
+  nonAsciiCellCount: 0,
   formula: {
     flaggedCellCount: 0,
     flaggedHeaderCount: 0,

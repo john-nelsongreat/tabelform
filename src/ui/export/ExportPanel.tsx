@@ -238,6 +238,13 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
         <div className="flex flex-col gap-1 text-sm text-slate-700">
           <p>{summaryLine(summary)}</p>
           {noteParts.length > 0 && <p>Header notes: {noteParts.join(', ')}.</p>}
+          {summary.nonAsciiCellCount > 0 && (
+            <p>
+              {`${plural(summary.nonAsciiCellCount, 'value')} ${
+                summary.nonAsciiCellCount === 1 ? 'contains' : 'contain'
+              } non-ASCII characters. Excel on Windows shows them garbled unless the BOM option is on.`}
+            </p>
+          )}
         </div>
       )}
 
@@ -303,6 +310,10 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
               Prefixing will change {plural(flaggedTotal, 'value')} in the exported file. The
               data in CleanSheet is not changed.
             </p>
+            <p className="text-sm text-amber-900">
+              In spreadsheet programs the apostrophe stays visible in the cell, and it becomes
+              part of the value if the file is imported into another system.
+            </p>
           </div>
         </section>
       )}
@@ -338,8 +349,8 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
               <span>Include a UTF-8 byte order mark (BOM)</span>
             </label>
             <p className="text-sm text-slate-600">
-              Excel on Windows may need the BOM to display accented characters correctly. Some
-              other tools may show the BOM as stray characters at the start of the file.
+              Excel on Windows needs a BOM to read any non-ASCII text (accents, Yoruba and other
+              scripts, emoji). Some other tools do not expect a BOM.
             </p>
           </div>
           <fieldset className="flex flex-col gap-1">
@@ -371,6 +382,14 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
       )}
 
       <div className="flex flex-col gap-1">
+        {summary !== null && (
+          <p className="text-sm text-slate-600">
+            Spreadsheet programs may reformat values when they open a CSV: leading zeros, long
+            numbers and date-like text can change. The file keeps your values as they are; to
+            keep them as text, use the program&rsquo;s text import instead of opening the file
+            directly.
+          </p>
+        )}
         <div>
           <button
             type="button"
