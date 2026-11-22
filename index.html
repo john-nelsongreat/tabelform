@@ -1,10 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <title>CleanSheet</title>
+    <script>
+      // Applies the stored theme before first paint so a dark-theme reload never flashes light.
+      // Reads the same key as src/ui/theme/useTheme.ts; no network, no imported data involved.
+      try {
+        var stored = window.localStorage.getItem('cleansheet:theme:v1')
+        document.documentElement.dataset.theme = stored === 'dark' ? 'dark' : 'light'
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light'
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,7 +1,303 @@
 @import "tailwindcss";
 
+/* Typeface decision D2: one system stack, declared once, no webfont and no network. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Breakpoints named by role so the shell does not disturb the default sm/md/lg steps
+     used by the screens. */
+  --breakpoint-nav: 900px;
+  --breakpoint-wide: 1200px;
+}
+
+/* Semantic colour tokens. Every value below is defined for the light theme and overridden
+   for the dark theme on the same custom properties, so utilities built from them follow
+   `data-theme` on <html> without a re-render. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --cs-background: #f8fafc;
+  --cs-surface: #ffffff;
+  --cs-surface-muted: #f1f5f9;
+  --cs-text-primary: #0f172a;
+  --cs-text-secondary: #475569;
+  --cs-border: #e2e8f0;
+  --cs-border-strong: #cbd5e1;
+  --cs-control-border: #64748b;
+
+  --cs-brand: #047857;
+  --cs-brand-hover: #065f46;
+  --cs-brand-soft: #ecfdf5;
+  --cs-on-brand: #ffffff;
+
+  --cs-success: #166534;
+  --cs-success-soft: #f0fdf4;
+  --cs-success-border: #86efac;
+  --cs-warning: #92400e;
+  --cs-warning-soft: #fffbeb;
+  --cs-warning-border: #fcd34d;
+  --cs-danger: #b91c1c;
+  --cs-danger-soft: #fef2f2;
+  --cs-danger-border: #fca5a5;
+  --cs-info: #1e40af;
+  --cs-info-soft: #eff6ff;
+  --cs-info-border: #93c5fd;
+
+  --cs-disabled-text: #475569;
+  --cs-disabled-surface: #e2e8f0;
+  --cs-focus: #047857;
+  --cs-selected: #ecfdf5;
+  --cs-selected-text: #065f46;
+  --cs-destructive: #b91c1c;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --cs-background: #0b1220;
+  --cs-surface: #111c2e;
+  --cs-surface-muted: #172338;
+  --cs-text-primary: #e2e8f0;
+  --cs-text-secondary: #94a3b8;
+  --cs-border: #263449;
+  --cs-border-strong: #334155;
+  --cs-control-border: #94a3b8;
+
+  --cs-brand: #34d399;
+  --cs-brand-hover: #6ee7b7;
+  --cs-brand-soft: #123a31;
+  --cs-on-brand: #0b1220;
+
+  --cs-success: #4ade80;
+  --cs-success-soft: #052e16;
+  --cs-success-border: #166534;
+  --cs-warning: #fbbf24;
+  --cs-warning-soft: #3a2a05;
+  --cs-warning-border: #d97706;
+  --cs-danger: #f87171;
+  --cs-danger-soft: #3b0d0d;
+  --cs-danger-border: #b91c1c;
+  --cs-info: #60a5fa;
+  --cs-info-soft: #0c2447;
+  --cs-info-border: #1d4ed8;
+
+  --cs-disabled-text: #94a3b8;
+  --cs-disabled-surface: #1e293b;
+  --cs-focus: #34d399;
+  --cs-selected: #123a31;
+  --cs-selected-text: #6ee7b7;
+  --cs-destructive: #f87171;
+}
+
+/* Theme utilities: `bg-background`, `bg-surface`, `text-ink`, `border-line`, `bg-brand`, ...
+   `inline` keeps the emitted utilities pointing straight at the --cs-* variables, which is
+   what makes the data-theme switch work without rebuilding classes. */
+@theme inline {
+  --color-background: var(--cs-background);
+  --color-surface: var(--cs-surface);
+  --color-surface-muted: var(--cs-surface-muted);
+  --color-ink: var(--cs-text-primary);
+  --color-ink-muted: var(--cs-text-secondary);
+  --color-line: var(--cs-border);
+  --color-line-strong: var(--cs-border-strong);
+  --color-control-border: var(--cs-control-border);
+
+  --color-brand: var(--cs-brand);
+  --color-brand-hover: var(--cs-brand-hover);
+  --color-brand-soft: var(--cs-brand-soft);
+  --color-on-brand: var(--cs-on-brand);
+
+  --color-success: var(--cs-success);
+  --color-success-soft: var(--cs-success-soft);
+  --color-success-border: var(--cs-success-border);
+  --color-warning: var(--cs-warning);
+  --color-warning-soft: var(--cs-warning-soft);
+  --color-warning-border: var(--cs-warning-border);
+  --color-danger: var(--cs-danger);
+  --color-danger-soft: var(--cs-danger-soft);
+  --color-danger-border: var(--cs-danger-border);
+  --color-info: var(--cs-info);
+  --color-info-soft: var(--cs-info-soft);
+  --color-info-border: var(--cs-info-border);
+
+  --color-disabled: var(--cs-disabled-text);
+  --color-disabled-surface: var(--cs-disabled-surface);
+  --color-focus: var(--cs-focus);
+  --color-selected: var(--cs-selected);
+  --color-selected-text: var(--cs-selected-text);
+  --color-destructive: var(--cs-destructive);
+}
+
+body {
+  background-color: var(--cs-background);
+  color: var(--cs-text-primary);
+  font-family: var(--font-sans);
+}
+
 /* Programmatic focus targets (main, route headings) must not show a focus ring. */
 main:focus,
 main h1:focus {
   outline: none;
+}
+
+/* Dark-theme compatibility for the screens that predate the token layer. These rules map the
+   exact utility classes those screens already use onto the dark palette, so every existing
+   component follows the theme without rewriting the components themselves. New UI uses the
+   semantic utilities above instead. */
+:root[data-theme="dark"] .bg-white {
+  background-color: var(--cs-surface);
+}
+:root[data-theme="dark"] .bg-slate-50 {
+  background-color: var(--cs-surface-muted);
+}
+:root[data-theme="dark"] .bg-slate-100 {
+  background-color: #1e293b;
+}
+:root[data-theme="dark"] .bg-slate-700 {
+  background-color: #334155;
+}
+:root[data-theme="dark"] .bg-slate-800 {
+  background-color: var(--cs-brand-hover);
+}
+:root[data-theme="dark"] .bg-slate-900 {
+  background-color: var(--cs-brand);
+}
+:root[data-theme="dark"] .hover\:bg-slate-50:hover {
+  background-color: var(--cs-surface-muted);
+}
+:root[data-theme="dark"] .hover\:bg-slate-700:hover,
+:root[data-theme="dark"] .hover\:bg-slate-800:hover {
+  background-color: var(--cs-brand-hover);
+}
+:root[data-theme="dark"] .aria-pressed\:bg-slate-900[aria-pressed="true"] {
+  background-color: var(--cs-brand);
+}
+:root[data-theme="dark"] .file\:bg-slate-900::file-selector-button {
+  background-color: var(--cs-brand);
+}
+
+:root[data-theme="dark"] .text-white,
+:root[data-theme="dark"] .aria-pressed\:text-white[aria-pressed="true"],
+:root[data-theme="dark"] .file\:text-white::file-selector-button {
+  color: var(--cs-on-brand);
+}
+:root[data-theme="dark"] .text-slate-900 {
+  color: var(--cs-text-primary);
+}
+:root[data-theme="dark"] .text-slate-800 {
+  color: #e2e8f0;
+}
+:root[data-theme="dark"] .text-slate-700 {
+  color: #cbd5e1;
+}
+:root[data-theme="dark"] .text-slate-600,
+:root[data-theme="dark"] .text-slate-500 {
+  color: var(--cs-text-secondary);
+}
+:root[data-theme="dark"] .hover\:text-slate-900:hover {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .border-slate-100 {
+  border-color: #1e293b;
+}
+:root[data-theme="dark"] .border-slate-200 {
+  border-color: var(--cs-border);
+}
+:root[data-theme="dark"] .border-slate-300 {
+  border-color: var(--cs-border-strong);
+}
+:root[data-theme="dark"] .border-slate-600 {
+  border-color: #64748b;
+}
+:root[data-theme="dark"] .border-slate-900 {
+  border-color: var(--cs-brand);
+}
+
+:root[data-theme="dark"] .bg-amber-50 {
+  background-color: var(--cs-warning-soft);
+}
+:root[data-theme="dark"] .text-amber-900,
+:root[data-theme="dark"] .text-amber-800 {
+  color: var(--cs-warning);
+}
+:root[data-theme="dark"] .border-amber-200 {
+  border-color: #5c4a10;
+}
+:root[data-theme="dark"] .border-amber-300 {
+  border-color: #6b5511;
+}
+:root[data-theme="dark"] .border-amber-400 {
+  border-color: #8a6a15;
+}
+
+:root[data-theme="dark"] .bg-red-50 {
+  background-color: var(--cs-danger-soft);
+}
+:root[data-theme="dark"] .bg-red-100,
+:root[data-theme="dark"] .hover\:bg-red-100:hover,
+:root[data-theme="dark"] .hover\:bg-red-50:hover {
+  background-color: #451010;
+}
+:root[data-theme="dark"] .text-red-800,
+:root[data-theme="dark"] .text-red-900 {
+  color: #fca5a5;
+}
+:root[data-theme="dark"] .border-red-200 {
+  border-color: #7f1d1d;
+}
+:root[data-theme="dark"] .border-red-300 {
+  border-color: #991b1b;
+}
+:root[data-theme="dark"] .border-red-400 {
+  border-color: var(--cs-danger-border);
+}
+
+:root[data-theme="dark"] .bg-emerald-50 {
+  background-color: var(--cs-brand-soft);
+}
+:root[data-theme="dark"] .text-emerald-900 {
+  color: var(--cs-brand-hover);
+}
+:root[data-theme="dark"] .border-emerald-300 {
+  border-color: #1f5f4c;
+}
+
+:root[data-theme="dark"] .focus-visible\:outline-slate-500:focus-visible {
+  outline-color: #94a3b8;
+}
+:root[data-theme="dark"] .focus-visible\:outline-amber-600:focus-visible {
+  outline-color: var(--cs-warning);
+}
+:root[data-theme="dark"] .focus-visible\:outline-red-500:focus-visible,
+:root[data-theme="dark"] .focus-visible\:outline-red-600:focus-visible,
+:root[data-theme="dark"] .focus-visible\:outline-red-700:focus-visible {
+  outline-color: var(--cs-danger);
+}
+
+/* D3: compact pointer targets on desktop, accessible 44 px targets on touch devices.
+   Achieved with padding and min sizes only; text size never shrinks. */
+@media (pointer: coarse) {
+  nav a,
+  main a,
+  .tap-target,
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]),
+  [role="button"] {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  nav a,
+  main a,
+  .tap-target,
+  button,
+  [role="button"] {
+    display: inline-flex;
+    align-items: center;
+  }
 }

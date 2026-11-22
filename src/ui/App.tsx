@@ -1,5 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  BookOpen,
+  FileUp,
+  House,
+  ListChecks,
+  Menu,
+  Moon,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Table2,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 
 import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
@@ -12,8 +26,12 @@ import { NotFound } from './NotFound'
 import { RecipesPage } from './RecipesPage'
 import { RecipeStoreProvider } from './recipes/RecipeStoreProvider'
 import { ReplayPage } from './replay/ReplayPage'
+import { ThemeProvider } from './theme/ThemeProvider'
+import { useTheme } from './theme/useTheme'
 
 const ERROR_TITLE = 'Error - CleanSheet'
+
+const DOCUMENTATION_URL = 'https://github.com/john-nelsongreat/cleansheet#readme'
 
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'CleanSheet',
@@ -50,16 +68,18 @@ function RouteMeta() {
   return null
 }
 
-const NAV_LINK =
-  'rounded-sm px-1 py-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
-const NAV_LINK_IDLE = 'text-slate-600 hover:text-slate-900'
-const NAV_LINK_ACTIVE = 'font-semibold text-slate-900 underline underline-offset-4'
+const FOCUS_RING =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
-const NAV_ITEMS: { to: string; label: string; end: boolean }[] = [
-  { to: '/', label: 'Home', end: true },
-  { to: '/import', label: 'Import', end: false },
-  { to: '/clean', label: 'Cleaning', end: false },
-  { to: '/recipes', label: 'Recipes', end: false },
+const NAV_LINK_BASE = `flex min-h-9 items-center gap-3 rounded-md px-3 text-sm no-underline ${FOCUS_RING}`
+const NAV_LINK_ACTIVE = 'bg-brand-soft font-semibold text-ink'
+const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
+
+const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
+  { to: '/', label: 'Home', icon: House, end: true },
+  { to: '/import', label: 'Import CSV', icon: FileUp, end: false },
+  { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
+  { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
 ]
 
 /**
@@ -82,57 +102,190 @@ function RoutedContent() {
   )
 }
 
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme()
+  const dark = theme === 'dark'
+  const label = dark ? 'Switch to light theme' : 'Switch to dark theme'
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={label}
+      title={label}
+      className={`flex min-h-9 min-w-9 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
+    >
+      {dark ? <Sun aria-hidden className="h-4 w-4" /> : <Moon aria-hidden className="h-4 w-4" />}
+    </button>
+  )
+}
+
+function Sidebar({
+  id,
+  open,
+  onClose,
+  navRef,
+}: {
+  id: string
+  open: boolean
+  onClose: () => void
+  navRef: RefObject<HTMLElement | null>
+}) {
+  return (
+    <nav
+      id={id}
+      ref={navRef}
+      aria-label="Main"
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 transition-[transform,visibility,box-shadow] nav:static nav:z-auto nav:w-16 nav:translate-x-0 nav:p-2 wide:w-56 wide:p-4 ${
+        open ? 'visible translate-x-0 shadow-xl' : 'invisible -translate-x-full shadow-none nav:visible'
+      }`}
+    >
+      <div className="mb-1 flex items-center justify-between nav:hidden">
+        <span className="px-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+          Navigation
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close navigation"
+          className={`flex min-h-9 min-w-9 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
+        >
+          <X aria-hidden className="h-4 w-4" />
+        </button>
+      </div>
+      <ul className="flex flex-col gap-1">
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon
+          return (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end={item.end}
+                title={item.label}
+                onClick={onClose}
+                className={({ isActive }) =>
+                  `${NAV_LINK_BASE} ${isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE}`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon
+                      aria-hidden
+                      className={`h-4 w-4 shrink-0 ${isActive ? 'text-brand' : ''}`}
+                    />
+                    <span className="nav:sr-only wide:not-sr-only">{item.label}</span>
+                  </>
+                )}
+              </NavLink>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}
+
+function AppShell() {
+  const [navOpen, setNavOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const navRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!navOpen) return
+    navRef.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setNavOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [navOpen])
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-background">
+      <RouteMeta />
+      <header className="sticky top-0 z-30 flex h-15 shrink-0 items-center gap-2 border-b border-line bg-surface px-3 wide:gap-3 wide:px-5">
+        <a
+          href="#main"
+          className={`tap-target fixed left-3 top-3 z-50 -translate-y-24 rounded-md bg-brand px-3 py-2 text-sm font-medium text-on-brand focus:translate-y-0 ${FOCUS_RING}`}
+        >
+          Skip to main content
+        </a>
+        <button
+          ref={menuButtonRef}
+          type="button"
+          onClick={() => setNavOpen((value) => !value)}
+          aria-expanded={navOpen}
+          aria-controls="main-nav"
+          aria-label="Open navigation"
+          className={`flex min-h-9 min-w-9 items-center justify-center rounded-md text-ink-muted hover:bg-surface-muted hover:text-ink nav:hidden ${FOCUS_RING}`}
+        >
+          <Menu aria-hidden className="h-4.5 w-4.5" />
+        </button>
+        <Link
+          to="/"
+          className={`tap-target flex items-center gap-2 rounded-md px-1 py-1 text-ink ${FOCUS_RING}`}
+        >
+          <Table2 aria-hidden className="h-5 w-5 text-brand" />
+          <span className="text-base font-semibold tracking-tight">CleanSheet</span>
+        </Link>
+        <div className="ml-auto flex items-center gap-1 wide:gap-2">
+          <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <ShieldCheck aria-hidden className="h-4 w-4 shrink-0 text-brand" />
+            <span className="hidden nav:inline">Runs locally in this browser</span>
+            <span className="nav:hidden">Local</span>
+          </span>
+          <a
+            href={DOCUMENTATION_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={`tap-target flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-ink-muted hover:bg-surface-muted hover:text-ink ${FOCUS_RING}`}
+          >
+            <BookOpen aria-hidden className="h-4 w-4 shrink-0" />
+            <span className="hidden wide:inline">Documentation</span>
+            <span className="sr-only wide:hidden">Documentation (opens in a new tab)</span>
+          </a>
+          <ThemeToggle />
+        </div>
+      </header>
+      <div className="flex flex-1 flex-col nav:flex-row">
+        {navOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setNavOpen(false)}
+            className="fixed inset-0 z-30 bg-black/40 nav:hidden"
+          />
+        )}
+        <Sidebar id="main-nav" open={navOpen} onClose={() => setNavOpen(false)} navRef={navRef} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="min-w-0 flex-1 px-5 py-8 focus:outline-none wide:px-6"
+          >
+            <RoutedContent />
+          </main>
+          <footer className="border-t border-line px-5 py-4 text-sm text-ink-muted wide:px-6">
+            CleanSheet
+          </footer>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function App() {
   return (
-    <RecipeStoreProvider>
-      <ComputeEngineProvider>
-        <ImportSessionProvider>
-          <CleaningSessionProvider>
-            <RouteMeta />
-            <div className="flex min-h-dvh flex-col">
-              <header className="border-b border-slate-200 bg-white">
-                <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-x-5 gap-y-2 px-6 py-3">
-                  <a
-                    href="#main"
-                    className="sr-only rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white focus:not-sr-only focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
-                  >
-                    Skip to main content
-                  </a>
-                  <nav aria-label="Main">
-                    <ul className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-                      {NAV_ITEMS.map((item) => (
-                        <li key={item.to}>
-                          <NavLink
-                            to={item.to}
-                            end={item.end}
-                            className={({ isActive }) =>
-                              `${NAV_LINK} ${isActive ? NAV_LINK_ACTIVE : NAV_LINK_IDLE}`
-                            }
-                          >
-                            {item.label}
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  </nav>
-                </div>
-              </header>
-              <main
-                id="main"
-                tabIndex={-1}
-                className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16 focus:outline-none"
-              >
-                <RoutedContent />
-              </main>
-              <footer className="border-t border-slate-200">
-                <p className="mx-auto w-full max-w-2xl px-6 py-4 text-sm text-slate-600">
-                  CleanSheet
-                </p>
-              </footer>
-            </div>
-          </CleaningSessionProvider>
-        </ImportSessionProvider>
-      </ComputeEngineProvider>
-    </RecipeStoreProvider>
+    <ThemeProvider>
+      <RecipeStoreProvider>
+        <ComputeEngineProvider>
+          <ImportSessionProvider>
+            <CleaningSessionProvider>
+              <AppShell />
+            </CleaningSessionProvider>
+          </ImportSessionProvider>
+        </ComputeEngineProvider>
+      </RecipeStoreProvider>
+    </ThemeProvider>
   )
 }

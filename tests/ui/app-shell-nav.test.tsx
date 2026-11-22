@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { App } from '../../src/ui/App'
+import { THEME_STORAGE_KEY } from '../../src/ui/theme/useTheme'
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function renderApp(path = '/') {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <App />
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+})
+
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+  delete document.documentElement.dataset.theme
+})
+
+describe('application shell navigation', () => {
+  it('exposes exactly one navigation landmark and the four workspace links', () => {
+    renderApp()
+
+    const navigation = screen.getAllByRole('navigation')
+    expect(navigation).toHaveLength(1)
+    const main = screen.getByRole('navigation', { name: 'Main' })
+
+    expect(within(main).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
+    expect(within(main).getByRole('link', { name: 'Import CSV' })).toHaveAttribute(
+      'href',
+      '/import',
+    )
+    expect(within(main).getByRole('link', { name: 'Cleaning' })).toHaveAttribute('href', '/clean')
+    expect(within(main).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes')
+    expect(within(main).getAllByRole('link')).toHaveLength(4)
+  })
+
+  it('keeps the skip link as the first focusable element and points it at the main content', () => {
+    const { container } = renderApp()
+
+    const first = container.querySelector<HTMLElement>(FOCUSABLE)
+    expect(first).not.toBeNull()
+    expect(first?.textContent).toBe('Skip to main content')
+    expect(first?.getAttribute('href')).toBe('#main')
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'main')
+  })
+
+  it('offers a collapsed, keyboard-operable navigation drawer control and a theme control', () => {
+    renderApp()
+
+    const menuButton = screen.getByRole('button', { name: 'Open navigation' })
+    expect(menuButton).toHaveAttribute('aria-expanded', 'false')
+    expect(menuButton).toHaveAttribute('aria-controls', 'main-nav')
+    expect(screen.getByRole('navigation', { name: 'Main' })).toHaveAttribute('id', 'main-nav')
+
+    expect(screen.getByRole('button', { name: 'Switch to dark theme' })).toBeInTheDocument()
+  })
+
+  it('renders exactly one h1 per route with the shell in place', () => {
+    for (const path of ['/', '/import', '/clean', '/recipes', '/replay/missing', '/no-such-page']) {
+      const { container, unmount } = renderApp(path)
+      expect(container.querySelectorAll('h1')).toHaveLength(1)
+      unmount()
+    }
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+  })
+})
