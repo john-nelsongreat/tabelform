@@ -204,3 +204,28 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - Export summary gains nonAsciiCellCount: the number of cells and headers that contain a character above U+007F. When it is greater than zero the export screen shows one sentence with the count saying that Excel on Windows shows those characters garbled unless the BOM option is on. The BOM stays off by default.
 - Sample dataset: a small fictional customers file bundled with the application (no network), labelled "Sample data (fictional)", containing deliberately messy rows: extra spaces, blank rows, exact and case-variant duplicates, missing values, leading-zero identifiers, a value with a comma, non-ASCII names, and a few harmless formula-like values. It uses only fictional values (example.com style addresses and obviously fake phone numbers). "Try the sample file" appears on Home and in the import empty state and loads through the normal import path with the file name "sample-customers.csv".
 - Error boundary: a top-level boundary shows a friendly message (the files never left the device), a Reload button, a link to Home, the technical error text in a collapsed details element and moves focus to its heading. It sends nothing over the network.
+
+## 23. Amendments for the export delimiter (supersede section 7 and section 19 where they conflict)
+- The exported file uses the delimiter the data was read with. The resolved delimiter of the current
+  import (`settingsUsed.delimiter`, one of `,` `;` TAB `|`) is the export delimiter; "auto" never reaches
+  export because it is resolved during import. When the import fell back, the export uses `,`, which is the
+  fallback itself, so nothing new is introduced.
+- This supersedes the "comma delimiter" default in section 19. Section 19's quoting rule already reads
+  "quoted when they contain the delimiter" and now has a delimiter to consult: a field is quoted when it
+  contains the export delimiter, a double quote, CR or LF, or has leading or trailing whitespace. Comma is
+  not a quoting trigger in a `;`, `|` or TAB export, and those characters are not triggers in a comma export.
+- Quoting is decided per field against the export delimiter only, before the apostrophe mitigation prefix
+  is added; a mitigated value is quoted because it now starts with `'` only if it meets the same rule. The
+  mitigation never changes the delimiter.
+- There is no export delimiter control. The export screen states which delimiter the downloaded file uses,
+  in one sentence, next to the existing quoting/encoding/BOM/line-ending statement, and says it matches the
+  one the file was read with. A manual override is not part of this behaviour and needs its own amendment.
+- Round-trip requirement: re-importing an exported file with the delimiter it was exported with must give
+  back the same cells, including cells that contain the delimiter, quotes, TAB or `|`. This is the testable
+  core of the rule and needs a fixture pair per non-comma delimiter.
+- Recipe compatibility is unchanged: a recipe still stores `importSettings.delimiter` and replay imports with
+  it; export inherits whatever that replay resolved. No recipe field is added, so stored recipe schema
+  version 1 keeps working and no migration is needed.
+- The byte-level contract in section 19 ("every record, including the last, ends with the chosen line
+  terminator") is unchanged, and the no-byte-identical-claim rule from section 7 still applies: the export is
+  still rebuilt from cleaned data and may differ from the original in quoting, encoding, BOM and line endings.
