@@ -26,6 +26,7 @@ import { NotFound } from './NotFound'
 import { RecipesPage } from './RecipesPage'
 import { RecipeStoreProvider } from './recipes/RecipeStoreProvider'
 import { ReplayPage } from './replay/ReplayPage'
+import { FOCUS_RING } from './styles'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { useTheme } from './theme/useTheme'
 
@@ -67,9 +68,6 @@ function RouteMeta() {
 
   return null
 }
-
-const FOCUS_RING =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus'
 
 const NAV_LINK_BASE = `flex min-h-9 items-center gap-3 rounded-md px-3 text-sm no-underline ${FOCUS_RING}`
 const NAV_LINK_ACTIVE = 'bg-brand-soft font-semibold text-ink'

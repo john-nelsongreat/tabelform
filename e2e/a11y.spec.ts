@@ -105,9 +105,29 @@ async function seedRecipe(page: Page): Promise<void> {
   )
 }
 
-for (const width of [1440, 375] as const) {
-  test.describe(`axe checks at ${width} px`, () => {
+const THEMES = ['light', 'dark'] as const
+type Theme = (typeof THEMES)[number]
+
+/** T9: every route is measured at both viewports in both themes, so four axe combinations per route. */
+const VIEWPORT_THEMES: readonly { width: number; theme: Theme }[] = THEMES.flatMap((theme) =>
+  [1440, 375].map((width) => ({ width, theme })),
+)
+
+for (const { width, theme } of VIEWPORT_THEMES) {
+  test.describe(`axe checks at ${width} px in the ${theme} theme`, () => {
     test.use({ viewport: { width, height: 900 } })
+
+    // Registered before the test navigates, so the anti-flash script paints the measured theme.
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(
+        ([key, value]) => {
+          window.localStorage.setItem(key, value)
+        },
+        ['cleansheet:theme:v1', theme] as const,
+      )
+      await page.goto('/')
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
+    })
 
     test('home', async ({ page }) => {
       await page.goto('/')

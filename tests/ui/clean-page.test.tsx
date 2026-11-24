@@ -107,6 +107,20 @@ describe('cleaning workspace empty state', () => {
     expect(harness.cleaning().operations).toEqual([])
   })
 
+  it('explains the empty state using only the actions that exist on the page', () => {
+    setup()
+
+    const explanation = screen.getByText(/two actions put data here/)
+    expect(explanation.textContent).toMatch(/CSV file/i)
+    expect(explanation.textContent).toMatch(/saved recipe/i)
+    expect(explanation.textContent).not.toMatch(/coming soon/i)
+
+    const links = screen.getAllByRole('link')
+    expect(links).toHaveLength(2)
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/import', '/recipes'])
+    expect(screen.getByRole('link', { name: 'Saved recipes' })).toBeInTheDocument()
+  })
+
   it('shows a reading status and then explains a failed import', async () => {
     const harness = setup()
 

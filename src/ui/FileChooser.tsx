@@ -1,5 +1,7 @@
 import { useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
 
+import { FOCUS_RING, PROSE } from './styles'
+
 interface FileChooserProps {
   /** Shown inside the drop zone once a file is open. */
   fileName: string | null
@@ -48,15 +50,15 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
         onKeyDown={onDropZoneKeys}
-        className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 ${
-          isDragging ? 'border-slate-600 bg-slate-50' : 'border-slate-300'
+        className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center ${FOCUS_RING} ${
+          isDragging ? 'border-control-border bg-surface-muted' : 'border-line-strong'
         }`}
       >
-        <p className="text-sm text-slate-700">Drop a CSV file here, or press Enter to choose a file</p>
-        {fileName !== null && <p className="text-sm font-medium text-slate-900">{fileName}</p>}
+        <p className={`text-sm ${PROSE}`}>Drop a CSV file here, or press Enter to choose a file</p>
+        {fileName !== null && <p className="text-sm font-medium text-ink">{fileName}</p>}
       </div>
 
-      <label htmlFor="csv-file" className="text-sm font-medium text-slate-700">
+      <label htmlFor="csv-file" className="text-sm font-medium text-ink">
         Choose a CSV file
       </label>
       <input
@@ -65,7 +67,7 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
         type="file"
         accept=".csv,.txt,text/csv"
         onChange={onFileChange}
-        className="block w-full text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+        className={`block min-h-[var(--cs-control-h-compact)] w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-sm file:text-on-brand ${FOCUS_RING}`}
       />
     </>
   )

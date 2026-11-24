@@ -1,3 +1,4 @@
+import { ArrowRight, FileUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
@@ -8,6 +9,19 @@ import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
 import { PreviewTable } from './PreviewTable'
 import { SampleDataBlock } from './sample-data'
+import {
+  ALERT_CARD,
+  BTN_DANGER,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  CARD,
+  FIELD,
+  PANEL_STACK,
+  PROSE,
+  PROSE_SMALL,
+  SECTION_TITLE,
+  WARNING_CARD,
+} from './styles'
 
 /** BEHAVIOR section 10: the header row picker offers the first 20 records. */
 const HEADER_ROW_CHOICES = 20
@@ -91,14 +105,14 @@ function WarningRecords({ warning }: { warning: ImportWarning }) {
 
   return (
     <div className="mt-1">
-      <p className="text-sm text-slate-600">Affected records</p>
-      <ul className="flex flex-wrap gap-x-3 text-sm text-slate-700">
+      <p className={PROSE_SMALL}>Affected records</p>
+      <ul className={`flex flex-wrap gap-x-3 text-sm ${PROSE}`}>
         {shown.map((index) => (
           <li key={index}>Record {index}</li>
         ))}
       </ul>
       {hidden > 0 && (
-        <p className="text-sm text-slate-600">
+        <p className={PROSE_SMALL}>
           <span>and {hidden} more</span>
         </p>
       )}
@@ -148,34 +162,35 @@ export function ImportPage() {
   const errors = result !== null && !result.ok ? result.errors : []
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
+    <div className={PANEL_STACK}>
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
         Import a CSV
       </h1>
 
       <section
         aria-labelledby="about-cleansheet-heading"
-        className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4"
+        className={`flex flex-col gap-2 ${CARD}`}
       >
-        <h2 id="about-cleansheet-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="about-cleansheet-heading" className={SECTION_TITLE}>
           About CleanSheet
         </h2>
-        <p className="text-slate-700">CleanSheet cleans CSV files.</p>
-        <p className="text-slate-700">
+        <p className={PROSE}>CleanSheet cleans CSV files.</p>
+        <p className={PROSE}>
           This screen is the import preview: it reads a file and shows the table it contains, and the
           file is processed locally in this browser, never uploaded.
         </p>
       </section>
 
       <section aria-labelledby="file-heading" className="flex flex-col gap-3">
-        <h2 id="file-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="file-heading" className={SECTION_TITLE}>
+          <FileUp aria-hidden className="h-4 w-4 shrink-0 text-brand" />
           Choose a file
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className={PROSE_SMALL}>
           Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
           {MAX_FILE_BYTES / MiB} MiB before anything is read.
         </p>
-        <p className="text-sm text-slate-600">
+        <p className={PROSE_SMALL}>
           Records are counted including the header row: above {WARN_RECORD_COUNT.toLocaleString('en-US')} CleanSheet
           warns, and above {MAX_RECORD_COUNT.toLocaleString('en-US')} the file is refused.
         </p>
@@ -191,12 +206,12 @@ export function ImportPage() {
 
       {bytes !== null && (
         <section aria-labelledby="settings-heading" className="flex flex-col gap-3">
-          <h2 id="settings-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="settings-heading" className={SECTION_TITLE}>
             Import settings
           </h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="flex flex-col gap-1">
-              <label htmlFor="delimiter" className="text-sm font-medium text-slate-700">
+              <label htmlFor="delimiter" className="text-sm font-medium text-ink">
                 Delimiter
               </label>
               <select
@@ -204,7 +219,7 @@ export function ImportPage() {
                 ref={delimiterSelect}
                 value={settings.delimiter}
                 onChange={(event) => setDelimiter(event.target.value as Delimiter | 'auto')}
-                className="rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FIELD}
               >
                 <option value="auto">Auto-detect</option>
                 {DELIMITER_OPTIONS.map((option) => (
@@ -216,7 +231,7 @@ export function ImportPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="encoding" className="text-sm font-medium text-slate-700">
+              <label htmlFor="encoding" className="text-sm font-medium text-ink">
                 Encoding
               </label>
               <select
@@ -224,7 +239,7 @@ export function ImportPage() {
                 ref={encodingSelect}
                 value={settings.encoding}
                 onChange={(event) => setEncoding(event.target.value as Encoding)}
-                className="rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FIELD}
               >
                 {ENCODING_CHOICES.map((encoding) => (
                   <option key={encoding} value={encoding}>
@@ -235,14 +250,14 @@ export function ImportPage() {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="header-row" className="text-sm font-medium text-slate-700">
+              <label htmlFor="header-row" className="text-sm font-medium text-ink">
                 Header row
               </label>
               <select
                 id="header-row"
                 value={settings.headerRecordIndex}
                 onChange={(event) => setHeaderRecordIndex(Number(event.target.value))}
-                className="rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FIELD}
               >
                 {Array.from({ length: HEADER_ROW_CHOICES }, (_, index) => (
                   <option key={index + 1} value={index + 1}>
@@ -259,12 +274,12 @@ export function ImportPage() {
         <section
           role="status"
           aria-labelledby="summary-heading"
-          className="rounded-lg border border-slate-200 p-4"
+          className="rounded-lg border border-line p-4"
         >
-          <h2 id="summary-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="summary-heading" className={SECTION_TITLE}>
             Import summary
           </h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-slate-700">
+          <ul className={`mt-1 flex flex-col gap-1 text-sm ${PROSE}`}>
             {isReading && <li className="font-medium">{`Reading and parsing ${fileName}…`}</li>}
             <li>File: {fileName}</li>
             <li>
@@ -299,18 +314,18 @@ export function ImportPage() {
             aria-expanded={ignoredOpen}
             aria-controls="ignored-records"
             onClick={() => setIgnoredOpen((current) => !current)}
-            className="self-start rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={`self-start ${BTN_SECONDARY}`}
           >
             {`${ignoredOpen ? 'Hide' : 'Show'} ignored records (${ok.ignoredRecords.length})`}
           </button>
           {ignoredOpen && (
             <ul
               id="ignored-records"
-              className="flex flex-col gap-1 rounded-md border border-slate-200 p-3 text-sm text-slate-700"
+              className={`flex flex-col gap-1 rounded-md border border-line p-3 text-sm ${PROSE}`}
             >
               {ok.ignoredRecords.map((record, index) => (
                 <li key={index}>
-                  <span className="text-slate-500">{`Record ${index + 1}:`}</span>
+                  <span className="text-ink-muted">{`Record ${index + 1}:`}</span>
                   {` ${record.join(', ')}`}
                 </li>
               ))}
@@ -320,11 +335,11 @@ export function ImportPage() {
       )}
 
       {errors.length > 0 && (
-        <section role="alert" aria-labelledby="error-heading" className="rounded-lg border border-red-300 bg-red-50 p-4">
-          <h2 id="error-heading" className="text-lg font-semibold text-red-800">
+        <section role="alert" aria-labelledby="error-heading" className={ALERT_CARD}>
+          <h2 id="error-heading" className="text-lg font-semibold text-danger">
             The file could not be read as CSV.
           </h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-red-900">
+          <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
             {errors.map((error, index) => (
               <li key={index}>
                 <p>{error.message}</p>
@@ -341,14 +356,14 @@ export function ImportPage() {
             <button
               type="button"
               onClick={() => focusControl(delimiterSelect.current)}
-              className="rounded-md border border-red-400 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className={BTN_DANGER}
             >
               Try a different delimiter
             </button>
             <button
               type="button"
               onClick={() => focusControl(encodingSelect.current)}
-              className="rounded-md border border-red-400 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className={BTN_DANGER}
             >
               Try another encoding
             </button>
@@ -358,7 +373,7 @@ export function ImportPage() {
                 fileInput.current?.click()
                 focusControl(fileInput.current)
               }}
-              className="rounded-md border border-red-400 bg-white px-3 py-1.5 text-sm text-red-800 hover:bg-red-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className={BTN_DANGER}
             >
               Choose another file
             </button>
@@ -370,35 +385,35 @@ export function ImportPage() {
         <section
           role="alert"
           aria-labelledby="engine-error-heading"
-          className="rounded-lg border border-red-300 bg-red-50 p-4"
+          className={ALERT_CARD}
         >
-          <h2 id="engine-error-heading" className="text-lg font-semibold text-red-800">
+          <h2 id="engine-error-heading" className="text-lg font-semibold text-danger">
             The file could not be processed.
           </h2>
-          <p className="mt-1 text-sm text-red-900">{engineError}</p>
+          <p className="mt-1 text-sm text-danger">{engineError}</p>
         </section>
       )}
 
       {ok !== null && ok.warnings.length > 0 && (
         <section aria-labelledby="warnings-heading" className="flex flex-col gap-3">
-          <h2 id="warnings-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="warnings-heading" className={SECTION_TITLE}>
             Warnings
           </h2>
           {groupWarnings(ok.warnings).map((group) => {
             const headingId = `warning-${group.code}`
             return (
-              <article key={group.code} aria-labelledby={headingId} className="rounded-lg border border-amber-300 bg-amber-50 p-4">
-                <h3 id={headingId} className="text-base font-semibold text-amber-900">
+              <article key={group.code} aria-labelledby={headingId} className={WARNING_CARD}>
+                <h3 id={headingId} className="text-base font-semibold text-warning">
                   {WARNING_TITLES[group.code]}
                 </h3>
                 {group.items.map((warning, index) => (
                   <div key={index} className="mt-1">
-                    <p className="text-sm text-amber-900">{warning.message}</p>
+                    <p className="text-sm text-warning">{warning.message}</p>
                     {warning.columnsAdded !== undefined && (
-                      <p className="text-sm text-amber-900">Columns added: {warning.columnsAdded}</p>
+                      <p className="text-sm text-warning">Columns added: {warning.columnsAdded}</p>
                     )}
                     {warning.columnPositions !== undefined && (
-                      <p className="text-sm text-amber-900">Columns: {warning.columnPositions.join(', ')}</p>
+                      <p className="text-sm text-warning">Columns: {warning.columnPositions.join(', ')}</p>
                     )}
                     <WarningRecords warning={warning} />
                   </div>
@@ -415,23 +430,16 @@ export function ImportPage() {
         <p>
           {/* A button rather than a link: the import page must render no anchors at all,
               so markup-shaped cell text can never become a link. */}
-          <button
-            type="button"
-            onClick={() => navigate('/clean')}
-            className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
-          >
+          <button type="button" onClick={() => navigate('/clean')} className={BTN_PRIMARY}>
             Continue to cleaning
+            <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
           </button>
         </p>
       )}
 
       {bytes !== null && (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={downloadOriginal}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
-          >
+          <button type="button" onClick={downloadOriginal} className={BTN_SECONDARY}>
             Download original file
           </button>
         </div>

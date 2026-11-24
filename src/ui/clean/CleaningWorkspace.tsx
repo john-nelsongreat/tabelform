@@ -7,6 +7,7 @@ import type { Column } from '../../core/types'
 import { useCleaningSession } from '../cleaning-session-context'
 import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
+import { ALERT_CARD, LINK, PROSE, PROSE_SMALL, WARNING_CARD } from '../styles'
 import { ClearedNotice } from './ClearedNotice'
 import { DataPanel, type TableView } from './DataPanel'
 import {
@@ -88,30 +89,35 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
           Cleaning workspace
         </h1>
         {isReading && (
-          <p role="status" className="text-sm font-medium text-slate-700">
+          <p role="status" className="text-sm font-medium text-ink">
             Reading the file…
           </p>
         )}
         {clearedNotice !== null && (
           <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
         )}
-        <p className="text-slate-700">
+        <p className={PROSE}>
           No data is imported yet. Import a CSV file first, then come back here to build cleaning
           steps.
         </p>
+        <p className={PROSE_SMALL}>
+          This screen works on whatever is loaded in this browser session, and two actions put data
+          here: importing a CSV file on the import screen, and replaying a saved recipe, which reads
+          the file you choose and loads that recipe’s steps into the steps panel.
+        </p>
         {importResult !== null && !importResult.ok && (
-          <p className="text-sm text-red-800">
+          <p className="text-sm text-danger">
             The last import failed. Check the import screen for the exact error.
           </p>
         )}
         <p>
           <Link
             to="/import"
-            className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={LINK}
           >
             Import a CSV file
           </Link>
@@ -119,7 +125,7 @@ export function CleaningWorkspace() {
         <p>
           <Link
             to="/recipes"
-            className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={LINK}
           >
             Saved recipes
           </Link>
@@ -240,201 +246,219 @@ export function CleaningWorkspace() {
         : `${plural(importedCount, 'row')} imported → ${plural(cleanedCount, 'row')} now`
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-2">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
-          Cleaning workspace
-        </h1>
-        <p className="text-slate-700">
-          <span className="font-medium text-slate-900">{fileName}</span> — {summary};{' '}
-          {plural(operations.length, 'step')}.
-        </p>
-        <p className="text-sm">
-          <Link
-            to="/recipes"
-            className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
-          >
-            Saved recipes
-          </Link>
-        </p>
-      </section>
-
-      {isApplying && (
-        <p role="status" className="text-sm font-medium text-slate-700">
-          Applying steps…
-        </p>
-      )}
-      {!isApplying && statusMessage !== null && (
-        <p role="status" className="text-sm font-medium text-slate-700">
-          {statusMessage}
-        </p>
-      )}
-      {clearedNotice !== null && (
-        <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
-      )}
-
-      {applyErrors.length > 0 && (
-        <section
-          role="alert"
-          aria-labelledby="apply-error-heading"
-          className="rounded-lg border border-red-300 bg-red-50 p-4"
-        >
-          <h2 id="apply-error-heading" className="text-lg font-semibold text-red-800">
-            The cleaning steps could not be applied.
-          </h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-red-900">
-            {applyErrors.map((error, index) => (
-              <li key={index}>{error.message}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {engineError !== null && (
-        <section
-          role="alert"
-          aria-labelledby="engine-error-heading"
-          className="rounded-lg border border-red-300 bg-red-50 p-4"
-        >
-          <h2 id="engine-error-heading" className="text-lg font-semibold text-red-800">
-            The cleaning steps could not be applied.
-          </h2>
-          <p className="mt-1 text-sm text-red-900">{engineError}</p>
-        </section>
-      )}
-
-      {warnings.length > 0 && (
-        <section
-          aria-labelledby="import-warnings-heading"
-          className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4"
-        >
-          <h2 id="import-warnings-heading" className="text-lg font-semibold text-amber-900">
-            Import warnings
-          </h2>
-          <p className="text-sm text-amber-900">
-            Record numbers refer to the imported file. They never change when rows are removed.
+    <div className="flex flex-col gap-[var(--cs-gap-panel)] wide:grid wide:grid-cols-[65fr_35fr] wide:grid-rows-[auto_minmax(0,1fr)] wide:items-start wide:gap-[var(--cs-gap-panel)]">
+      {/* The notices block spans both grid columns, so every row template below it stays intact. */}
+      <div className="flex flex-col gap-4 wide:col-span-2">
+        <section className="flex flex-col gap-2">
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+            Cleaning workspace
+          </h1>
+          <p className={PROSE}>
+            <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
+            {plural(operations.length, 'step')}.
           </p>
-          <ul className="flex flex-col gap-1 text-sm text-amber-900">
-            {warnings.map((warning, index) => {
-              const indexes = warningIndexes(warning)
-              return (
-                <li key={index}>
-                  <p>{warning.message}</p>
-                  {indexes !== null && <p className="text-xs">{indexes}</p>}
-                </li>
-              )
-            })}
-          </ul>
+          <p className="text-sm">
+            <Link
+              to="/recipes"
+              className={LINK}
+            >
+              Saved recipes
+            </Link>
+          </p>
         </section>
-      )}
 
-      <OperationBuilder
-        columns={imported.columns}
-        displayNames={displayNames}
-        choice={choice}
-        onChoiceChange={(nextChoice) => {
-          setChoice(nextChoice)
-          markFormChanged()
-        }}
-        trimScope={trimScope}
-        onTrimScopeChange={(nextScope) => {
-          setTrimScope(nextScope)
-          markFormChanged()
-        }}
-        trimColumnIds={trimColumnIds}
-        onToggleTrimColumn={(id, checked) => {
-          setTrimColumnIds((current) => toggled(current, id, checked))
-          markFormChanged()
-        }}
-        duplicateKeys={duplicateKeys}
-        onDuplicateKeysChange={(nextKeys) => {
-          setDuplicateKeys(nextKeys)
-          markFormChanged()
-        }}
-        duplicateKeyIds={duplicateKeyIds}
-        onToggleDuplicateKey={(id, checked) => {
-          setDuplicateKeyIds((current) => toggled(current, id, checked))
-          markFormChanged()
-        }}
-        duplicateKeep={duplicateKeep}
-        onDuplicateKeepChange={(nextKeep) => {
-          setDuplicateKeep(nextKeep)
-          markFormChanged()
-        }}
-        duplicateCaseSensitive={duplicateCaseSensitive}
-        onDuplicateCaseSensitiveChange={(checked) => {
-          setDuplicateCaseSensitive(checked)
-          markFormChanged()
-        }}
-        duplicateCompareAfterTrim={duplicateCompareAfterTrim}
-        onDuplicateCompareAfterTrimChange={(checked) => {
-          setDuplicateCompareAfterTrim(checked)
-          markFormChanged()
-        }}
-        missingAction={missingAction}
-        onMissingActionChange={(nextAction) => {
-          setMissingAction(nextAction)
-          markFormChanged()
-        }}
-        missingColumnIds={missingColumnIds}
-        onToggleMissingColumn={(id, checked) => {
-          setMissingColumnIds((current) => toggled(current, id, checked))
-          markFormChanged()
-        }}
-        missingMatch={missingMatch}
-        onMissingMatchChange={(nextMatch) => {
-          setMissingMatch(nextMatch)
-          markFormChanged()
-        }}
-        fillValue={fillValue}
-        onFillValueChange={(value) => {
-          setFillValue(value)
-          markFormChanged()
-        }}
-        fillError={fillError}
-        canBuild={candidateOperation !== null}
-        isPreviewOutOfDate={isPreviewOutOfDate}
-        onPreview={onPreview}
-        onAddStep={onAddStep}
-        onCancel={() => {
-          cancelPreview()
-          setPreviewedAtRevision(null)
-          setStatusMessage(null)
-        }}
-      />
+        {isApplying && (
+          <p role="status" className="text-sm font-medium text-ink">
+            Applying steps…
+          </p>
+        )}
+        {!isApplying && statusMessage !== null && (
+          <p role="status" className="text-sm font-medium text-ink">
+            {statusMessage}
+          </p>
+        )}
+        {clearedNotice !== null && (
+          <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
+        )}
 
-      <PreviewPanel
-        preview={preview}
-        previewErrors={previewErrors}
-        displayById={displayById}
-        isOutOfDate={isPreviewOutOfDate}
-      />
+        {applyErrors.length > 0 && (
+          <section
+            role="alert"
+            aria-labelledby="apply-error-heading"
+            className={ALERT_CARD}
+          >
+            <h2 id="apply-error-heading" className="text-lg font-semibold text-danger">
+              The cleaning steps could not be applied.
+            </h2>
+            <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
+              {applyErrors.map((error, index) => (
+                <li key={index}>{error.message}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-      <StepsPanel
-        operations={operations}
-        reports={okResult?.steps ?? null}
-        displayById={displayById}
-        confirmRemoveAll={confirmRemoveAll}
-        onRemoveStep={onRemoveStep}
-        onRequestRemoveAll={() => setConfirmRemoveAll(true)}
-        onCancelRemoveAll={() => setConfirmRemoveAll(false)}
-        onRemoveAll={onRemoveAll}
-      />
+        {engineError !== null && (
+          <section
+            role="alert"
+            aria-labelledby="engine-error-heading"
+            className={ALERT_CARD}
+          >
+            <h2 id="engine-error-heading" className="text-lg font-semibold text-danger">
+              The cleaning steps could not be applied.
+            </h2>
+            <p className="mt-1 text-sm text-danger">{engineError}</p>
+          </section>
+        )}
 
-      <ExportPanel />
+        {warnings.length > 0 && (
+          <section
+            aria-labelledby="import-warnings-heading"
+            className={`flex flex-col gap-2 ${WARNING_CARD}`}
+          >
+            <h2 id="import-warnings-heading" className="text-lg font-semibold text-warning">
+              Import warnings
+            </h2>
+            <p className="text-sm text-warning">
+              Record numbers refer to the imported file. They never change when rows are removed.
+            </p>
+            <ul className="flex flex-col gap-1 text-sm text-warning">
+              {warnings.map((warning, index) => {
+                const indexes = warningIndexes(warning)
+                return (
+                  <li key={index}>
+                    <p>{warning.message}</p>
+                    {indexes !== null && <p className="text-xs">{indexes}</p>}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
 
-      <DataPanel
-        fileName={fileName}
-        tableDataset={tableDataset}
-        cleaned={cleaned}
-        cumulative={cumulative}
-        isApplying={isApplying}
-        view={view}
-        onViewChange={setView}
-        showHidden={showHidden}
-        onToggleHidden={() => setShowHidden((current) => !current)}
-        isCellChanged={isCellChanged}
-      />
+      </div>
+
+      <div
+        role="region"
+        aria-label="Cleaning controls"
+        tabIndex={0}
+        className="flex min-w-0 flex-col gap-4 wide:col-start-2 wide:row-start-2 wide:max-h-[calc(100dvh_-_8.75rem)] wide:overflow-y-auto"
+      >
+        <OperationBuilder
+          columns={imported.columns}
+          displayNames={displayNames}
+          choice={choice}
+          onChoiceChange={(nextChoice) => {
+            setChoice(nextChoice)
+            markFormChanged()
+          }}
+          trimScope={trimScope}
+          onTrimScopeChange={(nextScope) => {
+            setTrimScope(nextScope)
+            markFormChanged()
+          }}
+          trimColumnIds={trimColumnIds}
+          onToggleTrimColumn={(id, checked) => {
+            setTrimColumnIds((current) => toggled(current, id, checked))
+            markFormChanged()
+          }}
+          duplicateKeys={duplicateKeys}
+          onDuplicateKeysChange={(nextKeys) => {
+            setDuplicateKeys(nextKeys)
+            markFormChanged()
+          }}
+          duplicateKeyIds={duplicateKeyIds}
+          onToggleDuplicateKey={(id, checked) => {
+            setDuplicateKeyIds((current) => toggled(current, id, checked))
+            markFormChanged()
+          }}
+          duplicateKeep={duplicateKeep}
+          onDuplicateKeepChange={(nextKeep) => {
+            setDuplicateKeep(nextKeep)
+            markFormChanged()
+          }}
+          duplicateCaseSensitive={duplicateCaseSensitive}
+          onDuplicateCaseSensitiveChange={(checked) => {
+            setDuplicateCaseSensitive(checked)
+            markFormChanged()
+          }}
+          duplicateCompareAfterTrim={duplicateCompareAfterTrim}
+          onDuplicateCompareAfterTrimChange={(checked) => {
+            setDuplicateCompareAfterTrim(checked)
+            markFormChanged()
+          }}
+          missingAction={missingAction}
+          onMissingActionChange={(nextAction) => {
+            setMissingAction(nextAction)
+            markFormChanged()
+          }}
+          missingColumnIds={missingColumnIds}
+          onToggleMissingColumn={(id, checked) => {
+            setMissingColumnIds((current) => toggled(current, id, checked))
+            markFormChanged()
+          }}
+          missingMatch={missingMatch}
+          onMissingMatchChange={(nextMatch) => {
+            setMissingMatch(nextMatch)
+            markFormChanged()
+          }}
+          fillValue={fillValue}
+          onFillValueChange={(value) => {
+            setFillValue(value)
+            markFormChanged()
+          }}
+          fillError={fillError}
+          canBuild={candidateOperation !== null}
+          isPreviewOutOfDate={isPreviewOutOfDate}
+          onPreview={onPreview}
+          onAddStep={onAddStep}
+          onCancel={() => {
+            cancelPreview()
+            setPreviewedAtRevision(null)
+            setStatusMessage(null)
+          }}
+        />
+
+        <PreviewPanel
+          preview={preview}
+          previewErrors={previewErrors}
+          displayById={displayById}
+          isOutOfDate={isPreviewOutOfDate}
+        />
+
+        <StepsPanel
+          operations={operations}
+          reports={okResult?.steps ?? null}
+          displayById={displayById}
+          confirmRemoveAll={confirmRemoveAll}
+          onRemoveStep={onRemoveStep}
+          onRequestRemoveAll={() => setConfirmRemoveAll(true)}
+          onCancelRemoveAll={() => setConfirmRemoveAll(false)}
+          onRemoveAll={onRemoveAll}
+        />
+
+        <ExportPanel />
+      </div>
+
+      <div
+        role="region"
+        aria-label="Data table"
+        tabIndex={0}
+        className="flex min-w-0 flex-col gap-4 wide:col-start-1 wide:row-start-2 wide:max-h-[calc(100dvh_-_8.75rem)] wide:overflow-y-auto"
+      >
+        <DataPanel
+          fileName={fileName}
+          tableDataset={tableDataset}
+          cleaned={cleaned}
+          cumulative={cumulative}
+          isApplying={isApplying}
+          view={view}
+          onViewChange={setView}
+          showHidden={showHidden}
+          onToggleHidden={() => setShowHidden((current) => !current)}
+          isCellChanged={isCellChanged}
+        />
+      </div>
     </div>
   )
 }

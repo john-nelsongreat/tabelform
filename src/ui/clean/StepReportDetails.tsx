@@ -10,14 +10,14 @@ interface StepReportDetailsProps {
 export function StepReportDetails({ step, displayById }: StepReportDetailsProps) {
   return (
     <>
-      <ul className="flex flex-col gap-1 text-sm text-slate-700">
+      <ul className="flex flex-col gap-1 text-sm text-ink">
         <li>Rows removed: {step.rowsRemoved.toLocaleString('en-US')}</li>
         <li>Values changed: {step.valuesChanged.toLocaleString('en-US')}</li>
         <li>Columns affected: {formatColumns(step.columnsAffected, displayById)}</li>
       </ul>
 
       {step.notes !== undefined && step.notes.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm text-amber-800">
+        <ul className="flex flex-col gap-1 text-sm text-warning">
           {step.notes.map((note, index) => (
             <li key={index}>{describeNote(note)}</li>
           ))}
@@ -26,25 +26,25 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
 
       {step.examples.changedValues.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-semibold text-slate-900">Changed values</h3>
-          <ul className="flex flex-col gap-1 text-sm text-slate-700">
+          <h3 className="text-base font-semibold text-ink">Changed values</h3>
+          <ul className="flex flex-col gap-1 text-sm text-ink">
             {step.examples.changedValues.map((example, index) => (
               <li key={index}>
                 {`Imported record ${example.rowSource} · ${
                   displayById.get(example.columnId) ?? example.columnId
                 }: `}
-                <span className="rounded bg-slate-100 px-1">
+                <span className="rounded bg-surface-muted px-1">
                   {`"${revealHiddenCharacters(example.before)}"`}
                 </span>{' '}
                 <span aria-hidden="true">&rarr;</span>{' '}
-                <span className="rounded bg-slate-100 px-1">
+                <span className="rounded bg-surface-muted px-1">
                   {`"${revealHiddenCharacters(example.after)}"`}
                 </span>
               </li>
             ))}
           </ul>
           {step.valuesChanged > step.examples.changedValues.length && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-ink-muted">
               {`${step.valuesChanged - step.examples.changedValues.length} more changed values are not shown.`}
             </p>
           )}
@@ -53,8 +53,8 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
 
       {step.examples.removedRows.length > 0 && (
         <div className="flex flex-col gap-1">
-          <h3 className="text-base font-semibold text-slate-900">Removed rows</h3>
-          <ul className="flex flex-col gap-1 text-sm text-slate-700">
+          <h3 className="text-base font-semibold text-ink">Removed rows</h3>
+          <ul className="flex flex-col gap-1 text-sm text-ink">
             {step.examples.removedRows.map((example) => (
               <li key={example.rowSource}>
                 {`Imported record ${example.rowSource}: `}
@@ -67,7 +67,7 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
             ))}
           </ul>
           {step.rowsRemoved > step.examples.removedRows.length && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-ink-muted">
               {`${step.rowsRemoved - step.examples.removedRows.length} more removed rows are not shown.`}
             </p>
           )}

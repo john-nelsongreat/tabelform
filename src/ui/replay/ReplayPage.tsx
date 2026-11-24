@@ -17,6 +17,22 @@ import {
   ENCODING_LABELS,
   describeImportSettings,
 } from '../recipes/recipe-summary'
+import {
+  ALERT_CARD,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  BTN_TOGGLE,
+  CARD,
+  CARD_PLAIN,
+  FIELD,
+  FOCUS_RING,
+  LINK,
+  PANEL_STACK,
+  PROSE,
+  PROSE_SMALL,
+  SECTION_TITLE,
+  WARNING_CARD,
+} from '../styles'
 import { useReplaySession, type ReplayFile } from './replay-session'
 
 /** BEHAVIOR section 10: the header row picker offers the first 20 records. */
@@ -55,15 +71,6 @@ const IMPORT_WARNING_CODES: ReadonlySet<string> = new Set([
   'large-file',
   'many-rows',
 ])
-
-const PRIMARY_BUTTON =
-  'rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50'
-const SECONDARY_BUTTON =
-  'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50'
-const LINK =
-  'rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
-const SELECT =
-  'w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
 
 function isImportWarning(warning: CompatibilityWarning): warning is ImportWarning {
   return IMPORT_WARNING_CODES.has(warning.code)
@@ -105,12 +112,12 @@ function CompatibilityNotes({ compatibility }: { compatibility: CompatibilityRes
       {warnings.length > 0 && (
         <section
           aria-labelledby="replay-warnings-heading"
-          className="flex flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4"
+          className={`flex flex-col gap-2 ${WARNING_CARD}`}
         >
-          <h2 id="replay-warnings-heading" className="text-lg font-semibold text-amber-900">
+          <h2 id="replay-warnings-heading" className="text-lg font-semibold text-warning">
             Warnings
           </h2>
-          <ul className="flex flex-col gap-1 text-sm text-amber-900">
+          <ul className="flex flex-col gap-1 text-sm text-warning">
             {warnings.map((warning, index) => {
               const indexes = isImportWarning(warning) ? warningIndexes(warning) : null
               return (
@@ -129,12 +136,12 @@ function CompatibilityNotes({ compatibility }: { compatibility: CompatibilityRes
         info.absentUnreferencedSourceColumns.length > 0) && (
         <section
           aria-labelledby="replay-info-heading"
-          className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50 p-4"
+          className={`flex flex-col gap-2 ${CARD}`}
         >
-          <h2 id="replay-info-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="replay-info-heading" className={SECTION_TITLE}>
             Notes about this file
           </h2>
-          <ul className="list-disc pl-5 text-sm text-slate-700">
+          <ul className={`list-disc pl-5 text-sm ${PROSE}`}>
             {info.extraColumns.length > 0 && (
               <li className="break-words">
                 {`Extra columns the recipe does not use: ${info.extraColumns
@@ -165,19 +172,19 @@ function CompatibilityNotes({ compatibility }: { compatibility: CompatibilityRes
 function UnknownRecipe({ listError }: { listError: string | null }) {
   return (
     <section className="flex flex-col gap-3">
-      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-slate-900">
+      <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
         Recipe not found
       </h1>
       {listError === null ? (
-        <p className="text-slate-700">
+        <p className={PROSE}>
           No saved recipe with this address exists in this browser. It may have been deleted.
         </p>
       ) : (
         <>
-          <p className="text-slate-700">
+          <p className={PROSE}>
             Stored recipes could not be read, so this recipe cannot be opened.
           </p>
-          <p role="alert" className="text-sm text-red-800">
+          <p role="alert" className="text-sm text-danger">
             {listError}
           </p>
         </>
@@ -259,7 +266,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className={`flex min-w-0 flex-col ${PANEL_STACK}`}>
       <section className="flex flex-col gap-2">
         <p className="text-sm">
           <Link to="/recipes" className={LINK}>
@@ -268,32 +275,32 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         </p>
         <h1
           tabIndex={-1}
-          className="break-words text-3xl font-semibold tracking-tight text-slate-900"
+          className="break-words text-3xl font-semibold tracking-tight text-ink"
         >
           {recipe.name}
         </h1>
-        <p className="text-slate-700">
+        <p className={PROSE}>
           Replay this saved recipe on a CSV file. The file and its data stay in this browser and are
           never uploaded.
         </p>
-        <h2 className="text-lg font-semibold text-slate-900">Recipe steps</h2>
-        <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-slate-800">
+        <h2 className={SECTION_TITLE}>Recipe steps</h2>
+        <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-ink">
           {recipe.operations.map((operation, index) => (
             <li key={index} className="break-words">
               <span className="font-medium">Step {index + 1}:</span> {describeOperation(operation)}
             </li>
           ))}
         </ol>
-        <p className="text-sm text-slate-700">
+        <p className={`text-sm ${PROSE}`}>
           Saved import settings: {describeImportSettings(recipe.importSettings)}.
         </p>
       </section>
 
       <section aria-labelledby="replay-file-heading" className="flex flex-col gap-3">
-        <h2 id="replay-file-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="replay-file-heading" className={SECTION_TITLE}>
           Choose a file
         </h2>
-        <p className="text-sm text-slate-600">
+        <p className={PROSE_SMALL}>
           Files are comfortable up to {WARN_FILE_BYTES_LABEL}, and a file is refused above{' '}
           {MAX_FILE_BYTES_LABEL} before anything is read.
         </p>
@@ -308,17 +315,17 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         <details
           open={settingsOpen || session.status === 'importFailed'}
           onToggle={(event) => setSettingsOpen(event.currentTarget.open)}
-          className="rounded-lg border border-slate-200 p-4"
+          className={CARD_PLAIN}
         >
-          <summary className="cursor-pointer text-lg font-semibold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500">
+          <summary className={`cursor-pointer text-lg font-semibold text-ink ${FOCUS_RING}`}>
             Import settings for this file
           </summary>
-          <p className="mt-2 text-sm text-slate-600">
+          <p className={`mt-2 text-sm ${PROSE_SMALL}`}>
             The recipe&rsquo;s saved settings are used unless you change them for this file.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <div className="flex flex-col gap-1">
-              <label htmlFor="delimiter" className="text-sm font-medium text-slate-700">
+              <label htmlFor="delimiter" className="text-sm font-medium text-ink">
                 Delimiter
               </label>
               <select
@@ -328,7 +335,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                 onChange={(event) =>
                   session.changeSettings({ delimiter: event.target.value as Delimiter | 'auto' })
                 }
-                className={SELECT}
+                className={`w-full ${FIELD}`}
               >
                 <option value="auto">Auto-detect</option>
                 {DELIMITER_CHOICES.map((choice) => (
@@ -340,7 +347,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="encoding" className="text-sm font-medium text-slate-700">
+              <label htmlFor="encoding" className="text-sm font-medium text-ink">
                 Encoding
               </label>
               <select
@@ -352,7 +359,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                     encoding: event.target.value as SessionSettings['encoding'],
                   })
                 }
-                className={SELECT}
+                className={`w-full ${FIELD}`}
               >
                 {ENCODING_CHOICES.map((encoding) => (
                   <option key={encoding} value={encoding}>
@@ -363,7 +370,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="header-row" className="text-sm font-medium text-slate-700">
+              <label htmlFor="header-row" className="text-sm font-medium text-ink">
                 Header row
               </label>
               <select
@@ -372,7 +379,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                 onChange={(event) =>
                   session.changeSettings({ headerRecordIndex: Number(event.target.value) })
                 }
-                className={SELECT}
+                className={`w-full ${FIELD}`}
               >
                 {Array.from({ length: HEADER_ROW_CHOICES }, (_, index) => (
                   <option key={index + 1} value={index + 1}>
@@ -384,14 +391,14 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
           </div>
 
           {differences.length > 0 && (
-            <div className="mt-3 flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3">
-              <p className="text-sm font-medium text-amber-900">Changed for this file:</p>
-              <ul className="list-disc pl-5 text-sm text-amber-900">
+            <div className="mt-3 flex flex-col gap-1 rounded-md border border-warning-border-mid bg-warning-soft p-3">
+              <p className="text-sm font-medium text-warning">Changed for this file:</p>
+              <ul className="list-disc pl-5 text-sm text-warning">
                 {differences.map((difference) => (
                   <li key={difference}>{difference}</li>
                 ))}
               </ul>
-              <p className="text-sm text-amber-900">
+              <p className="text-sm text-warning">
                 These settings apply to this replay only; the saved recipe is not changed.
               </p>
             </div>
@@ -403,7 +410,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         session.status === 'projecting' ||
         session.status === 'confirming') &&
         session.file !== null && (
-          <p role="status" className="text-sm font-medium text-slate-700">
+          <p role="status" className={`text-sm font-medium ${PROSE}`}>
             {session.status === 'staging'
               ? `Reading and parsing ${session.file.fileName}…`
               : session.status === 'projecting'
@@ -416,12 +423,12 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         <section
           role="alert"
           aria-labelledby="replay-import-error-heading"
-          className="rounded-lg border border-red-300 bg-red-50 p-4"
+          className={ALERT_CARD}
         >
-          <h2 id="replay-import-error-heading" className="text-lg font-semibold text-red-800">
+          <h2 id="replay-import-error-heading" className="text-lg font-semibold text-danger">
             The file could not be read as CSV.
           </h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-red-900">
+          <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
             {session.failedImport.errors.map((error, index) => (
               <li key={index}>
                 <p>{error.message}</p>
@@ -438,21 +445,21 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             <button
               type="button"
               onClick={() => delimiterSelect.current?.focus()}
-              className={SECONDARY_BUTTON}
+              className={BTN_SECONDARY}
             >
               Try a different delimiter
             </button>
             <button
               type="button"
               onClick={() => encodingSelect.current?.focus()}
-              className={SECONDARY_BUTTON}
+              className={BTN_SECONDARY}
             >
               Try another encoding
             </button>
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className={SECONDARY_BUTTON}
+              className={BTN_SECONDARY}
             >
               Choose another file
             </button>
@@ -463,16 +470,16 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
       {session.status === 'blocked' && compatibility !== null && (
         <section
           aria-labelledby="replay-blocked-heading"
-          className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4"
+          className={`flex flex-col gap-3 ${WARNING_CARD}`}
         >
-          <h2 id="replay-blocked-heading" className="text-lg font-semibold text-amber-900">
+          <h2 id="replay-blocked-heading" className="text-lg font-semibold text-warning">
             This recipe cannot be applied to this file.
           </h2>
-          <p className="text-sm text-amber-900">
+          <p className="text-sm text-warning">
             The file does not have every column this recipe uses, so nothing can be applied.
             Choose a different file, or use a different recipe.
           </p>
-          <ul className="flex flex-col gap-2 text-sm text-amber-900">
+          <ul className="flex flex-col gap-2 text-sm text-warning">
             {compatibility.blocking.map((entry, index) => (
               <li
                 key={
@@ -482,7 +489,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                 }
                 ref={index === 0 ? firstBlocking : undefined}
                 tabIndex={index === 0 ? -1 : undefined}
-                className="break-words rounded-md bg-white p-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
+                className={`break-words rounded-md bg-surface p-2 ${FOCUS_RING}`}
               >
                 {entry.message}
               </li>
@@ -492,11 +499,11 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             <button
               type="button"
               onClick={() => fileInput.current?.click()}
-              className={SECONDARY_BUTTON}
+              className={BTN_SECONDARY}
             >
               Choose a different file
             </button>
-            <Link to="/recipes" className={SECONDARY_BUTTON}>
+            <Link to="/recipes" className={BTN_SECONDARY}>
               Back to recipes
             </Link>
           </div>
@@ -507,17 +514,17 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         <section
           role="alert"
           aria-labelledby="replay-engine-error-heading"
-          className="flex flex-col gap-2 rounded-lg border border-red-300 bg-red-50 p-4"
+          className={`flex flex-col gap-2 ${ALERT_CARD}`}
         >
-          <h2 id="replay-engine-error-heading" className="text-lg font-semibold text-red-800">
+          <h2 id="replay-engine-error-heading" className="text-lg font-semibold text-danger">
             The recipe could not be replayed.
           </h2>
-          <p className="text-sm text-red-900">{session.errorMessage}</p>
+          <p className="text-sm text-danger">{session.errorMessage}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={session.retry} className={SECONDARY_BUTTON}>
+            <button type="button" onClick={session.retry} className={BTN_SECONDARY}>
               Try again
             </button>
-            <Link to="/recipes" className={SECONDARY_BUTTON}>
+            <Link to="/recipes" className={BTN_SECONDARY}>
               Back to recipes
             </Link>
           </div>
@@ -539,15 +546,15 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                 id="replay-result-heading"
                 ref={resultHeading}
                 tabIndex={-1}
-                className="text-lg font-semibold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={`text-lg font-semibold text-ink ${FOCUS_RING}`}
               >
                 Replay result
               </h2>
-              <p className="text-sm text-slate-700">
+              <p className={`text-sm ${PROSE}`}>
                 Nothing has changed in your workspace yet. Review the result, then apply it or
                 cancel.
               </p>
-              <ul className="flex flex-col gap-1 text-sm text-slate-700">
+              <ul className={`flex flex-col gap-1 text-sm ${PROSE}`}>
                 <li>{`Records in: ${plural(staged.dataset.rows.length, 'record')}`}</li>
                 <li>
                   {`Records after the recipe: ${plural(
@@ -569,7 +576,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
             </section>
 
             <section aria-labelledby="replay-steps-heading" className="flex flex-col gap-2">
-              <h2 id="replay-steps-heading" className="text-lg font-semibold text-slate-900">
+              <h2 id="replay-steps-heading" className={SECTION_TITLE}>
                 Steps
               </h2>
               <ol className="flex flex-col gap-2">
@@ -578,9 +585,9 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                   return (
                     <li
                       key={index}
-                      className="flex flex-col gap-1 rounded-lg border border-slate-200 p-3"
+                      className="flex flex-col gap-1 rounded-lg border border-line p-3"
                     >
-                      <p className="break-words font-medium text-slate-900">
+                      <p className="break-words font-medium text-ink">
                         Step {index + 1}: {describeOperation(operation)}
                       </p>
                       {report !== undefined && (
@@ -594,7 +601,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
 
             <section aria-labelledby="replay-data-heading" className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="replay-data-heading" className="text-lg font-semibold text-slate-900">
+                <h2 id="replay-data-heading" className={SECTION_TITLE}>
                   Data
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
@@ -603,7 +610,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                       type="button"
                       aria-pressed={view === 'imported'}
                       onClick={() => setView('imported')}
-                      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 aria-pressed:bg-slate-900 aria-pressed:text-white"
+                      className={BTN_TOGGLE}
                     >
                       Imported
                     </button>
@@ -611,7 +618,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                       type="button"
                       aria-pressed={view === 'projected'}
                       onClick={() => setView('projected')}
-                      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 aria-pressed:bg-slate-900 aria-pressed:text-white"
+                      className={BTN_TOGGLE}
                     >
                       Projected
                     </button>
@@ -620,14 +627,14 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                     type="button"
                     aria-pressed={showHidden}
                     onClick={() => setShowHidden((current) => !current)}
-                    className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                    className={BTN_SECONDARY}
                   >
                     {showHidden ? 'Hide hidden characters' : 'Show hidden characters'}
                   </button>
                 </div>
               </div>
               {view === 'projected' && projection.cumulative.rowsRemoved > 0 && (
-                <p className="text-sm text-slate-600">
+                <p className={PROSE_SMALL}>
                   {plural(projection.cumulative.rowsRemoved, 'row')} removed; removed rows are not
                   shown.
                 </p>
@@ -647,20 +654,20 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
 
             <section
               aria-labelledby="replay-confirm-heading"
-              className="flex flex-col gap-2 rounded-lg border border-slate-200 p-4"
+              className={`flex flex-col gap-2 ${CARD_PLAIN}`}
             >
-              <h2 id="replay-confirm-heading" className="text-lg font-semibold text-slate-900">
+              <h2 id="replay-confirm-heading" className={SECTION_TITLE}>
                 Apply to my workspace
               </h2>
               {importSession.bytes !== null ? (
-                <p className="text-sm text-slate-700">
+                <p className={`text-sm ${PROSE}`}>
                   Your workspace already has{' '}
-                  <span className="font-medium text-slate-900">{importSession.fileName}</span> and
+                  <span className="font-medium text-ink">{importSession.fileName}</span> and
                   its steps. Applying this recipe replaces the workspace file and its steps;
                   Cancel keeps them.
                 </p>
               ) : (
-                <p className="text-sm text-slate-700">
+                <p className={`text-sm ${PROSE}`}>
                   Applying this recipe loads the file and the recipe&rsquo;s steps into the
                   cleaning workspace.
                 </p>
@@ -670,7 +677,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                   type="button"
                   onClick={session.confirm}
                   disabled={session.status !== 'ready'}
-                  className={PRIMARY_BUTTON}
+                  className={BTN_PRIMARY}
                 >
                   Apply to my workspace
                 </button>
@@ -678,7 +685,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
                   type="button"
                   onClick={cancelReplay}
                   disabled={session.status === 'confirming'}
-                  className={SECONDARY_BUTTON}
+                  className={BTN_SECONDARY}
                 >
                   Cancel
                 </button>

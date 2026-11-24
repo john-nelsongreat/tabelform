@@ -14,22 +14,27 @@ import {
   recipeNameError,
   recipeStepSummary,
 } from './recipes/recipe-summary'
+import {
+  ALERT_CARD,
+  BTN_DANGER,
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  FIELD,
+  INSET,
+  LINK,
+  NOTE,
+  PANEL,
+  PANEL_STACK,
+  PROSE,
+  PROSE_SMALL,
+  SECTION_TITLE,
+  WARNING_CARD,
+} from './styles'
 
 export const RECIPES_PRIVACY_NOTE =
   'Recipes are stored only in this browser. They record column names and step settings ' +
   '(including fill values) but never file data or file names. Replay applies a saved recipe ' +
   'to a file you choose without changing the recipe.'
-
-const PRIMARY_BUTTON =
-  'rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
-const SECONDARY_BUTTON =
-  'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
-const DANGER_BUTTON =
-  'rounded-md border border-red-300 bg-white px-3 py-2 text-sm font-medium text-red-800 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500'
-const INPUT =
-  'rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
-const LINK =
-  'rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500'
 
 interface RenameError {
   message: string
@@ -137,31 +142,31 @@ function RecipeCard({
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+    <li className={`flex flex-col gap-3 ${PANEL}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-lg font-semibold text-slate-900">{recipe.name}</h2>
-          <p className="text-sm text-slate-600">
+          <h2 className={SECTION_TITLE}>{recipe.name}</h2>
+          <p className={PROSE_SMALL}>
             Created {formatRecipeDate(recipe.createdAt)} · Updated{' '}
             {formatRecipeDate(recipe.updatedAt)} · {plural(recipe.operations.length, 'step')}
           </p>
-          <p className="text-sm text-slate-700">{recipeStepSummary(recipe.operations)}</p>
+          <p className={`text-sm ${PROSE}`}>{recipeStepSummary(recipe.operations)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={`/replay/${recipe.id}`} className={SECONDARY_BUTTON}>
+          <Link to={`/replay/${recipe.id}`} className={BTN_SECONDARY}>
             Replay
           </Link>
           <button
             ref={renameTriggerRef}
             type="button"
-            className={SECONDARY_BUTTON}
+            className={BTN_SECONDARY}
             onClick={openRename}
           >
             Rename
           </button>
           <button
             type="button"
-            className={SECONDARY_BUTTON}
+            className={BTN_SECONDARY}
             aria-expanded={expanded}
             aria-controls={stepsId}
             onClick={() => setExpanded((current) => !current)}
@@ -171,7 +176,7 @@ function RecipeCard({
           <button
             ref={deleteTriggerRef}
             type="button"
-            className={DANGER_BUTTON}
+            className={BTN_DANGER}
             onClick={startDelete}
           >
             Delete
@@ -183,12 +188,9 @@ function RecipeCard({
         <form
           aria-label="Rename recipe"
           onSubmit={submitRename}
-          className="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50 p-3"
+          className={`flex flex-col gap-2 ${INSET}`}
         >
-          <label
-            htmlFor={`rename-input-${recipe.id}`}
-            className="text-sm font-medium text-slate-800"
-          >
+          <label htmlFor={`rename-input-${recipe.id}`} className="text-sm font-medium text-ink">
             New name
           </label>
           <input
@@ -200,29 +202,29 @@ function RecipeCard({
               renameError !== null ? `rename-error-${recipe.id}` : undefined
             }
             onChange={(event) => setName(event.target.value)}
-            className={INPUT}
+            className={FIELD}
           />
           {renameError !== null && (
             <div className="flex flex-col items-start gap-2">
               <p
                 role="alert"
                 id={`rename-error-${recipe.id}`}
-                className="text-sm font-medium text-red-800"
+                className="text-sm font-medium text-danger"
               >
                 {renameError.message}
               </p>
               {suggestion !== undefined && (
-                <button type="button" className={SECONDARY_BUTTON} onClick={applyRenameSuggestion}>
+                <button type="button" className={BTN_SECONDARY} onClick={applyRenameSuggestion}>
                   Use &quot;{suggestion}&quot;
                 </button>
               )}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className={PRIMARY_BUTTON}>
+            <button type="submit" className={BTN_PRIMARY}>
               Save name
             </button>
-            <button type="button" className={SECONDARY_BUTTON} onClick={cancelRename}>
+            <button type="button" className={BTN_SECONDARY} onClick={cancelRename}>
               Cancel
             </button>
           </div>
@@ -230,20 +232,20 @@ function RecipeCard({
       )}
 
       {confirmingDelete && (
-        <div className="flex flex-col items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3">
-          <p className="text-sm font-medium text-red-900">
+        <div className="flex flex-col items-start gap-2 rounded-md border border-danger-border-soft bg-danger-soft p-3">
+          <p className="text-sm font-medium text-danger">
             Delete &quot;{recipe.name}&quot;? This cannot be undone.
           </p>
           {deleteError !== null && (
-            <p role="alert" className="text-sm font-medium text-red-800">
+            <p role="alert" className="text-sm font-medium text-danger">
               {deleteError}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={DANGER_BUTTON} onClick={confirmDelete}>
+            <button type="button" className={BTN_DANGER} onClick={confirmDelete}>
               Confirm delete
             </button>
-            <button type="button" className={SECONDARY_BUTTON} onClick={keepRecipe}>
+            <button type="button" className={BTN_SECONDARY} onClick={keepRecipe}>
               Keep
             </button>
           </div>
@@ -251,22 +253,16 @@ function RecipeCard({
       )}
 
       {expanded && (
-        <div
-          id={stepsId}
-          className="flex flex-col gap-2 rounded-md border border-slate-200 bg-slate-50 p-3"
-        >
-          <ol
-            aria-label={`Steps in "${recipe.name}"`}
-            className="list-decimal pl-5 text-sm text-slate-800"
-          >
+        <div id={stepsId} className={`flex flex-col gap-2 ${INSET}`}>
+          <ol aria-label={`Steps in "${recipe.name}"`} className="list-decimal pl-5 text-sm text-ink">
             {recipe.operations.map((operation, index) => (
               <li key={`${index}-${operation.type}`}>{describeOperation(operation)}</li>
             ))}
           </ol>
-          <p className="text-sm text-slate-700">
+          <p className={`text-sm ${PROSE}`}>
             Saved import settings: {describeImportSettings(recipe.importSettings)}.
           </p>
-          <p className="text-sm text-slate-700">
+          <p className={`text-sm ${PROSE}`}>
             Recorded columns: {describeRecordedColumns(recipe.sourceColumns)}.
           </p>
         </div>
@@ -312,23 +308,20 @@ export function RecipesPage() {
   }
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className={PANEL_STACK}>
       <div className="flex flex-col gap-2">
         <h1
           ref={headingRef}
           tabIndex={-1}
-          className="text-3xl font-semibold tracking-tight text-slate-900"
+          className="text-3xl font-semibold tracking-tight text-ink"
         >
           Recipes
         </h1>
-        <p className="text-sm text-slate-600">{RECIPES_PRIVACY_NOTE}</p>
+        <p className={PROSE_SMALL}>{RECIPES_PRIVACY_NOTE}</p>
       </div>
 
       {notice !== null && (
-        <p
-          role="status"
-          className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900"
-        >
+        <p role="status" className={NOTE}>
           {notice}
         </p>
       )}
@@ -337,23 +330,23 @@ export function RecipesPage() {
         <section
           role="alert"
           aria-labelledby="recipes-error-heading"
-          className="flex flex-col gap-2 rounded-lg border border-red-300 bg-red-50 p-4"
+          className={`flex flex-col gap-2 ${ALERT_CARD}`}
         >
-          <h2 id="recipes-error-heading" className="text-lg font-semibold text-red-900">
+          <h2 id="recipes-error-heading" className="text-lg font-semibold text-danger">
             Recipes could not be read.
           </h2>
-          <p className="text-sm text-red-900">{listError}</p>
-          <p className="text-sm text-red-900">Importing and cleaning still work.</p>
+          <p className="text-sm text-danger">{listError}</p>
+          <p className="text-sm text-danger">Importing and cleaning still work.</p>
         </section>
       )}
 
       {listError === null && recipes.length === 0 && problems.length === 0 && (
-        <section className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4">
-          <p className="text-slate-700">
+        <section className={`flex flex-col gap-2 ${PANEL}`}>
+          <p className={PROSE}>
             Recipes save an ordered set of cleaning steps in this browser so you can reuse them
             later.
           </p>
-          <p className="text-slate-700">
+          <p className={PROSE}>
             No recipes are saved yet — import a CSV file, add steps in the cleaning workspace, and
             save them as a recipe.
           </p>
@@ -384,14 +377,11 @@ export function RecipesPage() {
       )}
 
       {problems.length > 0 && (
-        <section
-          aria-labelledby="problems-heading"
-          className="flex flex-col gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4"
-        >
-          <h2 id="problems-heading" className="text-lg font-semibold text-amber-900">
+        <section aria-labelledby="problems-heading" className={`flex flex-col gap-3 ${WARNING_CARD}`}>
+          <h2 id="problems-heading" className="text-lg font-semibold text-warning">
             Problems
           </h2>
-          <p className="text-sm text-amber-900">
+          <p className="text-sm text-warning">
             These stored items are damaged or unreadable. Discard them to remove them from this
             browser&rsquo;s recipe storage.
           </p>
@@ -401,28 +391,28 @@ export function RecipesPage() {
               return (
                 <li
                   key={`${problemId ?? 'problem'}-${index}`}
-                  className="flex flex-col gap-2 rounded-md border border-amber-200 bg-white p-3"
+                  className="flex flex-col gap-2 rounded-md border border-warning-border-soft bg-surface p-3"
                 >
-                  <p className="text-sm text-amber-900">{problem.message}</p>
+                  <p className="text-sm text-warning">{problem.message}</p>
                   {problemId !== null && confirmingDiscardId === problemId && (
                     <div className="flex flex-col items-start gap-2">
-                      <p className="text-sm text-slate-700">
+                      <p className={`text-sm ${PROSE}`}>
                         Discard this broken stored item? This cannot be undone.
                       </p>
                       {discardError !== null && discardError.id === problemId && (
-                        <p role="alert" className="text-sm font-medium text-red-800">
+                        <p role="alert" className="text-sm font-medium text-danger">
                           {discardError.message}
                         </p>
                       )}
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
-                          className={DANGER_BUTTON}
+                          className={BTN_DANGER}
                           onClick={() => discard(problemId)}
                         >
                           Confirm discard
                         </button>
-                        <button type="button" className={SECONDARY_BUTTON} onClick={keepProblem}>
+                        <button type="button" className={BTN_SECONDARY} onClick={keepProblem}>
                           Keep
                         </button>
                       </div>
@@ -432,7 +422,7 @@ export function RecipesPage() {
                     <div>
                       <button
                         type="button"
-                        className={SECONDARY_BUTTON}
+                        className={BTN_SECONDARY}
                         onClick={() => startDiscard(problemId)}
                       >
                         Discard

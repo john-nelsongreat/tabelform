@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
-/* Typeface decision D2: one system stack, declared once, no webfont and no network. */
-@theme {
+/* Typeface decision D2: one system stack, declared once, no webfont and no network.
+   `static` because Tailwind prunes theme variables it does not see used, and the density
+   tokens are read by `getComputedStyle` as design values, not only through utilities. */
+@theme static {
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
 
@@ -9,6 +11,18 @@
      used by the screens. */
   --breakpoint-nav: 900px;
   --breakpoint-wide: 1200px;
+
+  /* D7: density is a token, and it is theme-independent, so it lives here rather than in the
+     inline block. `-normal` is the 44 px coarse-pointer floor the media query below enforces;
+     `-compact` is what the same controls measure at `pointer: fine` today (34 px buttons, a
+     32.5 px rendered row), so adopting a token changes no measured size. */
+  --cs-row-height-compact: 32px;
+  --cs-row-height-normal: 44px;
+  --cs-cell-pad-x: 12px;
+  --cs-cell-pad-y: 6px;
+  --cs-control-h-compact: 34px;
+  --cs-control-h-normal: 44px;
+  --cs-gap-panel: 24px;
 }
 
 /* Semantic colour tokens. Every value below is defined for the light theme and overridden
@@ -51,6 +65,18 @@
   --cs-selected: #ecfdf5;
   --cs-selected-text: #065f46;
   --cs-destructive: #b91c1c;
+
+  /* P16 T8: the shade hierarchies the compat block carried, kept as three visible border steps
+     rather than one flattened border colour. Dark is byte-exact; light follows the hex convention
+     already used above (`--cs-warning-border`, `--cs-danger-border`), so a migrated border can move
+     by up to 36/255 on one channel against the oklch utility it replaces — a 1px border, not text. */
+  --cs-warning-border-soft: #fde68a;
+  --cs-warning-border-mid: #fcd34d;
+  --cs-warning-border-strong: #fbbf24;
+  --cs-danger-bg: #fee2e2;
+  --cs-danger-border-soft: #fecaca;
+  --cs-danger-border-strong: #fca5a5;
+  --cs-brand-border: #6ee7b7;
 }
 
 :root[data-theme="dark"] {
@@ -89,6 +115,15 @@
   --cs-selected: #123a31;
   --cs-selected-text: #6ee7b7;
   --cs-destructive: #f87171;
+
+  /* P16 T8: byte-exact copies of the seven compat-block shades that existed in no token. */
+  --cs-warning-border-soft: #5c4a10;
+  --cs-warning-border-mid: #6b5511;
+  --cs-warning-border-strong: #8a6a15;
+  --cs-danger-bg: #451010;
+  --cs-danger-border-soft: #7f1d1d;
+  --cs-danger-border-strong: #991b1b;
+  --cs-brand-border: #1f5f4c;
 }
 
 /* Theme utilities: `bg-background`, `bg-surface`, `text-ink`, `border-line`, `bg-brand`, ...
@@ -107,6 +142,7 @@
   --color-brand: var(--cs-brand);
   --color-brand-hover: var(--cs-brand-hover);
   --color-brand-soft: var(--cs-brand-soft);
+  --color-brand-border: var(--cs-brand-border);
   --color-on-brand: var(--cs-on-brand);
 
   --color-success: var(--cs-success);
@@ -115,9 +151,15 @@
   --color-warning: var(--cs-warning);
   --color-warning-soft: var(--cs-warning-soft);
   --color-warning-border: var(--cs-warning-border);
+  --color-warning-border-soft: var(--cs-warning-border-soft);
+  --color-warning-border-mid: var(--cs-warning-border-mid);
+  --color-warning-border-strong: var(--cs-warning-border-strong);
   --color-danger: var(--cs-danger);
   --color-danger-soft: var(--cs-danger-soft);
+  --color-danger-bg: var(--cs-danger-bg);
   --color-danger-border: var(--cs-danger-border);
+  --color-danger-border-soft: var(--cs-danger-border-soft);
+  --color-danger-border-strong: var(--cs-danger-border-strong);
   --color-info: var(--cs-info);
   --color-info-soft: var(--cs-info-soft);
   --color-info-border: var(--cs-info-border);
@@ -142,141 +184,6 @@ main h1:focus {
   outline: none;
 }
 
-/* Dark-theme compatibility for the screens that predate the token layer. These rules map the
-   exact utility classes those screens already use onto the dark palette, so every existing
-   component follows the theme without rewriting the components themselves. New UI uses the
-   semantic utilities above instead. */
-:root[data-theme="dark"] .bg-white {
-  background-color: var(--cs-surface);
-}
-:root[data-theme="dark"] .bg-slate-50 {
-  background-color: var(--cs-surface-muted);
-}
-:root[data-theme="dark"] .bg-slate-100 {
-  background-color: #1e293b;
-}
-:root[data-theme="dark"] .bg-slate-700 {
-  background-color: #334155;
-}
-:root[data-theme="dark"] .bg-slate-800 {
-  background-color: var(--cs-brand-hover);
-}
-:root[data-theme="dark"] .bg-slate-900 {
-  background-color: var(--cs-brand);
-}
-:root[data-theme="dark"] .hover\:bg-slate-50:hover {
-  background-color: var(--cs-surface-muted);
-}
-:root[data-theme="dark"] .hover\:bg-slate-700:hover,
-:root[data-theme="dark"] .hover\:bg-slate-800:hover {
-  background-color: var(--cs-brand-hover);
-}
-:root[data-theme="dark"] .aria-pressed\:bg-slate-900[aria-pressed="true"] {
-  background-color: var(--cs-brand);
-}
-:root[data-theme="dark"] .file\:bg-slate-900::file-selector-button {
-  background-color: var(--cs-brand);
-}
-
-:root[data-theme="dark"] .text-white,
-:root[data-theme="dark"] .aria-pressed\:text-white[aria-pressed="true"],
-:root[data-theme="dark"] .file\:text-white::file-selector-button {
-  color: var(--cs-on-brand);
-}
-:root[data-theme="dark"] .text-slate-900 {
-  color: var(--cs-text-primary);
-}
-:root[data-theme="dark"] .text-slate-800 {
-  color: #e2e8f0;
-}
-:root[data-theme="dark"] .text-slate-700 {
-  color: #cbd5e1;
-}
-:root[data-theme="dark"] .text-slate-600,
-:root[data-theme="dark"] .text-slate-500 {
-  color: var(--cs-text-secondary);
-}
-:root[data-theme="dark"] .hover\:text-slate-900:hover {
-  color: #f1f5f9;
-}
-
-:root[data-theme="dark"] .border-slate-100 {
-  border-color: #1e293b;
-}
-:root[data-theme="dark"] .border-slate-200 {
-  border-color: var(--cs-border);
-}
-:root[data-theme="dark"] .border-slate-300 {
-  border-color: var(--cs-border-strong);
-}
-:root[data-theme="dark"] .border-slate-600 {
-  border-color: #64748b;
-}
-:root[data-theme="dark"] .border-slate-900 {
-  border-color: var(--cs-brand);
-}
-
-:root[data-theme="dark"] .bg-amber-50 {
-  background-color: var(--cs-warning-soft);
-}
-:root[data-theme="dark"] .text-amber-900,
-:root[data-theme="dark"] .text-amber-800 {
-  color: var(--cs-warning);
-}
-:root[data-theme="dark"] .border-amber-200 {
-  border-color: #5c4a10;
-}
-:root[data-theme="dark"] .border-amber-300 {
-  border-color: #6b5511;
-}
-:root[data-theme="dark"] .border-amber-400 {
-  border-color: #8a6a15;
-}
-
-:root[data-theme="dark"] .bg-red-50 {
-  background-color: var(--cs-danger-soft);
-}
-:root[data-theme="dark"] .bg-red-100,
-:root[data-theme="dark"] .hover\:bg-red-100:hover,
-:root[data-theme="dark"] .hover\:bg-red-50:hover {
-  background-color: #451010;
-}
-:root[data-theme="dark"] .text-red-800,
-:root[data-theme="dark"] .text-red-900 {
-  color: #fca5a5;
-}
-:root[data-theme="dark"] .border-red-200 {
-  border-color: #7f1d1d;
-}
-:root[data-theme="dark"] .border-red-300 {
-  border-color: #991b1b;
-}
-:root[data-theme="dark"] .border-red-400 {
-  border-color: var(--cs-danger-border);
-}
-
-:root[data-theme="dark"] .bg-emerald-50 {
-  background-color: var(--cs-brand-soft);
-}
-:root[data-theme="dark"] .text-emerald-900 {
-  color: var(--cs-brand-hover);
-}
-:root[data-theme="dark"] .border-emerald-300 {
-  border-color: #1f5f4c;
-}
-
-:root[data-theme="dark"] .focus-visible\:outline-slate-500:focus-visible {
-  outline-color: #94a3b8;
-}
-:root[data-theme="dark"] .focus-visible\:outline-amber-600:focus-visible {
-  outline-color: var(--cs-warning);
-}
-:root[data-theme="dark"] .focus-visible\:outline-red-500:focus-visible,
-:root[data-theme="dark"] .focus-visible\:outline-red-600:focus-visible,
-:root[data-theme="dark"] .focus-visible\:outline-red-700:focus-visible {
-  outline-color: var(--cs-danger);
-}
-
 /* D3: compact pointer targets on desktop, accessible 44 px targets on touch devices.
    Achieved with padding and min sizes only; text size never shrinks. */
 @media (pointer: coarse) {
@@ -298,6 +205,16 @@ main h1:focus {
   button,
   [role="button"] {
     display: inline-flex;
+    align-items: center;
+  }
+
+  /* The 13 px box is exempt above, but the label is what a thumb actually hits: it carries
+     the floor instead, so the pair stays tappable without stretching the control. */
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]),
+  input[type="checkbox"] + label,
+  input[type="radio"] + label {
+    min-block-size: 44px;
     align-items: center;
   }
 }

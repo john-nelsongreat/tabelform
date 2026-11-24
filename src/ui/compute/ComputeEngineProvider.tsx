@@ -34,7 +34,7 @@ export function ComputeEngineProvider({
       {fallback && (
         <div
           aria-live="polite"
-          className="border-b border-amber-300 bg-amber-50 px-6 py-3 text-center text-sm font-medium text-amber-900"
+          className="border-b border-warning-border-mid bg-warning-soft px-6 py-3 text-center text-sm font-medium text-warning"
         >
           {FALLBACK_NOTICE}
         </div>

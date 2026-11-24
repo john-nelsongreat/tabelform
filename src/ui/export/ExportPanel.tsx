@@ -9,6 +9,7 @@ import { useComputeEngine } from '../compute/compute-engine-context'
 import { downloadBytes, releaseDownload } from '../download'
 import { revealHiddenCharacters } from '../hidden-characters'
 import { useImportSession } from '../import-session-context'
+import { ALERT_CARD, BTN_SECONDARY, FOCUS_RING, PROSE_SMALL } from '../styles'
 import { useExportAnalysis } from './use-export-analysis'
 
 const LIMITATION =
@@ -210,32 +211,32 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
       aria-labelledby="export-heading"
       className="flex min-w-0 flex-col gap-3"
     >
-      <h2 id="export-heading" className="text-lg font-semibold text-slate-900">
+      <h2 id="export-heading" className="text-lg font-semibold text-ink">
         Export cleaned CSV
       </h2>
-      <p className="text-sm text-slate-600">
+      <p className={PROSE_SMALL}>
         The exported file is rebuilt from the cleaned data. Quoting, encoding, BOM and line
         endings may differ from the original, so it will not be byte-identical to the original.
       </p>
       {cleaningSession.operations.length === 0 && (
-        <p className="text-sm text-slate-600">
+        <p className={PROSE_SMALL}>
           No steps are applied, so this re-serializes the imported data.
         </p>
       )}
 
       {/* Kept in the DOM so the text change is announced; a live region created with its
           message already present is often missed by screen readers. */}
-      <p aria-live="polite" className="text-sm font-medium text-slate-700">
+      <p aria-live="polite" className="text-sm font-medium text-ink">
         {analysis.status === 'checking' ? 'Checking the export…' : ''}
       </p>
       {analysis.status === 'error' && (
-        <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4">
-          <p className="font-medium text-red-800">The export check failed.</p>
-          <p className="text-sm text-red-900">{analysis.error}</p>
+        <div role="alert" className={ALERT_CARD}>
+          <p className="font-medium text-danger">The export check failed.</p>
+          <p className="text-sm text-danger">{analysis.error}</p>
         </div>
       )}
       {summary !== null && (
-        <div className="flex flex-col gap-1 text-sm text-slate-700">
+        <div className="flex flex-col gap-1 text-sm text-ink">
           <p>{summaryLine(summary)}</p>
           {noteParts.length > 0 && <p>Header notes: {noteParts.join(', ')}.</p>}
           {summary.nonAsciiCellCount > 0 && (
@@ -251,25 +252,25 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
       {summary !== null && formula !== null && flaggedTotal > 0 && (
         <section
           aria-labelledby="formula-heading"
-          className="flex min-w-0 flex-col gap-2 rounded-lg border border-amber-300 bg-amber-50 p-4"
+          className="flex min-w-0 flex-col gap-2 rounded-lg border border-warning-border-mid bg-warning-soft p-4"
         >
-          <h3 id="formula-heading" className="font-semibold text-amber-900">
+          <h3 id="formula-heading" className="font-semibold text-warning">
             Formula-like values found
           </h3>
-          <p className="text-sm text-amber-900">
+          <p className="text-sm text-warning">
             Found {plural(formula.flaggedCellCount, 'value')} and{' '}
             {plural(formula.flaggedHeaderCount, 'header')} that start with a formula character.
           </p>
-          <p className="text-sm text-amber-900">
+          <p className="text-sm text-warning">
             Columns affected: {affectedColumns.join(', ')}.
           </p>
           <div
             role="region"
             aria-label="Formula-like values table, scrollable"
             tabIndex={0}
-            className="max-w-full overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={`max-w-full overflow-x-auto ${FOCUS_RING}`}
           >
-            <table className="min-w-full text-left text-sm text-amber-900">
+            <table className="min-w-full text-left text-sm text-warning">
               <thead>
                 <tr>
                   <th scope="col" className="pr-4 font-medium">
@@ -297,20 +298,20 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
             </table>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="flex items-start gap-2 text-sm text-amber-900">
+            <label className="flex items-start gap-2 text-sm text-warning">
               <input
                 type="checkbox"
                 checked={mitigate}
                 onChange={(event) => setMitigate(event.target.checked)}
-                className="mt-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={`mt-0.5 ${FOCUS_RING}`}
               />
               <span>{MITIGATION_LABEL}</span>
             </label>
-            <p className="text-sm text-amber-900">
+            <p className="text-sm text-warning">
               Prefixing will change {plural(flaggedTotal, 'value')} in the exported file. The
               data in CleanSheet is not changed.
             </p>
-            <p className="text-sm text-amber-900">
+            <p className="text-sm text-warning">
               In spreadsheet programs the apostrophe stays visible in the cell, and it becomes
               part of the value if the file is imported into another system.
             </p>
@@ -319,10 +320,10 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
       )}
 
       {summary !== null && flaggedTotal === 0 && (
-        <p className="text-sm text-slate-700">{NO_FINDINGS}</p>
+        <p className="text-sm text-ink">{NO_FINDINGS}</p>
       )}
       {summary !== null && (
-        <p className="text-sm text-slate-600">{LIMITATION}</p>
+        <p className={PROSE_SMALL}>{LIMITATION}</p>
       )}
 
       <div>
@@ -331,7 +332,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
           aria-expanded={optionsOpen}
           aria-controls="export-options"
           onClick={() => setOptionsOpen((current) => !current)}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          className={BTN_SECONDARY}
         >
           Export options
         </button>
@@ -339,41 +340,41 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
       {optionsOpen && (
         <div id="export-options" className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <label className="flex items-start gap-2 text-sm text-slate-700">
+            <label className="flex items-start gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={bom}
                 onChange={(event) => setBom(event.target.checked)}
-                className="mt-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={`mt-0.5 ${FOCUS_RING}`}
               />
               <span>Include a UTF-8 byte order mark (BOM)</span>
             </label>
-            <p className="text-sm text-slate-600">
+            <p className={PROSE_SMALL}>
               Excel on Windows needs a BOM to read any non-ASCII text (accents, Yoruba and other
               scripts, emoji). Some other tools do not expect a BOM.
             </p>
           </div>
           <fieldset className="flex flex-col gap-1">
-            <legend className="text-sm font-medium text-slate-700">Line endings</legend>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <legend className="text-sm font-medium text-ink">Line endings</legend>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="export-newline"
                 value="crlf"
                 checked={newline === 'crlf'}
                 onChange={() => setNewline('crlf')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               <span>Windows (CRLF)</span>
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="export-newline"
                 value="lf"
                 checked={newline === 'lf'}
                 onChange={() => setNewline('lf')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               <span>Unix (LF)</span>
             </label>
@@ -383,7 +384,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
 
       <div className="flex flex-col gap-1">
         {summary !== null && (
-          <p className="text-sm text-slate-600">
+          <p className={PROSE_SMALL}>
             Spreadsheet programs may reformat values when they open a CSV: leading zeros, long
             numbers and date-like text can change. The file keeps your values as they are; to
             keep them as text, use the program&rsquo;s text import instead of opening the file
@@ -395,26 +396,26 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
             type="button"
             onClick={() => void onDownload()}
             disabled={analysis.status !== 'ready' || run.status === 'preparing'}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={BTN_SECONDARY}
           >
             Download CSV
           </button>
         </div>
         {disabledReason !== null && (
-          <p className="text-sm text-slate-600">{disabledReason}</p>
+          <p className={PROSE_SMALL}>{disabledReason}</p>
         )}
         {run.status === 'preparing' && (
-          <p role="status" className="text-sm font-medium text-slate-700">
+          <p role="status" className="text-sm font-medium text-ink">
             Preparing the file…
           </p>
         )}
         {run.status === 'success' && (
-          <p role="status" className="text-sm font-medium text-slate-700">
+          <p role="status" className="text-sm font-medium text-ink">
             {run.message}
           </p>
         )}
         {run.status === 'error' && (
-          <p role="alert" className="text-sm font-medium text-red-800">
+          <p role="alert" className="text-sm font-medium text-danger">
             {run.message}
           </p>
         )}
@@ -426,13 +427,13 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
             type="button"
             onClick={onDownloadOriginal}
             disabled={importSession.bytes === null}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={BTN_SECONDARY}
           >
             Download original file (unchanged)
           </button>
         </div>
         {importSession.bytes === null && (
-          <p className="text-sm text-slate-600">No original file is available.</p>
+          <p className={PROSE_SMALL}>No original file is available.</p>
         )}
       </div>
     </section>

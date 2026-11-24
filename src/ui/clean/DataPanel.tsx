@@ -1,6 +1,7 @@
 import type { CumulativeReport } from '../../core/operations/types'
 import type { Dataset } from '../../core/types'
 import { PagedTable } from '../PagedTable'
+import { BTN_SECONDARY, BTN_TOGGLE } from '../styles'
 import { plural } from './descriptions'
 
 export type TableView = 'imported' | 'cleaned'
@@ -33,7 +34,7 @@ export function DataPanel({
   return (
     <section aria-labelledby="data-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="data-heading" className="text-lg font-semibold text-slate-900">
+        <h2 id="data-heading" className="text-lg font-semibold text-ink">
           Data
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -42,7 +43,7 @@ export function DataPanel({
               type="button"
               aria-pressed={view === 'imported'}
               onClick={() => onViewChange('imported')}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 aria-pressed:bg-slate-900 aria-pressed:text-white"
+              className={BTN_TOGGLE}
             >
               Imported
             </button>
@@ -51,7 +52,7 @@ export function DataPanel({
               aria-pressed={view === 'cleaned'}
               disabled={cleaned === null}
               onClick={() => onViewChange('cleaned')}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 aria-pressed:bg-slate-900 aria-pressed:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              className={BTN_TOGGLE}
             >
               Cleaned
             </button>
@@ -60,7 +61,7 @@ export function DataPanel({
             type="button"
             aria-pressed={showHidden}
             onClick={onToggleHidden}
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className={BTN_SECONDARY}
           >
             {showHidden ? 'Hide hidden characters' : 'Show hidden characters'}
           </button>
@@ -68,11 +69,11 @@ export function DataPanel({
       </div>
 
       {isApplying ? (
-        <p className="text-sm text-slate-600">The table updates when the steps finish applying.</p>
+        <p className="text-sm text-ink-muted">The table updates when the steps finish applying.</p>
       ) : (
         <>
           {view === 'cleaned' && cumulative !== undefined && cumulative.rowsRemoved > 0 && (
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-ink-muted">
               {plural(cumulative.rowsRemoved, 'row')} removed; removed rows are not shown.
             </p>
           )}

@@ -1,4 +1,5 @@
 import type { Column } from '../../core/types'
+import { FOCUS_RING } from '../styles'
 
 interface ColumnChecklistProps {
   idPrefix: string
@@ -24,8 +25,8 @@ export function ColumnChecklist({
   ).length
 
   return (
-    <fieldset className="flex flex-col gap-2 rounded-md border border-slate-200 p-3">
-      <legend className="px-1 text-sm font-medium text-slate-700">{legend}</legend>
+    <fieldset className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <legend className="px-1 text-sm font-medium text-ink">{legend}</legend>
       <ul className="flex flex-col gap-2">
         {columns.map((column, index) => {
           const label = displayNames[index] ?? column.name
@@ -42,21 +43,21 @@ export function ColumnChecklist({
                   checked={selectedIds.includes(column.id)}
                   disabled={unavailable}
                   onChange={(event) => onToggle(column.id, event.target.checked)}
-                  className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed"
+                  className={`${FOCUS_RING} disabled:cursor-not-allowed`}
                 />
                 <label
                   htmlFor={`${idPrefix}-${column.id}`}
-                  className={`text-sm ${unavailable ? 'text-slate-500' : 'text-slate-700'}`}
+                  className={`text-sm ${unavailable ? 'text-disabled' : 'text-ink'}`}
                 >
                   {label}
                 </label>
               </span>
-              {unavailable && <span className="pl-6 text-xs text-slate-500">{reason}</span>}
+              {unavailable && <span className="pl-6 text-xs text-disabled">{reason}</span>}
             </li>
           )
         })}
       </ul>
-      {selectedCount === 0 && <p className="text-sm text-amber-800">{emptyMessage}</p>}
+      {selectedCount === 0 && <p className="text-sm text-warning">{emptyMessage}</p>}
     </fieldset>
   )
 }

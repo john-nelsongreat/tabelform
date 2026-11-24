@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom'
 
 import { useImportSession } from './import-session-context'
 import { CleaningWorkspace } from './clean/CleaningWorkspace'
+import { NOTE } from './styles'
 
 interface ReplayNotice {
   recipeName: string
@@ -28,7 +29,7 @@ export function CleanPage() {
       {notice !== null && (
         <p
           role="status"
-          className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900"
+          className={NOTE}
         >
           {`Applied "${notice.recipeName}" to ${notice.fileName}. The recipe steps are in the cleaning workspace.`}
         </p>

@@ -1,4 +1,5 @@
 import type { Column } from '../../core/types'
+import { BTN_PRIMARY, BTN_SECONDARY, FIELD, FOCUS_RING, PROSE_SMALL } from '../styles'
 import { ColumnChecklist } from './ColumnChecklist'
 import {
   OPERATION_DESCRIPTIONS,
@@ -81,51 +82,51 @@ export function OperationBuilder({
 }: OperationBuilderProps) {
   return (
     <section aria-labelledby="add-step-heading" className="flex flex-col gap-3">
-      <h2 id="add-step-heading" className="text-lg font-semibold text-slate-900">
+      <h2 id="add-step-heading" className="text-lg font-semibold text-ink">
         Add a step
       </h2>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="operation" className="text-sm font-medium text-slate-700">
+        <label htmlFor="operation" className="text-sm font-medium text-ink">
           Operation
         </label>
         <select
           id="operation"
           value={choice}
           onChange={(event) => onChoiceChange(event.target.value as OperationChoice)}
-          className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 sm:w-auto"
+          className={`sm:w-auto ${FIELD}`}
         >
           <option value="trim">Trim whitespace</option>
           <option value="removeEmptyRows">Remove empty rows</option>
           <option value="removeDuplicates">Remove duplicates</option>
           <option value="handleMissingValues">Handle missing values</option>
         </select>
-        <p className="text-sm text-slate-600">{OPERATION_DESCRIPTIONS[choice]}</p>
+        <p className={PROSE_SMALL}>{OPERATION_DESCRIPTIONS[choice]}</p>
       </div>
 
       {choice === 'trim' && (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-slate-700">Trim scope</legend>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <legend className="text-sm font-medium text-ink">Trim scope</legend>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="trim-scope"
                 value="all"
                 checked={trimScope === 'all'}
                 onChange={() => onTrimScopeChange('all')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               All columns
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="trim-scope"
                 value="columns"
                 checked={trimScope === 'columns'}
                 onChange={() => onTrimScopeChange('columns')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               Selected columns
             </label>
@@ -148,26 +149,26 @@ export function OperationBuilder({
       {choice === 'removeDuplicates' && (
         <>
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-slate-700">Compare</legend>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <legend className="text-sm font-medium text-ink">Compare</legend>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="duplicates-keys"
                 value="all"
                 checked={duplicateKeys === 'all'}
                 onChange={() => onDuplicateKeysChange('all')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               All columns
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="duplicates-keys"
                 value="columns"
                 checked={duplicateKeys === 'columns'}
                 onChange={() => onDuplicateKeysChange('columns')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               Selected columns
             </label>
@@ -186,53 +187,53 @@ export function OperationBuilder({
           )}
 
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-slate-700">Keep</legend>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <legend className="text-sm font-medium text-ink">Keep</legend>
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="duplicates-keep"
                 value="first"
                 checked={duplicateKeep === 'first'}
                 onChange={() => onDuplicateKeepChange('first')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               First row
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="radio"
                 name="duplicates-keep"
                 value="last"
                 checked={duplicateKeep === 'last'}
                 onChange={() => onDuplicateKeepChange('last')}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               Last row
             </label>
           </fieldset>
 
           <div className="flex flex-col gap-2">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={duplicateCaseSensitive}
                 onChange={(event) => onDuplicateCaseSensitiveChange(event.target.checked)}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               Case sensitive
             </label>
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
                 checked={duplicateCompareAfterTrim}
                 onChange={(event) => onDuplicateCompareAfterTrimChange(event.target.checked)}
-                className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={FOCUS_RING}
               />
               Ignore leading and trailing spaces when comparing
             </label>
           </div>
 
-          <p className="text-sm text-slate-600">
+          <p className={PROSE_SMALL}>
             Only the key columns decide duplicates. Other columns are not compared, and no cell is
             changed.
           </p>
@@ -242,7 +243,7 @@ export function OperationBuilder({
       {choice === 'handleMissingValues' && (
         <>
           <div className="flex flex-col gap-1">
-            <label htmlFor="missing-action" className="text-sm font-medium text-slate-700">
+            <label htmlFor="missing-action" className="text-sm font-medium text-ink">
               Action
             </label>
             <select
@@ -251,7 +252,7 @@ export function OperationBuilder({
               onChange={(event) =>
                 onMissingActionChange(event.target.value as MissingActionChoice)
               }
-              className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 sm:w-auto"
+              className={`sm:w-auto ${FIELD}`}
             >
               <option value="dropRows">Remove rows with missing values</option>
               <option value="fill">Fill missing values</option>
@@ -270,26 +271,26 @@ export function OperationBuilder({
 
           {missingAction === 'dropRows' && (
             <fieldset className="flex flex-col gap-2">
-              <legend className="text-sm font-medium text-slate-700">Remove a row when</legend>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <legend className="text-sm font-medium text-ink">Remove a row when</legend>
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="radio"
                   name="missing-match"
                   value="any"
                   checked={missingMatch === 'any'}
                   onChange={() => onMissingMatchChange('any')}
-                  className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                  className={FOCUS_RING}
                 />
                 Any selected column is missing
               </label>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <label className="flex items-center gap-2 text-sm text-ink">
                 <input
                   type="radio"
                   name="missing-match"
                   value="all"
                   checked={missingMatch === 'all'}
                   onChange={() => onMissingMatchChange('all')}
-                  className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                  className={FOCUS_RING}
                 />
                 All selected columns are missing
               </label>
@@ -298,7 +299,7 @@ export function OperationBuilder({
 
           {missingAction === 'fill' && (
             <div className="flex flex-col gap-1">
-              <label htmlFor="fill-value" className="text-sm font-medium text-slate-700">
+              <label htmlFor="fill-value" className="text-sm font-medium text-ink">
                 Fill value
               </label>
               <input
@@ -309,18 +310,18 @@ export function OperationBuilder({
                 aria-invalid={fillError !== null}
                 aria-describedby="fill-value-message"
                 onChange={(event) => onFillValueChange(event.target.value)}
-                className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 sm:w-auto"
+                className={`sm:w-auto ${FIELD}`}
               />
               <p
                 id="fill-value-message"
-                className={`text-sm ${fillError === null ? 'text-slate-600' : 'text-red-800'}`}
+                className={`text-sm ${fillError === null ? 'text-ink-muted' : 'text-danger'}`}
               >
                 {fillError ?? '1 to 1000 characters. The value is stored as plain text.'}
               </p>
             </div>
           )}
 
-          <p className="text-sm text-slate-600">
+          <p className={PROSE_SMALL}>
             A cell is missing only when it is exactly empty. Cells containing only spaces are not
             missing; trim first to make them empty.
           </p>
@@ -332,7 +333,7 @@ export function OperationBuilder({
           type="button"
           disabled={!canBuild}
           onClick={onPreview}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className={BTN_SECONDARY}
         >
           Preview effect
         </button>
@@ -340,14 +341,14 @@ export function OperationBuilder({
           type="button"
           disabled={!canBuild || isPreviewOutOfDate}
           onClick={onAddStep}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className={BTN_PRIMARY}
         >
           Add step
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+          className={BTN_SECONDARY}
         >
           Cancel
         </button>

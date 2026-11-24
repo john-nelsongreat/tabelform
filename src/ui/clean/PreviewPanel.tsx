@@ -1,5 +1,6 @@
 import type { OperationError } from '../../core/operations/types'
 import type { StepPreview } from '../cleaning-session-context'
+import { ALERT_CARD, PROSE_SMALL } from '../styles'
 import { describeOperation } from './descriptions'
 import { StepReportDetails } from './StepReportDetails'
 
@@ -22,12 +23,12 @@ export function PreviewPanel({
         <section
           role="alert"
           aria-labelledby="preview-error-heading"
-          className="rounded-lg border border-red-300 bg-red-50 p-4"
+          className={ALERT_CARD}
         >
-          <h2 id="preview-error-heading" className="text-lg font-semibold text-red-800">
+          <h2 id="preview-error-heading" className="text-lg font-semibold text-danger">
             This step cannot be previewed.
           </h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-red-900">
+          <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
             {previewErrors.map((error, index) => (
               <li key={index}>{error.message}</li>
             ))}
@@ -38,19 +39,19 @@ export function PreviewPanel({
       {preview !== null && (
         <section
           aria-labelledby="preview-heading"
-          className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4"
+          className="flex flex-col gap-3 rounded-lg border border-line p-4"
         >
-          <h2 id="preview-heading" className="text-lg font-semibold text-slate-900">
+          <h2 id="preview-heading" className="text-lg font-semibold text-ink">
             Preview: {describeOperation(preview.operation)}
           </h2>
           {isOutOfDate && (
-            <p className="text-sm font-semibold text-amber-900">
+            <p className="text-sm font-semibold text-warning">
               Preview is out of date — preview again
             </p>
           )}
           <StepReportDetails step={preview.step} displayById={displayById} />
 
-          <p className="text-sm text-slate-600">
+          <p className={PROSE_SMALL}>
             This preview does not change the working data or the step list.
           </p>
         </section>

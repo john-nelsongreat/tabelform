@@ -6,6 +6,15 @@ import type { Operation } from '../../core/schemas/operations'
 import type { RecipeStoreError } from '../../core/recipes/store'
 import { describeOperation } from '../clean/descriptions'
 import { useImportSession } from '../import-session-context'
+import {
+  BTN_PRIMARY,
+  BTN_SECONDARY,
+  FIELD,
+  LINK,
+  LINK_DANGER,
+  PROSE,
+  PROSE_SMALL,
+} from '../styles'
 import { useRecipeStoreIfAvailable } from './recipe-store-context'
 import {
   describeImportSettings,
@@ -138,16 +147,16 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
   return (
     <section
       aria-labelledby="save-recipe-heading"
-      className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3"
+      className="flex flex-col gap-2 rounded-lg border border-line p-3"
     >
-      <h3 id="save-recipe-heading" className="text-base font-semibold text-slate-900">
+      <h3 id="save-recipe-heading" className="text-base font-semibold text-ink">
         Save as a recipe
       </h3>
 
       {isOpen ? (
         <form aria-label={SAVE_TRIGGER} onSubmit={submit} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="recipe-name" className="text-sm font-medium text-slate-700">
+            <label htmlFor="recipe-name" className="text-sm font-medium text-ink">
               Recipe name
             </label>
             <input
@@ -160,11 +169,11 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
                 setName(event.target.value)
                 setError(null)
               }}
-              className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+              className={`w-full ${FIELD}`}
             />
           </div>
 
-          <div className="flex flex-col gap-1 text-sm text-slate-700">
+          <div className={`flex flex-col gap-1 text-sm ${PROSE}`}>
             <p>This recipe saves these steps, in order:</p>
             <ol className="list-decimal pl-5">
               {operations.map((operation, index) => (
@@ -177,8 +186,8 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
           </div>
 
           {error !== null && (
-            <div className="flex flex-col gap-1 rounded-md border border-red-300 bg-red-50 p-2">
-              <p role="alert" id="recipe-name-error" className="text-sm text-red-900">
+            <div className="flex flex-col gap-1 rounded-md border border-danger-border-strong bg-danger-soft p-2">
+              <p role="alert" id="recipe-name-error" className="text-sm text-danger">
                 {error.message}
               </p>
               {error.suggestion !== null && error.suggestion !== name.trim() && (
@@ -189,16 +198,16 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
                     setError(null)
                     nameRef.current?.focus()
                   }}
-                  className="self-start rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                  className={`self-start ${BTN_SECONDARY}`}
                 >
                   Use &quot;{error.suggestion}&quot;
                 </button>
               )}
               {error.showRecipesLink && (
-                <p className="text-sm text-red-900">
+                <p className="text-sm text-danger">
                   <Link
                     to="/recipes"
-                    className="rounded-sm font-medium underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                    className={LINK_DANGER}
                   >
                     Open the recipes page
                   </Link>
@@ -210,14 +219,14 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
-              className="rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 text-sm font-medium text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+              className={BTN_PRIMARY}
             >
               Save recipe
             </button>
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+              className={BTN_SECONDARY}
             >
               Cancel
             </button>
@@ -231,20 +240,20 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
               type="button"
               disabled={operations.length === 0}
               onClick={open}
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+              className={`${BTN_SECONDARY} disabled:hover:bg-transparent`}
             >
               {SAVE_TRIGGER}
             </button>
           </div>
           {operations.length === 0 && (
-            <p className="text-sm text-slate-600">{DISABLED_REASON}</p>
+            <p className={PROSE_SMALL}>{DISABLED_REASON}</p>
           )}
           {saved && (
-            <p role="status" className="text-sm font-medium text-slate-700">
+            <p role="status" className="text-sm font-medium text-ink">
               Recipe saved.{' '}
               <Link
                 to="/recipes"
-                className="rounded-sm font-medium text-slate-900 underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+                className={LINK}
               >
                 View recipes
               </Link>
