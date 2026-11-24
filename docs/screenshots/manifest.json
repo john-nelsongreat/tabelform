@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "appSourceCommit": "b409da3ef010fdc52c735920214cb2d6a0b71780",
+  "captureScriptSha256": "44516210bd3615e27cea5bc7a50b45fd70ff3492db6610c022cb0c1e17916e08",
+  "capturedAt": "2026-11-24T19:18:11.436Z",
+  "fixedTime": "2026-11-24T12:00:00.000Z",
+  "browser": {
+    "name": "chromium",
+    "version": "156.0.8078.4"
+  },
+  "target": "production preview (built bundle)",
+  "totalBytes": 1045821,
+  "images": [
+    {
+      "file": "light-home.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 44241,
+      "sha256": "65650f9db2098fe37f60e9c6cc665028177de0f5e6df7827ea054fbcedef394d"
+    },
+    {
+      "file": "light-import.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 63105,
+      "sha256": "8e8e7a6dd99651844d8964779ad705ef30b198517cfd962cc6dd5ff893999166"
+    },
+    {
+      "file": "light-clean.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 124516,
+      "sha256": "fb0d00dd835c83dde31769ecd8b9c255b9f27835af7c4c7ba9a9a5bde11740fb"
+    },
+    {
+      "file": "light-recipes.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 46105,
+      "sha256": "2029eacbccb8e98698872a341ef7db0a8f8ae78708a9fc692c1f0f00f57d9f4d"
+    },
+    {
+      "file": "light-replay.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 64670,
+      "sha256": "54975a65c4c2bb79ecf2e3a7c206b2592e20c0a648632c738b2bf239742845ab"
+    },
+    {
+      "file": "light-export.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 118511,
+      "sha256": "41b1cfdd1b6db5ecc9f674147fdf54c1dff6905f6f930ac1e585363d8e3ac482"
+    },
+    {
+      "file": "light-not-found.png",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 22508,
+      "sha256": "845368a0c2448995062328d9f6a02ac9ffc55e96cce611c2ebd3b0ba7808fe50"
+    },
+    {
+      "file": "dark-home.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 44583,
+      "sha256": "69a63891b8ad30e5a7287ac505294ab8759212ab42133e5aa554fa92479ee353"
+    },
+    {
+      "file": "dark-import.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 63533,
+      "sha256": "2d3e3ce28a3a9ba92ff5fcd41c7ab5f7c54f291266ec2ae79d06c736c3cfa080"
+    },
+    {
+      "file": "dark-clean.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 125304,
+      "sha256": "b80c83832eb98039495c7f75f4a1affecb606e66d748077af8ea28799adb90e6"
+    },
+    {
+      "file": "dark-recipes.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 46765,
+      "sha256": "c730493896c51b0c0bcc13508cb17a400a1094fb3b72d676a7efd181e204a248"
+    },
+    {
+      "file": "dark-replay.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 65037,
+      "sha256": "3a4df896ec0c5ae33a8367c4a9d449f8721fa4cf720e5eb9dc7e8155998ce7c9"
+    },
+    {
+      "file": "dark-export.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 120295,
+      "sha256": "7d2d66445c3a9644a0769fa37dd90fcf978cd1b256f7831b5d14d9b46dca86dd"
+    },
+    {
+      "file": "dark-not-found.png",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "bytes": 22530,
+      "sha256": "27c098a95753bbb7a4cf09f27369be3eaaf6e510353ba3b2bbcab8c3642f6473"
+    },
+    {
+      "file": "mobile-home.png",
+      "theme": "light",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "bytes": 31823,
+      "sha256": "c256380dfbb4625dee6531a7427cf79d2101d6b2b9ee14a76fc525dd2d8e8f86"
+    },
+    {
+      "file": "mobile-clean.png",
+      "theme": "light",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "bytes": 42295,
+      "sha256": "866d81b81d89cbdca2496c85494ae36a94626a46b964ac10cf03ff140692e086"
+    }
+  ]
+}

@@ -43,8 +43,55 @@ cleaned download through a shared download lifecycle, and a separate original do
 also normalized every result response so its payload sits under `result`, matching `apply` and
 `preview`.
 
+P13 added the download-reliability evidence, the axe accessibility suite and the
+`@axe-core/playwright` devDependency (the only dependency change in P13). P13b recorded what the
+exported files actually do when opened in LibreOffice and Excel. P14 made the export copy
+evidence-driven, counted non-ASCII cells, bundled the fictional sample dataset and wrapped the
+routed pages in an error boundary. P15 introduced the design tokens, the light/dark theme system
+and the app-shell navigation. P16 finished the cleaning-workspace layout, put the remaining
+screens on tokens and removed the compatibility block; that was UI layout and token cleanup, not
+a deployment. P17 changes no application behavior: it adds the MIT licence, this README guidance
+and reproducible screenshots of the production build.
+
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
+
+## Screenshots
+
+Every image below was captured from a production build served by `vite preview`. Screens that show
+data use only the fictional bundled sample dataset, and none of the images contains real customer
+data. Desktop images are 1440×900 in the light and dark themes; mobile images are 375×812 in the
+light theme.
+
+| Screen | Light theme | Dark theme |
+| --- | --- | --- |
+| Home | ![Light home screen](docs/screenshots/light-home.png) | ![Dark home screen](docs/screenshots/dark-home.png) |
+| Import | ![Light import screen with the sample dataset loaded](docs/screenshots/light-import.png) | ![Dark import screen with the sample dataset loaded](docs/screenshots/dark-import.png) |
+| Cleaning | ![Light cleaning workspace with two steps and 28 of 30 rows](docs/screenshots/light-clean.png) | ![Dark cleaning workspace with two steps and 28 of 30 rows](docs/screenshots/dark-clean.png) |
+| Recipes | ![Light recipes list showing the saved Sample cleanup recipe](docs/screenshots/light-recipes.png) | ![Dark recipes list showing the saved Sample cleanup recipe](docs/screenshots/dark-recipes.png) |
+| Replay | ![Light replay screen showing a ready replay result](docs/screenshots/light-replay.png) | ![Dark replay screen showing a ready replay result](docs/screenshots/dark-replay.png) |
+| Export | ![Light export section with the formula-like warning and the enabled download control](docs/screenshots/light-export.png) | ![Dark export section with the formula-like warning and the enabled download control](docs/screenshots/dark-export.png) |
+| Not found | ![Light page-not-found screen](docs/screenshots/light-not-found.png) | ![Dark page-not-found screen](docs/screenshots/dark-not-found.png) |
+
+Mobile (375×812, light theme):
+
+| Screen | Image |
+| --- | --- |
+| Home | ![Mobile home screen](docs/screenshots/mobile-home.png) |
+| Cleaning | ![Mobile cleaning workspace with two steps and no sideways page scroll](docs/screenshots/mobile-clean.png) |
+
+Regenerate the images and their manifest with:
+
+```bash
+node docs/screenshots/capture-screenshots.mjs
+```
+
+The [capture script](docs/screenshots/capture-screenshots.mjs) runs a fresh `vite build`, serves
+the bundle with its own `vite preview` child on the strict port 4173, drives the real UI with
+headless Chromium at a fixed page time, tears the child down again, and writes
+[manifest.json](docs/screenshots/manifest.json). The manifest records the application source
+commit, the fixed browser time, the browser version and the viewport, and for each image its byte
+size, its PNG dimensions and its SHA-256.
 
 ## Requirements
 
@@ -108,16 +155,20 @@ server's on-demand transforms and unminified React made the timing budgets unrel
 The Playwright config allows 60 s per e2e test and 120 s for the web server to start; the
 perf config keeps its own 300 s budget for the 100,000-row measurements.
 
-At P10 the suite was 542 Vitest tests in 37 files and 46 Playwright tests. At P11 it was 631
-Vitest tests in 44 files; at P12 it was 660 Vitest tests in 47 files and 57 Playwright tests in
-8 files. At P13 it is 678 Vitest tests in 48 files and 80 Playwright tests in 9 files. At P13b
-it is 738 Vitest tests in 51 files (the 60 new tests cover the spreadsheet verification
-scripts) and still 80 Playwright tests in 9 files. At P14 it is 778 Vitest tests in 55 files
-(the 40 new tests cover the non-ASCII export count, the bundled sample dataset and the error
-boundary) and 89 Playwright tests in 10 files (the 9 new tests cover the sample journey and
-the sample-loaded accessibility states). Vitest's
-default environment is Node; the 19 suites that render components or use DOM APIs opt in with a
-`// @vitest-environment jsdom` docblock (36 suites run in Node). Test and hook timeouts are 15 s,
+Those figures are history, not the current totals. At P10 the suite was 542 Vitest tests in 37
+files and 46 Playwright tests; at P11 it was 631 Vitest tests in 44 files; at P12 it was 660 in 47
+files and 57 Playwright tests in 8 files; at P13 it was 678 in 48 files and 80 Playwright tests in
+9 files; at P13b it was 738 in 51 files (the 60 new tests cover the spreadsheet verification
+scripts) and still 80 Playwright tests in 9 files; at P14 it was 778 in 55 files (the 40 new tests
+cover the non-ASCII export count, the bundled sample dataset and the error boundary) and 89
+Playwright tests in 10 files (the 9 new tests cover the sample journey and the sample-loaded
+accessibility states).
+
+The current verified baseline is the one measured on the clean `pre-P17` tree (`b409da3`) for
+P17: 815 Vitest tests in 58 files with 0 skipped, and a Playwright collection of 132 tests in 12
+files. Vitest's default environment is Node; the 22 suites that render components or use DOM APIs
+opt in with a `// @vitest-environment jsdom` docblock, and the other 36 run in Node (31 declare
+`node` explicitly, 5 rely on the configured default). Test and hook timeouts are 15 s,
 which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
 configured once in `tests/setup.ts`, so a slow machine does not fail a condition that would
 have settled; explicit `{ timeout: ... }` arguments below 10 s were removed from `tests/ui/`
@@ -952,4 +1003,89 @@ tests/              Vitest tests (kept out of src/ so the scope guard does not s
 e2e/                Playwright specs
 e2e-perf/           Playwright browser performance measurement (npm run perf:ui)
 .cache/             generated synthetic files (gitignored)
+LICENSE             MIT licence text (P17)
+docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json and 16 PNGs
+                    (light-<screen> and dark-<screen> for home, import, clean, recipes, replay,
+                    export and not-found at 1440×900, plus mobile-home and mobile-clean at
+                    375×812)
 ```
+
+## Limitations
+
+- CleanSheet is a local, single-session browser tool. The chosen file's bytes, the parsed dataset
+  and the cleaning steps live in the current page's memory only, so a reload discards them. Saved
+  recipes are the one thing that survives a reload, and only in the same browser.
+- It handles CSV. It does not read or write XLS, XLSX or ODS; E0 is an XLSX feasibility spike on
+  the roadmap, not shipped support.
+- It never evaluates or recalculates a spreadsheet formula. Cell text is data, so the sample
+  dataset's `@SUM(1,2)` is kept and exported character for character. The export screen warns about
+  formula-like values because the spreadsheet program that opens the file may interpret them.
+- It preserves text values as strings, including leading zeros and long identifiers, and infers no
+  types. It is not a general-purpose spreadsheet editor and not a type-conversion engine: there is
+  no cell editing, no sorting or filtering, and no formula bar.
+- There is no backend, account system, cloud sync, automatic sharing, AI analysis, telemetry or
+  analytics.
+- A large import or export can use substantial memory, and neither offers progress reporting or
+  cancellation. A superseded import or apply keeps running in the worker and its result is
+  ignored, not stopped.
+- Recipes are local to the browser and origin, carry no file bytes, and reference columns by
+  trimmed name plus occurrence. They are not an automatic schema-migration system: a referenced
+  column that is missing from the new file blocks the replay instead of matching a similar name.
+  There is no recipe JSON import/export and no sharing flow.
+- The automated evidence covers Chromium against a locally served build. The keyboard checks and
+  the axe run are useful but do not replace target-browser testing, assistive-technology testing,
+  or verification in the spreadsheet applications a user actually opens an export with.
+- `CleanSheet` is still a working name; naming and trademark review are not complete.
+
+## Privacy
+
+- The bytes of the file you choose, the rows parsed from them and the steps you build stay in the
+  current page's memory. CleanSheet does not upload them.
+- The application has no analytics, no telemetry, no backend and no account system.
+- `npm run check:scope` is the repository-enforced static guard that fails the build when `src/`
+  contains a listed network or dynamic-code pattern: `fetch`, `XMLHttpRequest`, `WebSocket`,
+  `sendBeacon`, analytics, `eval`, `new Function`, `innerHTML` and `dangerouslySetInnerHTML`. It
+  is a guardrail over those patterns, not a proof about every browser API that exists.
+- The Documentation link in the app shell is ordinary user-initiated external navigation. It
+  receives no imported data and opens nothing on your behalf.
+- Two things persist in `localStorage`: saved recipes under `cleansheet:recipes:v1:*` and the
+  theme preference under `cleansheet:theme:v1`.
+- A saved recipe holds its name, the import settings, the ordered operations, the column names and
+  occurrences it references, any fill value, and its timestamps. It never holds source file bytes,
+  cell values or the source file name.
+- Clearing the site's data removes saved recipes and the theme preference. `localStorage` is not
+  encryption: other code on the same origin can read it, so recipe names and fill values must not
+  contain secrets or personal data.
+- Downloads are created in the page and handed to the browser; where the file is saved is the
+  browser's decision, not the application's.
+- The screenshots in this repository were captured from the fictional bundled sample dataset only.
+
+## Roadmap
+
+Intent, in priority order. No delivery dates are promised, and nothing below is approved work
+beyond P17 itself.
+
+1. **P17 — this change:** the MIT licence, current README guidance and reproducible production
+   screenshot evidence. No application behavior changes.
+2. **F1 — next, blocked:** an explicit export delimiter choice and UTF-16 handling. F1 stays
+   blocked until the human owner amends `docs/BEHAVIOR.md`; this prompt does not make that
+   amendment.
+3. **A1/F2:** column profiling and the trust affordances that depend on it.
+4. **F3:** recipe versioning, compatibility and portability work.
+5. **F4:** CI coverage for feature branches and pull requests.
+6. **E0:** XLSX feasibility research, before any implementation decision is taken.
+7. **Release preparation:** static hosting, security headers, deployed-content verification,
+   dependency advisory maintenance, broader browser and spreadsheet evidence, and the
+   naming/trademark review. Each needs owner approval and none is completed by P17.
+
+A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
+
+## Licence
+
+CleanSheet is released under the MIT licence; see [LICENSE](LICENSE).
+
+Copyright (c) 2026 CleanSheet contributors.
+
+Third-party dependencies retain their own licences, and `package-lock.json` records the dependency
+versions this repository builds with. The MIT licence covers the software in this repository: it
+does not grant trademark rights and it is not naming or legal clearance.
