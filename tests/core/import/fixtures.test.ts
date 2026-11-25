@@ -582,7 +582,7 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(38)
+    expect(onDisk).toHaveLength(41)
   })
 
   it('lists no fixture that is missing from disk', () => {
@@ -597,6 +597,6 @@ describe('fixtures manifest', () => {
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(38 + 2)
+    expect(tableRows).toHaveLength(41 + 2)
   })
 })

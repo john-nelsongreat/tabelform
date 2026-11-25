@@ -1,5 +1,5 @@
 import { columnDisplayNames } from '../import/dataset.ts'
-import type { Cell, Column, Dataset } from '../types.ts'
+import type { Cell, Column, Dataset, Delimiter } from '../types.ts'
 import { isFormulaLike } from './formula-like.ts'
 
 export type ExportNewline = 'crlf' | 'lf'
@@ -9,6 +9,11 @@ export interface SerializeOptions {
   bom: boolean
   newline: ExportNewline
   mitigateFormulaLike: boolean
+  /**
+   * The delimiter the data was read with (BEHAVIOR section 23). "auto" never reaches here
+   * because it is resolved during import, so this is always a concrete character.
+   */
+  delimiter: Delimiter
 }
 
 export interface SerializeResult {
@@ -53,9 +58,9 @@ export function describeHeaderNotes(columns: readonly Column[]): HeaderNotes {
   return { emptyHeaderCount, duplicateHeaderCount, generatedHeaderCount }
 }
 
-function needsQuotes(field: Cell): boolean {
+function needsQuotes(field: Cell, delimiter: Delimiter): boolean {
   return (
-    field.includes(',') ||
+    field.includes(delimiter) ||
     field.includes('"') ||
     field.includes('\r') ||
     field.includes('\n') ||
@@ -63,8 +68,8 @@ function needsQuotes(field: Cell): boolean {
   )
 }
 
-function quoteField(field: Cell): string {
-  if (!needsQuotes(field)) return field
+function quoteField(field: Cell, delimiter: Delimiter): string {
+  if (!needsQuotes(field, delimiter)) return field
   return `"${field.replaceAll('"', '""')}"`
 }
 
@@ -84,18 +89,18 @@ export function serializeCsvWithStats(
   for (const header of exportHeaders(dataset.columns)) {
     const result = mitigated(header, options.mitigateFormulaLike)
     if (result.changed) mitigatedCount += 1
-    headerFields.push(quoteField(result.value))
+    headerFields.push(quoteField(result.value, options.delimiter))
   }
 
-  const records = [headerFields.join(',')]
+  const records = [headerFields.join(options.delimiter)]
   for (const row of dataset.rows) {
     const fields: string[] = []
     for (const [columnIndex] of dataset.columns.entries()) {
       const result = mitigated(row[columnIndex] ?? '', options.mitigateFormulaLike)
       if (result.changed) mitigatedCount += 1
-      fields.push(quoteField(result.value))
+      fields.push(quoteField(result.value, options.delimiter))
     }
-    records.push(fields.join(','))
+    records.push(fields.join(options.delimiter))
   }
 
   return { text: records.map((record) => `${record}${terminator}`).join(''), mitigatedCount }

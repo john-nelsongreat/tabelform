@@ -235,6 +235,22 @@ test.describe('export screen at 1440 px', () => {
     expect(download.name).toBe('formula-like-cleaned.csv')
   })
 
+  test('exports a semicolon file with the semicolon delimiter it was read with', async ({ page }) => {
+    await installDownloadCapture(page)
+    await openWorkspace(page, 'semicolon-embedded.csv')
+    await expect(page.getByText('The export will contain 2 rows × 2 columns.')).toBeVisible()
+    await expect(
+      page.getByText('The downloaded file uses the semicolon delimiter your file was read with.'),
+    ).toBeVisible()
+
+    const download = await downloadFrom(page, 'Download CSV')
+    const text = download.bytes.toString('utf8')
+
+    expect(download.name).toBe('semicolon-embedded-cleaned.csv')
+    expect(text).toBe('id;note\r\n1;"alpha;beta"\r\n2;"say ""hi"", done"\r\n')
+    expect(text).not.toContain('id,note')
+  })
+
   test('names the cleaned file after the imported file', async ({ page }) => {
     await installDownloadCapture(page)
     await page.goto('/import')

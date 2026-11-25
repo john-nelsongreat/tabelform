@@ -13,7 +13,12 @@ import { handle, initialWorkerState, type WorkerState } from '../../src/worker/h
 import { responseTransfer } from '../../src/worker/post-response'
 
 const TRIM_ALL: Operation = { type: 'trim', scope: { kind: 'all' } }
-const OPTIONS: SerializeOptions = { bom: true, newline: 'lf', mitigateFormulaLike: true }
+const OPTIONS: SerializeOptions = {
+  bom: true,
+  newline: 'lf',
+  mitigateFormulaLike: true,
+  delimiter: ',',
+}
 const CSV = 'id, name \n1, =1+1 \n2,Ada\n'
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))

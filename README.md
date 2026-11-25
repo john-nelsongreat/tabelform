@@ -298,12 +298,16 @@ mutation, deterministic, and safe to `structuredClone`.
 `src/core/export/` implements the export core in pure TypeScript, with no React and no DOM
 beyond `TextEncoder`:
 
-- **Format.** `serializeCsv(dataset, options)` writes the working dataset as comma-separated
-  CSV. Defaults are UTF-8 without a BOM and CRLF line endings; the options switch the BOM on
-  and choose CRLF or LF. A field is quoted when it contains a comma, a double quote, CR or LF,
-  or has leading or trailing whitespace; inner quotes are doubled and nothing else is escaped.
-  Every record, including the last, ends with the chosen terminator. The serialized text never
-  contains a BOM; `createExportFile` prepends the three UTF-8 BOM bytes when the option is on.
+- **Format.** `serializeCsv(dataset, options)` writes the working dataset with the delimiter the
+  data was read with: `options.delimiter` is the resolved `settingsUsed.delimiter` of the current
+  import, so a semicolon, TAB or pipe file exports with that character, and an import that fell
+  back exports comma because comma is the fallback. Defaults are UTF-8 without a BOM and CRLF
+  line endings; the options switch the BOM on and choose CRLF or LF, and there is no export
+  delimiter control. A field is quoted when it contains the export delimiter, a double quote, CR
+  or LF, or has leading or trailing whitespace; inner quotes are doubled and nothing else is
+  escaped. Every record, including the last, ends with the chosen terminator. The serialized text
+  never contains a BOM; `createExportFile` prepends the three UTF-8 BOM bytes when the option is
+  on.
 - **Headers.** An original column exports its raw imported header exactly — empty and
   duplicate headers are kept as they were — while a synthetic column exports its generated
   display name (`Extra 1`, ...). `describeHeaderNotes` counts empty, duplicate and generated
