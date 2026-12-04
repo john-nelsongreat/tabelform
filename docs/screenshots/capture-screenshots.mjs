@@ -32,6 +32,7 @@ const MAX_FILE_BYTES = 4 * 1024 * 1024
 const MAX_TOTAL_BYTES = 16 * 1024 * 1024
 const IS_WINDOWS = process.platform === 'win32'
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const OLD_BRAND = /clean[-_ ]?sheet/i
 const SCREENS = ['home', 'import', 'clean', 'recipes', 'replay', 'export', 'not-found']
 const MOBILE_FILES = ['mobile-home.png', 'mobile-clean.png']
 const EXPECTED = [
@@ -209,8 +210,23 @@ async function assertTheme(page, theme) {
   }
 }
 
+async function assertBranding(page, label) {
+  const header = (await page.locator('header').first().textContent().catch(() => null)) ?? ''
+  const branded = header.includes('Tabelform')
+  check(label, 'shell header shows the current brand', branded, branded ? '' : header.trim().slice(0, 80))
+  const painted = await page.locator('body').innerText().catch(() => '')
+  const stale = OLD_BRAND.exec(painted)
+  check(
+    label,
+    'no pre-rename brand text is painted',
+    stale === null,
+    stale === null ? '' : `visible text contains "${stale[0]}"`,
+  )
+}
+
 async function shot(page, file) {
   const path = join(OUT_DIR, file)
+  await assertBranding(page, file)
   await page.screenshot({
     path,
     type: 'png',

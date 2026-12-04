@@ -155,7 +155,7 @@ Current branch and commit; `git status` (modified, staged, untracked); `git log 
 tabelform/                      (the repository root)
   CONVENTIONS.md                 working rules (human-edited)
   README.md                      status, run instructions, measured numbers, limitations
-  docs/BEHAVIOR.md               behavior spec, sections 1..22 (human-appended)
+  docs/BEHAVIOR.md               behavior spec, sections 1..23 (human-appended)
   docs/PRODUCT_BRIEF.md          original product brief
   docs/PRODUCT_ADDENDUM.md       original product outline addendum
   docs/handoff/                  (this document, if added)
@@ -338,6 +338,7 @@ See Section 12.
 | 20 | export screen | before P12 |
 | 21 | accessibility pass | before P13 |
 | 22 | evidence-driven copy, sample dataset, error boundary, `nonAsciiCellCount` | **before P14; commit [UNKNOWN]** |
+| 23 | export delimiter follows the imported delimiter, superseding 7 and 19 where they conflict | before the F1 prompt; commit be0544a (no `pre-F1` tag) |
 
 Each amendment's status: authored by the planning workflow, appended and committed by the human, implemented by the matching prompt. Implementation/verification evidence is in 2.2. No amendment is known to have been rejected.
 
@@ -448,7 +449,7 @@ Before starting **any** substantial implementation, construct a **project-specif
 
 ## 15.1 What the audit prompt must cover
 
-1. **Project integrity:** directory structure versus Section 5; missing or duplicate files; configuration files; presence of `CONVENTIONS.md`, `docs/BEHAVIOR.md` (confirm which sections 1 to 22 exist, especially 22), `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`, `verification/spreadsheets.md`, fixtures and manifests.
+1. **Project integrity:** directory structure versus Section 5; missing or duplicate files; configuration files; presence of `CONVENTIONS.md`, `docs/BEHAVIOR.md` (confirm which sections 1 to 23 exist, especially 23), `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`, `verification/spreadsheets.md`, fixtures and manifests.
 2. **Git integrity:** the items in 4.2; branches that contain relevant unmerged work (`p13b-spreadsheet-verification`, `p14-sample-and-trust`); tag inventory versus 2.2; whether `main` equals `origin/main`.
 3. **Implementation integrity:** what exists versus Section 6 to 8 (core modules, engine, worker requests, routes, export, recipes, replay); code quality and architectural consistency (core free of React/DOM/network; UI calling only core and the engine); dependency list versus 6.1; any `TODO` or dead code; banned patterns (`npm run check:scope`).
 4. **Documentation integrity:** `README.md` versus reality (status paragraph, counts, scripts), `BEHAVIOR.md` versus tests, Home status line versus tests, discrepancies listed in 9.2.
