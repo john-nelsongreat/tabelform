@@ -64,8 +64,8 @@ LibreOffice was invoked once per file as (paths shortened here):
 
 ```text
 "C:\Program Files\LibreOffice\program\soffice.com" --headless --norestore
-  -env:UserInstallation=file:///C:/Users/great/AppData/Local/Temp/cleansheet-lo-profile-yLDy9I
-  --convert-to fods --outdir C:\Users\great\AppData\Local\Temp\cleansheet-lo-out-0kqT0h
+  -env:UserInstallation=file:///C:/Users/<user>/AppData/Local/Temp/cleansheet-lo-profile-XXXXXX
+  --convert-to fods --outdir C:\Users\<user>\AppData\Local\Temp\cleansheet-lo-out-XXXXXX
   .cache\spreadsheet-verification\<case>.csv
 ```
 
