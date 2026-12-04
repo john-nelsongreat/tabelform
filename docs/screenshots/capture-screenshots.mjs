@@ -677,7 +677,7 @@ function validate(manifest, state) {
   )
   check(
     '7',
-    'appSourceCommit equals git rev-parse pre-P17',
+    'appSourceCommit equals the clean HEAD this build came from',
     manifest !== null && manifest.appSourceCommit === appCommit,
     manifest === null ? 'manifest not written' : manifest.appSourceCommit,
   )
@@ -791,7 +791,14 @@ async function main() {
   try {
     if (!existsSync(SAMPLE_CSV)) throw new Error(`the bundled sample CSV is missing: ${SAMPLE_CSV}`)
     if (!existsSync(SCRIPT_PATH)) throw new Error(`this script is not at ${SCRIPT_PATH}`)
-    appCommit = git(['rev-parse', 'pre-P17'])
+    appCommit = git(['rev-parse', 'HEAD'])
+    const dirty = git(['status', '--porcelain', '--untracked-files=no'])
+    check(
+      '0',
+      'the tracked tree is clean, so the built bundle maps to exactly one commit',
+      dirty === '',
+      dirty === '' ? appCommit : dirty.split('\n').slice(0, 4).join(' | '),
+    )
     console.log(`capture-screenshots: app source commit ${appCommit}`)
     mkdirSync(OUT_DIR, { recursive: true })
 
