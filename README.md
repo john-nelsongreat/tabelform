@@ -97,7 +97,11 @@ the bundle with its own `vite preview` child on the strict port 4173, drives the
 headless Chromium at a fixed page time, tears the child down again, and writes
 [manifest.json](docs/screenshots/manifest.json). The manifest records the application source
 commit, the fixed browser time, the browser version and the viewport, and for each image its byte
-size, its PNG dimensions and its SHA-256.
+size, its PNG dimensions and its SHA-256. The recorded commit is read from `HEAD` only after the
+script has confirmed that the tracked tree is clean, so it names the tree the built bundle came
+from. The same command runs unattended through the
+[`capture-screenshots`](.github/workflows/capture-screenshots.yml) workflow, which is
+dispatch-only and uploads the images and the manifest as an artifact.
 
 ## Requirements
 
