@@ -35,6 +35,7 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const OLD_BRAND = /clean[-_ ]?sheet/i
 const SCREENS = ['home', 'import', 'clean', 'recipes', 'replay', 'export', 'not-found']
 const MOBILE_FILES = ['mobile-home.png', 'mobile-clean.png']
+const EXPORT_SUMMARY = 'The export will contain 28 rows × 6 columns.'
 const EXPECTED = [
   ...SCREENS.flatMap((screen) => [`light-${screen}.png`, `dark-${screen}.png`]),
   ...MOBILE_FILES,
@@ -367,11 +368,29 @@ function paintedVerdict(record) {
   )
 }
 
+// The export summary can end up above the panel's own clip once the scroller is at its
+// bottom, so the frame is chosen by measuring instead of assuming the bottom of the list
+// shows every claim the picture has to carry.
+async function frameExportEvidence(page) {
+  const summary = page.getByText(EXPORT_SUMMARY)
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const clip = await regionClip(page)
+    const box = await summary.first().boundingBox()
+    if (clip === null || box === null) return
+    const need = Math.round(clip.regionTop + 8 - box.y)
+    if (need <= 0) return
+    await page.evaluate((dy) => {
+      const el = globalThis.document.querySelector('[aria-label="Cleaning controls"]')
+      if (el !== null) el.scrollTop -= dy
+    }, need)
+  }
+}
+
 async function exportGeometry(page, label) {
   const viewport = page.viewportSize() ?? DESKTOP
   const clip = await regionClip(page)
   const items = [
-    ['summary', page.getByText('The export will contain 28 rows × 6 columns.')],
+    ['summary', page.getByText(EXPORT_SUMMARY)],
     [
       'warning',
       page.getByText('Found 3 values and 0 headers that start with a formula character.'),
@@ -484,7 +503,7 @@ async function captureDesktop(browser, theme, state) {
     await ready(
       page,
       `${theme} export row and column summary`,
-      page.getByText('The export will contain 28 rows × 6 columns.'),
+      page.getByText(EXPORT_SUMMARY),
     )
     await ready(
       page,
@@ -505,6 +524,7 @@ async function captureDesktop(browser, theme, state) {
     await ready(page, `${theme} Download CSV control`, download)
     await waitEnabled(download, `${theme} Download CSV control`)
     await assertTheme(page, theme)
+    await frameExportEvidence(page)
     await exportGeometry(page, `${theme} export`)
     await shot(page, `${theme}-export.png`)
 
