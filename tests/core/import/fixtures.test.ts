@@ -266,7 +266,7 @@ const CASES: FixtureCase[] = [
       ['1', '<img src=x onerror=alert(1)>', 'a'],
       ['2', '<script>alert(1)</script>', 'b'],
       ['3', 'javascript:alert(1)', 'c'],
-      ['4', '[CleanSheet](https://example.com/privacy)', 'd'],
+      ['4', '[Tabelform](https://example.com/privacy)', 'd'],
       ['5', 'Ordinary text with no markup', 'e'],
     ],
     warningCodes: [],
@@ -400,7 +400,7 @@ describe('fixture details', () => {
       '<img src=x onerror=alert(1)>',
       '<script>alert(1)</script>',
       'javascript:alert(1)',
-      '[CleanSheet](https://example.com/privacy)',
+      '[Tabelform](https://example.com/privacy)',
       'Ordinary text with no markup',
     ])
     expect(result.dataset.columns.map((column) => column.synthetic)).toEqual([false, false, false])
@@ -582,7 +582,7 @@ describe('fixtures manifest', () => {
 
     expect(new Set(listed).size).toBe(listed.length)
     expect(listed.sort()).toEqual(onDisk)
-    expect(onDisk).toHaveLength(38)
+    expect(onDisk).toHaveLength(41)
   })
 
   it('lists no fixture that is missing from disk', () => {
@@ -597,6 +597,6 @@ describe('fixtures manifest', () => {
   it('contains no table row without a fixture name', () => {
     const tableRows = readme.split('\n').filter((line) => line.startsWith('|'))
     // One header row, one separator row, plus one row per fixture.
-    expect(tableRows).toHaveLength(38 + 2)
+    expect(tableRows).toHaveLength(41 + 2)
   })
 })

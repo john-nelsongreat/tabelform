@@ -59,10 +59,10 @@ async function importFormulaFixture(engine: ComputeEngine): Promise<Dataset> {
 }
 
 const OPTION_COMBINATIONS: SerializeOptions[] = [
-  { bom: false, newline: 'crlf', mitigateFormulaLike: false },
-  { bom: true, newline: 'crlf', mitigateFormulaLike: false },
-  { bom: false, newline: 'lf', mitigateFormulaLike: false },
-  { bom: true, newline: 'lf', mitigateFormulaLike: true },
+  { bom: false, newline: 'crlf', mitigateFormulaLike: false, delimiter: ',' },
+  { bom: true, newline: 'crlf', mitigateFormulaLike: false, delimiter: ',' },
+  { bom: false, newline: 'lf', mitigateFormulaLike: false, delimiter: ',' },
+  { bom: true, newline: 'lf', mitigateFormulaLike: true, delimiter: ',' },
 ]
 
 describe.each(engines)('%s export contract', (_name, createEngine) => {

@@ -1,8 +1,8 @@
 import { recipeNameSchema, recipeSchema, renameRecipe } from '../schemas/recipe.ts'
 import type { Recipe } from '../schemas/recipe.ts'
 
-export const RECIPE_INDEX_KEY = 'cleansheet:recipes:v1:index'
-export const RECIPE_ITEM_KEY_PREFIX = 'cleansheet:recipes:v1:item:'
+export const RECIPE_INDEX_KEY = 'tabelform:recipes:v1:index'
+export const RECIPE_ITEM_KEY_PREFIX = 'tabelform:recipes:v1:item:'
 export const MAX_RECIPES = 50
 export const MAX_RECIPE_BYTES = 100 * 1024
 

@@ -74,7 +74,7 @@ async function addTrimStep(page: Page): Promise<void> {
 async function seedRecipe(page: Page): Promise<void> {
   await page.evaluate(
     ([id, name]) => {
-      const prefix = 'cleansheet:recipes:v1:'
+      const prefix = 'tabelform:recipes:v1:'
       const recipe = {
         schemaVersion: 1,
         id,
@@ -123,7 +123,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
         ([key, value]) => {
           window.localStorage.setItem(key, value)
         },
-        ['cleansheet:theme:v1', theme] as const,
+        ['tabelform:theme:v1', theme] as const,
       )
       await page.goto('/')
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
@@ -131,7 +131,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
 
     test('home', async ({ page }) => {
       await page.goto('/')
-      await expect(page.getByRole('heading', { level: 1, name: 'CleanSheet' })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: 'Tabelform' })).toBeVisible()
       await failOnSeriousViolations(page, `home at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `home at ${width}`)
     })

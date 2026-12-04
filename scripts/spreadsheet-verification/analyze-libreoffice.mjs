@@ -127,8 +127,8 @@ async function main() {
   const versionLine = version.stdout.split(/\r?\n/).find((line) => line.trim() !== '') ?? ''
   console.log(`version: ${versionLine.trim()}`)
 
-  const profileDir = mkdtempSync(join(tmpdir(), 'cleansheet-lo-profile-'))
-  const outDir = mkdtempSync(join(tmpdir(), 'cleansheet-lo-out-'))
+  const profileDir = mkdtempSync(join(tmpdir(), 'tabelform-lo-profile-'))
+  const outDir = mkdtempSync(join(tmpdir(), 'tabelform-lo-out-'))
   const cases = []
 
   for (const entry of manifest.cases) {

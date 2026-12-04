@@ -1,4 +1,4 @@
-# QODER_PROJECT_HANDOFF — CleanSheet
+# QODER_PROJECT_HANDOFF — Tabelform
 
 **Prepared:** 2026-11-11
 **Intended location in the repository:** `docs/handoff/QODER_PROJECT_HANDOFF.md` (added by the human as a docs commit on `main`; implementation prompts do not edit `docs/`).
@@ -36,7 +36,7 @@ If these disagree, report the disagreement; do not silently pick a winner (Secti
 
 # 1. Project identity and description
 
-- **Name:** CleanSheet. A **private codename**; it has not been cleared for public use. Before any public promotion, existing products, repositories, domains and trademarks must be checked. **[DECISION]**
+- **Name:** Tabelform, adopted on 2026-12-04 in place of the working codename `CleanSheet`. A collision check of GitHub, PyPI, npm and the `tabelform.com` domain was completed the same day; no trademark register was searched, so the name is **not legally cleared**. **[DECISION]**
 - **Type:** browser-based single-page web application, no backend. React + TypeScript + Vite.
 - **What it is:** a CSV cleaning tool. Central workflow: **Import → Inspect → Clean → Preview → Save Recipe → Replay → Export**.
 - **Central promise:** *clean a CSV, save the steps, and preview what will happen when you reuse them on another file before applying the changes.*
@@ -45,7 +45,7 @@ If these disagree, report the disagreement; do not silently pick a winner (Secti
 - **Not** a spreadsheet editor, not an Excel replacement, not an analytics platform.
 - **Constraints:** budget ₦0; free tools and free hosting only; no required paid API, AI service, backend, account system or cloud storage; CSV only; all processing local in the browser; **no execution of imported code or formulas**; no silent data transformations; no claims of universal spreadsheet or formula-injection safety.
 - **Success criteria (Brief section 12):** a user can import a CSV, clean it, save a recipe, replay it against another compatible file, understand incompatibility warnings, cancel without unwanted changes and export the result; backed by meaningful automated tests, a production build, documented limitations and a reproducible demonstration.
-- **Final principle (Brief):** *CleanSheet should earn trust by showing users what it will do, preserving what it can genuinely preserve, and being explicit about what it cannot guarantee.*
+- **Final principle (Brief):** *Tabelform should earn trust by showing users what it will do, preserving what it can genuinely preserve, and being explicit about what it cannot guarantee.*
 
 # 2. Project history and evolution
 
@@ -104,7 +104,7 @@ See Section 12.
 6. The **planner reads the report and fixes gaps in the next prompt**. Optimization gets its own prompt.
 7. **Git per prompt:** one branch per prompt, one commit per verified prompt, **never commit to `main`**, never merge, tag a baseline after each merge. The human merges. From Prompt 4 onward the agent pushes **only its own prompt branch** automatically after a fully green run (never `main`, never tags, never force).
 8. **Feature freeze:** each prompt states what must not be touched.
-9. **Secrets:** never print, log or commit them; report only presence (yes/no). The human generates secrets and puts them in `.env` themselves, never in chat or to the agent. (CleanSheet currently has no secrets and no `.env`.)
+9. **Secrets:** never print, log or commit them; report only presence (yes/no). The human generates secrets and puts them in `.env` themselves, never in chat or to the agent. (Tabelform currently has no secrets and no `.env`.)
 10. **Verify list** at the end of every prompt (adapted to this project, see 3.3).
 11. **Test honesty:** never weaken, skip, delete or loosen a test or check to make it pass; never derive expectations from the implementation's own output; report deviations explicitly.
 12. **Build rule:** stop the dev server, then build, then restart it (the scripts do this themselves).
@@ -136,7 +136,7 @@ See Section 12.
 
 ## 4.1 What is known (from reports and pasted output; **not** from inspecting the repository)
 
-- Remote `origin` is a **private** GitHub repository `john-nelsongreat/cleansheet`. **[LOCAL]**
+- Remote `origin` points at the GitHub repository `john-nelsongreat/cleansheet`, which is renamed to `tabelform` as part of publication. **[LOCAL]**
 - Tags: `baseline-0` (initial commit with conventions and behavior spec) and `baseline-1` … `baseline-15` mapped as in the table in 2.2; `pre-P0` … `pre-P13b` mark the base of each prompt. `baseline-16` is expected only after Prompt 13b is merged **[UNKNOWN]**.
 - `main` at `baseline-15` is commit `9a37213` "Merge P13 accessibility pass" (pushed). **[REPORTED]**
 - `p13b-spreadsheet-verification` at `30d78f8` is pushed to `origin`; its parent is `9a37213`. **[REPORTED]**
@@ -152,7 +152,7 @@ Current branch and commit; `git status` (modified, staged, untracked); `git log 
 # 5. Project structure (as reported; verify)
 
 ```
-cleansheet/                      (the repository root)
+tabelform/                      (the repository root)
   CONVENTIONS.md                 working rules (human-edited)
   README.md                      status, run instructions, measured numbers, limitations
   docs/BEHAVIOR.md               behavior spec, sections 1..22 (human-appended)
@@ -256,7 +256,7 @@ Delimiter auto-detect over `, ; tab |` (samples first 50 records; manual overrid
 ## 7.5 Recipes and replay (sections 5, 6, 15 to 18)
 
 - Recipe v1: `id, name (trimmed, 1 to 80, unique case-insensitively), schemaVersion 1, importSettings {delimiter "auto"|literal, encoding, headerRecordIndex 1..20}, operations (1 to 50), sourceColumns (informational, ≤500, named columns only), createdAt, updatedAt`. Strict schema. Never stores file data or file names.
-- Storage: localStorage via an injected `KeyValueStorage`; keys `cleansheet:recipes:v1:index` and `cleansheet:recipes:v1:item:<id>`; max 50 recipes and 100 KiB each; corrupted items isolated and reported (never auto-deleted); index rebuilt if corrupt; quota and storage-unavailable errors are typed, never thrown; item-then-index writes with rollback.
+- Storage: localStorage via an injected `KeyValueStorage`; keys `tabelform:recipes:v1:index` and `tabelform:recipes:v1:item:<id>`; max 50 recipes and 100 KiB each; corrupted items isolated and reported (never auto-deleted); index rebuilt if corrupt; quota and storage-unavailable errors are typed, never thrown; item-then-index writes with rollback.
 - Compatibility (pure): a referenced `(name, occurrence)` missing in the new file **blocks the whole replay** (no partial replay, no remapping); extra columns, reordered columns and absent unreferenced source columns are harmless info; warnings: forwarded import warnings, `column-all-empty`, `all-columns-scope-column-count-changed`, `duplicate-header-occurrences-changed`.
 - Replay screen: choose a recipe, choose a file (recipe's saved settings used; override per file allowed), staged import in the worker, compatibility check, projection, cumulative and per-step reports, paged projected table, **Confirm** (adopts the staged file and the recipe steps without re-importing, no "steps cleared" notice; warns when a workspace file exists) or **Cancel / leaving the page** (discards staged data, workspace untouched). **Confirm cannot be undone.**
 
@@ -265,17 +265,17 @@ Delimiter auto-detect over `, ; tab |` (samples first 50 records; manual overrid
 - Defaults: UTF-8, **BOM off**, CRLF, comma. Options: BOM checkbox (inside an "Export options" disclosure), LF. Quoting when the field contains a comma, double quote, CR, LF, or has leading/trailing whitespace; every record ends with the terminator; zero rows export the header line only.
 - Headers: raw header text; synthetic columns use generated names; empty and duplicate headers kept; the export panel counts them.
 - File name: original name without extension + `-cleaned.csv` (invalid Windows characters replaced).
-- **Formula-like detection** (on the final exported values, headers included): flagged if the first character is `=` or `@`, tab or CR; or `+`/`-` and the value is not a plain number, not phone-like (`^\+[\d\s().-]{5,}$`) and not a lone `+` or `-`. **Default is warn only.** Mitigation is an explicit user option that prefixes **only flagged values** with an apostrophe, shows the count, and never changes the data inside CleanSheet.
+- **Formula-like detection** (on the final exported values, headers included): flagged if the first character is `=` or `@`, tab or CR; or `+`/`-` and the value is not a plain number, not phone-like (`^\+[\d\s().-]{5,}$`) and not a lone `+` or `-`. **Default is warn only.** Mitigation is an explicit user option that prefixes **only flagged values** with an apostrophe, shows the count, and never changes the data inside Tabelform.
 - Separate "Download original file (unchanged)" returns the exact retained bytes.
 - Evidence (one machine, en-US, Excel 16.0 build 20430, LibreOffice 26.8.2.2, see `verification/spreadsheets.md`): Excel garbles all non-ASCII text without a BOM; Excel evaluates `=`, `+`, `-`, `@` shapes without mitigation, LibreOffice only `=`; with mitigation all seven flagged shapes stayed text in both, **but the apostrophe is visible in the cell**; both programs reformat leading zeros, long numbers and date-like text on open.
 
 ## 7.7 Accessibility and quality requirements (section 21)
 
-Skip link first; landmarks (header, nav "Main", main, footer); exactly one h1 per page; per-route document titles (Home exactly `CleanSheet`; others `<Page> - CleanSheet`); focus moves to the new h1 after navigation (`tabindex="-1"`); scroll regions are focusable with `role="region"` and a name; live regions exist before their content changes; do not add extra `role="status"` landmarks (several tests use a singular `getByRole('status')`); safety-relevant choices (the mitigation checkbox) are never hidden behind a disclosure; axe must stay at zero serious/critical findings.
+Skip link first; landmarks (header, nav "Main", main, footer); exactly one h1 per page; per-route document titles (Home exactly `Tabelform`; others `<Page> - Tabelform`); focus moves to the new h1 after navigation (`tabindex="-1"`); scroll regions are focusable with `role="region"` and a name; live regions exist before their content changes; do not add extra `role="status"` landmarks (several tests use a singular `getByRole('status')`); safety-relevant choices (the mitigation checkbox) are never hidden behind a disclosure; axe must stay at zero serious/critical findings.
 
 ## 7.8 Explicit exclusions for the MVP (Brief section 9 and Addendum section 9)
 
-XLSX support; automatic date and number conversion; batch processing of multiple files; accounts or cloud synchronization; paid APIs or AI cleaning; charts, dashboards, statistics; public recipe library or sharing; manual cell editing; execution of imported code or formulas; claims of universal spreadsheet safety; paid integrations; anything that turns CleanSheet into a general spreadsheet editor.
+XLSX support; automatic date and number conversion; batch processing of multiple files; accounts or cloud synchronization; paid APIs or AI cleaning; charts, dashboards, statistics; public recipe library or sharing; manual cell editing; execution of imported code or formulas; claims of universal spreadsheet safety; paid integrations; anything that turns Tabelform into a general spreadsheet editor.
 
 # 8. Current implementation status
 
@@ -359,7 +359,7 @@ Each amendment's status: authored by the planning workflow, appended and committ
 | I-05 | No cancellation or progress for long worker jobs; a worker that never answers would leave the status reading (hypothesis, never reproduced) | low | documented limitation | error boundary (P14) covers only render errors. |
 | I-06 | Worker keeps one full result in memory (export cache) | low | by design | cleared on import/commit. |
 | I-07 | Replay **Confirm** cannot be undone | low | by design | the confirm area warns. |
-| I-08 | Spreadsheet programs reformat leading zeros, long numbers, dates; Excel loses digits beyond 15; LibreOffice normalizes CRLF inside a quoted field | info | documented | not CleanSheet bugs; user copy to be updated in P14. |
+| I-08 | Spreadsheet programs reformat leading zeros, long numbers, dates; Excel loses digits beyond 15; LibreOffice normalizes CRLF inside a quoted field | info | documented | not Tabelform bugs; user copy to be updated in P14. |
 | I-09 | `eslint.config.js` line-ending warning (CRLF to LF) | cosmetic | open | |
 | I-10 | `pre-P13` tag points one commit early | cosmetic | open | harmless. |
 | I-11 | CI status after the latest merges unknown; first Linux runs were green | unknown | **[UNKNOWN]** | check the Actions tab. |
@@ -385,7 +385,7 @@ Acceptance of a prompt means: all verification gates green (including the e2e su
 - Google Stitch UI workflow (abandoned by the user).
 - Stitch mock-screen content: persisted sessions/IndexedDB, preset cleaning routines, Preferences screen, "100 MB" capacity claim, unverified "0 bytes transmitted" claims.
 - Any backend, database, accounts, paid or AI service, analytics, telemetry.
-- XLSX/ODS export or import. (A Qoder session once aimed at "an xlsx export" by mistake: **CleanSheet exports only CSV**; fods/xlsx conversions in the verification scripts are read-back tools only.)
+- XLSX/ODS export or import. (A Qoder session once aimed at "an xlsx export" by mistake: **Tabelform exports only CSV**; fods/xlsx conversions in the verification scripts are read-back tools only.)
 - Fuzzy column matching or partial replay (replaced by all-or-nothing blocking).
 - Automatic formula mitigation (replaced by warn-only default plus explicit opt-in).
 - Papa Parse's `escapeFormulae` option (too broad; it would corrupt legitimate negative numbers and phone numbers).
@@ -519,4 +519,4 @@ npm run test:e2e        # builds, serves the production bundle on 4173, never re
 
 ## Appendix C — Glossary
 
-**Recipe:** an ordered, saved list of cleaning steps plus import settings. **Replay:** applying a recipe to a freshly imported file through a staged import, with a compatibility preflight, a projected full result, and confirm or cancel. **Staged import:** an imported file held in the worker's second slot, not yet part of the workspace. **Synthetic column:** a column CleanSheet adds for cells beyond the header width. **Formula-like value:** a value whose first character (or shape) a spreadsheet program may interpret as a formula. **Baseline tag:** `baseline-N`, created by the human on the merge commit of a verified prompt. **pre-PN tag:** the base of prompt N, created before the prompt starts.
+**Recipe:** an ordered, saved list of cleaning steps plus import settings. **Replay:** applying a recipe to a freshly imported file through a staged import, with a compatibility preflight, a projected full result, and confirm or cancel. **Staged import:** an imported file held in the worker's second slot, not yet part of the workspace. **Synthetic column:** a column Tabelform adds for cells beyond the header width. **Formula-like value:** a value whose first character (or shape) a spreadsheet program may interpret as a formula. **Baseline tag:** `baseline-N`, created by the human on the merge commit of a verified prompt. **pre-PN tag:** the base of prompt N, created before the prompt starts.

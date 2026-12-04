@@ -1,9 +1,15 @@
-# CleanSheet
+# Tabelform
 
 Browser-only CSV cleaning tool: import a file, trim cells, drop empty and duplicate rows,
 handle missing values, save the ordered steps as a recipe, replay that recipe on another
 file, and download the cleaned file or the original bytes. No backend, no accounts, no
 uploads — the file never leaves the browser.
+
+Tabelform was built under the working codename `CleanSheet` and renamed on 2026-12-04. The git
+history still carries the old name because history was not rewritten. The rename also moved the
+`localStorage` recipe keys from `cleansheet:recipes:v1:*` to `tabelform:recipes:v1:*`, so a
+browser holding recipes from a pre-rename local build shows an empty recipe list; no migration
+is written because no build was ever published.
 
 **Status: the import screen, the cleaning workspace with its export section, the recipe screens and the replay screen exist.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
@@ -298,12 +304,16 @@ mutation, deterministic, and safe to `structuredClone`.
 `src/core/export/` implements the export core in pure TypeScript, with no React and no DOM
 beyond `TextEncoder`:
 
-- **Format.** `serializeCsv(dataset, options)` writes the working dataset as comma-separated
-  CSV. Defaults are UTF-8 without a BOM and CRLF line endings; the options switch the BOM on
-  and choose CRLF or LF. A field is quoted when it contains a comma, a double quote, CR or LF,
-  or has leading or trailing whitespace; inner quotes are doubled and nothing else is escaped.
-  Every record, including the last, ends with the chosen terminator. The serialized text never
-  contains a BOM; `createExportFile` prepends the three UTF-8 BOM bytes when the option is on.
+- **Format.** `serializeCsv(dataset, options)` writes the working dataset with the delimiter the
+  data was read with: `options.delimiter` is the resolved `settingsUsed.delimiter` of the current
+  import, so a semicolon, TAB or pipe file exports with that character, and an import that fell
+  back exports comma because comma is the fallback. Defaults are UTF-8 without a BOM and CRLF
+  line endings; the options switch the BOM on and choose CRLF or LF, and there is no export
+  delimiter control. A field is quoted when it contains the export delimiter, a double quote, CR
+  or LF, or has leading or trailing whitespace; inner quotes are doubled and nothing else is
+  escaped. Every record, including the last, ends with the chosen terminator. The serialized text
+  never contains a BOM; `createExportFile` prepends the three UTF-8 BOM bytes when the option is
+  on.
 - **Headers.** An original column exports its raw imported header exactly — empty and
   duplicate headers are kept as they were — while a synthetic column exports its generated
   display name (`Extra 1`, ...). `describeHeaderNotes` counts empty, duplicate and generated
@@ -362,7 +372,7 @@ evaluated `+`, `-` and `@` shapes; with the opt-in apostrophe prefix all seven f
 stayed text in both, with the apostrophe visible in the cell. Other applications, versions,
 locales and security settings, and any hyperlink, DDE or external-data payloads, were not
 tested. That evidence is from one machine and one locale; it does not change the statement
-that CleanSheet cannot guarantee a file is safe to open in every spreadsheet program.
+that Tabelform cannot guarantee a file is safe to open in every spreadsheet program.
 
 ## Recipes (core)
 
@@ -384,8 +394,8 @@ in `src/core` — with no mutation and deterministic, structured-clone-safe resu
   injected clock and id source, so tests never depend on the real time.
 - **Storage.** `createRecipeStore(storage)` needs only the `localStorage`-shaped methods
   `getItem`, `setItem`, `removeItem`, `key` and `length`; the caller supplies the object.
-  Keys are `cleansheet:recipes:v1:index` (an array of ids) and
-  `cleansheet:recipes:v1:item:<id>`. A store holds at most 50 recipes and rejects a
+  Keys are `tabelform:recipes:v1:index` (an array of ids) and
+  `tabelform:recipes:v1:item:<id>`. A store holds at most 50 recipes and rejects a
   serialized recipe above 100 KiB, and recipe names are unique ignoring case — a
   conflicting save or rename returns a `duplicate-name` error instead of silently adding a
   suffix. Writes go item-first, then index, and a failed index write restores the previous
@@ -537,7 +547,7 @@ cannot be cancelled midway.
 worker constructor throws, or the worker fires `error`/`messageerror`, the engine rejects
 in-flight work with a plain message, terminates the worker, reports the fallback once, and
 serves every later call on the main thread. The app then shows the non-blocking notice:
-"Background processing is unavailable; CleanSheet is running on the main page, which may freeze
+"Background processing is unavailable; Tabelform is running on the main page, which may freeze
 on large files." In-flight work is not retried automatically; the user can re-import or re-apply.
 `check:scope` scans `src/worker/` like the rest of `src/`, and `check:dist` scans the emitted
 worker chunk too.
@@ -644,10 +654,10 @@ says so.
 - **Formula-like warning.** When values or headers start with a formula character, an amber
   panel shows the counts, the affected columns by display name, and up to 20 examples as
   imported record number (or "Header"), column and value with spaces, tabs and line breaks made
-  visible. It always states that the check covers common patterns only and that CleanSheet
+  visible. It always states that the check covers common patterns only and that Tabelform
   cannot guarantee a file is safe to open in every spreadsheet program. An opt-in checkbox
   ("Prefix these values with an apostrophe so spreadsheets read them as text", default off)
-  states how many values will change in the exported file and that the data in CleanSheet is
+  states how many values will change in the exported file and that the data in Tabelform is
   not changed, and adds that in spreadsheet programs the apostrophe stays visible in the cell
   and becomes part of the value if the file is imported into another system. With nothing
   found, the panel shows only the no-findings sentence.
@@ -711,7 +721,7 @@ says so.
   previous one.
 - **What you see after an import.** A `role="status"` summary names the file, its size, the
   record and column counts, and which delimiter and encoding were used — saying whether the
-  delimiter was detected by CleanSheet, set by you, or a fallback. Warnings are grouped by
+  delimiter was detected by Tabelform, set by you, or a fallback. Warnings are grouped by
   code, one panel each, listing up to 10 affected record indexes and then "and N more", plus
   the added columns for a ragged file. A failed import shows a `role="alert"` panel with the
   parser's own message, the record it happened in, and recovery actions that move focus to
@@ -756,10 +766,10 @@ A top-level React error boundary (`src/ui/ErrorBoundary.tsx`, `src/ui/ErrorScree
 wraps only the routed content: the skip link, header, navigation and footer stay outside it
 and keep working when a page crashes. If a route throws while rendering, the boundary shows
 a friendly screen — a focusable "Something went wrong" heading that receives focus, the line
-"CleanSheet could not show this page. Your files never left this device.", a "Reload the
+"Tabelform could not show this page. Your files never left this device.", a "Reload the
 page" button (`window.location.reload()`), a link back to Home, and the technical error
 message inside a collapsed "Technical details" disclosure — while the document title becomes
-"Error - CleanSheet". The boundary sends nothing over the network, and it resets when the
+"Error - Tabelform". The boundary sends nothing over the network, and it resets when the
 route changes (it is keyed by pathname), so navigating away from a crashed page recovers
 without a reload. It covers render crashes of routed pages only; the existing worker and
 engine failure panels are unchanged. Tests: `tests/ui/error-boundary.test.tsx`.
@@ -801,9 +811,9 @@ Every route shares one shell in `src/ui/App.tsx`:
   "Skip to main content" is the first focusable element, visible only while it has focus, and
   targets `#main`.
 - **Headings and titles.** Every route renders exactly one `h1`, and headings never skip a
-  level. The document title is set per route: "CleanSheet" on home and "Import - CleanSheet",
-  "Cleaning - CleanSheet", "Recipes - CleanSheet", "Replay - CleanSheet" and
-  "Not found - CleanSheet" elsewhere; a `/replay/:id` address gets the Replay title before the
+  level. The document title is set per route: "Tabelform" on home and "Import - Tabelform",
+  "Cleaning - Tabelform", "Recipes - Tabelform", "Replay - Tabelform" and
+  "Not found - Tabelform" elsewhere; a `/replay/:id` address gets the Replay title before the
   recipe loads.
 - **Focus follows navigation.** After a client-side route change, focus moves to the new `h1`
   (each `h1` has `tabindex="-1"`). The first page load does not steal focus, hash navigation
@@ -1012,7 +1022,7 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
 
 ## Limitations
 
-- CleanSheet is a local, single-session browser tool. The chosen file's bytes, the parsed dataset
+- Tabelform is a local, single-session browser tool. The chosen file's bytes, the parsed dataset
   and the cleaning steps live in the current page's memory only, so a reload discards them. Saved
   recipes are the one thing that survives a reload, and only in the same browser.
 - It handles CSV. It does not read or write XLS, XLSX or ODS; E0 is an XLSX feasibility spike on
@@ -1035,12 +1045,19 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
 - The automated evidence covers Chromium against a locally served build. The keyboard checks and
   the axe run are useful but do not replace target-browser testing, assistive-technology testing,
   or verification in the spreadsheet applications a user actually opens an export with.
-- `CleanSheet` is still a working name; naming and trademark review are not complete.
+- `Tabelform` is still a working name; naming and trademark review are not complete.
+
+- The name `Tabelform` replaced the working codename `CleanSheet` on 2026-12-04 and was then
+  collision-checked against GitHub repositories, PyPI, npm and the `tabelform.com` domain: no
+  live product uses the name and all four were free of it on that date. That is a collision
+  check, not legal clearance. No trademark register was searched - USPTO, TMview, WIPO and
+  EUIPO each refused automated access, and no Nigerian APO search was attempted - so nothing
+  in this repository may claim the name is cleared.
 
 ## Privacy
 
 - The bytes of the file you choose, the rows parsed from them and the steps you build stay in the
-  current page's memory. CleanSheet does not upload them.
+  current page's memory. Tabelform does not upload them.
 - The application has no analytics, no telemetry, no backend and no account system.
 - `npm run check:scope` is the repository-enforced static guard that fails the build when `src/`
   contains a listed network or dynamic-code pattern: `fetch`, `XMLHttpRequest`, `WebSocket`,
@@ -1048,8 +1065,8 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
   is a guardrail over those patterns, not a proof about every browser API that exists.
 - The Documentation link in the app shell is ordinary user-initiated external navigation. It
   receives no imported data and opens nothing on your behalf.
-- Two things persist in `localStorage`: saved recipes under `cleansheet:recipes:v1:*` and the
-  theme preference under `cleansheet:theme:v1`.
+- Two things persist in `localStorage`: saved recipes under `tabelform:recipes:v1:*` and the
+  theme preference under `tabelform:theme:v1`.
 - A saved recipe holds its name, the import settings, the ordered operations, the column names and
   occurrences it references, any fill value, and its timestamps. It never holds source file bytes,
   cell values or the source file name.
@@ -1076,15 +1093,15 @@ beyond P17 itself.
 6. **E0:** XLSX feasibility research, before any implementation decision is taken.
 7. **Release preparation:** static hosting, security headers, deployed-content verification,
    dependency advisory maintenance, broader browser and spreadsheet evidence, and the
-   naming/trademark review. Each needs owner approval and none is completed by P17.
+   trademark register search that the 2026-12-04 collision check could not complete. Each needs owner approval and none is completed by P17.
 
 A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
 
 ## Licence
 
-CleanSheet is released under the MIT licence; see [LICENSE](LICENSE).
+Tabelform is released under the MIT licence; see [LICENSE](LICENSE).
 
-Copyright (c) 2026 CleanSheet contributors.
+Copyright (c) 2026 Tabelform contributors.
 
 Third-party dependencies retain their own licences, and `package-lock.json` records the dependency
 versions this repository builds with. The MIT licence covers the software in this repository: it

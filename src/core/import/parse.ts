@@ -47,7 +47,7 @@ export interface ParsedCsv {
 }
 
 /**
- * True when none of the delimiters CleanSheet can detect occurs anywhere in the text, so
+ * True when none of the delimiters Tabelform can detect occurs anywhere in the text, so
  * any of them would split every record into a single field. A fallback then describes the
  * file rather than a failed guess, and there is nothing for the user to correct.
  */

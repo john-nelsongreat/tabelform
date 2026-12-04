@@ -15,10 +15,10 @@ function renderAt(path: string) {
 }
 
 describe('app shell', () => {
-  it('renders the CleanSheet heading and an honest status on the home route', () => {
+  it('renders the Tabelform heading and an honest status on the home route', () => {
     renderAt('/')
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('CleanSheet')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tabelform')
     expect(
       screen.getByText(
         'In development — CSV import, cleaning, recipes and export work; polish and deployment are still in progress.',

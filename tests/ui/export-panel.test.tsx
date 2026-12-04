@@ -30,7 +30,7 @@ const BOM_LABEL = 'Include a UTF-8 byte order mark (BOM)'
 const MITIGATION_LABEL =
   'Prefix these values with an apostrophe so spreadsheets read them as text'
 const LIMITATION =
-  'This check covers common patterns only. CleanSheet cannot guarantee that a file is safe to open in every spreadsheet program.'
+  'This check covers common patterns only. Tabelform cannot guarantee that a file is safe to open in every spreadsheet program.'
 const NO_FINDINGS = 'No values starting with formula characters were found by this check.'
 const BOM_BYTES = [0xef, 0xbb, 0xbf]
 
@@ -481,7 +481,7 @@ describe('export panel formula-like warning', () => {
     expect(first).toEqual(['1', 'value', '=1+2'])
     expect(second).toEqual(['2', 'value', '@SUM(A1)'])
 
-    expect(screen.queryByText(/CleanSheet (will|does) protect/i)).toBeNull()
+    expect(screen.queryByText(/Tabelform (will|does) protect/i)).toBeNull()
     expect(screen.queryByText(/your files? (is|are) safe/i)).toBeNull()
   })
 
@@ -528,7 +528,7 @@ describe('export panel formula-like warning', () => {
     expect(mitigation).not.toBeChecked()
     expect(
       screen.getByText(
-        'Prefixing will change 5 values in the exported file. The data in CleanSheet is not changed.',
+        'Prefixing will change 5 values in the exported file. The data in Tabelform is not changed.',
       ),
     ).toBeInTheDocument()
 

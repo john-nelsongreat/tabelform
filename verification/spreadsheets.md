@@ -3,12 +3,12 @@
 Date: 2026-11-11
 
 This file records what two real spreadsheet applications did with CSV files produced by
-CleanSheet's export core. It is evidence, not a guarantee: it covers one machine, one locale
+Tabelform's export core. It is evidence, not a guarantee: it covers one machine, one locale
 and the exact versions below.
 
-CleanSheet exports only CSV. There is no xlsx, ods or fods export in the application. The
+Tabelform exports only CSV. There is no xlsx, ods or fods export in the application. The
 `.fods` file mentioned under LibreOffice is a temporary read-back format used only to inspect
-how LibreOffice interpreted a generated CSV; it is never an export of CleanSheet.
+how LibreOffice interpreted a generated CSV; it is never an export of Tabelform.
 
 ## Environment
 
@@ -64,8 +64,8 @@ LibreOffice was invoked once per file as (paths shortened here):
 
 ```text
 "C:\Program Files\LibreOffice\program\soffice.com" --headless --norestore
-  -env:UserInstallation=file:///C:/Users/<user>/AppData/Local/Temp/cleansheet-lo-profile-XXXXXX
-  --convert-to fods --outdir C:\Users\<user>\AppData\Local\Temp\cleansheet-lo-out-XXXXXX
+  -env:UserInstallation=file:///C:/Users/<user>/AppData/Local/Temp/tabelform-lo-profile-XXXXXX
+  --convert-to fods --outdir C:\Users\<user>\AppData\Local\Temp\tabelform-lo-out-XXXXXX
   .cache\spreadsheet-verification\<case>.csv
 ```
 
@@ -328,9 +328,9 @@ From the mitigation-on case:
 - Formula-like values without mitigation: LibreOffice evaluated only `=`-prefixed values;
   Excel evaluated `=`, `+`, `-` and `@` shapes. With the apostrophe mitigation all seven
   flagged shapes stayed text in both applications, with the apostrophe visible in the cell.
-- Values CleanSheet does not flag can still be reformatted by the application:
+- Values Tabelform does not flag can still be reformatted by the application:
   `+2348030000000` became a number in both (and scientific notation in Excel), and Excel turned
-  both date-looking strings into dates. This is application behavior, not a CleanSheet
+  both date-looking strings into dates. This is application behavior, not a Tabelform
   transformation; the file itself still contains the original text.
 
 ## Not tested
@@ -343,7 +343,7 @@ From the mitigation-on case:
   policies and other enterprise security settings.
 - Hyperlink, DDE, external-data, macro or command payloads: the payload guard rejects them and
   no such value was generated or opened.
-- xlsx, ods or fods import or export by CleanSheet (no such feature exists).
+- xlsx, ods or fods import or export by Tabelform (no such feature exists).
 - Interactive GUI import dialogs and every option they offer; only default CSV handling was
   used (headless conversion for LibreOffice, default `Workbooks.Open` arguments for Excel).
 - Double-clicking the file in Explorer: COM automation and headless conversion approximate it
@@ -363,7 +363,7 @@ From the mitigation-on case:
   identical to the cell content in every case.
 - Only seven small, harmless cases were tested. Absence of a problem in these cases is not
   proof that no spreadsheet application can misinterpret any exported file. The product
-  statement that CleanSheet cannot guarantee a file is safe to open in every spreadsheet
+  statement that Tabelform cannot guarantee a file is safe to open in every spreadsheet
   program still stands.
 
 ## Contradictions found

@@ -40,8 +40,13 @@ function dataset(rawHeaders: string[], rows: string[][]): Dataset {
   }
 }
 
-const LF = { bom: false, newline: 'lf' as const, mitigateFormulaLike: false }
-const CRLF = { bom: false, newline: 'crlf' as const, mitigateFormulaLike: false }
+const LF = { bom: false, newline: 'lf' as const, mitigateFormulaLike: false, delimiter: ',' as const }
+const CRLF = {
+  bom: false,
+  newline: 'crlf' as const,
+  mitigateFormulaLike: false,
+  delimiter: ',' as const,
+}
 
 describe('exportHeaders', () => {
   it('keeps original raw headers and uses display names for synthetic columns', () => {
@@ -175,6 +180,64 @@ describe('serializeCsv quoting', () => {
   })
 })
 
+describe('export delimiter inheritance', () => {
+  const data = dataset(['id', 'note'], [
+    ['1', 'alpha;beta|comma\there'],
+    ['2', 'x,y'],
+    ['3', 'say "hi"'],
+    ['4', ' padded '],
+  ])
+
+  it('quotes the semicolon cell and leaves commas, pipes and tabs bare in a semicolon export', () => {
+    expect(serializeCsv(data, { ...LF, delimiter: ';' })).toBe(
+      'id;note\n' +
+        '1;"alpha;beta|comma\there"\n' +
+        '2;x,y\n' +
+        '3;"say ""hi"""\n' +
+        '4;" padded "\n',
+    )
+  })
+
+  it('quotes the pipe cell and leaves commas, semicolons and tabs bare in a pipe export', () => {
+    expect(serializeCsv(data, { ...LF, delimiter: '|' })).toBe(
+      'id|note\n' +
+        '1|"alpha;beta|comma\there"\n' +
+        '2|x,y\n' +
+        '3|"say ""hi"""\n' +
+        '4|" padded "\n',
+    )
+  })
+
+  it('quotes the tab cell and leaves commas, semicolons and pipes bare in a tab export', () => {
+    expect(serializeCsv(data, { ...LF, delimiter: '\t' })).toBe(
+      'id\tnote\n' +
+        '1\t"alpha;beta|comma\there"\n' +
+        '2\tx,y\n' +
+        '3\t"say ""hi"""\n' +
+        '4\t" padded "\n',
+    )
+  })
+
+  it('re-imports the semicolon fixture with the delimiter it was exported with', () => {
+    const first = importCsv(readFileSync(join(FIXTURES, 'semicolon-embedded.csv')))
+    if (!first.ok) throw new Error('the fixture must import')
+    const delimiter = first.settingsUsed.delimiter
+
+    const text = serializeCsv(first.dataset, {
+      bom: false,
+      newline: 'lf',
+      mitigateFormulaLike: false,
+      delimiter,
+    })
+    const second = importCsv(new TextEncoder().encode(text), { delimiter })
+
+    expect(delimiter).toBe(';')
+    expect(text).toBe('id;note\n1;"alpha;beta"\n2;"say ""hi"", done"\n')
+    if (!second.ok) throw new Error('the exported file must import')
+    expect(second.dataset.rows).toEqual(first.dataset.rows)
+  })
+})
+
 describe('serializeCsvWithStats formula-like mitigation', () => {
   const data = dataset(['=header', 'value'], [
     ['=1+1', '-3'],
@@ -248,13 +311,18 @@ describe('CSV round trip', () => {
           )
           if (!first.ok) continue
 
-          const text = serializeCsv(first.dataset, { bom, newline, mitigateFormulaLike: false })
+          const text = serializeCsv(first.dataset, {
+            bom,
+            newline,
+            mitigateFormulaLike: false,
+            delimiter: first.settingsUsed.delimiter,
+          })
           const encoded = new TextEncoder().encode(text)
           const bytes =
             bom === true
               ? new Uint8Array([0xef, 0xbb, 0xbf, ...encoded])
               : encoded
-          const second = importCsv(bytes, { delimiter: ',' })
+          const second = importCsv(bytes, { delimiter: first.settingsUsed.delimiter })
 
           expect(second.ok, `${file} ${newline} bom=${String(bom)}`).toBe(true)
           if (!second.ok) continue

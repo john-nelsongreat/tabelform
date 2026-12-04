@@ -7,7 +7,7 @@ export function NotFound() {
         Page not found
       </h1>
       <p className="text-ink-muted">
-        That route does not exist. <Link to="/" className="underline">Back to CleanSheet</Link>.
+        That route does not exist. <Link to="/" className="underline">Back to Tabelform</Link>.
       </p>
     </section>
   )

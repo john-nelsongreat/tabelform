@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
-const RECIPE_KEY_PREFIX = 'cleansheet:recipes:v1:'
+const RECIPE_KEY_PREFIX = 'tabelform:recipes:v1:'
 
 async function clearRecipeKeys(page: Page): Promise<void> {
   await page
@@ -52,7 +52,7 @@ interface SeedRecipe {
 /** Writes one valid version-1 recipe straight into this page's real localStorage. */
 async function seedRecipe(page: Page, input: SeedRecipe): Promise<void> {
   await page.evaluate((data) => {
-    const prefix = 'cleansheet:recipes:v1:'
+    const prefix = 'tabelform:recipes:v1:'
     const recipe = {
       schemaVersion: 1,
       id: data.id,
@@ -192,7 +192,7 @@ test.describe('recipe screens at 1440 px', () => {
     await page.goto('/recipes')
     await seedRecipe(page, { id: 'recipe-e2e-healthy1', name: 'Healthy recipe' })
     await page.evaluate(() => {
-      const prefix = 'cleansheet:recipes:v1:'
+      const prefix = 'tabelform:recipes:v1:'
       const index = JSON.parse(localStorage.getItem(`${prefix}index`) ?? '[]') as string[]
       index.push('recipe-e2e-broken1')
       localStorage.setItem(`${prefix}index`, JSON.stringify(index))
@@ -224,7 +224,7 @@ test.describe('recipe screens at 1440 px', () => {
     await expect(recipeCard(page, 'Healthy recipe')).toBeVisible()
 
     const stored = await page.evaluate(() => {
-      const prefix = 'cleansheet:recipes:v1:'
+      const prefix = 'tabelform:recipes:v1:'
       return {
         index: JSON.parse(localStorage.getItem(`${prefix}index`) ?? '[]') as string[],
         brokenItem: localStorage.getItem(`${prefix}item:recipe-e2e-broken1`),
@@ -255,7 +255,7 @@ test.describe('recipe screens at 1440 px', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
 
     const stored = await page.evaluate(() => {
-      const prefix = 'cleansheet:recipes:v1:'
+      const prefix = 'tabelform:recipes:v1:'
       const values: string[] = []
       for (let index = 0; index < localStorage.length; index += 1) {
         const key = localStorage.key(index)

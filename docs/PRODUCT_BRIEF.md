@@ -1,7 +1,7 @@
-# CleanSheet — Product Brief
+# Tabelform — Product Brief
 
 **Status:** Product direction settled; ready for implementation planning  
-**Working name:** CleanSheet — private codename, not cleared for public use  
+**Name:** Tabelform, from 2026-12-04; the working codename before that was `CleanSheet`  
 **Primary goals:** Build a credible portfolio project and create a tool that real people can use  
 **Development approach:** Build and validate incrementally  
 **Budget:** ₦0; free tools and services only  
@@ -9,19 +9,19 @@
 
 ## 1. Product vision
 
-CleanSheet is a browser-based CSV cleaning tool that helps users clean messy data, preview changes, and save reusable recipes for repeating the same workflow on future files.
+Tabelform is a browser-based CSV cleaning tool that helps users clean messy data, preview changes, and save reusable recipes for repeating the same workflow on future files.
 
 The core promise is:
 
 > Clean a CSV, save the steps, and preview what will happen when you reuse them on another file before applying the changes.
 
-CleanSheet should make data cleaning understandable and predictable without requiring users to write code or set up a complex data-processing environment.
+Tabelform should make data cleaning understandable and predictable without requiring users to write code or set up a complex data-processing environment.
 
 The product's credibility will come from reliable behavior, transparent warnings, and tested guarantees—not from claiming to be revolutionary or offering a large number of features.
 
 ## 2. Goals and success criteria
 
-CleanSheet has two goals, neither of which is prioritized over the other at this stage.
+Tabelform has two goals, neither of which is prioritized over the other at this stage.
 
 ### Portfolio goal
 
@@ -37,7 +37,7 @@ Evidence should include:
 
 ### Real-world usefulness goal
 
-Determine whether people can use CleanSheet to complete a real CSV-cleaning task and understand what will happen when they reuse a recipe.
+Determine whether people can use Tabelform to complete a real CSV-cleaning task and understand what will happen when they reuse a recipe.
 
 Evidence should include:
 - Representative workflows tested during development.
@@ -46,7 +46,7 @@ Evidence should include:
 - Clear handling of incompatible files and unexpected input.
 - A record of observed problems and changes made in response.
 
-A successful demo alone does not prove market demand. Equally, inconclusive early user feedback does not invalidate CleanSheet as a portfolio project.
+A successful demo alone does not prove market demand. Equally, inconclusive early user feedback does not invalidate Tabelform as a portfolio project.
 
 ## 3. Initial workflow
 
@@ -111,7 +111,7 @@ A recipe is a sequence of transformations and settings, not a guarantee that eve
 
 ### D. Preview and change reporting
 
-Before applying a recipe, CleanSheet should calculate the proposed operations against a separate working result and display meaningful consequences, including where applicable:
+Before applying a recipe, Tabelform should calculate the proposed operations against a separate working result and display meaningful consequences, including where applicable:
 
 - Rows removed.
 - Values changed.
@@ -156,7 +156,7 @@ The application must never execute imported data as code.
 
 ## 6. Data preservation and integrity
 
-CleanSheet must distinguish between preserving the original file, preserving parsed cell values, and preserving the exact bytes of an exported file.
+Tabelform must distinguish between preserving the original file, preserving parsed cell values, and preserving the exact bytes of an exported file.
 
 ### Original file
 
@@ -188,7 +188,7 @@ The MVP should:
 - Document export behavior and limitations.
 - Test representative outputs in Excel and LibreOffice where feasible, including save-and-reopen behavior.
 
-CleanSheet must not claim that its exports are universally safe against formula injection unless that claim is supported by appropriately scoped testing.
+Tabelform must not claim that its exports are universally safe against formula injection unless that claim is supported by appropriately scoped testing.
 
 ## 8. Testing and acceptance criteria
 
@@ -246,7 +246,7 @@ Begin building without a separate, multi-day market-research phase. Validate the
 
 Use representative CSV fixtures from the beginning. Include ordinary messy files and deliberately altered versions for recipe replay, such as renamed or missing columns, additional columns, unexpected values, and potentially dangerous spreadsheet content.
 
-Compare relevant behavior in existing tools when a concrete design question arises. Record observed behavior rather than assuming CleanSheet has a competitive advantage.
+Compare relevant behavior in existing tools when a concrete design question arises. Record observed behavior rather than assuming Tabelform has a competitive advantage.
 
 Seek feedback from real users when feasible. Treat limited traffic or a small number of responses as inconclusive rather than proof of success or failure.
 
@@ -258,9 +258,9 @@ Build in stages, verify each stage, and revise the estimate when real implementa
 
 ## 11. Naming and public presentation
 
-CleanSheet is a private working name only. Before public promotion, check for relevant existing products, repositories, domains, and potential naming conflicts.
+The project was renamed from the working codename `CleanSheet` to `Tabelform` on 2026-12-04, then checked for relevant existing products, repositories, package registries, domains and naming conflicts. What that check covered and what it did not is recorded in `README.md`.
 
-Until then, use the codename internally without claiming that the name has been cleared for public use.
+The check reached no official trademark register, so the name is collision-checked and not trademark-cleared; public material must not claim legal clearance.
 
 The public project presentation should accurately explain:
 - The problem the application addresses.
@@ -276,4 +276,4 @@ The MVP is ready to present when a user can import a CSV, clean it, save a recip
 
 The implementation must be supported by meaningful automated tests, a successful production build, documented limitations, and a reproducible demonstration.
 
-**Final principle:** CleanSheet should earn trust by showing users what it will do, preserving what it can genuinely preserve, and being explicit about what it cannot guarantee.
+**Final principle:** Tabelform should earn trust by showing users what it will do, preserving what it can genuinely preserve, and being explicit about what it cannot guarantee.

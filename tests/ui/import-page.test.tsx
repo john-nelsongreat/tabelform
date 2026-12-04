@@ -25,7 +25,7 @@ const HTML_LIKE_CELLS = [
   '1,<img src=x onerror=alert(1)>,a',
   '2,<script>alert(1)</script>,b',
   '3,javascript:alert(1),c',
-  '4,[CleanSheet](https://example.com/privacy),d',
+  '4,[Tabelform](https://example.com/privacy),d',
   '5,Ordinary text with no markup,e',
   '',
 ].join('\n')
@@ -128,16 +128,16 @@ describe('import screen empty state', () => {
   it('says the file is processed locally and never uploaded', () => {
     renderEmpty()
 
-    const intro = screen.getByRole('region', { name: 'About CleanSheet' })
+    const intro = screen.getByRole('region', { name: 'About Tabelform' })
     expect(intro).toHaveTextContent(/processed locally in this browser/i)
     expect(intro).toHaveTextContent(/never uploaded/i)
   })
 
-  it('explains what CleanSheet does in two honest sentences', () => {
+  it('explains what Tabelform does in two honest sentences', () => {
     renderEmpty()
 
-    const text = screen.getByRole('region', { name: 'About CleanSheet' }).textContent ?? ''
-    expect(text).toContain('CleanSheet cleans CSV files.')
+    const text = screen.getByRole('region', { name: 'About Tabelform' }).textContent ?? ''
+    expect(text).toContain('Tabelform cleans CSV files.')
     expect(text).toMatch(/shows the table it contains/)
     expect(text.split('.').filter((part) => part.trim() !== '')).toHaveLength(2)
   })
@@ -319,7 +319,7 @@ describe('import screen table preview', () => {
     expect(harness.tableText()).toContain('<img src=x onerror=alert(1)>')
     expect(harness.tableText()).toContain('<script>alert(1)</script>')
     expect(harness.tableText()).toContain('javascript:alert(1)')
-    expect(harness.tableText()).toContain('[CleanSheet](https://example.com/privacy)')
+    expect(harness.tableText()).toContain('[Tabelform](https://example.com/privacy)')
   })
 
   it('keeps the table inside its own scrollable region', async () => {
@@ -344,7 +344,7 @@ describe('import screen summary', () => {
     expect(status).toHaveTextContent('2 records')
     expect(status).toHaveTextContent('2 columns')
     expect(status).toHaveTextContent('semicolon')
-    expect(status).toHaveTextContent('detected by CleanSheet')
+    expect(status).toHaveTextContent('detected by Tabelform')
     expect(status).toHaveTextContent('UTF-8')
   })
 

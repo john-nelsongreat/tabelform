@@ -54,6 +54,9 @@ name would repeat a literal header, it takes the next free numeric suffix instea
 | `all-empty-column.csv` | Replay compatibility: `notes` exists but every value is empty | `id`, `name`, `notes` | 3 | none |
 | `duplicate-header-target.csv` | Replay compatibility: `Name` gains a second occurrence in the new file | `id`, `Name`, `Name (2)`, `city` | 2 | duplicate-header |
 | `export-edge-cases.csv` | Export quoting and detection: commas, semicolons, quoted quotes, embedded LF and CRLF, leading/trailing spaces, Unicode, leading-zero IDs, empty cells, formula-like values beside legitimate negatives and phones | `id`, `note`, `detail`, `value` | 8 | none |
+| `semicolon-embedded.csv` | Export delimiter inheritance: a cell holding the file's own `;` delimiter, a foreign comma, and an inner double quote | `id`, `note` | 2 | none (delimiter `;`, detected) |
+| `pipe-embedded.csv` | Export delimiter inheritance: a cell holding the file's own `|` delimiter, a foreign semicolon, and an inner double quote | `id`, `note` | 2 | none (delimiter `|`, detected) |
+| `tab-embedded.csv` | Export delimiter inheritance: a cell holding the file's own TAB delimiter, a foreign comma, and an inner double quote | `id`, `note` | 2 | none (delimiter TAB, detected) |
 
 Export safety expectations, authored by inspection of the files:
 

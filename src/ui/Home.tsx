@@ -7,7 +7,7 @@ export function Home() {
   return (
     <section className="flex max-w-2xl flex-col gap-4">
       <h1 tabIndex={-1} className="text-4xl font-semibold tracking-tight text-ink">
-        CleanSheet
+        Tabelform
       </h1>
       <p className="text-ink-muted">
         In development &mdash; CSV import, cleaning, recipes and export work; polish and

@@ -4,16 +4,18 @@ import { exportFileName } from '../../core/export/filename'
 import type { ExportFileSuccess, ExportSummary } from '../../core/export/result'
 import type { HeaderNotes } from '../../core/export/serialize'
 import { columnDisplayNames } from '../../core/import/dataset'
+import type { Delimiter } from '../../core/types'
 import { useCleaningSession } from '../cleaning-session-context'
 import { useComputeEngine } from '../compute/compute-engine-context'
 import { downloadBytes, releaseDownload } from '../download'
 import { revealHiddenCharacters } from '../hidden-characters'
 import { useImportSession } from '../import-session-context'
+import { DELIMITER_LABELS } from '../recipes/recipe-summary'
 import { ALERT_CARD, BTN_SECONDARY, FOCUS_RING, PROSE_SMALL } from '../styles'
 import { useExportAnalysis } from './use-export-analysis'
 
 const LIMITATION =
-  'This check covers common patterns only. CleanSheet cannot guarantee that a file is safe to open in every spreadsheet program.'
+  'This check covers common patterns only. Tabelform cannot guarantee that a file is safe to open in every spreadsheet program.'
 
 const NO_FINDINGS = 'No values starting with formula characters were found by this check.'
 
@@ -67,6 +69,11 @@ function summaryLine(summary: ExportSummary): string {
   )}.`
 }
 
+/** BEHAVIOR section 23: inheritance, not a guarantee, and there is no delimiter control. */
+function delimiterSentence(delimiter: Delimiter): string {
+  return `The downloaded file uses the ${DELIMITER_LABELS[delimiter]} delimiter your file was read with.`
+}
+
 export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) {
   const engine = useComputeEngine()
   const importSession = useImportSession()
@@ -104,6 +111,10 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
     cleaningSession.result !== null && cleaningSession.result.ok
       ? cleaningSession.result.dataset
       : null
+
+  // Export inherits the delimiter this import resolved; "auto" is gone by now (BEHAVIOR 23).
+  const imported =
+    importSession.result !== null && importSession.result.ok ? importSession.result : null
 
   const displayById = useMemo(() => {
     const names = new Map<string, string>()
@@ -150,7 +161,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
   const exportName = exportFileName(importSession.fileName)
 
   async function onDownload(): Promise<void> {
-    if (analysis.status !== 'ready' || run.status === 'preparing') return
+    if (analysis.status !== 'ready' || run.status === 'preparing' || imported === null) return
     const captured = latest.current
     setRun({ status: 'preparing' })
     try {
@@ -158,6 +169,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
         bom,
         newline,
         mitigateFormulaLike: effectiveMitigate,
+        delimiter: imported.settingsUsed.delimiter,
       })
       // A file built for steps that no longer exist must never reach the user.
       if (latest.current.revision !== captured.revision || latest.current.key !== captured.key) {
@@ -218,6 +230,9 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
         The exported file is rebuilt from the cleaned data. Quoting, encoding, BOM and line
         endings may differ from the original, so it will not be byte-identical to the original.
       </p>
+      {imported !== null && (
+        <p className={PROSE_SMALL}>{delimiterSentence(imported.settingsUsed.delimiter)}</p>
+      )}
       {cleaningSession.operations.length === 0 && (
         <p className={PROSE_SMALL}>
           No steps are applied, so this re-serializes the imported data.
@@ -309,7 +324,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
             </label>
             <p className="text-sm text-warning">
               Prefixing will change {plural(flaggedTotal, 'value')} in the exported file. The
-              data in CleanSheet is not changed.
+              data in Tabelform is not changed.
             </p>
             <p className="text-sm text-warning">
               In spreadsheet programs the apostrophe stays visible in the cell, and it becomes

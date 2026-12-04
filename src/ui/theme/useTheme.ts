@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react'
 export type Theme = 'light' | 'dark'
 
 /** D4: the theme owns this key and only this key. */
-export const THEME_STORAGE_KEY = 'cleansheet:theme:v1'
+export const THEME_STORAGE_KEY = 'tabelform:theme:v1'
 
 export type ThemeContextValue = {
   theme: Theme

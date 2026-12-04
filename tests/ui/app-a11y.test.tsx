@@ -49,12 +49,12 @@ describe('app accessibility shell', () => {
   })
 
   it.each([
-    ['/', 'CleanSheet'],
-    ['/import', 'Import - CleanSheet'],
-    ['/clean', 'Cleaning - CleanSheet'],
-    ['/recipes', 'Recipes - CleanSheet'],
-    ['/replay/missing', 'Replay - CleanSheet'],
-    ['/no-such-page', 'Not found - CleanSheet'],
+    ['/', 'Tabelform'],
+    ['/import', 'Import - Tabelform'],
+    ['/clean', 'Cleaning - Tabelform'],
+    ['/recipes', 'Recipes - Tabelform'],
+    ['/replay/missing', 'Replay - Tabelform'],
+    ['/no-such-page', 'Not found - Tabelform'],
   ])('sets the document title for %s', (path, title) => {
     const { unmount } = renderAt(path)
 

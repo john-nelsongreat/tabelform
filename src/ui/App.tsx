@@ -30,20 +30,20 @@ import { FOCUS_RING } from './styles'
 import { ThemeProvider } from './theme/ThemeProvider'
 import { useTheme } from './theme/useTheme'
 
-const ERROR_TITLE = 'Error - CleanSheet'
+const ERROR_TITLE = 'Error - Tabelform'
 
-const DOCUMENTATION_URL = 'https://github.com/john-nelsongreat/cleansheet#readme'
+const DOCUMENTATION_URL = 'https://github.com/john-nelsongreat/tabelform#readme'
 
 const ROUTE_TITLES: Record<string, string> = {
-  '/': 'CleanSheet',
-  '/import': 'Import - CleanSheet',
-  '/clean': 'Cleaning - CleanSheet',
-  '/recipes': 'Recipes - CleanSheet',
+  '/': 'Tabelform',
+  '/import': 'Import - Tabelform',
+  '/clean': 'Cleaning - Tabelform',
+  '/recipes': 'Recipes - Tabelform',
 }
 
 function routeTitle(pathname: string): string {
-  if (pathname.startsWith('/replay/')) return 'Replay - CleanSheet'
-  return ROUTE_TITLES[pathname] ?? 'Not found - CleanSheet'
+  if (pathname.startsWith('/replay/')) return 'Replay - Tabelform'
+  return ROUTE_TITLES[pathname] ?? 'Not found - Tabelform'
 }
 
 /**
@@ -225,7 +225,7 @@ function AppShell() {
           className={`tap-target flex items-center gap-2 rounded-md px-1 py-1 text-ink ${FOCUS_RING}`}
         >
           <Table2 aria-hidden className="h-5 w-5 text-brand" />
-          <span className="text-base font-semibold tracking-tight">CleanSheet</span>
+          <span className="text-base font-semibold tracking-tight">Tabelform</span>
         </Link>
         <div className="ml-auto flex items-center gap-1 wide:gap-2">
           <span className="flex items-center gap-1.5 text-xs text-ink-muted">
@@ -264,7 +264,7 @@ function AppShell() {
             <RoutedContent />
           </main>
           <footer className="border-t border-line px-5 py-4 text-sm text-ink-muted wide:px-6">
-            CleanSheet
+            Tabelform
           </footer>
         </div>
       </div>

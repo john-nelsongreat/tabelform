@@ -21,7 +21,12 @@ const applySpy = vi.mocked(applyOperations)
 
 const CSV = 'id, name \n1, =1+1 \n2,Ada\n3,  \n'
 const TRIM_ALL: Operation = { type: 'trim', scope: { kind: 'all' } }
-const OPTIONS: SerializeOptions = { bom: false, newline: 'crlf', mitigateFormulaLike: false }
+const OPTIONS: SerializeOptions = {
+  bom: false,
+  newline: 'crlf',
+  mitigateFormulaLike: false,
+  delimiter: ',',
+}
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 function importedState(revision = 7): { state: WorkerState; dataset: Dataset } {

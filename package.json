@@ -1,9 +1,9 @@
 {
-  "name": "cleansheet",
+  "name": "tabelform",
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Browser-only CSV cleaning tool (private codename CleanSheet).",
+  "description": "Browser-only CSV cleaning tool.",
   "engines": {
     "node": "^22.13.0 || >=24.0.0"
   },

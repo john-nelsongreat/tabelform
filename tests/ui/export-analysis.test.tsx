@@ -36,7 +36,12 @@ const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
 const TRIM_ALL: Operation = { type: 'trim', scope: { kind: 'all' } }
 
-const EXPORT_OPTIONS = { bom: false, newline: 'crlf', mitigateFormulaLike: false } as const
+const EXPORT_OPTIONS = {
+  bom: false,
+  newline: 'crlf',
+  mitigateFormulaLike: false,
+  delimiter: ',',
+} as const
 
 function summaryOf(rowCount: number, columnCount: number): ExportSummary {
   return {

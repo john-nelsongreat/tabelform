@@ -1,4 +1,4 @@
-# CONVENTIONS — CleanSheet (private codename)
+# CONVENTIONS — Tabelform
 
 Read this file first, before any other action.
 
