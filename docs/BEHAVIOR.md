@@ -1,4 +1,4 @@
-# CleanSheet — Behavior Spec (Addendum 2)
+# Tabelform — Behavior Spec (Addendum 2)
 
 Authority: this file defines intended behavior. Tests assert it. Changing it requires planner approval.
 Companion to the Product Brief and Product Outline Addendum. Nothing here removes or replaces them.
@@ -6,7 +6,7 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 ## 1. Data model decisions
 - D1: Every cell is a string. Missing value = "" (empty string). No null. No type inference.
   Papa Parse must run with dynamicTyping false. Leading zeros and long identifiers must survive.
-- D2: Parse with header:false. Headers are built by CleanSheet. Each column gets a stable internal id.
+- D2: Parse with header:false. Headers are built by Tabelform. Each column gets a stable internal id.
   Display names for duplicate headers: "Name", "Name (2)", "Name (3)".
 - D3: Recipes reference columns by header name, exact and case-sensitive, after trimming the header.
   Duplicate names are referenced as name plus occurrence number (1-based). No fuzzy matching in MVP.
@@ -130,7 +130,7 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 
 ## 15. Amendments for recipes (Sprint 3)
 - Recipe v1 fields: id, name (trimmed, 1 to 80 characters, unique case-insensitively), schemaVersion (1), importSettings (delimiter auto/comma/semicolon/tab/pipe, encoding, headerRecordIndex 1 to 20), operations (1 to 50, validated by the operation schemas), sourceColumns (names and occurrences only, informational), createdAt, updatedAt. Unknown fields are rejected. No file name and no data are ever stored.
-- Storage: localStorage through an injected storage interface. Keys: cleansheet:recipes:v1:index and cleansheet:recipes:v1:item:<id>. Maximum 50 recipes and 100 KB per recipe. A corrupted or invalid item is isolated and reported; it never hides other recipes and is never deleted automatically. A missing or corrupt index is rebuilt by scanning keys. Quota-exceeded and storage-unavailable errors are reported clearly. Writes roll back if the index write fails.
+- Storage: localStorage through an injected storage interface. Keys: tabelform:recipes:v1:index and tabelform:recipes:v1:item:<id>. Maximum 50 recipes and 100 KB per recipe. A corrupted or invalid item is isolated and reported; it never hides other recipes and is never deleted automatically. A missing or corrupt index is rebuilt by scanning keys. Quota-exceeded and storage-unavailable errors are reported clearly. Writes roll back if the index write fails.
 - Recipes created by a newer schemaVersion are rejected with an explanation; the app keeps working. A migration stub exists for later versions.
 - Replay target is a freshly imported file, imported with the recipe's saved import settings and staged separately. Cancel leaves the current session unchanged. Confirm replaces the working file and step list with the staged file and the recipe's steps.
 - Compatibility (pure core function): blocking = any referenced column (name, occurrence) missing in the new file (listed with step index); the whole replay is blocked, with no partial replay and no remapping in the MVP. Harmless (listed) = extra columns, reordered columns, source columns that are absent but not referenced. Warnings = import warnings of the new file, a referenced column that is entirely empty, a changed occurrence count for a referenced duplicate header. No data-type checks exist because all cells are text.
@@ -181,8 +181,8 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 ## 20. Amendments for the export screen
 - The export screen is one section, "Export cleaned CSV", on /clean below the steps panel. It is available whenever the working data is ready (also with zero steps, where it re-serializes the imported data; the screen says so).
 - The section automatically analyzes the final working data (rows and columns, header notes, formula-like summary) when the data or the steps change, shows "Checking the export…" while it runs, and ignores stale results. The download button is disabled until the analysis matches the current data and steps.
-- Options: BOM checkbox (default off, with the Excel explanation); line ending radio (CRLF default, LF); when formula-like values were found, a checkbox "Prefix these values with an apostrophe so spreadsheets read them as text" (default off) that states how many values will change in the exported file and that the data in CleanSheet is not changed.
-- Formula-like warning copy: counts, the affected columns by display name, up to 20 examples (imported record number, column, value with hidden characters made visible), and the statements that this check covers common patterns only and that CleanSheet cannot guarantee a file is safe to open in every spreadsheet program. When nothing was found the screen says only that no values starting with formula characters were found by this check.
+- Options: BOM checkbox (default off, with the Excel explanation); line ending radio (CRLF default, LF); when formula-like values were found, a checkbox "Prefix these values with an apostrophe so spreadsheets read them as text" (default off) that states how many values will change in the exported file and that the data in Tabelform is not changed.
+- Formula-like warning copy: counts, the affected columns by display name, up to 20 examples (imported record number, column, value with hidden characters made visible), and the statements that this check covers common patterns only and that Tabelform cannot guarantee a file is safe to open in every spreadsheet program. When nothing was found the screen says only that no values starting with formula characters were found by this check.
 - The screen states that the exported file is rebuilt from the cleaned data, that quoting, encoding, BOM and line endings may differ from the original, and that it will not be byte-identical to the original.
 - Header notes: when empty, duplicate or generated headers exist, one line gives the counts.
 - Download: the file name comes from exportFileName; messages: "Preparing the file…" (status), then success naming the file, rows, columns, bytes and the number of prefixed values; errors use an alert. A separate, clearly labelled "Download original file (unchanged)" button in the same section returns the exact retained bytes using the same download lifecycle as the import screen.
@@ -190,7 +190,7 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - The Home status line after the export screen: "In development — CSV import, cleaning, recipes and export work; polish and deployment are still in progress."
 
 ## 21. Amendments for the accessibility pass
-- Every page has a skip link to the main content, the landmarks header, nav, main and footer, exactly one h1 and no skipped heading levels. The document title includes the page name ("Import - CleanSheet" and so on); the Home title stays "CleanSheet".
+- Every page has a skip link to the main content, the landmarks header, nav, main and footer, exactly one h1 and no skipped heading levels. The document title includes the page name ("Import - Tabelform" and so on); the Home title stays "Tabelform".
 - After a route change focus moves to the new page's h1.
 - Every horizontally scrollable container (data tables, example tables, replay tables) is keyboard focusable (tabindex 0), has role "region" and an accessible name.
 - Live regions that announce progress exist in the page before their content changes.

@@ -156,7 +156,7 @@ async function main() {
     process.exit(1)
   }
   const manifest = JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'))
-  const tempDir = mkdtempSync(join(tmpdir(), 'cleansheet-excel-'))
+  const tempDir = mkdtempSync(join(tmpdir(), 'tabelform-excel-'))
   const cases = []
   let version = ''
   let build = ''

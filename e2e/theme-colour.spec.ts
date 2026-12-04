@@ -16,7 +16,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CSS_SOURCE = readFileSync(join(ROOT, 'src', 'index.css'), 'utf8')
 
 /** The key owned by src/ui/theme/useTheme.ts and mirrored by the anti-flash script in index.html. */
-const THEME_KEY = 'cleansheet:theme:v1'
+const THEME_KEY = 'tabelform:theme:v1'
 
 const THEMES = ['light', 'dark'] as const
 type Theme = (typeof THEMES)[number]
@@ -233,7 +233,7 @@ async function prepare(page: Page, route: RouteKey): Promise<void> {
   await page.goto('/recipes')
   await page.evaluate(
     ([id, name]) => {
-      const prefix = 'cleansheet:recipes:v1:'
+      const prefix = 'tabelform:recipes:v1:'
       const recipe = {
         schemaVersion: 1,
         id,

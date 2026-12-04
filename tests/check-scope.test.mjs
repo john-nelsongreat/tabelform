@@ -35,7 +35,7 @@ function runScope(args) {
 }
 
 async function makeTempDir(name) {
-  const dir = await mkdtemp(join(tmpdir(), `cleansheet-scope-${name}-`))
+  const dir = await mkdtemp(join(tmpdir(), `tabelform-scope-${name}-`))
   tempDirs.push(dir)
   return dir
 }

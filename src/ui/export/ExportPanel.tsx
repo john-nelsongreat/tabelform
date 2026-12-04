@@ -15,7 +15,7 @@ import { ALERT_CARD, BTN_SECONDARY, FOCUS_RING, PROSE_SMALL } from '../styles'
 import { useExportAnalysis } from './use-export-analysis'
 
 const LIMITATION =
-  'This check covers common patterns only. CleanSheet cannot guarantee that a file is safe to open in every spreadsheet program.'
+  'This check covers common patterns only. Tabelform cannot guarantee that a file is safe to open in every spreadsheet program.'
 
 const NO_FINDINGS = 'No values starting with formula characters were found by this check.'
 
@@ -324,7 +324,7 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
             </label>
             <p className="text-sm text-warning">
               Prefixing will change {plural(flaggedTotal, 'value')} in the exported file. The
-              data in CleanSheet is not changed.
+              data in Tabelform is not changed.
             </p>
             <p className="text-sm text-warning">
               In spreadsheet programs the apostrophe stays visible in the cell, and it becomes

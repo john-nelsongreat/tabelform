@@ -266,7 +266,7 @@ const CASES: FixtureCase[] = [
       ['1', '<img src=x onerror=alert(1)>', 'a'],
       ['2', '<script>alert(1)</script>', 'b'],
       ['3', 'javascript:alert(1)', 'c'],
-      ['4', '[CleanSheet](https://example.com/privacy)', 'd'],
+      ['4', '[Tabelform](https://example.com/privacy)', 'd'],
       ['5', 'Ordinary text with no markup', 'e'],
     ],
     warningCodes: [],
@@ -400,7 +400,7 @@ describe('fixture details', () => {
       '<img src=x onerror=alert(1)>',
       '<script>alert(1)</script>',
       'javascript:alert(1)',
-      '[CleanSheet](https://example.com/privacy)',
+      '[Tabelform](https://example.com/privacy)',
       'Ordinary text with no markup',
     ])
     expect(result.dataset.columns.map((column) => column.synthetic)).toEqual([false, false, false])

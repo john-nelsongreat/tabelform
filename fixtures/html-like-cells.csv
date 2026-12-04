@@ -2,5 +2,5 @@ id,note,tag
 1,<img src=x onerror=alert(1)>,a
 2,<script>alert(1)</script>,b
 3,javascript:alert(1),c
-4,[CleanSheet](https://example.com/privacy),d
+4,[Tabelform](https://example.com/privacy),d
 5,Ordinary text with no markup,e

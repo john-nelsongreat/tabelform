@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { BTN_PRIMARY, BTN_SECONDARY, PROSE } from './styles'
 
-const ERROR_TITLE = 'Error - CleanSheet'
+const ERROR_TITLE = 'Error - Tabelform'
 
 interface ErrorScreenProps {
   error: Error
@@ -31,7 +31,7 @@ export function ErrorScreen({ error, onReload }: ErrorScreenProps) {
         Something went wrong
       </h1>
       <p className={PROSE}>
-        CleanSheet could not show this page. Your files never left this device.
+        Tabelform could not show this page. Your files never left this device.
       </p>
       <div className="flex flex-wrap gap-2">
         <button

@@ -45,7 +45,7 @@ const DELIMITER_WORDS: Record<Delimiter, string> = {
 }
 
 const DELIMITER_SOURCES: Record<'detected' | 'override' | 'fallback', string> = {
-  detected: 'detected by CleanSheet',
+  detected: 'detected by Tabelform',
   override: 'set by you',
   fallback: 'not detected, so the default was used',
 }
@@ -168,13 +168,13 @@ export function ImportPage() {
       </h1>
 
       <section
-        aria-labelledby="about-cleansheet-heading"
+        aria-labelledby="about-tabelform-heading"
         className={`flex flex-col gap-2 ${CARD}`}
       >
-        <h2 id="about-cleansheet-heading" className={SECTION_TITLE}>
-          About CleanSheet
+        <h2 id="about-tabelform-heading" className={SECTION_TITLE}>
+          About Tabelform
         </h2>
-        <p className={PROSE}>CleanSheet cleans CSV files.</p>
+        <p className={PROSE}>Tabelform cleans CSV files.</p>
         <p className={PROSE}>
           This screen is the import preview: it reads a file and shows the table it contains, and the
           file is processed locally in this browser, never uploaded.
@@ -191,7 +191,7 @@ export function ImportPage() {
           {MAX_FILE_BYTES / MiB} MiB before anything is read.
         </p>
         <p className={PROSE_SMALL}>
-          Records are counted including the header row: above {WARN_RECORD_COUNT.toLocaleString('en-US')} CleanSheet
+          Records are counted including the header row: above {WARN_RECORD_COUNT.toLocaleString('en-US')} Tabelform
           warns, and above {MAX_RECORD_COUNT.toLocaleString('en-US')} the file is refused.
         </p>
 

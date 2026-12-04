@@ -67,7 +67,7 @@ function unsupportedVersionError(input: Record<string, unknown>): RecipeParseErr
     path: 'schemaVersion',
     message:
       `Schema version ${shown} is not supported. ` +
-      'This recipe may have been created by a newer version of CleanSheet; update the app to open it.',
+      'This recipe may have been created by a newer version of Tabelform; update the app to open it.',
   }
 }
 

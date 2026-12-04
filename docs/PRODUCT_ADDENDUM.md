@@ -1,13 +1,13 @@
-# CleanSheet — Product Outline Addendum
-**Append this to the existing CleanSheet Product Brief. Do not replace or remove any section of the original brief.**
+# Tabelform — Product Outline Addendum
+**Append this to the existing Tabelform Product Brief. Do not replace or remove any section of the original brief.**
 
 **Document purpose:** Give the prompt generator and future coding assistant enough product, architecture, technical, and scheduling context to plan implementation consistently.
 
-**Current status:** Product planning approved. Implementation has not started. CleanSheet remains a private codename.
+**Current status:** Product planning approved. Implementation had not started when this document was written; what is actually built is described in `README.md` and `docs/BEHAVIOR.md`. The working codename `CleanSheet` was replaced by `Tabelform` on 2026-12-04.
 
 ## 1. Product at a glance
 
-CleanSheet is a browser-based CSV cleaning application for people who need to prepare spreadsheet data and repeat the same cleaning process on future files.
+Tabelform is a browser-based CSV cleaning application for people who need to prepare spreadsheet data and repeat the same cleaning process on future files.
 
 The core workflow is:
 
@@ -133,7 +133,7 @@ Do not rely on row numbers as physical line numbers in the source file: quoted C
 ## 5. Main product workflow
 
 ### Workflow A — Clean a new file
-1. User opens CleanSheet.
+1. User opens Tabelform.
 2. User imports a CSV.
 3. The application parses and previews the file.
 4. User reviews headers and import warnings.
@@ -146,8 +146,8 @@ Do not rely on row numbers as physical line numbers in the source file: quoted C
 ### Workflow B — Replay a saved recipe
 1. User selects a saved recipe.
 2. User imports a new CSV.
-3. CleanSheet validates the recipe and checks required columns.
-4. CleanSheet computes the complete proposed result.
+3. Tabelform validates the recipe and checks required columns.
+4. Tabelform computes the complete proposed result.
 5. User reviews affected rows, columns, warnings and compatibility issues.
 6. User confirms or cancels.
 7. If confirmed, the proposed result becomes the working dataset.
@@ -271,7 +271,7 @@ Maintain deterministic test fixtures covering:
 - Malformed CSV input.
 - Invalid or corrupted recipes.
 
-Compare existing tools only when a concrete product or technical question arises. Record what was actually observed; do not claim CleanSheet has a unique competitive advantage without evidence.
+Compare existing tools only when a concrete product or technical question arises. Record what was actually observed; do not claim Tabelform has a unique competitive advantage without evidence.
 
 Collect practical feedback where feasible. Small samples and low traffic are inconclusive, not automatic proof of success or failure.
 

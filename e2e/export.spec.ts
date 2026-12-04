@@ -10,12 +10,12 @@ const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
 const LARGE_FIXTURE_ROWS = 100_000
 
 const FALLBACK_NOTICE =
-  'Background processing is unavailable; CleanSheet is running on the main page, which may freeze on large files.'
+  'Background processing is unavailable; Tabelform is running on the main page, which may freeze on large files.'
 
 const MITIGATION_LABEL =
   'Prefix these values with an apostrophe so spreadsheets read them as text'
 const LIMITATION =
-  'This check covers common patterns only. CleanSheet cannot guarantee that a file is safe to open in every spreadsheet program.'
+  'This check covers common patterns only. Tabelform cannot guarantee that a file is safe to open in every spreadsheet program.'
 
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
@@ -53,8 +53,8 @@ async function installDownloadCapture(page: Page): Promise<void> {
     }
     const store: { downloads: InPageDownload[] } = { downloads: [] }
     ;(
-      window as unknown as { __cleansheetCapturedDownloads: { downloads: InPageDownload[] } }
-    ).__cleansheetCapturedDownloads = store
+      window as unknown as { __tabelformCapturedDownloads: { downloads: InPageDownload[] } }
+    ).__tabelformCapturedDownloads = store
     const blobs = new Map<string, Blob>()
     const originalCreateObjectURL = URL.createObjectURL.bind(URL)
     URL.createObjectURL = (object: Blob | MediaSource): string => {
@@ -77,8 +77,8 @@ function capturedCount(page: Page): Promise<number> {
   return page.evaluate(
     () =>
       (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads?.downloads.length ?? 0,
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads?.downloads.length ?? 0,
   )
 }
 
@@ -88,8 +88,8 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   await page.waitForFunction(
     (count) => {
       const capture = (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads
       return (capture?.downloads.length ?? 0) > count
     },
     before,
@@ -98,9 +98,9 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   const captured = await page.evaluate(async () => {
     const capture = (
       window as unknown as {
-        __cleansheetCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
+        __tabelformCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
       }
-    ).__cleansheetCapturedDownloads
+    ).__tabelformCapturedDownloads
     if (capture === undefined) throw new Error('the download capture is missing')
     const last = capture.downloads[capture.downloads.length - 1]
     if (last === undefined) throw new Error('the download was not captured')
@@ -189,7 +189,7 @@ test.describe('export screen at 1440 px', () => {
     await expect(mitigation).not.toBeChecked()
     await expect(
       page.getByText(
-        'Prefixing will change 5 values in the exported file. The data in CleanSheet is not changed.',
+        'Prefixing will change 5 values in the exported file. The data in Tabelform is not changed.',
       ),
     ).toBeVisible()
     await mitigation.check()

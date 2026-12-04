@@ -19,7 +19,7 @@ const SAMPLE_CSV = join(ROOT, 'src', 'assets', 'sample-customers.csv')
 const PORT = 4173
 const BASE = `http://localhost:${PORT}/`
 const FIXED_TIME = '2026-11-24T12:00:00.000Z'
-const THEME_KEY = 'cleansheet:theme:v1'
+const THEME_KEY = 'tabelform:theme:v1'
 const DESKTOP = { width: 1440, height: 900 }
 const MOBILE = { width: 375, height: 812 }
 const BUILD_TIMEOUT_MS = 900_000
@@ -386,7 +386,7 @@ async function captureDesktop(browser, theme, state) {
   const { context, page } = await openSeededContext(browser, DESKTOP, theme, state)
   try {
     await page.goto(BASE, { waitUntil: 'load' })
-    await ready(page, `${theme} Home H1`, page.getByRole('heading', { level: 1, name: 'CleanSheet' }))
+    await ready(page, `${theme} Home H1`, page.getByRole('heading', { level: 1, name: 'Tabelform' }))
     await ready(page, `${theme} Import CSV nav`, page.getByRole('link', { name: 'Import CSV' }))
     await assertTheme(page, theme)
     await shot(page, `${theme}-home.png`)
@@ -498,7 +498,7 @@ async function captureDesktop(browser, theme, state) {
       `${theme} not found H1`,
       page.getByRole('heading', { level: 1, name: 'Page not found' }),
     )
-    await ready(page, `${theme} back link`, page.getByRole('link', { name: 'Back to CleanSheet' }))
+    await ready(page, `${theme} back link`, page.getByRole('link', { name: 'Back to Tabelform' }))
     await assertTheme(page, theme)
     await shot(page, `${theme}-not-found.png`)
   } finally {
@@ -510,7 +510,7 @@ async function captureMobile(browser, state) {
   const { context, page } = await openSeededContext(browser, MOBILE, 'light', state)
   try {
     await page.goto(BASE, { waitUntil: 'load' })
-    await ready(page, 'mobile Home H1', page.getByRole('heading', { level: 1, name: 'CleanSheet' }))
+    await ready(page, 'mobile Home H1', page.getByRole('heading', { level: 1, name: 'Tabelform' }))
     await ready(page, 'mobile Open navigation control', page.getByRole('button', { name: 'Open navigation' }))
     // Below the 900px `nav` breakpoint the sidebar is mounted but `invisible -translate-x-full`,
     // so its links leave the accessibility tree and a role locator cannot see them. The link is

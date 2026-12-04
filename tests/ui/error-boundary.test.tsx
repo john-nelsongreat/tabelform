@@ -57,7 +57,7 @@ describe('top-level error boundary', () => {
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(screen.getByRole('contentinfo')).toBeInTheDocument()
 
-    expect(screen.getByText(/CleanSheet could not show this page/)).toBeInTheDocument()
+    expect(screen.getByText(/Tabelform could not show this page/)).toBeInTheDocument()
     expect(screen.getByText(/never left this device/)).toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: 'Reload the page' })).toBeInTheDocument()
@@ -68,7 +68,7 @@ describe('top-level error boundary', () => {
     expect(details).not.toHaveAttribute('open')
     expect(screen.getByText('boom: import crash')).toBeInTheDocument()
 
-    expect(document.title).toBe('Error - CleanSheet')
+    expect(document.title).toBe('Error - Tabelform')
     expect(errorHeading()).toHaveFocus()
   })
 
@@ -81,7 +81,7 @@ describe('top-level error boundary', () => {
     })
 
     expect(errorHeading()).toBeInTheDocument()
-    expect(document.title).toBe('Error - CleanSheet')
+    expect(document.title).toBe('Error - Tabelform')
     expect(errorHeading()).toHaveFocus()
   })
 
@@ -96,7 +96,7 @@ describe('top-level error boundary', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Recipes' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Something went wrong' })).toBeNull()
-    expect(document.title).toBe('Recipes - CleanSheet')
+    expect(document.title).toBe('Recipes - Tabelform')
   })
 
   it('links back to Home from the error screen', async () => {
@@ -107,9 +107,9 @@ describe('top-level error boundary', () => {
       fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
     })
 
-    expect(screen.getByRole('heading', { level: 1, name: 'CleanSheet' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Tabelform' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Something went wrong' })).toBeNull()
-    expect(document.title).toBe('CleanSheet')
+    expect(document.title).toBe('Tabelform')
   })
 
   it('reloads the page from the error screen', () => {

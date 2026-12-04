@@ -9,7 +9,7 @@ const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
 const LARGE_FIXTURE_ROWS = 100_000
 const TARGET = process.env.PERF_TARGET === 'preview' ? 'production preview (built bundle)' : 'dev server (unminified React)'
 
-const RECIPE_KEY_PREFIX = 'cleansheet:recipes:v1:'
+const RECIPE_KEY_PREFIX = 'tabelform:recipes:v1:'
 const REPLAY_RECIPE_ID = 'recipe-e2e-perf-large'
 const REPLAY_RECIPE_NAME = 'Perf replay: trim and deduplicate'
 const LARGE_COLUMNS = [
@@ -237,7 +237,7 @@ test('measures a trim and deduplicate replay on the same 100,000-row file (no ti
       createdAt: '2026-11-01T09:00:00.000Z',
       updatedAt: '2026-11-01T09:00:00.000Z',
     }
-    const prefix = 'cleansheet:recipes:v1:'
+    const prefix = 'tabelform:recipes:v1:'
     localStorage.setItem(`${prefix}index`, JSON.stringify([recipe.id]))
     localStorage.setItem(`${prefix}item:${recipe.id}`, JSON.stringify(recipe))
   }, {

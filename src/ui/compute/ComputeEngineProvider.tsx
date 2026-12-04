@@ -5,7 +5,7 @@ import { WorkerEngine, type WorkerEngineOptions } from '../../compute/WorkerEngi
 import { ComputeEngineContext } from './compute-engine-context'
 
 export const FALLBACK_NOTICE =
-  'Background processing is unavailable; CleanSheet is running on the main page, which may freeze on large files.'
+  'Background processing is unavailable; Tabelform is running on the main page, which may freeze on large files.'
 
 interface ComputeEngineProviderProps {
   /** Test seam: use this engine instead of a worker engine. */

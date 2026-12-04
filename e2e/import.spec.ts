@@ -40,8 +40,8 @@ async function installDownloadCapture(page: Page): Promise<void> {
     }
     const store: { downloads: InPageDownload[] } = { downloads: [] }
     ;(
-      window as unknown as { __cleansheetCapturedDownloads: { downloads: InPageDownload[] } }
-    ).__cleansheetCapturedDownloads = store
+      window as unknown as { __tabelformCapturedDownloads: { downloads: InPageDownload[] } }
+    ).__tabelformCapturedDownloads = store
     const blobs = new Map<string, Blob>()
     const originalCreateObjectURL = URL.createObjectURL.bind(URL)
     URL.createObjectURL = (object: Blob | MediaSource): string => {
@@ -64,15 +64,15 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   const before = await page.evaluate(
     () =>
       (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads?.downloads.length ?? 0,
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads?.downloads.length ?? 0,
   )
   await page.getByRole('button', { name: buttonName }).click()
   await page.waitForFunction(
     (count) => {
       const capture = (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads
       return (capture?.downloads.length ?? 0) > count
     },
     before,
@@ -81,9 +81,9 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   const captured = await page.evaluate(async () => {
     const capture = (
       window as unknown as {
-        __cleansheetCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
+        __tabelformCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
       }
-    ).__cleansheetCapturedDownloads
+    ).__tabelformCapturedDownloads
     if (capture === undefined) throw new Error('the download capture is missing')
     const last = capture.downloads[capture.downloads.length - 1]
     if (last === undefined) throw new Error('the download was not captured')
@@ -151,7 +151,7 @@ test.describe('import screen at 1440 px', () => {
     await expect(page.getByText('Showing 3 of 3 rows')).toBeVisible()
     await expect(page.getByRole('status')).toContainText('customers-clean.csv')
     await expect(page.getByRole('status')).toContainText('3 records')
-    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by CleanSheet)')
+    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by Tabelform)')
   })
 
   test('windows-1252.csv warns, and the encoding override fixes the text', async ({ page }) => {
@@ -188,7 +188,7 @@ test.describe('import screen at 1440 px', () => {
     await expect(page.getByLabel('Delimiter')).toBeFocused()
 
     // The same file re-imported with the delimiter set by hand: still a parse error, and the
-    // summary now says "set by you" instead of "detected by CleanSheet".
+    // summary now says "set by you" instead of "detected by Tabelform".
     await page.getByLabel('Delimiter').selectOption(',')
     await expect(page.getByRole('status')).toContainText('Delimiter: comma (set by you)')
     await expect(page.getByRole('alert')).toBeVisible()
@@ -272,7 +272,7 @@ test.describe('import screen at 1440 px', () => {
     await expect(table).toContainText('<img src=x onerror=alert(1)>')
     await expect(table).toContainText('<script>alert(1)</script>')
     await expect(table).toContainText('javascript:alert(1)')
-    await expect(table).toContainText('[CleanSheet](https://example.com/privacy)')
+    await expect(table).toContainText('[Tabelform](https://example.com/privacy)')
     await expect(table.locator('img, script, a')).toHaveCount(0)
     expect(dialogs).toEqual([])
   })

@@ -9,10 +9,10 @@ const FIXTURE_DIR = join(ROOT, 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
 
-const RECIPE_KEY_PREFIX = 'cleansheet:recipes:v1:'
+const RECIPE_KEY_PREFIX = 'tabelform:recipes:v1:'
 
 const FALLBACK_NOTICE =
-  'Background processing is unavailable; CleanSheet is running on the main page, which may freeze on large files.'
+  'Background processing is unavailable; Tabelform is running on the main page, which may freeze on large files.'
 
 async function clearRecipeKeys(page: Page): Promise<void> {
   await page
@@ -41,7 +41,7 @@ interface SeedRecipe {
 /** Writes one valid version-1 recipe straight into this page's real localStorage. */
 async function seedRecipe(page: Page, input: SeedRecipe): Promise<void> {
   await page.evaluate((data) => {
-    const prefix = 'cleansheet:recipes:v1:'
+    const prefix = 'tabelform:recipes:v1:'
     const recipe = {
       schemaVersion: 1,
       id: data.id,

@@ -11,7 +11,7 @@ const LARGE_FIXTURE_ROWS = 100_000
 
 // Written out so the test pins the exact user-visible sentence.
 const FALLBACK_NOTICE =
-  'Background processing is unavailable; CleanSheet is running on the main page, which may freeze on large files.'
+  'Background processing is unavailable; Tabelform is running on the main page, which may freeze on large files.'
 
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
@@ -117,7 +117,7 @@ test.describe('web worker', () => {
 
     await expect(page.getByRole('status')).toContainText('customers-clean.csv', { timeout: 30_000 })
     await expect(page.getByRole('status')).toContainText('3 records')
-    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by CleanSheet)')
+    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by Tabelform)')
     await expect(page.getByRole('table')).toContainText('Ada Lovelace')
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])
   })

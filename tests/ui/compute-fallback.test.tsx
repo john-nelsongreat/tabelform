@@ -12,7 +12,7 @@ import { useImportSession, type ImportSessionValue } from '../../src/ui/import-s
 
 // Written out so the test pins the exact user-visible sentence.
 const FALLBACK_NOTICE =
-  'Background processing is unavailable; CleanSheet is running on the main page, which may freeze on large files.'
+  'Background processing is unavailable; Tabelform is running on the main page, which may freeze on large files.'
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 

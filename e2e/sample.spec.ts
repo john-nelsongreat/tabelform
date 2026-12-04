@@ -8,7 +8,7 @@ const SAMPLE_CSV = join(ROOT, 'src', 'assets', 'sample-customers.csv')
 const NON_ASCII_SEVEN =
   '7 values contain non-ASCII characters. Excel on Windows shows them garbled unless the BOM option is on.'
 
-const RECIPE_KEY_PREFIX = 'cleansheet:recipes:v1:'
+const RECIPE_KEY_PREFIX = 'tabelform:recipes:v1:'
 
 async function clearRecipeKeys(page: Page): Promise<void> {
   await page
@@ -227,8 +227,8 @@ async function installDownloadCapture(page: Page): Promise<void> {
     }
     const store: { downloads: InPageDownload[] } = { downloads: [] }
     ;(
-      window as unknown as { __cleansheetCapturedDownloads: { downloads: InPageDownload[] } }
-    ).__cleansheetCapturedDownloads = store
+      window as unknown as { __tabelformCapturedDownloads: { downloads: InPageDownload[] } }
+    ).__tabelformCapturedDownloads = store
     const blobs = new Map<string, Blob>()
     const originalCreateObjectURL = URL.createObjectURL.bind(URL)
     URL.createObjectURL = (object: Blob | MediaSource): string => {
@@ -251,15 +251,15 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   const before = await page.evaluate(
     () =>
       (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads?.downloads.length ?? 0,
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads?.downloads.length ?? 0,
   )
   await page.getByRole('button', { name: buttonName }).click()
   await page.waitForFunction(
     (count) => {
       const capture = (
-        window as unknown as { __cleansheetCapturedDownloads?: { downloads: unknown[] } }
-      ).__cleansheetCapturedDownloads
+        window as unknown as { __tabelformCapturedDownloads?: { downloads: unknown[] } }
+      ).__tabelformCapturedDownloads
       return (capture?.downloads.length ?? 0) > count
     },
     before,
@@ -268,9 +268,9 @@ async function downloadFrom(page: Page, buttonName: string): Promise<CapturedDow
   const captured = await page.evaluate(async () => {
     const capture = (
       window as unknown as {
-        __cleansheetCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
+        __tabelformCapturedDownloads?: { downloads: { name: string; blob: Blob }[] }
       }
-    ).__cleansheetCapturedDownloads
+    ).__tabelformCapturedDownloads
     if (capture === undefined) throw new Error('the download capture is missing')
     const last = capture.downloads[capture.downloads.length - 1]
     if (last === undefined) throw new Error('the download was not captured')

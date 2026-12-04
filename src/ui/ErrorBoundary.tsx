@@ -13,7 +13,7 @@ interface ErrorBoundaryState {
 /**
  * Catches render errors from the routed content only. The skip link, header and
  * footer live outside it, so the app shell stays usable when a page crashes.
- * RouteMeta keeps the title on "Error - CleanSheet" while the fallback is mounted.
+ * RouteMeta keeps the title on "Error - Tabelform" while the fallback is mounted.
  */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   override state: ErrorBoundaryState = { error: null }
