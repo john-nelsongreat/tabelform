@@ -152,7 +152,7 @@ Current branch and commit; `git status` (modified, staged, untracked); `git log 
 # 5. Project structure (as reported; verify)
 
 ```
-cleansheet/                      (C:\Users\great\Music\cleanshit\cleansheet on the user's PC)
+cleansheet/                      (the repository root)
   CONVENTIONS.md                 working rules (human-edited)
   README.md                      status, run instructions, measured numbers, limitations
   docs/BEHAVIOR.md               behavior spec, sections 1..22 (human-appended)
@@ -494,7 +494,7 @@ Every report must be self-contained and include: project name; prompt identifier
 ## Appendix A — Command notes for the human (PowerShell)
 
 ```powershell
-cd C:\Users\great\Music\cleanshit\cleansheet
+cd <the clone directory>
 git status
 git log --oneline --decorate -10
 git tag --list "baseline-*"
