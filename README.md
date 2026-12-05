@@ -1144,7 +1144,15 @@ In a real Chromium, rather than at the curl layer, the served bundle renders: `/
 that probe is not vacuous: the same `h1` wait times out against a served JS asset, and the
 query-preserving assertion rejects a URL that lost `?tab=history#saved`.
 
-None of this measures response headers, CSP or caching, which stay GitHub Pages' decision.
+The headers were read on the same date. The mount page answers `Server: GitHub.com`,
+`Strict-Transport-Security: max-age=31556952`, `Cache-Control: max-age=600` and `Via: 1.1 varnish`,
+and carries no `Content-Security-Policy`, `X-Frame-Options` or `X-Content-Type-Options`. Pages decides
+all of that; a static project page has no way to declare its own headers from this repository, which is
+why the missing CSP stays listed as open work under Roadmap instead of being reported as hardened.
+
+A push to `main` runs the whole cycle again. The second deploy moved from `eea2e08` to a README-only
+`e11ab5b` and returned the same five digests with the same hashed chunk names, so the served bundle did
+not move.
 
 ## Privacy
 
