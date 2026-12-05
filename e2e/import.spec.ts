@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
@@ -12,7 +13,7 @@ async function upload(page: Page, name: string): Promise<void> {
 }
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
 }
 
@@ -111,7 +112,7 @@ test.describe('import screen at 1440 px', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test('shows the limits before a file is chosen and links from home', async ({ page }) => {
-    await page.goto('/')
+    await page.goto(at('/'))
     await page.getByRole('link', { name: 'Import a CSV' }).click()
 
     await expect(page).toHaveURL(/\/import$/)

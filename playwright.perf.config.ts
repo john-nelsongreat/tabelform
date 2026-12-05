@@ -1,9 +1,12 @@
 import { defineConfig, devices } from '@playwright/test'
+import { MOUNT_PATH } from './mount-path'
 
 // PERF_TARGET=preview measures the built bundle served by `vite preview` instead of the dev
 // server, so the numbers are not inflated by unminified React and Vite's dev transforms.
 const IS_PREVIEW = process.env.PERF_TARGET === 'preview'
 const PORT = IS_PREVIEW ? 4173 : 5173
+// Vite serves both modes under the same `base`, so the mounted path is the only root here.
+const ORIGIN = `http://localhost:${PORT}${MOUNT_PATH}/`
 
 // The measurement run is kept out of playwright.config.ts on purpose: `npm run test:e2e` must
 // stay a fast assertion suite, and this spec prints numbers instead of asserting on them.
@@ -18,7 +21,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list']],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: ORIGIN,
     trace: 'off',
     screenshot: 'off',
     video: 'off',

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..')
 const fixture = (name: string): string => join(FIXTURE_DIR, 'fixtures', name)
@@ -42,7 +43,7 @@ function trackWidths(tracks: string): number[] {
 }
 
 async function openSampleWorkspace(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await page.getByRole('status').filter({ hasText: '30 records' }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -50,7 +51,7 @@ async function openSampleWorkspace(page: Page): Promise<void> {
 }
 
 async function openFixtureWorkspace(page: Page, file: string, records: string): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await page.setInputFiles('#csv-file', fixture(file))
   await page.getByRole('status').filter({ hasText: records }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -253,7 +254,7 @@ test.describe('data grid typography', () => {
       ['900719925474099312345', '123456789012345678901234567890', '30'],
     ])
 
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', fixture('inventory-messy.csv'))
     await page.getByRole('status').filter({ hasText: '4 records' }).waitFor()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()

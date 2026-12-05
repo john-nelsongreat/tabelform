@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
@@ -25,7 +26,7 @@ test.afterEach(async ({ page }) => {
 })
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
 }
 
@@ -101,7 +102,7 @@ test.describe('recipe screens at 1440 px', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
 
     await page.reload()
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
 
     await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
     const card = recipeCard(page, 'Cleaning recipe')
@@ -123,7 +124,7 @@ test.describe('recipe screens at 1440 px', () => {
   test('renames and deletes a recipe with the two-step confirmation, and both persist', async ({
     page,
   }) => {
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await seedRecipe(page, { id: 'recipe-e2e-rename01', name: 'Sample recipe' })
     await page.reload()
 
@@ -183,13 +184,13 @@ test.describe('recipe screens at 1440 px', () => {
     await form.getByRole('button', { name: 'Save recipe' }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
 
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await expect(recipeCard(page, 'Sample recipe')).toBeVisible()
     await expect(recipeCard(page, 'SAMPLE RECIPE (2)')).toBeVisible()
   })
 
   test('lists a damaged stored item under Problems and discards only that item', async ({ page }) => {
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await seedRecipe(page, { id: 'recipe-e2e-healthy1', name: 'Healthy recipe' })
     await page.evaluate(() => {
       const prefix = 'tabelform:recipes:v1:'
@@ -295,7 +296,7 @@ test.describe('recipe screens at 1440 px', () => {
     await form.getByRole('button', { name: 'Save recipe' }).click()
     await expect(form.getByRole('alert')).toContainText(/storage is unavailable/i)
 
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
     await expect(page.getByRole('alert')).toContainText('Recipes could not be read.')
     await expect(page.getByRole('alert')).toContainText(/storage is unavailable/i)
@@ -322,7 +323,7 @@ test.describe('recipe screens at 375 px', () => {
       expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.clientWidth)
     }
 
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
     await expectNoPageScroll()
 

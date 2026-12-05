@@ -118,10 +118,12 @@ npx playwright install --with-deps chromium   # once, for the e2e smoke test
 ## Run
 
 ```bash
-npm run dev     # Vite dev server on http://localhost:5173 (strictPort)
+npm run dev     # Vite dev server on http://localhost:5173/tabelform/ (strictPort)
 npm run build   # production bundle into dist/
-npm run preview # serve the built bundle on http://localhost:4173
+npm run preview # serve the built bundle on http://localhost:4173/tabelform/
 ```
+
+Both servers answer under `/tabelform/` because the site is built for that subpath on GitHub Pages.
 
 ## Stop
 
@@ -155,7 +157,8 @@ npm run perf:ui     # browser import, cleaning, export and replay timings, not p
 ```
 
 `npm run test:e2e` builds the app and serves the production bundle with `vite preview` on the
-strict port 4173. At P10 three baseline runs against the dev server produced four failures in
+strict port 4173, mounted at `/tabelform/`. Every navigation is built from `mount-path.ts`, so the
+suite drives the same URL shape the hosted site serves. At P10 three baseline runs against the dev server produced four failures in
 three distinct shapes — a "Reading and parsing…" status that never completed, an error panel
 that did not appear within 5 s, and a click that hit the 60 s test timeout — while three runs
 against the built bundle passed 36/36 (1.2 m, 1.2 m, 56.4 s). The tests drive the real UI,
@@ -183,6 +186,18 @@ which covers jsdom startup under CPU load. Testing Library's async utilities wai
 configured once in `tests/setup.ts`, so a slow machine does not fail a condition that would
 have settled; explicit `{ timeout: ... }` arguments below 10 s were removed from `tests/ui/`
 so every wait follows that one budget.
+On 2026-12-05 the mounted tree measures 819 Vitest tests in 58 files with 0 skipped, and a Playwright
+collection of 137 tests in 13 files; the four new tests are `e2e/deep-link.spec.ts`. That e2e run
+reported 132 passed and 5 failed on a host with 2 logical CPUs, which caps Playwright at one worker
+and put 137 tests at 20.9 m (~9 s per test). The five reds are `export.spec.ts:317`,
+`recipes.spec.ts:274`, `replay.spec.ts:519`, `sample.spec.ts:79` and `worker.spec.ts:108`. Their
+verbatim failures are the P10 shape and not a routing shape: a status still reading
+"Reading and parsing…", a table and a region that had not rendered yet, and one Chromium
+`NotReadableError` while the harness re-read a captured Blob. All five pass when re-run alone (46 s
+total, 1.5-4.0 s each) on the same tree, and the full-run log contains no OOM-shaped line. Because
+every other import, cleaning, replay and axe state passed in that run, the `/tabelform/` bundle and
+its module worker load correctly; the whole-suite verdict belongs to CI, which has more cores.
+
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
 
@@ -867,8 +882,8 @@ knows about and cannot judge whether a name or an announcement makes sense to a 
 part of `npm run verify`.
 
 ```powershell
-npm run perf:ui                              # dev server on http://localhost:5173
-$env:PERF_TARGET="preview"; npm run perf:ui   # build, then vite preview on http://localhost:4173
+npm run perf:ui                              # dev server on http://localhost:5173/tabelform/
+$env:PERF_TARGET="preview"; npm run perf:ui   # build, then vite preview on http://localhost:4173/tabelform/
 ```
 
 It uploads `.cache/large-100k.csv` (100,000 data rows, 6,320,519 bytes, generated on demand
@@ -1016,6 +1031,8 @@ scripts/            Node ESM guards, fixture generator, performance harnesses
 tests/              Vitest tests (kept out of src/ so the scope guard does not scan them)
 e2e/                Playwright specs
 e2e-perf/           Playwright browser performance measurement (npm run perf:ui)
+mount-path.ts       the single `/tabelform` prefix shared by vite.config.ts and both Playwright suites
+public/404.html     static-host fallback that parks a deep link for src/main.tsx to restore
 .cache/             generated synthetic files (gitignored)
 LICENSE             MIT licence text (P17)
 docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json and 16 PNGs
@@ -1058,6 +1075,34 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
   EUIPO each refused automated access, and no Nigerian APO search was attempted - so nothing
   in this repository may claim the name is cleared.
 
+## Deployment
+
+`.github/workflows/deploy-pages.yml` publishes `dist/` to GitHub Pages, and it runs only after the
+CI workflow finishes green on `main`, so no commit reaches the site before the same gates
+(typecheck, lint, unit tests, build, both guards, the e2e suite) graded it. The deploy job also
+re-runs `check:scope` and `check:dist` against the artifact it uploads, so the shipped tree is
+guarded by the job that ships it rather than only by the sibling CI build.
+
+The bundle is mounted under `/tabelform/`, the project-page path GitHub Pages serves for this
+repository. `mount-path.ts` states that prefix once: `vite.config.ts` turns it into Vite's `base`,
+`src/main.tsx` reads it back through `import.meta.env.BASE_URL` for the router `basename`, and both
+Playwright suites build their navigations from it, so CI grades the URL shape visitors get instead
+of a root-mounted variant.
+
+Deep links depend on `public/404.html`. Pages has no SPA rewrite, so a direct visit to
+`/tabelform/clean` is answered with that file at status 404. Its inline script parks the requested
+route — path, query and hash — in the tab's `sessionStorage` under `tabelform:deep-link:v1`, then
+reloads the mount point. `src/main.tsx` reads and removes the entry before the first render and
+rewrites the address with `history.replaceState`, so the router opens the requested route and a
+later visit to the mount point stays there. The fallback repeats the mount path as a literal because
+it runs before any bundle loads, and `e2e/deep-link.spec.ts` grades the handoff by serving the built
+`dist/404.html` bytes for unknown paths — a case `vite preview` never exercises on its own because it
+rewrites unknown paths itself.
+
+Publishing changes nothing about how the app handles data: it is the same static bundle described
+under Privacy, with no backend, no accounts and no telemetry. It does not complete the naming review
+described in Limitations, and GitHub Pages decides the response headers, not this repository.
+
 ## Privacy
 
 - The bytes of the file you choose, the rows parsed from them and the steps you build stay in the
@@ -1071,6 +1116,10 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
   receives no imported data and opens nothing on your behalf.
 - Two things persist in `localStorage`: saved recipes under `tabelform:recipes:v1:*` and the
   theme preference under `tabelform:theme:v1`.
+- One thing persists in `sessionStorage`, for the current tab only: a route parked by
+  `public/404.html` under `tabelform:deep-link:v1` so a static-host deep link can be restored. The
+  app deletes the entry as it reads it, and it holds only a path with its query and hash — never
+  file content.
 - A saved recipe holds its name, the import settings, the ordered operations, the column names and
   occurrences it references, any fill value, and its timestamps. It never holds source file bytes,
   cell values or the source file name.
@@ -1095,9 +1144,11 @@ beyond P17 itself.
 4. **F3:** recipe versioning, compatibility and portability work.
 5. **F4:** CI coverage for feature branches and pull requests.
 6. **E0:** XLSX feasibility research, before any implementation decision is taken.
-7. **Release preparation:** static hosting, security headers, deployed-content verification,
-   dependency advisory maintenance, broader browser and spreadsheet evidence, and the
-   trademark register search that the 2026-12-04 collision check could not complete. Each needs owner approval and none is completed by P17.
+7. **Release preparation:** the Pages pipeline in Deployment is the static-hosting step. Still open:
+   verification of the bytes the live site actually serves, security headers (GitHub Pages decides
+   those, not this repository), dependency advisory maintenance, broader browser and spreadsheet
+   evidence, and the trademark register search that the 2026-12-04 collision check could not
+   complete. Each needs owner approval and none is completed by P17.
 
 A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
 

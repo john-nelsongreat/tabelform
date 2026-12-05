@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const SAMPLE_CSV = join(ROOT, 'src', 'assets', 'sample-customers.csv')
@@ -29,7 +30,7 @@ test.afterEach(async ({ page }) => {
 
 /** Upload method: clicking the in-page "Try the sample file" button (bundled bytes, no file input). */
 async function openSampleFromHome(page: Page): Promise<void> {
-  await page.goto('/')
+  await page.goto(at('/'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Import a CSV' })).toBeVisible()
   await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
@@ -37,7 +38,7 @@ async function openSampleFromHome(page: Page): Promise<void> {
 
 /** Upload method: clicking the in-page "Try the sample file" button on the empty import screen. */
 async function openSampleFromImport(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
 }
@@ -78,7 +79,7 @@ test.describe('sample data at 1440 px', () => {
   test('offers the sample in the import empty state until a real upload replaces it', async ({
     page,
   }) => {
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await expect(
       page.getByRole('heading', { level: 2, name: 'Sample data (fictional)' }),
     ).toBeVisible()

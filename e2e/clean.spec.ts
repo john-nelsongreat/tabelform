@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
@@ -9,7 +10,7 @@ const MIDDLE_DOT = String.fromCharCode(0xb7)
 const PREVIEW_OUT_OF_DATE = 'Preview is out of date — preview again'
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
 }
 

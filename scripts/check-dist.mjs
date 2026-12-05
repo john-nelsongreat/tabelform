@@ -90,7 +90,10 @@ function resolvedAllowance() {
 
 // The only file allowed to contain an allowance literal is the entry script declared by
 // dist/index.html. Resolving it from the HTML keeps the rule exact across hashed filenames.
-function resolveEntryFile(target) {
+// A build `base` mounts the site under a subpath, so the script's src URL is not a
+// dist-relative path: the entry is found by its hashed file name, and only when that name
+// is unique under dist.
+function resolveEntryFile(target, distFiles) {
   let html
   try {
     html = readFileSync(join(target, 'index.html'), 'utf8')
@@ -103,7 +106,12 @@ function resolveEntryFile(target) {
   if (sources.length !== 1) {
     return { file: null, note: `expected exactly one script in index.html, found ${sources.length}` }
   }
-  return { file: sources[0], note: null }
+  const name = sources[0].split('/').pop()
+  const matches = distFiles.filter((rel) => rel.split('/').pop() === name)
+  if (matches.length !== 1) {
+    return { file: null, note: `entry script "${name}" matched ${matches.length} file(s) in dist` }
+  }
+  return { file: matches[0], note: null }
 }
 
 function readEnvValues() {
@@ -171,7 +179,10 @@ async function main() {
 
   const env = readEnvValues()
   const allowance = resolvedAllowance()
-  const entry = resolveEntryFile(target)
+  const entry = resolveEntryFile(
+    target,
+    files.map((file) => relative(target, file).split(sep).join('/')),
+  )
   let findings = allowance.notes.length
   for (const note of allowance.notes) {
     console.error(`check-dist: ${note}`)

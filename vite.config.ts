@@ -1,8 +1,13 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { MOUNT_PATH } from './mount-path'
 
 export default defineConfig({
+  // Served by GitHub Pages as john-nelsongreat.github.io/tabelform/, so every built URL
+  // sits under that prefix. src/main.tsx reads the same value through import.meta.env.BASE_URL
+  // for the router basename, and the e2e suites navigate the identical subpath.
+  base: `${MOUNT_PATH}/`,
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,

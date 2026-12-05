@@ -229,3 +229,24 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
 - The byte-level contract in section 19 ("every record, including the last, ends with the chosen line
   terminator") is unchanged, and the no-byte-identical-claim rule from section 7 still applies: the export is
   still rebuilt from cleaned data and may differ from the original in quoting, encoding, BOM and line endings.
+
+## 24. Amendments for the subpath mount and the static-host deep link
+- The site is built for one mount prefix, `/tabelform/`, stated once in `mount-path.ts`. Vite uses it as
+  `base`, and the router's `basename` is that same value read back from `import.meta.env.BASE_URL`. Routes in
+  this document keep their leading-slash form (`/clean`, `/replay/:recipeId`); the prefix is a hosting detail
+  and never part of a route or of a recipe.
+- A deep link the host cannot serve reaches the app through `public/404.html`. The fallback records the
+  requested path with its query and hash in the tab's `sessionStorage` under `tabelform:deep-link:v1`, then
+  reloads the mount point. Before the first render `src/main.tsx` reads that entry, deletes it and rewrites the
+  address bar to the mounted route, so the router opens the requested route instead of Home. No screen's
+  behavior changes once it is there.
+- The handoff is single-use: after it is consumed, a later visit to the mount point opens Home. An unknown
+  route still reaches the in-app not-found view; the fallback never invents a route and never redirects
+  off-site.
+- The parked value is only a path, query and hash, and it is validated before use: a value that is absent,
+  longer than 512 characters, or does not begin with exactly one `/` is ignored, so the entry cannot become a
+  protocol-relative or cross-origin target.
+- A blocked `sessionStorage` costs only the deep link. The fallback writes inside a guard and the app still
+  loads at the mount point.
+- The fallback ships as a built file and is graded by `check:dist`, which scans the built HTML for debug
+  leftovers, request targets and `.env` values. `check:scope` continues to cover `src/` only.

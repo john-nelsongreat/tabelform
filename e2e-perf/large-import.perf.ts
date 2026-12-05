@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const LARGE_FIXTURE = join(ROOT, '.cache', 'large-100k.csv')
@@ -94,7 +95,7 @@ test('measures a 100,000-row import and cleaning through the real UI (no timing 
   const fileBytes = ensureLargeFixture()
 
   await page.addInitScript(observeLongTasks)
-  await page.goto('/import')
+  await page.goto(at('/import'))
 
   const startedAt = Date.now()
   await page.setInputFiles('#csv-file', LARGE_FIXTURE)
@@ -161,7 +162,7 @@ test('measures a 100,000-row export through the real UI (no timing assertions)',
   const fileBytes = ensureLargeFixture()
 
   await page.addInitScript(observeLongTasks)
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await page.setInputFiles('#csv-file', LARGE_FIXTURE)
   await expect(page.getByRole('table')).toBeVisible()
 
@@ -225,7 +226,7 @@ test('measures a trim and deduplicate replay on the same 100,000-row file (no ti
   const fileBytes = ensureLargeFixture()
 
   await page.addInitScript(observeLongTasks)
-  await page.goto('/recipes')
+  await page.goto(at('/recipes'))
   await page.evaluate((data) => {
     const recipe = {
       schemaVersion: 1,
@@ -247,7 +248,7 @@ test('measures a trim and deduplicate replay on the same 100,000-row file (no ti
     sourceColumns: LARGE_COLUMNS,
   })
 
-  await page.goto(`/replay/${REPLAY_RECIPE_ID}`)
+  await page.goto(at(`/replay/${REPLAY_RECIPE_ID}`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(REPLAY_RECIPE_NAME)
 
   await resetLongTasks(page)

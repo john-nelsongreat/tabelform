@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FIXTURE_DIR = join(ROOT, 'fixtures')
@@ -54,7 +55,7 @@ async function expectNoPageSidewaysScroll(page: Page, state: string): Promise<vo
 }
 
 async function openImport(page: Page, file: string): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
   await page.setInputFiles('#csv-file', fixture(file))
   await expect(page.getByRole('status')).toContainText('records')
@@ -125,19 +126,19 @@ for (const { width, theme } of VIEWPORT_THEMES) {
         },
         ['tabelform:theme:v1', theme] as const,
       )
-      await page.goto('/')
+      await page.goto(at('/'))
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     })
 
     test('home', async ({ page }) => {
-      await page.goto('/')
+      await page.goto(at('/'))
       await expect(page.getByRole('heading', { level: 1, name: 'Tabelform' })).toBeVisible()
       await failOnSeriousViolations(page, `home at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `home at ${width}`)
     })
 
     test('import screen with no file', async ({ page }) => {
-      await page.goto('/import')
+      await page.goto(at('/import'))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
       await failOnSeriousViolations(page, `import empty at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `import empty at ${width}`)
@@ -151,7 +152,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with the sample loaded', async ({ page }) => {
-      await page.goto('/import')
+      await page.goto(at('/import'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
       await expect(page.getByRole('status')).toContainText('30 records')
@@ -160,7 +161,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('cleaning screen with the sample loaded and the export copy visible', async ({ page }) => {
-      await page.goto('/import')
+      await page.goto(at('/import'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByRole('status')).toContainText('30 records')
       await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -177,7 +178,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with decode warnings', async ({ page }) => {
-      await page.goto('/import')
+      await page.goto(at('/import'))
       await page.setInputFiles('#csv-file', fixture('windows-1252.csv'))
       await expect(
         page.getByRole('article', { name: 'Text that could not be decoded' }),
@@ -200,7 +201,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('recipes screen with no recipes', async ({ page }) => {
-      await page.goto('/recipes')
+      await page.goto(at('/recipes'))
       await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
       await expect(page.getByText(/No recipes are saved yet/)).toBeVisible()
       await failOnSeriousViolations(page, `recipes empty at ${width}`)
@@ -215,7 +216,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await form.getByLabel('Recipe name').fill(RECIPE_NAME)
       await form.getByRole('button', { name: 'Save recipe' }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
-      await page.goto('/recipes')
+      await page.goto(at('/recipes'))
       await expect(
         page.getByRole('heading', { level: 2, name: RECIPE_NAME }),
       ).toBeVisible()
@@ -224,9 +225,9 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('replay screen in the blocked state', async ({ page }) => {
-      await page.goto('/recipes')
+      await page.goto(at('/recipes'))
       await seedRecipe(page)
-      await page.goto(`/replay/${RECIPE_ID}`)
+      await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
       await page.setInputFiles('#csv-file', fixture('customers-messy-renamed-column.csv'))
       await expect(
@@ -237,9 +238,9 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('replay screen in the ready state', async ({ page }) => {
-      await page.goto('/recipes')
+      await page.goto(at('/recipes'))
       await seedRecipe(page)
-      await page.goto(`/replay/${RECIPE_ID}`)
+      await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
       await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
       await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
@@ -248,7 +249,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('not-found screen', async ({ page }) => {
-      await page.goto('/no-such-page')
+      await page.goto(at('/no-such-page'))
       await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
       await failOnSeriousViolations(page, `not found at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `not found at ${width}`)
@@ -260,7 +261,7 @@ test.describe('200% zoom proxy at 640 px', () => {
   test.use({ viewport: { width: 640, height: 900 } })
 
   test('no page scrolls sideways', async ({ page }) => {
-    await page.goto('/')
+    await page.goto(at('/'))
     await expectNoPageSidewaysScroll(page, 'home at 640')
 
     await openImport(page, 'customers-messy.csv')
@@ -271,11 +272,11 @@ test.describe('200% zoom proxy at 640 px', () => {
     await expect(page.getByText('The export will contain')).toBeVisible()
     await expectNoPageSidewaysScroll(page, 'cleaning at 640')
 
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible()
     await expectNoPageSidewaysScroll(page, 'recipes at 640')
 
-    await page.goto('/no-such-page')
+    await page.goto(at('/no-such-page'))
     await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible()
     await expectNoPageSidewaysScroll(page, 'not found at 640')
   })

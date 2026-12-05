@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FIXTURE_DIR = join(ROOT, 'fixtures')
@@ -58,14 +59,14 @@ async function seedRecipe(page: Page, input: SeedRecipe): Promise<void> {
 }
 
 async function openSeededReplay(page: Page, input: SeedRecipe): Promise<void> {
-  await page.goto('/recipes')
+  await page.goto(at('/recipes'))
   await seedRecipe(page, input)
-  await page.goto(`/replay/${input.id}`)
+  await page.goto(at(`/replay/${input.id}`))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(input.name)
 }
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
 }
 
@@ -278,7 +279,7 @@ test.describe('replay screen at 1440 px', () => {
   })
 
   test('cancel keeps the existing workspace file and its steps', async ({ page }) => {
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await seedRecipe(page, {
       id: 'recipe-e2e-replay-cancel',
       name: 'Cancel recipe',
@@ -321,7 +322,7 @@ test.describe('replay screen at 1440 px', () => {
   test('confirming replaces the existing workspace and names the file it replaces', async ({
     page,
   }) => {
-    await page.goto('/recipes')
+    await page.goto(at('/recipes'))
     await seedRecipe(page, {
       id: 'recipe-e2e-replay-replace',
       name: 'Replace recipe',
@@ -445,7 +446,7 @@ test.describe('replay screen at 1440 px', () => {
   })
 
   test('replays through the main thread when the worker is unavailable', async ({ page }) => {
-    await page.goto('/')
+    await page.goto(at('/'))
     await seedRecipe(page, {
       id: 'recipe-e2e-replay-fallback',
       name: 'Fallback recipe',
@@ -456,7 +457,7 @@ test.describe('replay screen at 1440 px', () => {
       Object.defineProperty(window, 'Worker', { configurable: true, value: undefined })
     })
 
-    await page.goto('/replay/recipe-e2e-replay-fallback')
+    await page.goto(at('/replay/recipe-e2e-replay-fallback'))
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fallback recipe')
     await expect(page.getByText(FALLBACK_NOTICE)).toBeVisible()
 

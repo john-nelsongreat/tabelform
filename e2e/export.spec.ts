@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FIXTURE_DIR = join(ROOT, 'fixtures')
@@ -26,7 +27,7 @@ function ensureLargeFixture(): void {
 }
 
 async function openWorkspace(page: Page, file: string): Promise<void> {
-  await page.goto('/import')
+  await page.goto(at('/import'))
   await page.setInputFiles('#csv-file', fixture(file))
   await expect(page.getByRole('status')).toContainText('records')
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -253,7 +254,7 @@ test.describe('export screen at 1440 px', () => {
 
   test('names the cleaned file after the imported file', async ({ page }) => {
     await installDownloadCapture(page)
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', {
       name: 'Staff Data (final).csv',
       mimeType: 'text/csv',
@@ -275,7 +276,7 @@ test.describe('export screen at 1440 px', () => {
     await expect(page.getByText('The export will contain 4 rows × 2 columns.')).toBeVisible()
     const download = await downloadFrom(page, 'Download CSV')
 
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', {
       name: 'formula-like-cleaned.csv',
       mimeType: 'text/csv;charset=utf-8',
@@ -365,7 +366,7 @@ test.describe('export screen at 1440 px', () => {
     await installDownloadCapture(page)
     ensureLargeFixture()
 
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', LARGE_FIXTURE)
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('status')).toContainText(

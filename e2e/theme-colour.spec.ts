@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { at } from '../mount-path'
 
 /**
  * T9: the theme contract, measured in the browser.
@@ -213,7 +214,7 @@ async function openThemed(page: Page, theme: Theme, route = '/'): Promise<void> 
     },
     [THEME_KEY, theme] as const,
   )
-  await page.goto(route)
+  await page.goto(at(route))
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
 }
 
@@ -222,7 +223,7 @@ type RouteKey = 'shell' | 'clean' | 'recipes'
 async function prepare(page: Page, route: RouteKey): Promise<void> {
   if (route === 'shell') return
   if (route === 'clean') {
-    await page.goto('/import')
+    await page.goto(at('/import'))
     await page.getByRole('button', { name: 'Try the sample file' }).click()
     await expect(page.getByRole('status')).toContainText('30 records')
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -230,7 +231,7 @@ async function prepare(page: Page, route: RouteKey): Promise<void> {
     await expect(page.getByRole('heading', { name: 'Formula-like values found' })).toBeVisible()
     return
   }
-  await page.goto('/recipes')
+  await page.goto(at('/recipes'))
   await page.evaluate(
     ([id, name]) => {
       const prefix = 'tabelform:recipes:v1:'
@@ -262,7 +263,7 @@ async function prepare(page: Page, route: RouteKey): Promise<void> {
     },
     [RECIPE_SEED_ID, RECIPE_SEED_NAME] as const,
   )
-  await page.goto('/recipes')
+  await page.goto(at('/recipes'))
   await expect(page.getByRole('heading', { level: 2, name: RECIPE_SEED_NAME })).toBeVisible()
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page.getByText(/This cannot be undone\./)).toBeVisible()
