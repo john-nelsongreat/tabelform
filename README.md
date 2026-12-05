@@ -5,11 +5,15 @@ handle missing values, save the ordered steps as a recipe, replay that recipe on
 file, and download the cleaned file or the original bytes. No backend, no accounts, no
 uploads — the file never leaves the browser.
 
+Live at <https://john-nelsongreat.github.io/tabelform/> since 2026-12-05; see Deployment for what
+that URL is verified to serve.
+
 Tabelform was built under the working codename `CleanSheet` and renamed on 2026-12-04. The git
 history still carries the old name because history was not rewritten. The rename also moved the
 `localStorage` recipe keys from `cleansheet:recipes:v1:*` to `tabelform:recipes:v1:*`, so a
-browser holding recipes from a pre-rename local build shows an empty recipe list; no migration
-is written because no build was ever published.
+browser holding recipes from a pre-rename local build shows an empty recipe list. No migration was
+written: the published build already used the `tabelform:` keys from its first deploy, so the only
+browsers affected are ones that ran a pre-rename checkout locally.
 
 **Status: the import screen, the cleaning workspace with its export section, the recipe screens and the replay screen exist.** P0 landed the tooling (Vite,
 React, TypeScript, Tailwind, Vitest, Playwright, CI, scope guards) and an app shell with two
@@ -197,6 +201,10 @@ verbatim failures are the P10 shape and not a routing shape: a status still read
 total, 1.5-4.0 s each) on the same tree, and the full-run log contains no OOM-shaped line. Because
 every other import, cleaning, replay and axe state passed in that run, the `/tabelform/` bundle and
 its module worker load correctly; the whole-suite verdict belongs to CI, which has more cores.
+CI took that verdict the same day: run 47489535463 on `eea2e08` logged `Running 137 tests using 2
+workers` and `137 passed (43.6s)`, so none of the five reds reproduced there. The single-worker,
+~9 s-per-test shape of the local run is the standing explanation for them, not a proven cause; what
+is measured is that the suite is green on the runner that gates the published site.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
@@ -1103,6 +1111,41 @@ Publishing changes nothing about how the app handles data: it is the same static
 under Privacy, with no backend, no accounts and no telemetry. It does not complete the naming review
 described in Limitations, and GitHub Pages decides the response headers, not this repository.
 
+### Verified live on 2026-12-05
+
+The first deploy carried commit `eea2e08`. CI run 47489535463 finished green in 2m07s — its e2e step
+logged `Running 137 tests using 2 workers` and `137 passed (43.6s)` — and `Deploy Pages` run
+47489726847 was triggered by that completion and succeeded.
+
+Unauthenticated `curl` against `https://john-nelsongreat.github.io/tabelform/`:
+
+| path | status | bytes | sha256-16 |
+| --- | --- | --- | --- |
+| `/tabelform/` | 200 | 965 | `a95fcb2922793f9b` |
+| `/tabelform/404.html` | 200 | 1355 | `f9ab30f580017ad6` |
+| `/tabelform/assets/index-D5cikQaA.js` | 200 | 525740 | `535fc4000a0242e8` |
+| `/tabelform/assets/index-BsGMz6le.css` | 200 | 24183 | `618f7ddfd61c0a83` |
+| `/tabelform/assets/compute.worker-DPqU8V5h.js` | 200 | 130708 | `d1eb190d1769a016` |
+| `/tabelform/clean` | 404 | 1355 | `f9ab30f580017ad6` |
+| `/tabelform/recipes?tab=history#saved` | 404 | 1355 | `f9ab30f580017ad6` |
+| `/tabelform/no-such-page` | 404 | 1355 | `f9ab30f580017ad6` |
+
+Each digest equals the same-position digest of the locally certified `dist/` for `eea2e08`, so the
+Linux build inside the deploy job and the local Windows build agreed byte-for-byte on all five files.
+The three unknown routes return the `404.html` body exactly, which is the static-host behaviour the
+handoff is built around; `/tabelform` without the trailing slash answers 301 to `/tabelform/`.
+Re-measure with `curl -sS -o out URL` then `sha256sum out | cut -c1-16`.
+
+In a real Chromium, rather than at the curl layer, the served bundle renders: `/tabelform/` shows the
+`Tabelform` heading, `/tabelform/clean` shows `Cleaning workspace`, and the parked handoff restores
+`/tabelform/recipes?tab=history#saved` under `Recipes` with its query and hash intact — zero
+`pageerror` events on each. `/tabelform/no-such-page` reaches the in-app `Page not found`, and at a
+375 px viewport `/tabelform/recipes` reports `scrollWidth == clientWidth == 375`. Two control arms show
+that probe is not vacuous: the same `h1` wait times out against a served JS asset, and the
+query-preserving assertion rejects a URL that lost `?tab=history#saved`.
+
+None of this measures response headers, CSP or caching, which stay GitHub Pages' decision.
+
 ## Privacy
 
 - The bytes of the file you choose, the rows parsed from them and the steps you build stay in the
@@ -1144,9 +1187,10 @@ beyond P17 itself.
 4. **F3:** recipe versioning, compatibility and portability work.
 5. **F4:** CI coverage for feature branches and pull requests.
 6. **E0:** XLSX feasibility research, before any implementation decision is taken.
-7. **Release preparation:** the Pages pipeline in Deployment is the static-hosting step. Still open:
-   verification of the bytes the live site actually serves, security headers (GitHub Pages decides
-   those, not this repository), dependency advisory maintenance, broader browser and spreadsheet
+7. **Release preparation:** the Pages pipeline in Deployment has run and the served bytes are
+   verified against the commit they were built from (2026-12-05). Still open:
+   response-header and CSP control (GitHub Pages decides those, not this repository), dependency
+   advisory maintenance, broader browser and spreadsheet
    evidence, and the trademark register search that the 2026-12-04 collision check could not
    complete. Each needs owner approval and none is completed by P17.
 
