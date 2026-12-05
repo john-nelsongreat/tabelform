@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, p0-foundation]
+    # main only: the phase branches are historical, and a pull_request from any of them still
+    # runs this workflow through the `pull_request` trigger below.
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
