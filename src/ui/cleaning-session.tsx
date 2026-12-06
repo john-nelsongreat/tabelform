@@ -126,10 +126,11 @@ function reducer(state: State, action: Action): State {
       }
     }
     case 'preview-finished': {
-      const base = forRevision(state, action.revision)
-      if (!base.previewPending || base.previewId !== action.previewId) return base
+      // A completion from an older import is stale input, not a reason to reset the session.
+      if (action.revision !== state.revision) return state
+      if (!state.previewPending || state.previewId !== action.previewId) return state
       return {
-        ...base,
+        ...state,
         preview: action.preview,
         previewErrors: action.errors,
         previewPending: false,

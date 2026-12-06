@@ -183,7 +183,7 @@ accessibility states).
 
 The current verified baseline is the one measured on the clean `pre-P17` tree (`b409da3`) for
 P17: 815 Vitest tests in 58 files with 0 skipped, and a Playwright collection of 132 tests in 12
-files. Vitest's default environment is Node; the 22 suites that render components or use DOM APIs
+files. Vitest's default environment is Node; the 23 suites that render components or use DOM APIs
 opt in with a `// @vitest-environment jsdom` docblock, and the other 37 run in Node (32 declare
 `node` explicitly, 5 rely on the configured default). Test and hook timeouts are 15 s,
 which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
@@ -209,7 +209,10 @@ is measured is that the suite is green on the runner that gates the published si
 On 2026-12-06 `fix-deploy-gate-and-preview-steps` added `tests/scripts/deploy-gate.test.mjs`, a
 node-environment suite of 2 tests that pins the Pages deploy gate, so the tree measures 821 Vitest
 tests in 59 files with 0 skipped. Vitest's own summary is the authority for those two numbers:
-`Test Files  59 passed (59)` and `Tests  821 passed (821)`.
+`Test Files  59 passed (59)` and `Tests  821 passed (821)`. The same branch then added
+`tests/ui/clean-preview-stale-revision.test.tsx`, a jsdom suite of 3 tests for a preview that
+completes after a newer import, so the delivered tree measures 824 Vitest tests in 60 files with 0
+skipped: `Test Files  60 passed (60)` and `Tests  824 passed (824)`.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
