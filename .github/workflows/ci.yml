@@ -52,6 +52,9 @@ jobs:
       - name: Dist guard
         run: npm run check:dist
 
+      - name: Dev server smoke
+        run: npm run dev:check
+
       - name: Install Playwright chromium
         run: npx playwright install --with-deps chromium
 

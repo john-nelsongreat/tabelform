@@ -132,8 +132,10 @@ Both servers answer under `/tabelform/` because the site is built for that subpa
 ## Stop
 
 `Ctrl+C` in the terminal running `npm run dev` or `npm run preview`.
-`npm run dev:check` starts the dev server itself, waits for HTTP 200, and always stops it
-again — including on failure. If a server ever survives a crash, kill it by port:
+`npm run dev:check` starts the dev server itself, follows the `/tabelform/` redirect until a request
+answers HTTP 200, and always stops it again — including on failure. A bare redirect is not ready, and
+a port that refuses the connection is never counted as serving. If a server ever survives a crash,
+kill it by port:
 
 ```powershell
 # Windows (PowerShell)
@@ -210,14 +212,21 @@ On 2026-12-06 two suites were added on top of that baseline:
 `tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
 `tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
 after a newer import. `tests/check-dist.test.mjs` (10 tests, no docblock) guards the guard that
-grades the shipped bundle. The delivered tree therefore measures 834 Vitest tests in 61 files with
-0 skipped — Vitest's own summary is the authority for both numbers: `Test Files  61 passed (61)`
-and `Tests  834 passed (834)`. Of those 61 files, 23 carry a `// @vitest-environment jsdom` docblock
-and the other 38 run in Node (32 declare `node` explicitly, 6 rely on the configured default).
+grades the shipped bundle. The delivered tree therefore measures 841 Vitest tests in 62 files with
+0 skipped - Vitest's own summary is the authority for both numbers: `Test Files  62 passed (62)`
+and `Tests  841 passed (841)`. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
+(33 declare `node` explicitly, 6 rely on the configured default).
 Playwright is unchanged at 137 tests in 13 files.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
+
+CI and `verify` now check the same things. `.github/workflows/ci.yml` runs typecheck, lint, the
+Vitest suite, the build, `check:scope`, `check:dist` and `dev:check` before it installs chromium and
+runs Playwright, so nothing in `npm run verify` is graded only on a laptop. The `dev:check` step was
+added on 2026-12-06 because it had been unsatisfiable since `eea2e08` mounted the app under
+`/tabelform/`: Vite answers `GET /` with a 302, the script demanded a 200 at `/`, and no CI step ran
+the script, so the red lived only in a command nobody executed.
 
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
@@ -1102,7 +1111,7 @@ docs/screenshots/   screenshot evidence: capture-screenshots.mjs, manifest.json 
 
 `.github/workflows/deploy-pages.yml` publishes `dist/` to GitHub Pages, and it runs only after the
 CI workflow finishes green on `main`, so no commit reaches the site before the same gates
-(typecheck, lint, unit tests, build, both guards, the e2e suite) graded it. The deploy job also
+(typecheck, lint, unit tests, build, both guards, the dev-server smoke, the e2e suite) graded it. The deploy job also
 re-runs `check:scope` and `check:dist` against the artifact it uploads, so the shipped tree is
 guarded by the job that ships it rather than only by the sibling CI build.
 
