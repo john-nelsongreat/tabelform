@@ -250,3 +250,29 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
   loads at the mount point.
 - The fallback ships as a built file and is graded by `check:dist`, which scans the built HTML for debug
   leftovers, request targets and `.env` values. `check:scope` continues to cover `src/` only.
+
+## 25. Amendments for the shipped-state home copy (supersede the status line in section 19 and section 20)
+
+- The Home status line reads: "CSV import, cleaning, recipes and export all work. Everything runs in
+  your browser — your files are never uploaded."
+- Both earlier carriers of the old line, section 19 and section 20, are superseded here. The sentence is
+  withdrawn because it has become false, not because it was ever wrong. Tabelform has been served from
+  GitHub Pages at `/tabelform/` since 2026-12-05 and `deploy-pages.yml` publishes only a `main` commit
+  whose CI run on a `push` event concluded `success`, so "polish and deployment are still in progress"
+  describes a state the repository no longer has. A stale warning is not a conservative warning: it tells
+  a reader that this document is not kept true.
+- The new line makes two claims only. The capability claim is the one the old line already made, kept
+  word for word in its first sentence. The privacy claim is the one this document's guards enforce: `src/`
+  opens no network requests, `check:dist` scans the shipped bundle for request targets and dynamic code,
+  and `check:scope` covers `src/` for banned patterns. Neither sentence is a promise about quality.
+- The line states no version, no date and no completion percentage, and it does not enumerate what is
+  missing. It is pinned verbatim by one unit test and one end-to-end test, so a digit inside it would have
+  to be edited in three files at every release. Release identity belongs to the tag, the release page and
+  the README; what is not built stays where it is already listed truthfully, in README Recipes (core) and
+  Cleaning screen.
+- Accessibility, browser coverage and export safety keep their own qualified wording in section 21 and
+  section 22. Home claims none of them, and this amendment does not soften them.
+- The wording moves in one commit across the three places that carry it: `src/ui/Home.tsx`,
+  `tests/app-shell.test.tsx` and `e2e/smoke.spec.ts`. In the component the dash is written as the
+  `&mdash;` entity and the text may wrap; the assertions grade the normalized text, as they do today.
+  The assertions are replaced, never deleted, narrowed to a partial match, or loosened.
