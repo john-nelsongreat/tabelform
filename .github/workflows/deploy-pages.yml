@@ -1,8 +1,15 @@
 name: Deploy Pages
 
-# Runs only after the CI workflow has passed on main, so a commit can never reach the live
-# site before the same gates (typecheck, lint, unit, build, both guards, e2e) graded it.
-# workflow_dispatch is kept for re-deploying an already-verified commit without pushing.
+# A workflow_run fires for every completed CI run, including runs triggered by a pull request,
+# where head_branch is the source branch inside the fork. head_branch alone is therefore not proof
+# that the commit is on main, so the gate below also requires the run to have been a push run whose
+# head repository is this repository.
+# A CI run started with workflow_dispatch is deliberately not deployable through this path: its
+# workflow_run.event is 'workflow_dispatch', not 'push'. That is intended, not a bug.
+# Dispatching this workflow itself still builds and deploys, but only when dispatched from
+# refs/heads/main.
+# The deploy job does not re-implement this gate. It inherits it from build, so the expression
+# exists in exactly one place and the two jobs cannot drift apart.
 on:
   workflow_run:
     workflows: [CI]
@@ -22,8 +29,12 @@ jobs:
   build:
     name: build artifact (chromium not needed)
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -61,9 +72,7 @@ jobs:
   deploy:
     name: deploy to GitHub Pages
     needs: build
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    if: needs.build.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
