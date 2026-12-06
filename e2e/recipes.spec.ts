@@ -99,7 +99,9 @@ test.describe('recipe screens at 1440 px', () => {
     const form = page.getByRole('form', { name: 'Save steps as a recipe' })
     await expect(form.getByLabel('Recipe name')).toHaveValue('Cleaning recipe')
     await form.getByRole('button', { name: 'Save recipe' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+    const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+    await expect(savedRegion).toContainText('Recipe saved.')
+    await expect(savedRegion).toBeVisible()
 
     await page.reload()
     await page.goto(at('/recipes'))
@@ -182,7 +184,9 @@ test.describe('recipe screens at 1440 px', () => {
     await expect(form.getByLabel('Recipe name')).toHaveValue('SAMPLE RECIPE (2)')
     await expect(form.getByRole('alert')).toHaveCount(0)
     await form.getByRole('button', { name: 'Save recipe' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+    const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+    await expect(savedRegion).toContainText('Recipe saved.')
+    await expect(savedRegion).toBeVisible()
 
     await page.goto(at('/recipes'))
     await expect(recipeCard(page, 'Sample recipe')).toBeVisible()
@@ -253,7 +257,9 @@ test.describe('recipe screens at 1440 px', () => {
     await page.getByRole('button', { name: 'Save steps as a recipe' }).click()
     const form = page.getByRole('form', { name: 'Save steps as a recipe' })
     await form.getByRole('button', { name: 'Save recipe' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+    const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+    await expect(savedRegion).toContainText('Recipe saved.')
+    await expect(savedRegion).toBeVisible()
 
     const stored = await page.evaluate(() => {
       const prefix = 'tabelform:recipes:v1:'

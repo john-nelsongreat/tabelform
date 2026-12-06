@@ -112,7 +112,9 @@ test.describe('sample data at 1440 px', () => {
     const form = page.getByRole('form', { name: 'Save steps as a recipe' })
     await form.getByLabel('Recipe name').fill('Sample cleanup')
     await form.getByRole('button', { name: 'Save recipe' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+    const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+    await expect(savedRegion).toContainText('Recipe saved.')
+    await expect(savedRegion).toBeVisible()
 
     await page.getByRole('link', { name: 'View recipes' }).click()
     const card = page
@@ -179,7 +181,7 @@ test.describe('sample data at 1440 px', () => {
     expect(text.split('\r\n').filter((line) => line !== '')).toHaveLength(29)
 
     await expect(
-      page.getByRole('status').filter({ hasText: 'Downloaded sample-customers-cleaned.csv' }),
+      page.getByRole('status', { name: 'Export result status' }),
     ).toHaveText(/^Downloaded sample-customers-cleaned\.csv — 28 rows, 6 columns, [\d,]+ bytes\.$/)
   })
 })

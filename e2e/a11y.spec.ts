@@ -215,7 +215,9 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       const form = page.getByRole('form', { name: SAVE_FORM })
       await form.getByLabel('Recipe name').fill(RECIPE_NAME)
       await form.getByRole('button', { name: 'Save recipe' }).click()
-      await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+      const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+      await expect(savedRegion).toContainText('Recipe saved.')
+      await expect(savedRegion).toBeVisible()
       await page.goto(at('/recipes'))
       await expect(
         page.getByRole('heading', { level: 2, name: RECIPE_NAME }),

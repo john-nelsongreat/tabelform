@@ -172,7 +172,7 @@ test.describe('export screen at 1440 px', () => {
 
     const byteLength = Buffer.byteLength(expectedText, 'utf8')
     await expect(
-      page.getByRole('status').filter({ hasText: 'Downloaded formula-like-cleaned.csv' }),
+      page.getByRole('status', { name: 'Export result status' }),
     ).toHaveText(
       `Downloaded formula-like-cleaned.csv — 4 rows, 2 columns, ${byteLength.toLocaleString('en-US')} bytes.`,
     )
@@ -213,9 +213,9 @@ test.describe('export screen at 1440 px', () => {
     expect(text).toContain(',-3')
     expect(text).not.toContain("'-3")
 
-    await expect(
-      page.getByRole('status').filter({ hasText: 'Downloaded export-edge-cases-cleaned.csv' }),
-    ).toContainText('; 5 values prefixed with an apostrophe.')
+    const resultRegion = page.getByRole('status', { name: 'Export result status' })
+    await expect(resultRegion).toContainText('Downloaded export-edge-cases-cleaned.csv')
+    await expect(resultRegion).toContainText('; 5 values prefixed with an apostrophe.')
   })
 
   test('honors the BOM and line-ending options', async ({ page }) => {
@@ -392,9 +392,7 @@ test.describe('export screen at 1440 px', () => {
     expect(lines.at(-1)).toBe('')
     expect(lines.filter((line) => line !== '')).toHaveLength(LARGE_FIXTURE_ROWS + 1)
 
-    const message = page
-      .getByRole('status')
-      .filter({ hasText: 'Downloaded large-100k-cleaned.csv' })
+    const message = page.getByRole('status', { name: 'Export result status' })
     await expect(message).toHaveText(
       /^Downloaded large-100k-cleaned\.csv — 100,000 rows, 6 columns, [\d,]+ bytes\.$/,
     )
