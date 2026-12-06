@@ -9,6 +9,7 @@ export function ClearedNotice({ notice, onDismiss }: ClearedNoticeProps) {
   return (
     <div
       role="status"
+      aria-label="Session cleared notice"
       className="flex flex-wrap items-center gap-2 rounded-lg border border-warning-border-mid bg-warning-soft p-3 text-sm text-warning"
     >
       <p>{notice}</p>

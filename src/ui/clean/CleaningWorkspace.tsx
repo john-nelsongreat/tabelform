@@ -92,7 +92,11 @@ export function CleaningWorkspace() {
         <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
           Cleaning workspace
         </h1>
-        <p role="status" className={isReading ? 'text-sm font-medium text-ink' : 'sr-only'}>
+        <p
+          role="status"
+          aria-label="File reading status"
+          className={isReading ? 'text-sm font-medium text-ink' : 'sr-only'}
+        >
           {isReading ? 'Reading the file…' : ''}
         </p>
         {clearedNotice !== null && (
@@ -269,6 +273,7 @@ export function CleaningWorkspace() {
 
         <p
           role="status"
+          aria-label="Cleaning steps status"
           className={workspaceAnnouncement === '' ? 'sr-only' : 'text-sm font-medium text-ink'}
         >
           {workspaceAnnouncement}

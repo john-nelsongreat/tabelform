@@ -420,12 +420,12 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
           <p className={PROSE_SMALL}>{disabledReason}</p>
         )}
         {run.status === 'preparing' && (
-          <p role="status" className="text-sm font-medium text-ink">
+          <p role="status" aria-label="Export preparation status" className="text-sm font-medium text-ink">
             Preparing the file…
           </p>
         )}
         {run.status === 'success' && (
-          <p role="status" className="text-sm font-medium text-ink">
+          <p role="status" aria-label="Export result status" className="text-sm font-medium text-ink">
             {run.message}
           </p>
         )}

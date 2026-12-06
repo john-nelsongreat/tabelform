@@ -321,7 +321,7 @@ export function RecipesPage() {
       </div>
 
       {notice !== null && (
-        <p role="status" className={NOTE}>
+        <p role="status" aria-label="Recipe list status" className={NOTE}>
           {notice}
         </p>
       )}

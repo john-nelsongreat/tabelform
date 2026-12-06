@@ -248,6 +248,27 @@ describe('cleaning workspace summary and steps', () => {
     expect(region).toHaveTextContent('Added Trim whitespace (all columns) as step 1.')
   })
 
+  it('addresses the always-mounted status region by its accessible name', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
+
+    const regions = screen.getAllByRole('status')
+    expect(regions).toHaveLength(1)
+    const region = regions[0]
+    if (region === undefined) throw new Error('no status region is mounted')
+    expect(region.textContent).toBe('')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
+    expect(region).toHaveTextContent('Applying steps…')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
+
+    await harness.waitForApply()
+    expect(region).toHaveTextContent('Added Trim whitespace (all columns) as step 1.')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
+  })
+
   it('previews a step without changing anything and then matches the applied report', async () => {
     const harness = setup()
 

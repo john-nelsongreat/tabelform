@@ -29,6 +29,7 @@ export function CleanPage() {
       {notice !== null && (
         <p
           role="status"
+          aria-label="Applied recipe notice"
           className={NOTE}
         >
           {`Applied "${notice.recipeName}" to ${notice.fileName}. The recipe steps are in the cleaning workspace.`}

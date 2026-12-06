@@ -62,6 +62,36 @@ describe('app accessibility shell', () => {
     unmount()
   })
 
+  it('gives every status region on every route a non-empty accessible name', () => {
+    const offenders: string[] = []
+    let seen = 0
+
+    for (const path of ROUTES) {
+      const { unmount } = renderAt(path)
+      // queryAll, not getAll: five of the six routes mount no polite region at rest,
+      // and getAllByRole throws instead of returning the empty set the sweep needs.
+      for (const region of screen.queryAllByRole('status')) {
+        seen += 1
+        const label = (region.getAttribute('aria-label') ?? '').trim()
+        const referenced = (region.getAttribute('aria-labelledby') ?? '')
+          .split(/\s+/)
+          .filter((id) => id !== '')
+          .some((id) => {
+            const source = document.getElementById(id)
+            return source !== null && (source.textContent ?? '').trim() !== ''
+          })
+        if (label === '' && !referenced) {
+          offenders.push(`${path}: ${region.tagName.toLowerCase()} class=${region.className}`)
+        }
+      }
+      unmount()
+    }
+
+    // A sweep that mounted nothing would pass vacuously, so the census itself is graded.
+    expect(seen).toBeGreaterThan(0)
+    expect(offenders).toEqual([])
+  })
+
   it('moves focus to the new heading after a route change but not on first load', async () => {
     renderAt('/')
     expect(document.activeElement).toBe(document.body)

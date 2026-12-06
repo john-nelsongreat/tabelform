@@ -410,7 +410,7 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         session.status === 'projecting' ||
         session.status === 'confirming') &&
         session.file !== null && (
-          <p role="status" className={`text-sm font-medium ${PROSE}`}>
+          <p role="status" aria-label="Replay status" className={`text-sm font-medium ${PROSE}`}>
             {session.status === 'staging'
               ? `Reading and parsing ${session.file.fileName}…`
               : session.status === 'projecting'
