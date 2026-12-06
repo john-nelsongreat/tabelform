@@ -183,8 +183,8 @@ accessibility states).
 
 The current verified baseline is the one measured on the clean `pre-P17` tree (`b409da3`) for
 P17: 815 Vitest tests in 58 files with 0 skipped, and a Playwright collection of 132 tests in 12
-files. Vitest's default environment is Node; the 23 suites that render components or use DOM APIs
-opt in with a `// @vitest-environment jsdom` docblock, and the other 37 run in Node (32 declare
+files. Vitest's default environment is Node; the 22 suites that render components or use DOM APIs
+opt in with a `// @vitest-environment jsdom` docblock, and the other 36 run in Node (31 declare
 `node` explicitly, 5 rely on the configured default). Test and hook timeouts are 15 s,
 which covers jsdom startup under CPU load. Testing Library's async utilities wait up to 10 s,
 configured once in `tests/setup.ts`, so a slow machine does not fail a condition that would
@@ -206,13 +206,14 @@ workers` and `137 passed (43.6s)`, so none of the five reds reproduced there. Th
 ~9 s-per-test shape of the local run is the standing explanation for them, not a proven cause; what
 is measured is that the suite is green on the runner that gates the published site.
 
-On 2026-12-06 `fix-deploy-gate-and-preview-steps` added `tests/scripts/deploy-gate.test.mjs`, a
-node-environment suite of 2 tests that pins the Pages deploy gate, so the tree measures 821 Vitest
-tests in 59 files with 0 skipped. Vitest's own summary is the authority for those two numbers:
-`Test Files  59 passed (59)` and `Tests  821 passed (821)`. The same branch then added
-`tests/ui/clean-preview-stale-revision.test.tsx`, a jsdom suite of 3 tests for a preview that
-completes after a newer import, so the delivered tree measures 824 Vitest tests in 60 files with 0
-skipped: `Test Files  60 passed (60)` and `Tests  824 passed (824)`.
+On 2026-12-06 two suites were added on top of that baseline:
+`tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
+`tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
+after a newer import. The delivered tree therefore measures 824 Vitest tests in 60 files with 0
+skipped — Vitest's own summary is the authority for both numbers: `Test Files  60 passed (60)` and
+`Tests  824 passed (824)`. Of those 60 files, 23 carry a `// @vitest-environment jsdom` docblock
+and the other 37 run in Node (32 declare `node` explicitly, 5 rely on the configured default).
+Playwright is unchanged at 137 tests in 13 files.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.

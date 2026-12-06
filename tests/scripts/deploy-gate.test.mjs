@@ -42,6 +42,8 @@ describe('Pages deploy gate', () => {
     expect(build).toContain(
       'github.event.workflow_run.head_repository.full_name == github.repository',
     )
+    expect(build).toContain("github.event_name == 'workflow_dispatch' && github.ref ==")
+    expect(build).toContain("'refs/heads/main'")
 
     expect(text).not.toContain("github.event_name == 'workflow_dispatch' ||")
   })
