@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(fileURLToPath(new URL('../', import.meta.url)))
 const PORT = Number(process.env.DEV_CHECK_PORT ?? 5173)
+// Vite may bind only one family, so a refusal on one host proves nothing about the next.
+const HOSTS = ['localhost', '::1', '127.0.0.1']
 const START_TIMEOUT_MS = 30_000
 const POLL_MS = 250
 const IS_WINDOWS = process.platform === 'win32'
@@ -28,25 +30,79 @@ function viteCli() {
   return join(dirname(pkgPath), bin)
 }
 
-function probe() {
+const isRedirect = (status) => status >= 300 && status <= 399
+
+export function probeOnce({ host = 'localhost', port = PORT, path = '/', timeoutMs = 1_000 } = {}) {
   return new Promise((settled) => {
     const req = request(
-      { hostname: 'localhost', port: PORT, path: '/', method: 'GET', timeout: 1_000 },
+      { hostname: host, port, path, method: 'GET', timeout: timeoutMs },
       (res) => {
         const status = res.statusCode ?? 0
+        const location = typeof res.headers.location === 'string' ? res.headers.location : null
         res.resume()
-        settled({ status, listening: true, reason: 'serving' })
+        settled({ status, listening: true, location, reason: 'serving', host })
       },
     )
     req.on('timeout', () => {
       req.destroy()
-      settled({ status: 0, listening: false, reason: 'timeout' })
+      settled({ status: 0, listening: false, location: null, reason: 'timeout', host })
     })
     req.on('error', (error) => {
-      settled({ status: 0, listening: false, reason: error.code ?? 'error' })
+      settled({ status: 0, listening: false, location: null, reason: error.code ?? 'error', host })
     })
     req.end()
   })
+}
+
+// Ready means a request eventually answers 200. Under a mounted base Vite replies to GET / with a
+// 302, so a redirect is neither readiness nor failure — it is the next hop to follow. A host that
+// refuses the connection is skipped, not counted, because Vite may bind only one address family.
+export async function resolveServedRoot({
+  port = PORT,
+  hosts = HOSTS,
+  path = '/',
+  maxHops = 3,
+  timeoutMs = 1_000,
+} = {}) {
+  let host = null
+  let result = { status: 0, listening: false, location: null, reason: 'no-host-answered' }
+  for (const candidate of hosts) {
+    result = await probeOnce({ host: candidate, port, path, timeoutMs })
+    if (result.listening) {
+      host = candidate
+      break
+    }
+  }
+  if (host === null) {
+    return { status: 0, listening: false, served: false, reason: result.reason, host: null, path, hops: 0 }
+  }
+
+  let current = path
+  let hops = 0
+  while (isRedirect(result.status) && result.location !== null && hops < maxHops) {
+    current = new URL(result.location, `http://${host}:${port}${current}`).pathname
+    hops += 1
+    result = await probeOnce({ host, port, path: current, timeoutMs })
+  }
+
+  if (!result.listening) {
+    return { status: result.status, listening: false, served: false, reason: result.reason, host, path: current, hops }
+  }
+  if (isRedirect(result.status)) {
+    const reason = result.location === null ? 'redirect-without-location' : 'redirect-limit'
+    return { status: result.status, listening: true, served: false, reason, host, path: current, hops }
+  }
+
+  const served = result.status === 200
+  return {
+    status: result.status,
+    listening: true,
+    served,
+    reason: served ? 'serving' : 'not-200',
+    host,
+    path: current,
+    hops,
+  }
 }
 
 function waitForExit(child, ms) {
@@ -87,7 +143,7 @@ async function killTree(child) {
 }
 
 async function main() {
-  const before = await probe()
+  const before = await resolveServedRoot()
   if (before.listening) {
     console.error(
       `dev-check: port ${PORT} is already serving (HTTP ${before.status}). Stop the running dev server first.`,
@@ -131,16 +187,18 @@ async function main() {
   let result = 1
   try {
     const deadline = Date.now() + START_TIMEOUT_MS
+    let last = { reason: 'not-probed' }
     while (!interrupted && Date.now() < deadline) {
       if (hasExited(child)) {
         console.error(`dev-check: vite exited early (code ${child.exitCode}).`)
         console.error(tail.join('').trim())
         break
       }
-      const attempt = await probe()
-      if (attempt.status === 200) {
+      const attempt = await resolveServedRoot()
+      last = attempt
+      if (attempt.served) {
         result = 0
-        console.log(`dev-check: HTTP 200 from http://localhost:${PORT}/ — shutting the server down.`)
+        console.log(`dev-check: HTTP 200 from http://${attempt.host}:${PORT}${attempt.path} after ${attempt.hops} redirect hop(s) - shutting the server down.`)
         break
       }
       await delay(POLL_MS)
@@ -148,7 +206,7 @@ async function main() {
 
     if (result !== 0 && !interrupted) {
       console.error(
-        `dev-check: no HTTP 200 from http://localhost:${PORT}/ within ${START_TIMEOUT_MS} ms.`,
+        `dev-check: no HTTP 200 from any of ${HOSTS.join(', ')} on port ${PORT} within ${START_TIMEOUT_MS} ms (last: ${last.reason}).`,
       )
       console.error(tail.join('').trim())
     }
@@ -157,7 +215,7 @@ async function main() {
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
     await killTree(child)
-    const after = await probe()
+    const after = await resolveServedRoot()
     if (after.listening) {
       teardownDirty = true
       console.error(`dev-check: port ${PORT} is STILL serving after teardown — not clean.`)
@@ -167,5 +225,8 @@ async function main() {
   }
 }
 
-const code = await main()
-process.exitCode = code === 0 && teardownDirty ? 1 : code
+const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+if (isMain) {
+  const code = await main()
+  process.exitCode = code === 0 && teardownDirty ? 1 : code
+}
