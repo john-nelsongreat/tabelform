@@ -212,9 +212,9 @@ On 2026-12-06 two suites were added on top of that baseline:
 `tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
 `tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
 after a newer import. `tests/check-dist.test.mjs` (10 tests, no docblock) guards the guard that
-grades the shipped bundle. The delivered tree therefore measures 841 Vitest tests in 62 files with
+grades the shipped bundle. The delivered tree therefore measures 843 Vitest tests in 62 files with
 0 skipped - Vitest's own summary is the authority for both numbers: `Test Files  62 passed (62)`
-and `Tests  841 passed (841)`. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
+and `Tests  843 passed (843)`. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
 (33 declare `node` explicitly, 6 rely on the configured default).
 Playwright is unchanged at 137 tests in 13 files.
 

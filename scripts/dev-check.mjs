@@ -32,6 +32,12 @@ function viteCli() {
 
 const isRedirect = (status) => status >= 300 && status <= 399
 
+/** An IPv6 literal needs brackets inside a URL authority; `hostname` in http.request does not. */
+export function originOf(host, port, path) {
+  const hostPart = host.includes(':') ? `[${host}]` : host
+  return `http://${hostPart}:${port}${path}`
+}
+
 export function probeOnce({ host = 'localhost', port = PORT, path = '/', timeoutMs = 1_000 } = {}) {
   return new Promise((settled) => {
     const req = request(
@@ -80,7 +86,7 @@ export async function resolveServedRoot({
   let current = path
   let hops = 0
   while (isRedirect(result.status) && result.location !== null && hops < maxHops) {
-    current = new URL(result.location, `http://${host}:${port}${current}`).pathname
+    current = new URL(result.location, originOf(host, port, current)).pathname
     hops += 1
     result = await probeOnce({ host, port, path: current, timeoutMs })
   }
@@ -198,7 +204,7 @@ async function main() {
       last = attempt
       if (attempt.served) {
         result = 0
-        console.log(`dev-check: HTTP 200 from http://${attempt.host}:${PORT}${attempt.path} after ${attempt.hops} redirect hop(s) - shutting the server down.`)
+        console.log(`dev-check: HTTP 200 from ${originOf(attempt.host, PORT, attempt.path)} after ${attempt.hops} redirect hop(s) - shutting the server down.`)
         break
       }
       await delay(POLL_MS)

@@ -2,7 +2,7 @@
 
 import { createServer } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
-import { probeOnce, resolveServedRoot } from '../../scripts/dev-check.mjs'
+import { originOf, probeOnce, resolveServedRoot } from '../../scripts/dev-check.mjs'
 
 const open = []
 
@@ -65,6 +65,44 @@ describe('dev-check readiness resolver', () => {
     })
 
     await stopStub(stub)
+  })
+
+  it('follows a mount redirect served on an IPv6 literal host', async function () {
+    const server = createServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(302, { location: '/tabelform/' })
+        res.end()
+        return
+      }
+      if (req.url === '/tabelform/') {
+        res.writeHead(200)
+        res.end('<html></html>')
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    try {
+      await new Promise((settled, rejected) => {
+        server.once('error', rejected)
+        server.listen(0, '::1', settled)
+      })
+    } catch (error) {
+      // A bind failure is an environment limit, so it must not be recorded as a pass.
+      console.log(`dev-check: ::1 bind unavailable (${error.code ?? error.message})`)
+      this.skip()
+    }
+    open.push(server)
+    const port = server.address().port
+
+    const outcome = await resolveServedRoot({ port, hosts: ['::1'], path: '/' })
+    expect(outcome).toMatchObject({
+      served: true,
+      listening: true,
+      host: '::1',
+      hops: 1,
+      path: '/tabelform/',
+    })
   })
 
   it('reports a root-mounted server as served without following anything', async () => {
@@ -166,6 +204,36 @@ describe('dev-check readiness resolver', () => {
     })
 
     await stopStub(pair)
+  })
+
+  it('brackets an IPv6 literal in an origin and leaves named and v4 hosts alone', () => {
+    // hostname is the URL parser's own normalised form: it compresses 0:0:0:0:0:0:0:1 to [::1].
+    const cases = [
+      { host: '::1', path: '/', origin: 'http://[::1]:5173/', hostname: '[::1]' },
+      {
+        host: '0:0:0:0:0:0:0:1',
+        path: '/tabelform/',
+        origin: 'http://[0:0:0:0:0:0:0:1]:5173/tabelform/',
+        hostname: '[::1]',
+      },
+      { host: 'localhost', path: '/', origin: 'http://localhost:5173/', hostname: 'localhost' },
+      { host: '127.0.0.1', path: '/', origin: 'http://127.0.0.1:5173/', hostname: '127.0.0.1' },
+    ]
+
+    expect(originOf('::1', 5173, '/')).toBe('http://[::1]:5173/')
+    expect(originOf('0:0:0:0:0:0:0:1', 5173, '/tabelform/')).toBe(
+      'http://[0:0:0:0:0:0:0:1]:5173/tabelform/',
+    )
+    expect(originOf('localhost', 5173, '/')).toBe('http://localhost:5173/')
+    expect(originOf('127.0.0.1', 5173, '/')).toBe('http://127.0.0.1:5173/')
+
+    for (const item of cases) {
+      const origin = originOf(item.host, 5173, item.path)
+      const parsed = new URL(origin)
+      expect(parsed.hostname).toBe(item.hostname)
+      expect(parsed.port).toBe('5173')
+      expect(parsed.pathname).toBe(item.path)
+    }
   })
 
   it('exposes the resolver without running the CLI on import', async () => {
