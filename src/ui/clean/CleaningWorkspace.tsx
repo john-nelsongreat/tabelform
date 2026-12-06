@@ -92,11 +92,9 @@ export function CleaningWorkspace() {
         <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
           Cleaning workspace
         </h1>
-        {isReading && (
-          <p role="status" className="text-sm font-medium text-ink">
-            Reading the file…
-          </p>
-        )}
+        <p role="status" className={isReading ? 'text-sm font-medium text-ink' : 'sr-only'}>
+          {isReading ? 'Reading the file…' : ''}
+        </p>
         {clearedNotice !== null && (
           <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
         )}
@@ -245,6 +243,8 @@ export function CleaningWorkspace() {
         ? `${plural(importedCount, 'row')} imported · steps could not be applied`
         : `${plural(importedCount, 'row')} imported → ${plural(cleanedCount, 'row')} now`
 
+  const workspaceAnnouncement = isApplying ? 'Applying steps…' : (statusMessage ?? '')
+
   return (
     <div className="flex flex-col gap-[var(--cs-gap-panel)] wide:grid wide:grid-cols-[65fr_35fr] wide:grid-rows-[auto_minmax(0,1fr)] wide:items-start wide:gap-[var(--cs-gap-panel)]">
       {/* The notices block spans both grid columns, so every row template below it stays intact. */}
@@ -267,16 +267,12 @@ export function CleaningWorkspace() {
           </p>
         </section>
 
-        {isApplying && (
-          <p role="status" className="text-sm font-medium text-ink">
-            Applying steps…
-          </p>
-        )}
-        {!isApplying && statusMessage !== null && (
-          <p role="status" className="text-sm font-medium text-ink">
-            {statusMessage}
-          </p>
-        )}
+        <p
+          role="status"
+          className={workspaceAnnouncement === '' ? 'sr-only' : 'text-sm font-medium text-ink'}
+        >
+          {workspaceAnnouncement}
+        </p>
         {clearedNotice !== null && (
           <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
         )}
