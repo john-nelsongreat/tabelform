@@ -25,6 +25,30 @@ const PATTERNS = [
   { name: 'debugger', pattern: /\bdebugger\b/g },
 ]
 
+// The dynamic-code and network classes check-scope forbids in src/. A dependency must not
+// reach the shipped bundle with them, so they are forbidden here too.
+const BANNED_IN_BUNDLE = [
+  { name: 'eval', pattern: /\beval\s*\(/g },
+  { name: 'new Function', pattern: /\bnew\s+Function\b/g },
+  { name: 'document.write', pattern: /\bdocument\s*\.\s*write(?:ln)?\s*\(/g },
+  { name: 'insertAdjacentHTML', pattern: /\binsertAdjacentHTML\s*\(/g },
+  { name: 'sendBeacon', pattern: /\bsendBeacon\b/g },
+  { name: 'WebSocket', pattern: /\bWebSocket\b/g },
+  { name: 'analytics', pattern: /\banalytics\b/gi },
+]
+
+// Vendor code legitimately inlines these, so failing on them would be a lie. They are summed
+// and printed on every run so a reviewer can see drift without a patch bump flipping the build.
+const BUNDLE_INVENTORY = [
+  { name: 'innerHTML', pattern: /\binnerHTML\b/g },
+  { name: 'dangerouslySetInnerHTML', pattern: /\bdangerouslySetInnerHTML\b/g },
+  { name: 'fetch', pattern: /\bfetch\s*\(/g },
+  { name: 'XMLHttpRequest', pattern: /\bXMLHttpRequest\b/g },
+  { name: 'localStorage', pattern: /\blocalStorage\b/g },
+  { name: 'console.warn', pattern: /\bconsole\s*\.\s*warn\s*\(/g },
+  { name: 'console.error', pattern: /\bconsole\s*\.\s*error\s*\(/g },
+]
+
 const LOCALHOST_PATTERN = /\blocalhost\b/gi
 
 // A browser-only app must not ship a request target for a local server. Two exact string
@@ -134,17 +158,26 @@ function readEnvValues() {
   return { present: true, values }
 }
 
+// Returns the scannable files and the ones an extension kept out of the scan: a file that
+// escapes grading must be named in the output, never silently absent.
 async function collect(dir) {
   const files = []
+  const skipped = []
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = join(dir, entry.name)
     if (entry.isDirectory()) {
-      files.push(...(await collect(full)))
-    } else if (entry.isFile() && TEXT_EXTENSIONS.has(extensionOf(entry.name))) {
-      files.push(full)
+      const nested = await collect(full)
+      files.push(...nested.files)
+      skipped.push(...nested.skipped)
+    } else if (entry.isFile()) {
+      if (TEXT_EXTENSIONS.has(extensionOf(entry.name))) {
+        files.push(full)
+      } else {
+        skipped.push(full)
+      }
     }
   }
-  return files
+  return { files, skipped }
 }
 
 function extensionOf(name) {
@@ -166,8 +199,13 @@ async function main() {
   const target = parseArgs(process.argv.slice(2))
 
   let files
+  let skipped
   try {
-    files = await collect(target)
+    const census = await collect(target)
+    files = census.files
+    skipped = census.skipped
+      .map((file) => relative(target, file).split(sep).join('/'))
+      .sort()
   } catch {
     console.error(`check-dist: cannot read ${relative(ROOT, target)} — run "npm run build" first.`)
     return 1
@@ -188,7 +226,9 @@ async function main() {
     console.error(`check-dist: ${note}`)
   }
   let localhostTotal = 0
-  let allowedTotal = 0
+  let bannedTotal = 0
+  const matchedAllowances = []
+  const inventoryTotals = BUNDLE_INVENTORY.map(() => 0)
   const localhostByFile = []
 
   for (const file of files) {
@@ -199,6 +239,17 @@ async function main() {
     for (const spec of PATTERNS) {
       const count = countMatches(text, spec.pattern)
       if (count > 0) hits.push(`${spec.name} x${count}`)
+    }
+
+    for (const spec of BANNED_IN_BUNDLE) {
+      const count = countMatches(text, spec.pattern)
+      if (count === 0) continue
+      bannedTotal += count
+      hits.push(`${spec.name} x${count}`)
+    }
+
+    for (const [index, spec] of BUNDLE_INVENTORY.entries()) {
+      inventoryTotals[index] += countMatches(text, spec.pattern)
     }
 
     const leaked = env.values.filter((value) => text.includes(value)).length
@@ -236,7 +287,7 @@ async function main() {
         )
         continue
       }
-      allowedTotal += countMatches(spec.exact, LOCALHOST_PATTERN)
+      matchedAllowances.push(spec)
       residual = residual.split(spec.exact).join('')
     }
 
@@ -247,22 +298,32 @@ async function main() {
     }
   }
 
+  const inventoryNote = BUNDLE_INVENTORY.map((spec, index) => `${spec.name}=${inventoryTotals[index]}`).join(' ')
+  const banNote = `${BANNED_IN_BUNDLE.length} bundle ban(s) checked, ${bannedTotal} present`
+  const skippedNote = `${skipped.length} file(s) skipped${skipped.length === 0 ? '' : ` (${skipped.join(', ')})`}`
+
   if (findings > 0) {
     console.error(`check-dist: ${findings} finding(s) in ${files.length} file(s).`)
+    const skippedTail = skipped.length === 0 ? '' : `; ${skippedNote}`
+    console.error(`check-dist: ${banNote}; inventory: ${inventoryNote}${skippedTail}.`)
     return 1
   }
 
   const envNote = env.present
     ? `.env present, ${env.values.length} value(s) of length >= ${MIN_ENV_VALUE_LENGTH} checked`
     : '.env absent'
-  const allowedNote = allowance.entries.length
-    ? `${allowedTotal} exact-match allowance(s): ${allowance.entries
-        .map((entrySpec) => `${entrySpec.package}@${entrySpec.expectedVersion} ${entrySpec.exact}`)
-        .join(' | ')}`
-    : 'no allowances'
+  // Only literals that actually matched are claimed, and they are named by package and version,
+  // so a bundle with none of them never echoes allowance text into the log.
+  const allowanceNote =
+    matchedAllowances.length === 0
+      ? '0 allowance literal(s) matched'
+      : `${matchedAllowances.length} allowance literal(s) matched: ${[
+          ...new Set(matchedAllowances.map((spec) => `${spec.package}@${spec.expectedVersion}`)),
+        ].join(', ')}`
   console.log(
-    `check-dist: OK — ${files.length} file(s) scanned, ${envNote}, ` +
-      `${localhostTotal} localhost reference(s) in ${localhostByFile.length} file(s), ${allowedNote}, 0 findings.`,
+    `check-dist: OK — ${files.length} file(s) scanned, ${skippedNote}, ${envNote}, ${banNote}, ` +
+      `${localhostTotal} localhost reference(s) in ${localhostByFile.length} file(s), ` +
+      `${allowanceNote}, inventory: ${inventoryNote}, 0 findings.`,
   )
   return 0
 }
