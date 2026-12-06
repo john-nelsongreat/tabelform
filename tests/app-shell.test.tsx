@@ -21,7 +21,7 @@ describe('app shell', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tabelform')
     expect(
       screen.getByText(
-        'In development — CSV import, cleaning, recipes and export work; polish and deployment are still in progress.',
+        'CSV import, cleaning, recipes and export all work. Everything runs in your browser — your files are never uploaded.',
       ),
     ).toBeInTheDocument()
   })

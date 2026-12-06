@@ -10,8 +10,8 @@ export function Home() {
         Tabelform
       </h1>
       <p className="text-ink-muted">
-        In development &mdash; CSV import, cleaning, recipes and export work; polish and
-        deployment are still in progress.
+        CSV import, cleaning, recipes and export all work. Everything runs in your browser
+        &mdash; your files are never uploaded.
       </p>
       <p className="text-ink-muted">
         <Link
