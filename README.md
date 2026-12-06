@@ -209,10 +209,11 @@ is measured is that the suite is green on the runner that gates the published si
 On 2026-12-06 two suites were added on top of that baseline:
 `tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
 `tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
-after a newer import. The delivered tree therefore measures 824 Vitest tests in 60 files with 0
-skipped — Vitest's own summary is the authority for both numbers: `Test Files  60 passed (60)` and
-`Tests  824 passed (824)`. Of those 60 files, 23 carry a `// @vitest-environment jsdom` docblock
-and the other 37 run in Node (32 declare `node` explicitly, 5 rely on the configured default).
+after a newer import. `tests/check-dist.test.mjs` (10 tests, no docblock) guards the guard that
+grades the shipped bundle. The delivered tree therefore measures 834 Vitest tests in 61 files with
+0 skipped — Vitest's own summary is the authority for both numbers: `Test Files  61 passed (61)`
+and `Tests  834 passed (834)`. Of those 61 files, 23 carry a `// @vitest-environment jsdom` docblock
+and the other 38 run in Node (32 declare `node` explicitly, 6 rely on the configured default).
 Playwright is unchanged at 137 tests in 13 files.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
@@ -221,8 +222,13 @@ bundle that run just built; the perf config starts its own target too.
 `npm run verify` is the gate that must be green before a prompt is committed.
 `check:scope` fails the build if `src/` contains a dangerous pattern (`eval`,
 `new Function`, `innerHTML`, `dangerouslySetInnerHTML`, network calls, ...).
-`check:dist` fails if `dist/` leaks `.env` values, `localhost` URLs, or debug logging;
-it prints counts and file names only, never the values.
+`check:dist` fails if `dist/` leaks `.env` values, `localhost` URLs, debug logging, or any
+dynamic-code or network pattern that a dependency must not introduce (`eval`, `new Function`,
+`document.write`, `insertAdjacentHTML`, `sendBeacon`, `WebSocket`, analytics); it also prints a
+non-failing inventory of the vendor patterns that are legitimately in the bundle
+(`innerHTML`, `dangerouslySetInnerHTML`, `fetch`, `XMLHttpRequest`, `localStorage`,
+`console.warn`, `console.error`) and names every file it skipped because of its extension.
+It prints counts and file names only, never the values.
 
 ## Fixtures
 
@@ -1172,6 +1178,10 @@ not move.
   contains a listed network or dynamic-code pattern: `fetch`, `XMLHttpRequest`, `WebSocket`,
   `sendBeacon`, analytics, `eval`, `new Function`, `innerHTML` and `dangerouslySetInnerHTML`. It
   is a guardrail over those patterns, not a proof about every browser API that exists.
+- `npm run check:dist` extends that guardrail to the built artifact: the same dynamic-code and
+  network classes are forbidden in `dist/`, the vendor patterns that a bundler legitimately
+  inlines are counted and reported instead of banned, and a file the scan does not read is
+  named in the output rather than skipped in silence.
 - The Documentation link in the app shell is ordinary user-initiated external navigation. It
   receives no imported data and opens nothing on your behalf.
 - Two things persist in `localStorage`: saved recipes under `tabelform:recipes:v1:*` and the
