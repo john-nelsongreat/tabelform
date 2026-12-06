@@ -137,6 +137,49 @@ describe('cleaning workspace empty state', () => {
     expect(screen.getByText(/The last import failed/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Import a CSV file' })).toBeInTheDocument()
   })
+
+  it('keeps one status region that survives the read returning to idle', async () => {
+    const harness = setup()
+
+    const idle = screen.getByRole('status')
+    expect(idle.textContent).toBe('')
+    expect(idle.className).toContain('sr-only')
+
+    act(() => {
+      harness.importSession().openFile('broken.csv', encode('id,name\n1,"oops'))
+    })
+    // CleanPage keys the workspace by importRevision, so this openFile remounts the subtree;
+    // the claim below is about the single region inside the new mount, not the old node.
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    const reading = screen.getByRole('status')
+    expect(reading).toHaveTextContent('Reading the file…')
+
+    await waitFor(() => {
+      if (harness.importSession().result === null) throw new Error('import still running')
+    })
+
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByRole('status')).toBe(reading)
+    expect(reading.textContent).toBe('')
+    expect(reading.className).toContain('sr-only')
+  })
+
+  it('hides an idle status region from layout but not from the accessibility tree', () => {
+    const harness = setup()
+
+    const region = screen.getByRole('status')
+    expect(region.getAttribute('role')).toBe('status')
+    expect(region.className).toContain('sr-only')
+    expect(region.hasAttribute('hidden')).toBe(false)
+    expect(region.getAttribute('style')).toBeNull()
+
+    act(() => {
+      harness.importSession().openFile('broken.csv', encode('id,name\n1,"oops'))
+    })
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(screen.getByRole('status').className).toContain('text-ink')
+    expect(screen.getByRole('status').className).not.toContain('sr-only')
+  })
 })
 
 describe('cleaning workspace summary and steps', () => {
@@ -185,6 +228,24 @@ describe('cleaning workspace summary and steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Imported' }))
     expect(screen.queryByRole('region', { name: 'Cleaned data rows' })).toBeNull()
     expect(tableRegion('Imported data rows').textContent).toContain(' Ada ')
+  })
+
+  // The region stays mounted across the transition so the text change is what gets announced.
+  it('keeps one status region mounted while steps are applied', async () => {
+    const harness = setup()
+
+    await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
+
+    const region = screen.getByRole('status')
+    expect(region.textContent).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent('Applying steps…')
+
+    await harness.waitForApply()
+    expect(screen.getByRole('status')).toBe(region)
+    expect(region).toHaveTextContent('Added Trim whitespace (all columns) as step 1.')
   })
 
   it('previews a step without changing anything and then matches the applied report', async () => {
