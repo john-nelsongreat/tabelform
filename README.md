@@ -212,12 +212,17 @@ On 2026-12-06 two suites were added on top of that baseline:
 `tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
 `tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
 after a newer import. `tests/check-dist.test.mjs` (10 tests, no docblock) guards the guard that
-grades the shipped bundle. The delivered tree therefore measures 846 Vitest tests in 62 files with
-0 skipped - Vitest's own summary is the authority for both numbers: `Test Files  62 passed (62)`
-and `Tests  846 passed (846)`. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
+grades the shipped bundle. The delivered tree therefore measures 848 Vitest tests in 62 files with
+0 skipped. Vitest's own summary is the authority for both numbers: the last green pair was
+`Test Files  62 passed (62)` and `Tests  846 passed (846)`, logged by CI at the previous tip, and
+this tree adds two tests to that collection. The local whole-suite run on this tree collected 848 and
+printed `Test Files  2 failed | 60 passed (62)` and `Tests  2 failed | 846 passed (848)` - both
+failures read `Error: Test timed out in 15000ms` on a 2-CPU host, and both offended files pass when run
+alone (2,788 ms and 2,687 ms), so the green pass figure belongs to CI. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
 (33 declare `node` explicitly, 6 rely on the configured default).
 No third suite was added here: this slice put 3 more tests into the existing `tests/ui/clean-page.test.tsx`, which is why the file count stayed 62 while the test count rose by three, and CI `run_id 47671839131` is the authority for both figures.
-Playwright is unchanged at 137 tests in 13 files.
+R6b added no file either: it put one route sweep into `tests/ui/app-a11y.test.tsx` and one named-region arm into `tests/ui/clean-page.test.tsx`, which is why the test count moved from 846 to 848 while the file count stayed 62.
+Playwright collection is unchanged at 137 tests in 13 files, read from `playwright test --list`. The suite itself was not run on this tree locally: the preview port is held by an unrelated app, so `npm run test:e2e` exits before chromium starts and CI carries that verdict.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
