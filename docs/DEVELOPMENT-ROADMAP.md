@@ -216,10 +216,12 @@ Inspect the lockfile, Node/npm requirements and package scripts. On a clean work
 
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
-### B0.4 — Audit data safety, persistence and performance constraints
-[ ] **NOT STARTED**
+### B0.4 - Audit data safety, persistence and performance constraints
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Trace where original file bytes, parsed data, working data, recipes and preferences live; identify what survives reload, what is lost, what can be overwritten and what is origin/browser-specific. Inspect worker cancellation, large-file behavior, memory copies, export lifecycle and browser limits. Do not add persistence yet.
+
+**Evidence:** `docs/B0.4-DATA-LIFECYCLE-RISK.md` delivered data lifecycle table and risk register with source references; no application code changed.
 
 **Required verification:** Produce a data lifecycle diagram or table and a risk register covering data loss, memory pressure, worker lifecycle, storage limits, privacy and recovery. Support findings with source references and tests.
 
