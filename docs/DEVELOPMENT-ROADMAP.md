@@ -232,16 +232,21 @@ Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-p
 
 **Purpose:** Design the architecture before introducing new engines or persistence.
 
-**Dependencies:** Batch 0 owner verification. E0.1 was run early under the owner's sequencing direction. Its NO-GO result rejects the current Route A design, not the approved Excel product ambition. E0.2 is a proposed, narrowly scoped Route B feasibility gate; it must be explicitly authorized before temporary scratch installation or measurement. The execution sequence and boundaries are maintained in `docs/BATCH-1-EXECUTION-PLAN.md`.
+**Dependencies:** Batch 0 owner verification. E0.1 was run early under the owner's sequencing direction. Its NO-GO result rejects the current Route A design, not the approved Excel product ambition. The owner explicitly authorized scratch-only E0.2 Route B evaluation on 2026-12-09; the scope remains limited to feasibility measurement, with no repository dependency or app implementation. The execution sequence and boundaries are maintained in `docs/BATCH-1-EXECUTION-PLAN.md`.
 
 ### E0.1 — Measure the existing XLSX feasibility spike
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION; RECOMMENDATION: NO-GO FOR THE CURRENT ROUTE A DESIGN**
 
 **Evidence:** `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and external scratch measurements under `C:\Users\great\Music\cleanshit\research\2026-11-13\spike-xlsx`. Route A's prescribed `DOMParser` path fails inside Chromium, Firefox and WebKit Workers (`DOMParser is not defined`). The main-thread diagnostic parses correctly but misses the existing 10k/1.5s budget (three Chrome runs: 3.03–3.30s median parse 3.263s) and blocks the event loop for seconds; 100k×10 took 36.62s and blocked for 36.41s, well over 200ms. The read-excel-file runtime/bundle route remains unmeasured because the earlier E0 hard-stop forbids installing any dependency. Scratch security probes rejected DOCTYPE/ENTITY, a 50MiB+1 expanded entry, a >200 compression ratio and a traversal-like name. No application source or package was changed.
 
-**Next gate — E0.2 (Route B feasibility):** The recommended next step is a scratch-only runtime, worker, performance, bundle, browser, fidelity and security comparison of `read-excel-file`, using the E0.1 inputs/budgets where possible. This is planned but not yet authorized: obtain explicit owner authorization before temporary installation, and make no repository dependency changes. Record the supported browser floor from the repository's actual support configuration and tested evidence. Preserve the approved full data-workbook ambition while documenting honest feature/fidelity limits; do not silently narrow it to the older read-only, single-sheet proposal. E0.2 must produce a GO/NO-GO recommendation and stop before parser implementation. The exact scope, deliverable and no-touch boundaries are in `docs/BATCH-1-EXECUTION-PLAN.md`.
+### E0.2 - Route B feasibility comparison
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION; RECOMMENDATION: GO FOR ROUTE B**
 
-### B1.1 — Define application/module boundaries
+The owner authorized scratch-only temporary installation/evaluation of `read-excel-file` on 2026-12-09. The comparison measured worker/main-thread performance, memory where measurable, minified+compressed bundle contribution, actual `check:dist` compatibility, supported/unsupported workbook features, security/resource limits and architecture fit using E0.1 inputs/budgets where possible; inspected the repository's real browser support configuration; made a GO/NO-GO recommendation and delivered `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`.
+
+**Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made.
+
+### B1.1 - Define application/module boundaries
 [ ] **NOT STARTED**
 
 Design the shared application shell and independent modules for project management, CSV, Excel, data quality, transformation, analytics, visualization, workflows, reports and optional AI. Specify ownership boundaries, allowed dependencies and which modules must not import or mutate another engine's internals. Reuse existing code where sound; do not perform a speculative rewrite.
@@ -1152,6 +1157,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Run the baseline and produce the Batch 0 recovery report.
 6. Update task statuses/evidence accurately.
-7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. Follow `docs/BATCH-1-EXECUTION-PLAN.md`: obtain authorization for E0.2 before running its scratch-only Route B comparison, then complete Batch 1 architecture tasks B1.1–B1.7 in dependency order. Do not begin parser/application implementation until the feasibility and architecture gates are satisfied.
+7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized E0.2's scratch-only Route B comparison; complete only that task, report the result, and stop before B1.1–B1.7 or any parser/application implementation.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**

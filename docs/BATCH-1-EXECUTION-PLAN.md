@@ -29,7 +29,7 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Purpose:** Resolve the one material unknown left by E0.1: whether the existing candidate library can satisfy worker, performance, bundle, browser and security constraints.
 
-**Authorization state:** Planned only. Do not start until the owner explicitly authorizes this scratch-only scope.
+**Authorization state:** Owner-authorized on 2026-12-09. E0.2 is in progress on a dedicated branch and limited to the scratch-only scope below.
 
 **Allowed scope after authorization:**
 1. Create an isolated scratch project outside the repository.
