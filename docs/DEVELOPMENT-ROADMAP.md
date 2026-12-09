@@ -284,9 +284,11 @@ Specify reliable detection using file signatures/content where possible, with ex
 **Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. Design delivered; executable detection tests deferred to the Batch 2 implementation phase pending required gates.
 
 ### B1.4 — Research Excel libraries and workbook fidelity
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Compare viable browser-compatible XLSX libraries and, if relevant, calculation engines. Evaluate active maintenance, license compatibility with this MIT project, security advisories, formula preservation vs recalculation, styles, merged cells, hidden sheets, tables, charts, validations, comments, names, macros, external links, file size, memory use and round-trip fidelity. Do not select based only on popularity or a simple read/write demo.
+
+**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` delivered the Route A vs Route B comparison synthesized from `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`; recommendation: GO for Route B subject to recorded conditions; no production dependency added.
 
 **Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. No production dependency is added until the owner approves the choice.
 
