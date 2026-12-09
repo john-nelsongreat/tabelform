@@ -302,9 +302,11 @@ Compare IndexedDB and other appropriate browser-local storage approaches for pro
 **Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. Owner approval required before committing to a persistence technology.
 
 ### B1.6 — Research analytics and visualization technologies
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and Python/Pyodide where appropriate. Evaluate analytical coverage, statistical correctness, browser compatibility, offline use, worker integration, memory, package size, licensing, maintainability and cost. Separately compare chart/dashboard libraries and export options. Treat Python as an option to prove, not a requirement.
+
+**Evidence:** `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md` delivered the analytics/visualization research synthesis from `research/2026-11-13` (Docs 4/5, `analytics-microbench.mjs`); recommendation by workload delivered; no production dependency added.
 
 **Required verification:** Reproducible benchmark plan/results and a recommendation by workload. Identify which computations remain deterministic and local. No production dependency until owner approval.
 
