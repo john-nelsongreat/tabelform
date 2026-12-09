@@ -52,16 +52,23 @@ These are recommendations requiring owner approval. v1.0 is not a prerequisite f
 
 ## S0.5 reconciliation
 
-- README fixture count corrected from 38 to 41.
-- README records R6d and the accepted 136/137 local Playwright baseline.
+- README fixture count corrected from 38 to 41; R6d CI and local E2E evidence are distinguished.
 - `src/core/schemas/README.md` now reflects that operations and recipes have Zod schemas.
+- The approved roadmap was preserved and updated in place; the older README feature sequence remains historical.
 - External audit ledger `C:\Users\great\Music\cleanshit\audit-2026-12-core\FINDINGS.md` was annotated with the 2026-12-09 R6c/R6d/layout/release-state.
 - `PRODUCT_BRIEF.md` and `docs/BEHAVIOR.md` were not changed.
 
-## PR and branch state
+## E0.1 XLSX feasibility result
 
-- R6c PR #2 remains open and is not merged.
-- R6d commit `5dee5a996051cc1bdf0373e0d959beed65fe2711` is pushed on the dedicated branch. Its successful CI run is `48314169201` (https://github.com/john-nelsongreat/tabelform/actions/runs/48314169201).
-- PR #3 is prepared against `r6c-status-selectors`, preserving the dependency on PR #2. Neither PR was merged.
-- Manual screen-reader verification and local-only E2E variability are separate follow-ups, not release or Batch 1 blockers.
-- No GitHub setting, release metadata or deployment change was made.
+- Full measurements and hashes: `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`; scratch artifacts: `research/2026-11-13/spike-xlsx/`.
+- Recommendation: **NO-GO for the currently proposed Route A**. `DOMParser` is absent in Chromium, Firefox and WebKit Workers. The main-thread diagnostic exceeded the existing performance budgets by a wide margin.
+- Route B (`read-excel-file`) was not installed or run because the existing E0 handoff explicitly prohibits installing dependencies; runtime fidelity, bundle size and `check:dist` effect remain unmeasured.
+- No app source, package, fixtures, CI configuration, or behavior/product docs were changed for E0.1. No ZIP reader was started. The next step requires owner approval of the E0 route/scope decision.
+
+## Integration state
+
+- R6c PR #2 merged into `main` as `9e2c6ee119cf4d68020db1ba8bdaf7e55603d97c`; the branch was preserved.
+- R6d commit `5dee5a996051cc1bdf0373e0d959beed65fe2711` was delivered by PR #3, merged as `1b17e36db906463d6eb3020fa4b8ef724bf9381d`.
+- Retargeted PR CI run `48319602745` passed. Post-merge `main` CI run `48320178808` passed, including 852 Vitest tests and 137/137 Playwright tests.
+- Manual screen-reader verification and local-only E2E variability remain separate follow-ups, not Batch 1 blockers.
+- No GitHub settings or release metadata changed; no deployment was initiated (the Pages workflow was skipped).
