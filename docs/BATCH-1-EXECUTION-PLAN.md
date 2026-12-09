@@ -57,6 +57,10 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Stop condition:** Finish the report and update the roadmap, then stop for review of any unresolved architectural or product-scope decision. Do not automatically begin a ZIP reader or add a production dependency.
 
+## Batch 0 task status
+
+- **B0.1 - Read project rules and recover product behavior:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.1-BEHAVIOR-INVENTORY.md`; no application code changed.
+
 ## Batch 1 execution order
 
 Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
