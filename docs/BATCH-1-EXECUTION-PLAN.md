@@ -1,6 +1,6 @@
 # Batch 1 — E0.1 XLSX feasibility measurements
 
-**State:** Execution plan only; E0.1 has not started. It may start only after R6d PR #3 is integrated into `main` and post-retarget CI passes. No ZIP-reader or application implementation is authorized by this task.
+**State:** E0.1 executed after R6d PR #3 integration and green post-merge CI. Results are in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`; recommendation is NO-GO for the currently proposed Route A. No ZIP-reader or application implementation has started.
 
 **Existing research to reuse:**
 
@@ -18,12 +18,12 @@ These are prior research/proposals, not completed E0 measurements. Do not repeat
 
 **Scope and method:**
 
-1. Locate and verify the three representative workbooks specified by the existing research: a plain grid; a workbook containing dates, merged cells and formulas; and a 50k-row workbook. Use the same input bytes for both routes. If the research's test workbooks cannot be located, record that as a blocker and request the missing inputs; do not silently substitute or claim the requested measurements were performed.
-2. Compare only the two routes already specified in E0: (a) a scratch prototype using ZIP directory parsing, browser `DecompressionStream('deflate-raw')` and `DOMParser`; (b) `read-excel-file` in a worker, installed in a disposable scratch directory only. Do not add a package to this repository.
+1. The research specifies representative workbook shapes but does not provide named fixture files; the designated `research/2026-11-13/spike-xlsx/` directory is absent. Use only safe synthetic data: generate small plain-grid and dates+merged-cells+formulas `.xlsx` fixtures in the scratch spike folder, and use the existing `portfolio/retail-performance-analysis/workbook/savannah-mart-performance-2026.xlsx` as the 50k-row workbook (its README explicitly states the dataset is synthetic). Record generator/library version and SHA-256 for each workbook. Use identical input bytes across every route. Do not use the unrelated BMI, research-register or other personal-looking workbook files.
+2. Compare only the two routes already specified in E0: (a) a scratch prototype using ZIP directory parsing, browser `DecompressionStream('deflate-raw')` and `DOMParser`; (b) `read-excel-file` in a worker. Follow the stricter E0 implementation-handoff constraint in `09-implementation-handoff-prompts.md`: do not install any dependency, including in scratch. For route (b), use already-recorded metadata/docs and size evidence, and explicitly label runtime fidelity/performance as `unmeasured-at-runtime`; do not present it as a completed two-route runtime comparison.
 3. Record per-workbook fidelity observations, parse time, peak-memory evidence where measurable, output limits, and route-specific errors. Note exact browser/OS/runtime versions and repeat runs sufficiently to expose variability; report raw observations, not just averages.
 4. Check the browser support question that remains open in the research: availability/behavior of `DecompressionStream('deflate-raw')` and the relevant DOM/XML features in the oldest intended Firefox and Safari versions. Record versions and actual observations; do not claim support for versions not tested.
 5. Probe `DOMParser` behavior with `DOCTYPE`/`ENTITY` inputs. Regardless of observed browser behavior, treat pre-parse rejection of these declarations as a required defense unless evidence and a reviewed design prove otherwise.
-6. Measure route (b)'s added bundle size in scratch and the effect the resulting bundle patterns would have on the repository's existing `check:dist` guard. Do not relax or change that guard.
+6. Do not install or bundle route (b) under the existing E0 hard-stop constraint. Reuse the prior research's description of `check:dist` and record route (b)'s actual added bundle size/gate result as `unmeasured`; any scratch install/bundle step requires a separate owner-approved E0 scope change. Do not relax or change the guard.
 7. Compare observations against the existing E0 performance budgets in `03-excel-workspace.md` §8 (10k×10 import <1.5 s; 100k×10 within limits and no synchronous frame >200 ms; peak JS heap ≤2.5× comparable CSV). Clearly mark any budget that the spike cannot measure reliably; do not manufacture a pass.
 
 **No-touch boundaries:**

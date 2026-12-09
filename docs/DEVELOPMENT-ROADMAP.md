@@ -91,7 +91,7 @@ The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap 
 ### Stabilization task S0.3 — Implement approved R6c/R6d accessibility work only after authorization
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-**Evidence:** R6d code is on `s0.3-r6d-live-regions`, commit `5dee5a996051cc1bdf0373e0d959beed65fe2711`; PR #3 is open and targets `main`. Successful CI run `48314169201` on the implementation commit passed 62 Vitest files / 852 tests and 137/137 Playwright tests, plus typecheck, lint, build, scope, dist and dev-server smoke. The full diff against merged R6c was inspected and contains the R6d implementation/tests and approved documentation updates only. CI run `48317013637` on docs-inclusive head `b73f2d6` also passed before retargeting. A new CI run is required against the reconciled/retargeted head before integration.
+**Evidence:** R6d implementation commit `5dee5a996051cc1bdf0373e0d959beed65fe2711` on `s0.3-r6d-live-regions` was integrated through PR #3, merge commit `1b17e36db906463d6eb3020fa4b8ef724bf9381d`. Retargeted PR CI run `48319602745` passed (62 Vitest files / 852 tests; Playwright 137/137; typecheck, lint, build, scope, dist and dev smoke). Post-merge `main` CI run `48320178808` passed the same verification on the integrated commit. PR #2/R6c remains preserved in main at merge commit `9e2c6ee119cf4d68020db1ba8bdaf7e55603d97c`; topic branches were preserved. The diff was reconciled against the approved roadmap and contains R6d implementation/tests plus approved documentation only.
 
 **Separate follow-ups, not blockers:** manual screen-reader verification; and investigation of the historical local-only 136/137 layout timing result. The layout assertion was preserved, and focused layout tests passed 6/6.
 
@@ -105,7 +105,7 @@ The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap 
 
 **Evidence:** README fixture count reconciled to 41 and the R6d CI/local E2E evidence is distinguished. `src/core/schemas/README.md` now describes the existing Zod validation. `docs/S0-FOLLOWUP-REPORT.md` records changes and boundaries; the external audit ledger was annotated without deleting historical findings. The approved roadmap supersedes the older README roadmap as forward-looking direction. `docs/BEHAVIOR.md` and `docs/PRODUCT_BRIEF.md` remain untouched. No broad application or release project was opened.
 
-**Stabilization exit criteria:** S0.1–S0.5 evidence is recorded above. R6c is merged; R6d is integrated only after retargeted CI passes. The E0.1 feasibility task may begin after that integration. Manual screen-reader verification and local E2E variability remain separate follow-ups, not Batch 1 blockers. No v1.0 release or GitHub hardening is required before expansion.
+**Stabilization exit criteria:** S0.1–S0.5 evidence is recorded above. R6c and R6d are integrated and post-merge CI passed. E0.1 completed with a NO-GO for the proposed Route A and awaits an owner route/scope decision; do not begin parser implementation. Manual screen-reader verification and local E2E variability remain separate follow-ups, not Batch 1 blockers. No v1.0 release or GitHub hardening is required before expansion.
 
 ## 3. How this roadmap is tracked
 
@@ -232,14 +232,14 @@ Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-p
 
 **Purpose:** Design the architecture before introducing new engines or persistence.
 
-**Dependencies:** Batch 0 owner verification, except the owner-authorized E0.1 measurement gate below, which may run after R6d integration and its CI verification.
+**Dependencies:** Batch 0 owner verification. E0.1 was run early only under the owner's explicit sequencing direction; its NO-GO result does not waive Batch 0 or the owner decisions documented in the E0.1 report.
 
 ### E0.1 — Measure the existing XLSX feasibility spike
-[ ] **NOT STARTED — WAITING FOR R6D INTEGRATION**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION; RECOMMENDATION: NO-GO FOR THE CURRENT ROUTE A DESIGN**
 
-After PR #3 is integrated into `main` and retargeted CI passes, perform only the outstanding E0 measurements defined in `docs/BATCH-1-EXECUTION-PLAN.md` and `research/2026-11-13/03-excel-workspace.md`. Reuse the existing research; do not repeat the library/security survey. Compare the two already-specified scratch routes on the same three representative workbooks, record browser/XML/performance/bundle observations, and issue a clear GO/NO-GO recommendation. Do not edit application source, install production dependencies, alter CSV behavior or automatically begin the ZIP reader.
+**Evidence:** `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and external scratch measurements under `C:\Users\great\Music\cleanshit\research\2026-11-13\spike-xlsx`. Route A's prescribed `DOMParser` path fails inside Chromium, Firefox and WebKit Workers (`DOMParser is not defined`). The main-thread diagnostic parses correctly but misses the existing 10k/1.5s budget (three Chrome runs: 3.03–3.30s median parse 3.263s) and blocks the event loop for seconds; 100k×10 took 36.62s and blocked for 36.41s, well over 200ms. The read-excel-file runtime/bundle route remains unmeasured because the earlier E0 hard-stop forbids installing any dependency. Scratch security probes rejected DOCTYPE/ENTITY, a 50MiB+1 expanded entry, a >200 compression ratio and a traversal-like name. No application source or package was changed.
 
-**Required verification:** Results report with input hashes/source, environment, methods, raw observations, limitations and decision gates. No application source changes; roadmap and results report only. Stop after E0.1.
+**Owner decision required before further Excel feasibility/implementation:** either authorize an E0 scope change to runtime-measure the library route in scratch, or approve evaluation of a worker-compatible XML parser strategy. Also confirm the intended minimum browser floor and reconcile the roadmap's “full data-workbook support” with the older E0 proposal's read-only/single-sheet scope. Do not begin B1.1–B1.7 or ZIP-reader implementation automatically; stop after this E0.1 report.
 
 ### B1.1 — Define application/module boundaries
 [ ] **NOT STARTED**
