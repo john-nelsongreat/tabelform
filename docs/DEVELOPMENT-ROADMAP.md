@@ -208,9 +208,11 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
 ### B0.3 — Establish a clean automated baseline
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
+
+**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 62 files / 852 tests PASS; Playwright chromium 136 passed / 1 failed (local-only blob `NotReadableError` at `e2e/export.spec.ts:317`; layout green).
 
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 

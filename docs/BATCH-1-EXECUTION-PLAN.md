@@ -61,6 +61,7 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 - **B0.1 - Read project rules and recover product behavior:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.1-BEHAVIOR-INVENTORY.md`; no application code changed.
 - **B0.2 - Map the implemented application from source:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.2-IMPLEMENTED-APP-MAP.md`; no application code changed.
+- **B0.3 - Establish a clean automated baseline:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.3-BASELINE.md`.
 
 ## Batch 1 execution order
 
