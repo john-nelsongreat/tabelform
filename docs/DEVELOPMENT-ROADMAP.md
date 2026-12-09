@@ -79,25 +79,31 @@ The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap 
 **Important authorization boundary:** Publishing this plan authorizes planning and repository documentation updates only. It does not authorize OpenCode to merge branches, change GitHub settings, tag/release, deploy, or make product-owner-controlled behavior decisions. Those actions require separate explicit owner approval.
 
 ### Stabilization task S0.1 — Re-establish remote repository state and R6c evidence
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Inspect the current local worktree, current branch, remote main, all relevant remote branches/tags, and the exact ancestry of r6c-status-selectors. Confirm whether commit 6166267 is still available and whether it is still one commit ahead of the current main. Inspect the branch diff and its workflow history. Trigger or request CI only if repository policy and available permissions allow it; do not merge, rebase, cherry-pick, force-push or delete branches.
 
 **Required verification:** Record exact SHAs, branch ancestry, PR status, CI run IDs and actual executed test results. Distinguish a workflow that is absent from one that ran and failed. If CI cannot be triggered, report the exact blocker and stop this task at [!] or [~].
 
+**Evidence (2026-12-09):** `origin/main = d312b8da940c6a5507e38e73809e2ff07185352f`, four docs-only commits after `2b9e4a8` (tag `baseline-26`). `origin/r6c-status-selectors = 61662676d50a4136f2c6c50ea4749c3c0f4d388e`, parent `2b9e4a8`, ancestry `4 1`, no PR. R6c diff is test-only: 6 e2e files, +28/−16, 12 name-qualified status locators, no `src/`/docs/package changes. R6c CI `48297489599` passed (62 files / 848 Vitest; 137 Playwright; scope 71/0; dist 0 findings; dev-check HTTP 200). Main CI `48292088851` at `d312b8d` passed with the same counts; Pages `48292586082` passed. R6c Pages `48297951544` was skipped by design (non-main dispatch), not failed. Live JS/CSS/worker SHA-256 match local `dist`. Details: [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §2.
+
 ### Stabilization task S0.2 — Obtain owner ruling on R6c and the R6d accessibility scope
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Review the R6c changes and the reported accessibility findings against current source and docs/BEHAVIOR.md §21. Identify the seven reported conditional live regions and re-check whether each still violates the documented requirement. Preserve the reported ImportPage.tsx:275 exception as an explicit owner decision point. Do not implement R6d or change behavior documentation until the owner has approved the precise scope and the ImportPage ruling.
 
 **Required verification:** Produce an evidence-backed decision brief listing each current finding, source location, existing test, proposed correction and owner decision required. No source changes in this task.
 
+**Evidence (2026-12-09):** Census found 10 `role="status"` sites: 2 already always-mounted (R6a), 7 conditional (R6d list), 1 ImportPage exception. Decision brief records each source line, current mount condition, existing tests, proposed correction and owner decision: [`docs/S0.2-R6C-R6D-DECISION-BRIEF.md`](S0.2-R6C-R6D-DECISION-BRIEF.md). Additional impact found: 21 page-wide status queries in `tests/ui/clean-page.test.tsx` will need name qualification in R6d. No source or behavior-document changes were made.
+
 ### Stabilization task S0.3 — Implement approved R6c/R6d accessibility work only after authorization
-[ ] **NOT STARTED**
+[!] **BLOCKED**
 
 This task is conditional. It may begin only after the owner explicitly approves the R6c integration decision, R6d scope and ImportPage exception ruling. Follow CONVENTIONS.md: work on a dedicated branch, test first, do not commit to main, do not merge, and do not weaken tests. Keep the change limited to the approved accessibility work.
 
 **Required verification:** Assert live-region presence at rest and stable node identity across content updates; run focused tests, full Vitest, typecheck, lint, build and full Playwright suite in CI. Record executed counts and evidence. If R6c has not passed CI and been owner-approved for merge, do not base R6d on it.
+
+**Blocker (2026-12-09):** R6c has passed CI but is not merged; R6d scope and the ImportPage exception are not approved. Owner decisions are listed in [`docs/S0.2-R6C-R6D-DECISION-BRIEF.md`](S0.2-R6C-R6D-DECISION-BRIEF.md) §8 and [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §9. No work may start until those rulings are recorded.
 
 ### Stabilization task S0.4 — Reconcile release-readiness findings without assuming a v1.0 release
 [ ] **NOT STARTED**
@@ -198,39 +204,49 @@ The batches below are deliberately multi-task. Each task is a bounded unit with 
 **Dependencies:** Pre-expansion stabilization task S0.1 must establish the current branch/remote baseline. S0.2 may run alongside Batch 0 investigation. Any source-level stabilization authorized under S0.3 must be completed and owner-verified before expansion architecture begins. Batch 0 does not replace the stabilization milestone.
 
 ### B0.1 — Read project rules and recover product behavior
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`, `README.md`, package scripts and relevant architecture/source documentation. Compare the documents for contradictions. Extract current behavior, invariants, deferred features and rules that future work must preserve. Explicitly compare current files with the 2026-12-09 takeover report and this approved roadmap. Verify existing evidence rather than repeating investigations where evidence is sufficient. Do not edit application code.
 
 **Required verification:** Produce a source-linked behavior inventory; verify every referenced path exists; run any documentation checks available. Identify contradictions rather than resolving them silently.
 
+**Evidence (2026-12-09):** Read all 1,158 roadmap lines plus `CONVENTIONS.md`, `BEHAVIOR.md`, `PRODUCT_BRIEF.md`, `PRODUCT_ADDENDUM.md`, package scripts, CI/deploy workflows and the relevant README sections. Source-linked invariants and contradictions are recorded in [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §4.2 and §7. Confirmed drift: README conflicting baselines (lines 186/195/215), dead "sequence below" (1225), stale E0 claim (1087), `PRODUCT_BRIEF.md:82` null vs `BEHAVIOR.md` D1 empty string, and stale audit status-site list. No application code or owner-controlled behavior document was edited.
+
 ### B0.2 — Map the implemented application from source
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Inspect routes, screens, state/session providers, import/clean/export cores, recipe/replay logic, compute engine, worker protocol, storage use, fixtures and tests. Trace the real user journeys from import through export and recipe replay. Specifically verify the takeover report's P0–P17 reconciliation, post-P17 R1–R7 work, R6a/R6b/R6c status, seven conditional live-region findings, F1a/F1b distinction and reported architecture boundaries. Classify each capability as implemented and verified, partially implemented, documented only, absent or broken. Do not treat README claims or the takeover report alone as proof.
 
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
+**Evidence (2026-12-09):** Feature matrix in [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §4.1 cites source and test evidence per capability. Journey traced `/import` → `/clean` → export/recipe → `/recipes` → `/replay/:recipeId`. P0–P17 all landed; R1–R3/R5/R6a/R6b/R7 landed; R4 never landed; R6c unmerged but CI-green; R6d absent; F1a landed, F1b prompt-only. Seven conditional status regions re-verified against current source, plus the ImportPage exception. No broken core feature found; the only local red is the documented layout-test race.
+
 ### B0.3 — Establish a clean automated baseline
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
+**Evidence (2026-12-09):** Windows, 2 logical CPUs / 3.8 GB RAM, Node v24.21.0, npm 11.19.0, Playwright 1.64.1. `npm ci` completed; `npm audit` = 9 moderate + 1 critical, all dev-only; `npm audit --omit=dev` = 0. `npm run verify` passed: typecheck, lint, **62 Vitest files / 848 tests**, build, scope 71 files / 0 banned, dist 0 findings, dev-check HTTP 200 (Vitest 493.90 s). Full `npm run test:e2e`: **136 passed / 1 failed** in 7.0 min at `e2e/clean-layout.spec.ts:94`; isolated repeat 1 failed / 1 passed; trace-enabled repeat 3/3 passed. Root cause: controls height changed 809→1187 px when async export analysis inserted content between the two bounding-box measurements. Pre-existing test race, not a product regression; no fix made. Two later full reruns were cancelled by harness restarts, not test failures. Details: [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §3.
+
 ### B0.4 — Audit data safety, persistence and performance constraints
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Trace where original file bytes, parsed data, working data, recipes and preferences live; identify what survives reload, what is lost, what can be overwritten and what is origin/browser-specific. Inspect worker cancellation, large-file behavior, memory copies, export lifecycle and browser limits. Do not add persistence yet.
 
 **Required verification:** Produce a data lifecycle diagram or table and a risk register covering data loss, memory pressure, worker lifecycle, storage limits, privacy and recovery. Support findings with source references and tests.
 
+**Evidence (2026-12-09):** Data lifecycle table and 12-item risk register in [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) §5, with source references. Confirmed: imported bytes/parsed data/working data are page-memory only and lost on reload; recipes persist under `tabelform:recipes:v1:*` (max 50, 100 KiB each, not encrypted); theme under `tabelform:theme:v1`; deep-link path in one-shot `sessionStorage`; 50 MiB / 500k-row caps; worker retained bytes and no cancellation; export recomputes an unread summary and peak memory is unmeasured. No persistence was added.
+
 ### B0.5 — Reconcile legacy roadmap items and publish the baseline report
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
 
 **Required verification:** Deliver a concise current-state report, feature matrix, risk register, test baseline and recommended batch order. The owner must be able to distinguish verified facts from documentation claims and assumptions.
+
+**Evidence (2026-12-09):** [`docs/BATCH-0-RECOVERY-REPORT.md`](BATCH-0-RECOVERY-REPORT.md) publishes the verified state (§2), baseline (§3), feature matrix (§4), data lifecycle and risk register (§5), P0–P17/R1–R7/F1–F4/E0 reconciliation (§6), documentation drift (§7), recommended order (§8) and owner decisions (§9). Every takeover claim was re-checked against current refs/CI/source; `[V]`/`[D]`/`[A]` labels separate verified facts from documentation claims. R4 is confirmed never landed; E0 is superseded; F1a is landed and F1b remains an owner decision.
 
 **Batch exit criteria:** The owner has reviewed the recovery report, feature matrix, risk register, baseline and stabilization findings, and approved any necessary corrections to the plan. No new application behavior is implemented in Batch 0. Batch 0 completion does not automatically authorize Batch 1; outstanding stabilization gates and owner decisions must also be resolved.
 
