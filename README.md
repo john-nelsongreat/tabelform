@@ -1217,26 +1217,20 @@ not move.
 
 ## Roadmap
 
-Intent, in priority order. No delivery dates are promised, and nothing below is approved work
-beyond P17 itself.
+The approved product direction and controlled OpenCode execution plan now live in
+[docs/DEVELOPMENT-ROADMAP.md](docs/DEVELOPMENT-ROADMAP.md). It defines the product decisions,
+architecture direction, development batches, task-level testing requirements, owner-verification
+statuses and implementation gates.
 
-1. **P17 — this change:** the MIT licence, current README guidance and reproducible production
-   screenshot evidence. No application behavior changes.
-2. **F1 — next, blocked:** an explicit export delimiter choice and UTF-16 handling. F1 stays
-   blocked until the human owner amends `docs/BEHAVIOR.md`; this prompt does not make that
-   amendment.
-3. **A1/F2:** column profiling and the trust affordances that depend on it.
-4. **F3:** recipe versioning, compatibility and portability work.
-5. **F4:** CI coverage for feature branches and pull requests.
-6. **E0:** XLSX feasibility research, before any implementation decision is taken.
-7. **Release preparation:** the Pages pipeline in Deployment has run and the served bytes are
-   verified against the commit they were built from (2026-12-05). Still open:
-   response-header and CSP control (GitHub Pages decides those, not this repository), dependency
-   advisory maintenance, broader browser and spreadsheet
-   evidence, and the trademark register search that the 2026-12-04 collision check could not
-   complete. Each needs owner approval and none is completed by P17.
+The older P17/F1/A1/F2/F3/F4/E0 sequence below has been superseded as the forward-looking plan.
+It is retained here as historical context for the state of the project before the expanded
+Tabelform direction was approved. Batch 0 of the new roadmap must reconcile those historical
+items against the actual source code; their appearance here is not evidence that they are
+implemented or still required.
 
-A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
+No future feature is considered complete merely because it is described in the roadmap. Work
+must be implemented in an approved batch, tested, reported and explicitly verified by the
+product owner.
 
 ## Licence
 
