@@ -232,14 +232,14 @@ Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-p
 
 **Purpose:** Design the architecture before introducing new engines or persistence.
 
-**Dependencies:** Batch 0 owner verification. E0.1 was run early only under the owner's explicit sequencing direction; its NO-GO result does not waive Batch 0 or the owner decisions documented in the E0.1 report.
+**Dependencies:** Batch 0 owner verification. E0.1 was run early under the owner's sequencing direction. Its NO-GO result rejects the current Route A design, not the approved Excel product ambition. E0.2 is a proposed, narrowly scoped Route B feasibility gate; it must be explicitly authorized before temporary scratch installation or measurement. The execution sequence and boundaries are maintained in `docs/BATCH-1-EXECUTION-PLAN.md`.
 
 ### E0.1 — Measure the existing XLSX feasibility spike
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION; RECOMMENDATION: NO-GO FOR THE CURRENT ROUTE A DESIGN**
 
 **Evidence:** `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and external scratch measurements under `C:\Users\great\Music\cleanshit\research\2026-11-13\spike-xlsx`. Route A's prescribed `DOMParser` path fails inside Chromium, Firefox and WebKit Workers (`DOMParser is not defined`). The main-thread diagnostic parses correctly but misses the existing 10k/1.5s budget (three Chrome runs: 3.03–3.30s median parse 3.263s) and blocks the event loop for seconds; 100k×10 took 36.62s and blocked for 36.41s, well over 200ms. The read-excel-file runtime/bundle route remains unmeasured because the earlier E0 hard-stop forbids installing any dependency. Scratch security probes rejected DOCTYPE/ENTITY, a 50MiB+1 expanded entry, a >200 compression ratio and a traversal-like name. No application source or package was changed.
 
-**Owner decision required before further Excel feasibility/implementation:** either authorize an E0 scope change to runtime-measure the library route in scratch, or approve evaluation of a worker-compatible XML parser strategy. Also confirm the intended minimum browser floor and reconcile the roadmap's “full data-workbook support” with the older E0 proposal's read-only/single-sheet scope. Do not begin B1.1–B1.7 or ZIP-reader implementation automatically; stop after this E0.1 report.
+**Next gate — E0.2 (Route B feasibility):** The recommended next step is a scratch-only runtime, worker, performance, bundle, browser, fidelity and security comparison of `read-excel-file`, using the E0.1 inputs/budgets where possible. This is planned but not yet authorized: obtain explicit owner authorization before temporary installation, and make no repository dependency changes. Record the supported browser floor from the repository's actual support configuration and tested evidence. Preserve the approved full data-workbook ambition while documenting honest feature/fidelity limits; do not silently narrow it to the older read-only, single-sheet proposal. E0.2 must produce a GO/NO-GO recommendation and stop before parser implementation. The exact scope, deliverable and no-touch boundaries are in `docs/BATCH-1-EXECUTION-PLAN.md`.
 
 ### B1.1 — Define application/module boundaries
 [ ] **NOT STARTED**
@@ -1152,6 +1152,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Run the baseline and produce the Batch 0 recovery report.
 6. Update task statuses/evidence accurately.
-7. Follow the current owner-authorized workflow and explicit task gates. In the present sequence, integrate R6d, then perform E0.1 only and stop before any parser implementation.
+7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. Follow `docs/BATCH-1-EXECUTION-PLAN.md`: obtain authorization for E0.2 before running its scratch-only Route B comparison, then complete Batch 1 architecture tasks B1.1–B1.7 in dependency order. Do not begin parser/application implementation until the feasibility and architecture gates are satisfied.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**
