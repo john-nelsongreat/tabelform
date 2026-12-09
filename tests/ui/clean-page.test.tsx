@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { CleanPage } from '../../src/ui/CleanPage'
@@ -127,7 +127,9 @@ describe('cleaning workspace empty state', () => {
     act(() => {
       harness.importSession().openFile('broken.csv', encode('id,name\n1,"oops'))
     })
-    expect(screen.getByRole('status')).toHaveTextContent('Reading the file…')
+    expect(screen.getByRole('status', { name: 'File reading status' })).toHaveTextContent(
+      'Reading the file…',
+    )
 
     await waitFor(() => {
       if (harness.importSession().result === null) throw new Error('import still running')
@@ -141,7 +143,7 @@ describe('cleaning workspace empty state', () => {
   it('keeps one status region that survives the read returning to idle', async () => {
     const harness = setup()
 
-    const idle = screen.getByRole('status')
+    const idle = screen.getByRole('status', { name: 'File reading status' })
     expect(idle.textContent).toBe('')
     expect(idle.className).toContain('sr-only')
 
@@ -150,16 +152,16 @@ describe('cleaning workspace empty state', () => {
     })
     // CleanPage keys the workspace by importRevision, so this openFile remounts the subtree;
     // the claim below is about the single region inside the new mount, not the old node.
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-    const reading = screen.getByRole('status')
+    expect(screen.getAllByRole('status', { name: 'File reading status' })).toHaveLength(1)
+    const reading = screen.getByRole('status', { name: 'File reading status' })
     expect(reading).toHaveTextContent('Reading the file…')
 
     await waitFor(() => {
       if (harness.importSession().result === null) throw new Error('import still running')
     })
 
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status')).toBe(reading)
+    expect(screen.getAllByRole('status', { name: 'File reading status' })).toHaveLength(1)
+    expect(screen.getByRole('status', { name: 'File reading status' })).toBe(reading)
     expect(reading.textContent).toBe('')
     expect(reading.className).toContain('sr-only')
   })
@@ -167,7 +169,7 @@ describe('cleaning workspace empty state', () => {
   it('hides an idle status region from layout but not from the accessibility tree', () => {
     const harness = setup()
 
-    const region = screen.getByRole('status')
+    const region = screen.getByRole('status', { name: 'File reading status' })
     expect(region.getAttribute('role')).toBe('status')
     expect(region.className).toContain('sr-only')
     expect(region.hasAttribute('hidden')).toBe(false)
@@ -176,9 +178,64 @@ describe('cleaning workspace empty state', () => {
     act(() => {
       harness.importSession().openFile('broken.csv', encode('id,name\n1,"oops'))
     })
-    expect(screen.getAllByRole('status')).toHaveLength(1)
-    expect(screen.getByRole('status').className).toContain('text-ink')
-    expect(screen.getByRole('status').className).not.toContain('sr-only')
+    expect(screen.getAllByRole('status', { name: 'File reading status' })).toHaveLength(1)
+    expect(screen.getByRole('status', { name: 'File reading status' }).className).toContain('text-ink')
+    expect(
+      screen.getByRole('status', { name: 'File reading status' }).className,
+    ).not.toContain('sr-only')
+  })
+
+  it('mounts the applied-recipe and cleared-session status regions at rest', () => {
+    setup()
+
+    const applied = screen.getByRole('status', { name: 'Applied recipe notice' })
+    expect(applied.textContent).toBe('')
+    expect(applied.className).toContain('sr-only')
+
+    const cleared = screen.getByRole('status', { name: 'Session cleared notice' })
+    expect(cleared.textContent).toBe('')
+    expect(cleared.className).toContain('sr-only')
+  })
+})
+
+describe('applied recipe notice', () => {
+  it('keeps the region mounted when replay state supplies its text', () => {
+    function ShowNotice() {
+      const navigate = useNavigate()
+      return (
+        <button
+          type="button"
+          onClick={() =>
+            navigate('/clean', {
+              state: { replayNotice: { recipeName: 'Trim recipe', fileName: 'trim.csv' } },
+            })
+          }
+        >
+          Show notice
+        </button>
+      )
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/clean']}>
+        <ImportSessionProvider>
+          <CleaningSessionProvider>
+            <Routes>
+              <Route path="/clean" element={<CleanPage />} />
+            </Routes>
+            <ShowNotice />
+          </CleaningSessionProvider>
+        </ImportSessionProvider>
+      </MemoryRouter>,
+    )
+
+    const region = screen.getByRole('status', { name: 'Applied recipe notice' })
+    expect(region.textContent).toBe('')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show notice' }))
+
+    expect(screen.getByRole('status', { name: 'Applied recipe notice' })).toBe(region)
+    expect(region).toHaveTextContent('Applied "Trim recipe" to trim.csv.')
   })
 })
 
@@ -201,11 +258,13 @@ describe('cleaning workspace summary and steps', () => {
     await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
 
     fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
-    expect(screen.getByRole('status')).toHaveTextContent('Applying steps…')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toHaveTextContent(
+      'Applying steps…',
+    )
     expect(screen.getByText(/2 rows imported · applying steps…/)).toBeInTheDocument()
     await harness.waitForApply()
 
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toHaveTextContent(
       'Added Trim whitespace (all columns) as step 1.',
     )
     expect(screen.getByText(/2 rows imported → 2 rows now; 1 step/)).toBeInTheDocument()
@@ -236,15 +295,15 @@ describe('cleaning workspace summary and steps', () => {
 
     await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
 
-    const region = screen.getByRole('status')
+    const region = screen.getByRole('status', { name: 'Cleaning steps status' })
     expect(region.textContent).toBe('')
 
     fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
-    expect(screen.getByRole('status')).toBe(region)
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
     expect(region).toHaveTextContent('Applying steps…')
 
     await harness.waitForApply()
-    expect(screen.getByRole('status')).toBe(region)
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
     expect(region).toHaveTextContent('Added Trim whitespace (all columns) as step 1.')
   })
 
@@ -253,12 +312,8 @@ describe('cleaning workspace summary and steps', () => {
 
     await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
 
-    const regions = screen.getAllByRole('status')
-    expect(regions).toHaveLength(1)
-    const region = regions[0]
-    if (region === undefined) throw new Error('no status region is mounted')
+    const region = screen.getByRole('status', { name: 'Cleaning steps status' })
     expect(region.textContent).toBe('')
-    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toBe(region)
 
     fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
     expect(region).toHaveTextContent('Applying steps…')
@@ -365,7 +420,9 @@ describe('cleaning workspace summary and steps', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove step 1' }))
 
-    expect(screen.getByRole('status')).toHaveTextContent('Removed step 1.')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toHaveTextContent(
+      'Removed step 1.',
+    )
     expect(screen.getByText('No steps yet.')).toBeInTheDocument()
     expect(screen.getByText(/2 rows imported → 2 rows now; 0 steps/)).toBeInTheDocument()
     expect(screen.queryByText(/This preview does not change/)).toBeNull()
@@ -395,7 +452,9 @@ describe('cleaning workspace summary and steps', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove all steps' }))
     fireEvent.click(screen.getByRole('button', { name: 'Yes, remove all' }))
 
-    expect(screen.getByRole('status')).toHaveTextContent('Removed all steps.')
+    expect(screen.getByRole('status', { name: 'Cleaning steps status' })).toHaveTextContent(
+      'Removed all steps.',
+    )
     expect(screen.getByText('No steps yet.')).toBeInTheDocument()
     expect(screen.getByText(/2 rows imported → 2 rows now; 0 steps/)).toBeInTheDocument()
   })
@@ -431,9 +490,13 @@ describe('cleaning workspace summary and steps', () => {
     await harness.addTrimStep()
     expect(screen.getByText('Step 1: Trim whitespace (all columns)')).toBeInTheDocument()
 
+    const cleared = screen.getByRole('status', { name: 'Session cleared notice' })
+    expect(cleared.textContent).toBe('')
+
     await harness.openCsv('id,name\n1,Grace\n', 'second.csv')
 
-    expect(screen.getByText(CLEARED_NOTICE)).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Session cleared notice' })).toBe(cleared)
+    expect(cleared).toHaveTextContent(CLEARED_NOTICE)
     expect(screen.getByText('No steps yet.')).toBeInTheDocument()
     expect(screen.getByText(/1 row imported → 1 row now; 0 steps/)).toBeInTheDocument()
     expect(screen.getByText('second.csv')).toBeInTheDocument()
@@ -441,6 +504,8 @@ describe('cleaning workspace summary and steps', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText(CLEARED_NOTICE)).toBeNull()
+    expect(screen.getByRole('status', { name: 'Session cleared notice' })).toBe(cleared)
+    expect(cleared.textContent).toBe('')
   })
 })
 

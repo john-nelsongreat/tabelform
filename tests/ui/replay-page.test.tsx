@@ -441,27 +441,43 @@ describe('replay screen import recovery', () => {
   })
 })
 
+describe('replay screen status region', () => {
+  it('keeps the status region mounted at rest', () => {
+    setup(trimRecipe())
+
+    const region = screen.getByRole('status', { name: 'Replay status' })
+    expect(region.textContent).toBe('')
+    expect(region.className).toContain('sr-only')
+  })
+})
+
 describe('replay screen supersession', () => {
   it('keeps only the latest of two quick file choices', async () => {
     const engine = new GatedStageEngine()
     const harness = setup(trimRecipe(), { engine })
     engine.hold()
 
+    const status = screen.getByRole('status', { name: 'Replay status' })
+
     await harness.chooseFile('id,name\n 1 , Ada \n', 'first.csv')
     await waitFor(() => {
       expect(engine.stageAttempts).toBe(1)
     })
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Reading and parsing first.csv…')
+      expect(status).toHaveTextContent('Reading and parsing first.csv…')
     })
+    expect(screen.getByRole('status', { name: 'Replay status' })).toBe(status)
 
     await harness.chooseFile('id,name\n2, Bob \n', 'second.csv')
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Reading and parsing second.csv…')
+      expect(status).toHaveTextContent('Reading and parsing second.csv…')
     })
+    expect(screen.getByRole('status', { name: 'Replay status' })).toBe(status)
 
     engine.release()
     await harness.waitForReady()
+    expect(screen.getByRole('status', { name: 'Replay status' })).toBe(status)
+    expect(status.textContent).toBe('')
 
     const projected = screen.getByRole('region', { name: 'Projected data rows' })
     expect(within(projected).getByText('Bob')).toBeInTheDocument()

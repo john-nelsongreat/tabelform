@@ -32,7 +32,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('11 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'removeDuplicates')
@@ -78,7 +78,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('11 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'removeDuplicates')
@@ -116,7 +116,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('10 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'handleMissingValues')
@@ -154,7 +154,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('10 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'handleMissingValues')
@@ -202,7 +202,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('10 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'handleMissingValues')
@@ -252,7 +252,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('11 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'removeDuplicates')

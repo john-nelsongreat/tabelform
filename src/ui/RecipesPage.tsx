@@ -320,11 +320,13 @@ export function RecipesPage() {
         <p className={PROSE_SMALL}>{RECIPES_PRIVACY_NOTE}</p>
       </div>
 
-      {notice !== null && (
-        <p role="status" aria-label="Recipe list status" className={NOTE}>
-          {notice}
-        </p>
-      )}
+      <p
+        role="status"
+        aria-label="Recipe list status"
+        className={notice === null ? 'sr-only' : NOTE}
+      >
+        {notice ?? ''}
+      </p>
 
       {listError !== null && (
         <section

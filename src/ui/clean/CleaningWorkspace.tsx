@@ -8,7 +8,6 @@ import { useCleaningSession } from '../cleaning-session-context'
 import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
 import { ALERT_CARD, LINK, PROSE, PROSE_SMALL, WARNING_CARD } from '../styles'
-import { ClearedNotice } from './ClearedNotice'
 import { DataPanel, type TableView } from './DataPanel'
 import {
   describeOperation,
@@ -47,14 +46,12 @@ export function CleaningWorkspace() {
     isApplying,
     preview,
     previewErrors,
-    clearedNotice,
     engineError,
     addStep,
     removeStep,
     clearSteps,
     showPreview,
     cancelPreview,
-    dismissNotice,
   } = useCleaningSession()
 
   const [choice, setChoice] = useState<OperationChoice>('trim')
@@ -99,9 +96,6 @@ export function CleaningWorkspace() {
         >
           {isReading ? 'Reading the file…' : ''}
         </p>
-        {clearedNotice !== null && (
-          <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
-        )}
         <p className={PROSE}>
           No data is imported yet. Import a CSV file first, then come back here to build cleaning
           steps.
@@ -278,10 +272,6 @@ export function CleaningWorkspace() {
         >
           {workspaceAnnouncement}
         </p>
-        {clearedNotice !== null && (
-          <ClearedNotice notice={clearedNotice} onDismiss={dismissNotice} />
-        )}
-
         {applyErrors.length > 0 && (
           <section
             role="alert"

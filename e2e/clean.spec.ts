@@ -32,7 +32,7 @@ test.describe('cleaning workspace at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
     await expect(page.getByText(/5 rows imported → 5 rows now; 0 steps/)).toBeVisible()
@@ -72,7 +72,7 @@ test.describe('cleaning workspace at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('empty-rows-variants.csv'))
-    await expect(page.getByRole('status')).toContainText('7 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('7 records')
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'removeEmptyRows')
@@ -110,7 +110,7 @@ test.describe('cleaning workspace at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
     await page.getByRole('button', { name: 'Preview effect' }).click()
@@ -146,7 +146,7 @@ test.describe('cleaning workspace at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('leading-zeros-long-ids.csv'))
-    await expect(page.getByRole('status')).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
 
     await page.getByRole('button', { name: 'Add step' }).click()
@@ -176,7 +176,7 @@ test.describe('cleaning workspace at 1440 px', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from(`id,note\n${lines.join('\n')}\n`),
     })
-    await expect(page.getByRole('status')).toContainText('250 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('250 records')
     await continueToCleaning(page)
 
     const imported = tableRegion(page, 'Imported data rows')

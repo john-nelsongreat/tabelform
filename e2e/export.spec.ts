@@ -29,7 +29,7 @@ function ensureLargeFixture(): void {
 async function openWorkspace(page: Page, file: string): Promise<void> {
   await page.goto(at('/import'))
   await page.setInputFiles('#csv-file', fixture(file))
-  await expect(page.getByRole('status')).toContainText('records')
+  await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('records')
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
 }
@@ -260,7 +260,7 @@ test.describe('export screen at 1440 px', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1,Ada\n', 'utf8'),
     })
-    await expect(page.getByRole('status')).toContainText('Staff Data (final).csv')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Staff Data (final).csv')
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page.getByText('The export will contain 1 row × 2 columns.')).toBeVisible()
 
@@ -282,8 +282,8 @@ test.describe('export screen at 1440 px', () => {
       mimeType: 'text/csv;charset=utf-8',
       buffer: download.bytes,
     })
-    await expect(page.getByRole('status')).toContainText('formula-like-cleaned.csv')
-    await expect(page.getByRole('status')).toContainText('4 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('formula-like-cleaned.csv')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('4 records')
 
     const table = page.getByRole('table')
     await expect(table).toContainText('=1+2')
@@ -369,7 +369,7 @@ test.describe('export screen at 1440 px', () => {
     await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', LARGE_FIXTURE)
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('status')).toContainText(
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText(
       `${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} records`,
       { timeout: 30_000 },
     )

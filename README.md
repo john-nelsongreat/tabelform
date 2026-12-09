@@ -222,6 +222,7 @@ alone (2,788 ms and 2,687 ms), so the green pass figure belongs to CI. Of those 
 (33 declare `node` explicitly, 6 rely on the configured default).
 No third suite was added here: this slice put 3 more tests into the existing `tests/ui/clean-page.test.tsx`, which is why the file count stayed 62 while the test count rose by three, and CI `run_id 47671839131` is the authority for both figures.
 R6b added no file either: it put one route sweep into `tests/ui/app-a11y.test.tsx` and one named-region arm into `tests/ui/clean-page.test.tsx`, which is why the test count moved from 846 to 848 while the file count stayed 62.
+R6d then added four tests in the existing UI test files. CI run `48314169201` passed 62 Vitest files / 852 tests and 137/137 Playwright tests, with typecheck, lint, build, scope, dist and dev-server smoke also passing. R6d is in PR #3, stacked on R6c PR #2; the final R6d PR run after retargeting is recorded in the development roadmap.
 Playwright collection is unchanged at 137 tests in 13 files, read from `playwright test --list`. The suite itself was not run on this tree locally: the preview port is held by an unrelated app, so `npm run test:e2e` exits before chromium starts and CI carries that verdict.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
@@ -247,7 +248,7 @@ It prints counts and file names only, never the values.
 
 ## Fixtures
 
-`fixtures/` holds 38 small, deterministic, read-only reference CSVs, plus
+`fixtures/` holds 41 small, deterministic, read-only reference CSVs, plus
 `fixtures/recipes/` for the recipe JSON fixtures and one deliberately corrupted file. The
 CSV [manifest](fixtures/README.md) lists every CSV with its purpose,
 expected display headers, data record count, and expected warnings or errors, and the

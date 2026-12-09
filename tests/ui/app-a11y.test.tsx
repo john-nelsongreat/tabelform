@@ -68,7 +68,7 @@ describe('app accessibility shell', () => {
 
     for (const path of ROUTES) {
       const { unmount } = renderAt(path)
-      // queryAll, not getAll: five of the six routes mount no polite region at rest,
+      // queryAll, not getAll: not every route mounts a polite region at rest,
       // and getAllByRole throws instead of returning the empty set the sweep needs.
       for (const region of screen.queryAllByRole('status')) {
         seen += 1

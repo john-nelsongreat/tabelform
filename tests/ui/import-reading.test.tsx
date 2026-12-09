@@ -76,16 +76,26 @@ describe('reading state', () => {
   it('shows the reading status before the result and removes it afterwards', async () => {
     renderPage()
 
+    const progress = screen.getByRole('status', { name: 'Import progress status' })
+    expect(progress.textContent).toBe('')
+    expect(progress.className).toContain('sr-only')
+
     await chooseFile('staff.csv', 'id,name\n1,Ada\n')
 
     const reading = screen.getByText('Reading and parsing staff.csv…')
-    expect(reading.closest('[role="status"]')).not.toBeNull()
+    expect(reading.closest('[role="status"]')).toBe(progress)
+    expect(screen.getByRole('status', { name: 'Import progress status' })).toBe(progress)
+    expect(progress).toHaveTextContent('Reading and parsing staff.csv…')
+    expect(screen.getByRole('region', { name: 'Import summary' })).not.toHaveAttribute('role', 'status')
     expect(screen.queryByRole('table')).toBeNull()
     expect(importCsvMock).not.toHaveBeenCalled()
 
     await runPendingImport()
 
     expect(screen.queryByText('Reading and parsing staff.csv…')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Import progress status' })).toBe(progress)
+    expect(progress.textContent).toBe('')
+    expect(progress.className).toContain('sr-only')
     expect(screen.getByRole('table')).toHaveTextContent('Ada')
     expect(importCsvMock).toHaveBeenCalledTimes(1)
   })

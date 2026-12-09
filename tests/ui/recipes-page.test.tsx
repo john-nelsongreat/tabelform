@@ -143,6 +143,10 @@ describe('recipes page', () => {
     ])
     setup(storage)
 
+    const status = screen.getByRole('status', { name: 'Recipe list status' })
+    expect(status.textContent).toBe('')
+    expect(status.className).toContain('sr-only')
+
     const card = cardFor('First recipe')
     fireEvent.click(within(card).getByRole('button', { name: 'Rename' }))
 
@@ -173,7 +177,8 @@ describe('recipes page', () => {
 
     fireEvent.click(within(form).getByRole('button', { name: 'Save name' }))
 
-    expect(screen.getByRole('status')).toHaveTextContent('Renamed recipe to "second RECIPE (2)".')
+    expect(screen.getByRole('status', { name: 'Recipe list status' })).toBe(status)
+    expect(status).toHaveTextContent('Renamed recipe to "second RECIPE (2)".')
     expect(screen.getByRole('heading', { level: 2, name: 'second RECIPE (2)' })).toBeInTheDocument()
     expect(storedRecipes(storage).map((recipe) => recipe.name)).toEqual([
       'second RECIPE (2)',
@@ -189,6 +194,9 @@ describe('recipes page', () => {
       makeRecipe({ name: 'Second recipe' }),
     ])
     setup(storage)
+
+    const status = screen.getByRole('status', { name: 'Recipe list status' })
+    expect(status.textContent).toBe('')
 
     const card = cardFor('First recipe')
     const deleteButton = within(card).getByRole('button', { name: 'Delete' })
@@ -208,7 +216,8 @@ describe('recipes page', () => {
     fireEvent.click(within(card).getByRole('button', { name: 'Confirm delete' }))
 
     expect(screen.queryByRole('heading', { level: 2, name: 'First recipe' })).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Deleted "First recipe".')
+    expect(screen.getByRole('status', { name: 'Recipe list status' })).toBe(status)
+    expect(status).toHaveTextContent('Deleted "First recipe".')
     expect(screen.getByRole('heading', { level: 1, name: 'Recipes' })).toHaveFocus()
     expect(storedRecipes(storage).map((recipe) => recipe.name)).toEqual(['Second recipe'])
   })

@@ -7,7 +7,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { MainThreadEngine } from '../../src/compute/MainThreadEngine'
-import type { AnalyzeExportInput, ComputeEngine } from '../../src/compute/compute-engine'
+import type {
+  AnalyzeExportInput,
+  ComputeEngine,
+  ExportCsvInput,
+} from '../../src/compute/compute-engine'
 import type { ExportAnalysisResult, ExportFileResult } from '../../src/core/export/result'
 import type { Operation } from '../../src/core/schemas/operations'
 import { CleaningSessionProvider } from '../../src/ui/cleaning-session'
@@ -91,6 +95,22 @@ class FailingExportEngine extends MainThreadEngine {
         },
       ],
     })
+  }
+}
+
+class GatedExportEngine extends MainThreadEngine {
+  private releaseExport: (() => void) | null = null
+  private gate = new Promise<void>((resolve) => {
+    this.releaseExport = resolve
+  })
+
+  override async exportCsv(input: ExportCsvInput): Promise<ExportFileResult> {
+    await this.gate
+    return super.exportCsv(input)
+  }
+
+  release(): void {
+    this.releaseExport?.()
   }
 }
 
@@ -572,6 +592,41 @@ describe('export panel formula-like warning', () => {
 })
 
 describe('export panel accessibility', () => {
+  it('keeps the preparation and result regions mounted before and after a download', async () => {
+    const engine = new GatedExportEngine()
+    const harness = setup(engine)
+
+    await harness.openCsv('id,name\n1,Ada\n2,Grace\n')
+    await waitForReady(harness, 'The export will contain 2 rows × 2 columns.')
+
+    const preparation = screen.getByRole('status', { name: 'Export preparation status' })
+    const result = screen.getByRole('status', { name: 'Export result status' })
+    expect(preparation.textContent).toBe('')
+    expect(result.textContent).toBe('')
+    expect(preparation.className).toContain('sr-only')
+    expect(result.className).toContain('sr-only')
+
+    fireEvent.click(harness.download())
+    await waitFor(() => {
+      if (preparation.textContent !== 'Preparing the file…') throw new Error('not preparing')
+    })
+    expect(screen.getByRole('status', { name: 'Export preparation status' })).toBe(preparation)
+
+    await act(async () => {
+      engine.release()
+    })
+    await harness.waitForDownload(1)
+    await waitFor(() => {
+      if (!result.textContent?.includes('Downloaded sample-cleaned.csv')) {
+        throw new Error('no export result')
+      }
+    })
+
+    expect(screen.getByRole('status', { name: 'Export result status' })).toBe(result)
+    expect(preparation.textContent).toBe('')
+    expect(preparation.className).toContain('sr-only')
+  })
+
   it('keeps the checking live region in the DOM before its text changes', async () => {
     const engine = new ManualAnalysisEngine()
     const harness = setup(engine)

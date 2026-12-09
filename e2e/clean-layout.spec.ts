@@ -45,7 +45,7 @@ function trackWidths(tracks: string): number[] {
 async function openSampleWorkspace(page: Page): Promise<void> {
   await page.goto(at('/import'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
-  await page.getByRole('status').filter({ hasText: '30 records' }).waitFor()
+  await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '30 records' }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
 }
@@ -53,7 +53,7 @@ async function openSampleWorkspace(page: Page): Promise<void> {
 async function openFixtureWorkspace(page: Page, file: string, records: string): Promise<void> {
   await page.goto(at('/import'))
   await page.setInputFiles('#csv-file', fixture(file))
-  await page.getByRole('status').filter({ hasText: records }).waitFor()
+  await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: records }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
 }
@@ -95,9 +95,9 @@ test.describe('cleaning workspace layout at the wide breakpoint', () => {
     await page.setViewportSize({ width: 1199, height: 900 })
     await openSampleWorkspace(page)
 
+    await expect.poll(() => hostStyles(page)).toMatchObject({ display: 'flex', tracks: 'none' })
     const narrowData = await region(page, 'Data table').boundingBox()
     const narrowControls = await region(page, 'Cleaning controls').boundingBox()
-    expect(await hostStyles(page)).toMatchObject({ display: 'flex', tracks: 'none' })
 
     // Stacked, in the order the panels already had: controls first, table underneath.
     expect(narrowControls!.x).toBeCloseTo(narrowData!.x, 0)
@@ -105,6 +105,7 @@ test.describe('cleaning workspace layout at the wide breakpoint', () => {
     expect(narrowControls!.y + narrowControls!.height).toBeLessThanOrEqual(narrowData!.y)
 
     await page.setViewportSize({ width: 1200, height: 900 })
+    await expect.poll(async () => (await hostStyles(page)).display).toBe('grid')
     const wideData = await region(page, 'Data table').boundingBox()
     const wideControls = await region(page, 'Cleaning controls').boundingBox()
     const styles = await hostStyles(page)
@@ -128,6 +129,9 @@ test.describe('cleaning workspace layout at the wide breakpoint', () => {
 
     // A grid track, not a fixed prose measure: the table keeps growing with the viewport.
     await page.setViewportSize({ width: 1440, height: 900 })
+    await expect.poll(async () => (await region(page, 'Data table').boundingBox())?.width ?? 0).toBeGreaterThan(
+      wideData!.width,
+    )
     const fullData = await region(page, 'Data table').boundingBox()
     expect(fullData!.width).toBeGreaterThan(wideData!.width)
     expect(fullData!.width).toBeGreaterThan(672)
@@ -256,7 +260,7 @@ test.describe('data grid typography', () => {
 
     await page.goto(at('/import'))
     await page.setInputFiles('#csv-file', fixture('inventory-messy.csv'))
-    await page.getByRole('status').filter({ hasText: '4 records' }).waitFor()
+    await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '4 records' }).waitFor()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
     const spaced = await region(page, 'Imported data rows')

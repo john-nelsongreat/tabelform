@@ -84,7 +84,7 @@ test.describe('recipe screens at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
     await addTrimStep(page)
@@ -139,7 +139,9 @@ test.describe('recipe screens at 1440 px', () => {
     await expect(renameForm.getByLabel('New name')).toHaveValue('Sample recipe')
     await renameForm.getByLabel('New name').fill('Renamed recipe')
     await renameForm.getByRole('button', { name: 'Save name' }).click()
-    await expect(page.getByRole('status')).toContainText('Renamed recipe to "Renamed recipe".')
+    await expect(page.getByRole('status', { name: 'Recipe list status' })).toContainText(
+      'Renamed recipe to "Renamed recipe".',
+    )
 
     await page.reload()
     const renamedCard = recipeCard(page, 'Renamed recipe')
@@ -155,7 +157,9 @@ test.describe('recipe screens at 1440 px', () => {
 
     await renamedCard.getByRole('button', { name: 'Delete' }).click()
     await renamedCard.getByRole('button', { name: 'Confirm delete' }).click()
-    await expect(page.getByRole('status')).toContainText('Deleted "Renamed recipe".')
+    await expect(page.getByRole('status', { name: 'Recipe list status' })).toContainText(
+      'Deleted "Renamed recipe".',
+    )
     await expect(recipeCard(page, 'Renamed recipe')).toHaveCount(0)
 
     await page.reload()
@@ -170,7 +174,7 @@ test.describe('recipe screens at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)
 
@@ -293,7 +297,7 @@ test.describe('recipe screens at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)
 
@@ -350,7 +354,7 @@ test.describe('recipe screens at 375 px', () => {
     await openImportScreen(page)
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)
     await page.getByRole('button', { name: 'Save steps as a recipe' }).click()

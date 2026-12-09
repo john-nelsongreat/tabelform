@@ -419,16 +419,20 @@ export function ExportPanel({ downloadFile = downloadBytes }: ExportPanelProps) 
         {disabledReason !== null && (
           <p className={PROSE_SMALL}>{disabledReason}</p>
         )}
-        {run.status === 'preparing' && (
-          <p role="status" aria-label="Export preparation status" className="text-sm font-medium text-ink">
-            Preparing the file…
-          </p>
-        )}
-        {run.status === 'success' && (
-          <p role="status" aria-label="Export result status" className="text-sm font-medium text-ink">
-            {run.message}
-          </p>
-        )}
+        <p
+          role="status"
+          aria-label="Export preparation status"
+          className={run.status === 'preparing' ? 'text-sm font-medium text-ink' : 'sr-only'}
+        >
+          {run.status === 'preparing' ? 'Preparing the file…' : ''}
+        </p>
+        <p
+          role="status"
+          aria-label="Export result status"
+          className={run.status === 'success' ? 'text-sm font-medium text-ink' : 'sr-only'}
+        >
+          {run.status === 'success' ? run.message : ''}
+        </p>
         {run.status === 'error' && (
           <p role="alert" className="text-sm font-medium text-danger">
             {run.message}

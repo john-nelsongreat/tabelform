@@ -66,9 +66,9 @@ test.describe('sample data at 1440 px', () => {
   test('opens the bundled sample from Home through the normal import path', async ({ page }) => {
     await openSampleFromHome(page)
 
-    await expect(page.getByRole('status')).toContainText('30 records')
-    await expect(page.getByRole('status')).toContainText('6 columns')
-    await expect(page.getByRole('status')).toContainText('sample-customers.csv')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('6 columns')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('sample-customers.csv')
     await expect(page.getByRole('heading', { name: 'Warnings' })).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
@@ -86,11 +86,11 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByRole('button', { name: 'Try the sample file' })).toBeVisible()
 
     await openSampleFromImport(page)
-    await expect(page.getByRole('status')).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
 
     // Upload method: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', join(ROOT, 'fixtures', 'customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await expect(page.getByText('File: customers-messy.csv')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
     await expect(
@@ -102,7 +102,7 @@ test.describe('sample data at 1440 px', () => {
     page,
   }) => {
     await openSampleFromImport(page)
-    await expect(page.getByRole('status')).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
     await continueToCleaning(page)
 
     await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
@@ -161,7 +161,7 @@ test.describe('sample data at 1440 px', () => {
   test('downloads the cleaned sample with its non-ASCII names intact', async ({ page }) => {
     await installDownloadCapture(page)
     await openSampleFromImport(page)
-    await expect(page.getByRole('status')).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
     await continueToCleaning(page)
     await addTrimAndDedupeSteps(page)
 
@@ -191,7 +191,7 @@ test.describe('sample data at 375 px', () => {
 
   test('the sample-loaded pages never scroll sideways', async ({ page }) => {
     await openSampleFromImport(page)
-    await expect(page.getByRole('status')).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
     await expectNoPageSidewaysScroll(page)
 
     await continueToCleaning(page)

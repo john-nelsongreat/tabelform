@@ -1,9 +1,9 @@
 # Tabelform — Product and Development Roadmap
 
-**Status:** Approved planning baseline; implementation has not been authorized merely by publishing this document.  
-**Product:** Tabelform  
-**Repository:** https://github.com/john-nelsongreat/tabelform  
-**Audience:** General users, from beginners to experienced data practitioners.  
+**Status:** Approved planning baseline; implementation has not been authorized merely by publishing this document.
+**Product:** Tabelform
+**Repository:** https://github.com/john-nelsongreat/tabelform
+**Audience:** General users, from beginners to experienced data practitioners.
 **Last product decision update:** 2026-12-09
 
 > **Product purpose:** Make data cleaning, preparation, analysis and communication easier. Tabelform is not intended to be another general-purpose spreadsheet editor or an Excel clone. It is a guided data-preparation and analysis workspace.
@@ -76,44 +76,36 @@ The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap 
 
 **Evidence status:** This is a user-provided agent report, not a fresh GitHub verification performed by this roadmap. Treat its details as a strong starting hypothesis, not unquestionable current state. Recheck remote refs, branch ancestry, CI run details, current source and current deployment before acting. The report's statement that current main is 2b9e4a8 is historical as of its audit date and must not be assumed to remain true.
 
-**Important authorization boundary:** Publishing this plan authorizes planning and repository documentation updates only. It does not authorize OpenCode to merge branches, change GitHub settings, tag/release, deploy, or make product-owner-controlled behavior decisions. Those actions require separate explicit owner approval.
+**Workflow authorization update (2026-12-09):** The owner has authorized routine integration of approved roadmap work after assistant review and successful CI. This supersedes older task text that required the owner to perform every merge. It does not authorize production deployment, GitHub security/account-setting changes, release actions, or unapproved product-behavior changes.
 
 ### Stabilization task S0.1 — Re-establish remote repository state and R6c evidence
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-Inspect the current local worktree, current branch, remote main, all relevant remote branches/tags, and the exact ancestry of r6c-status-selectors. Confirm whether commit 6166267 is still available and whether it is still one commit ahead of the current main. Inspect the branch diff and its workflow history. Trigger or request CI only if repository policy and available permissions allow it; do not merge, rebase, cherry-pick, force-push or delete branches.
-
-**Required verification:** Record exact SHAs, branch ancestry, PR status, CI run IDs and actual executed test results. Distinguish a workflow that is absent from one that ran and failed. If CI cannot be triggered, report the exact blocker and stop this task at [!] or [~].
+**Evidence (2026-12-09):** R6c commit `61662676d50a4136f2c6c50ea4749c3c0f4d388e` was reviewed; PR #2 contained only the six intended E2E spec files and 12 `/clean` locator qualifications. Its CI run `48309775327` passed. PR #2 was integrated into `main` by merge commit `9e2c6ee119cf4d68020db1ba8bdaf7e55603d97c`; the branch was preserved. R6d was retargeted to `main`. No history was rewritten.
 
 ### Stabilization task S0.2 — Obtain owner ruling on R6c and the R6d accessibility scope
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-Review the R6c changes and the reported accessibility findings against current source and docs/BEHAVIOR.md §21. Identify the seven reported conditional live regions and re-check whether each still violates the documented requirement. Preserve the reported ImportPage.tsx:275 exception as an explicit owner decision point. Do not implement R6d or change behavior documentation until the owner has approved the precise scope and the ImportPage ruling.
-
-**Required verification:** Produce an evidence-backed decision brief listing each current finding, source location, existing test, proposed correction and owner decision required. No source changes in this task.
+**Evidence:** The owner approved PR-based R6c integration and R6d's seven confirmed conditional live-region conversions, required Vitest locator qualification, and ImportPage option 2 (separate progress status from the persistent labelled summary). The implementation preserves existing accessibility labels. `docs/BEHAVIOR.md` remains unchanged pending any future wording review.
 
 ### Stabilization task S0.3 — Implement approved R6c/R6d accessibility work only after authorization
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-This task is conditional. It may begin only after the owner explicitly approves the R6c integration decision, R6d scope and ImportPage exception ruling. Follow CONVENTIONS.md: work on a dedicated branch, test first, do not commit to main, do not merge, and do not weaken tests. Keep the change limited to the approved accessibility work.
+**Evidence:** R6d code is on `s0.3-r6d-live-regions`, commit `5dee5a996051cc1bdf0373e0d959beed65fe2711`; PR #3 is open and targets `main`. Successful CI run `48314169201` on the implementation commit passed 62 Vitest files / 852 tests and 137/137 Playwright tests, plus typecheck, lint, build, scope, dist and dev-server smoke. The full diff against merged R6c was inspected and contains the R6d implementation/tests and approved documentation updates only. CI run `48317013637` on docs-inclusive head `b73f2d6` also passed before retargeting. A new CI run is required against the reconciled/retargeted head before integration.
 
-**Required verification:** Assert live-region presence at rest and stable node identity across content updates; run focused tests, full Vitest, typecheck, lint, build and full Playwright suite in CI. Record executed counts and evidence. If R6c has not passed CI and been owner-approved for merge, do not base R6d on it.
+**Separate follow-ups, not blockers:** manual screen-reader verification; and investigation of the historical local-only 136/137 layout timing result. The layout assertion was preserved, and focused layout tests passed 6/6.
 
 ### Stabilization task S0.4 — Reconcile release-readiness findings without assuming a v1.0 release
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-Recheck the reported package version, tags/releases/changelog/build-SHA status, branch protection, Dependabot, secret scanning, Actions pinning and deployment security headers. Classify each as: required before any further development, required only before a public v1.0 release, optional hardening, platform limitation, or owner decision. Do not change repository settings, dependency versions, release metadata or deployment configuration in this task.
-
-**Required verification:** Evidence-backed release-readiness matrix with exact current settings and recommended owner decisions. Do not assume that a v1.0 release must precede product expansion.
+**Evidence:** The read-only matrix is `docs/S0.4-RELEASE-READINESS.md`. It records package version `0.0.0`, no `v*` release identity, Pages enabled, `main` unprotected, Dependabot alerts/updates disabled, secret scanning/push protection disabled, and major-tag GitHub Actions. No setting, release metadata or deployment configuration was changed. The owner deferred v1.0 identity and platform hardening; neither blocks expansion.
 
 ### Stabilization task S0.5 — Reconcile stale audit records and repository documentation
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
-Inspect audit-2026-12-core/FINDINGS.md, README roadmap/status text, docs/BEHAVIOR.md, and other referenced audit records against the current source and commit history. Correct factual drift only where the evidence is clear and document ownership permits it. Do not delete historical findings or silently close items. Product behavior documents remain owner-controlled; propose changes separately where approval is needed.
+**Evidence:** README fixture count reconciled to 41 and the R6d CI/local E2E evidence is distinguished. `src/core/schemas/README.md` now describes the existing Zod validation. `docs/S0-FOLLOWUP-REPORT.md` records changes and boundaries; the external audit ledger was annotated without deleting historical findings. The approved roadmap supersedes the older README roadmap as forward-looking direction. `docs/BEHAVIOR.md` and `docs/PRODUCT_BRIEF.md` remain untouched. No broad application or release project was opened.
 
-**Required verification:** A finding-by-finding reconciliation table with current status, source/commit evidence, proposed disposition and files that need owner approval. Documentation checks and link/path checks must pass for any edits.
-
-**Stabilization exit criteria:** The owner has reviewed the R6c/R6d decision brief and release-readiness matrix; any explicitly authorized accessibility work is complete and tested; stale records have a documented disposition. This milestone does not require cutting v1.0. Do not start feature expansion merely because the investigation tasks are finished.
+**Stabilization exit criteria:** S0.1–S0.5 evidence is recorded above. R6c is merged; R6d is integrated only after retargeted CI passes. The E0.1 feasibility task may begin after that integration. Manual screen-reader verification and local E2E variability remain separate follow-ups, not Batch 1 blockers. No v1.0 release or GitHub hardening is required before expansion.
 
 ## 3. How this roadmap is tracked
 
@@ -153,7 +145,7 @@ For **each task**, not merely at the end of a batch:
 7. If a test fails, investigate and fix the cause. Do not delete, weaken, skip or loosen a test just to obtain a green result. If the failure is pre-existing or environmental, prove that with a controlled comparison and report it.
 8. Review the diff for scope, data-loss risk, accessibility, security, performance and accidental behavior changes.
 9. Record evidence and mark the task `[P]` only when its acceptance criteria and required tests pass. Otherwise leave it `[~]` or mark it `[!]`.
-10. Stop at the end of the batch and provide the report. Do not automatically start the next batch.
+10. Provide the task report after successful verification and integration; then continue to the next owner-approved task in dependency order. Honor explicit task stop conditions and any genuinely unresolved owner decision.
 
 For documentation/design-only tasks, the required test is a documentation consistency/link/structure review plus any repository documentation checks that exist. Do not invent application tests where no application behavior changed.
 
@@ -162,8 +154,8 @@ For documentation/design-only tasks, the required test is a documentation consis
 - One OpenCode development prompt corresponds to one batch and one dedicated branch, following repository conventions.
 - Tasks inside a batch are performed sequentially unless the task explicitly identifies safe parallel work and separate file ownership.
 - Run task-level tests after every task. Do not wait until all tasks are complete to discover a failure.
-- Do not start dependent batches until the owner has verified the prerequisite batch/tasks, unless the owner explicitly authorizes an exception.
-- Never merge to `main`, deploy, or change release configuration without the owner's explicit instruction and repository policy.
+- Begin the next approved task automatically once dependencies, focused/full verification and required integration are satisfied, except where the owner specifies a stop condition or an unresolved decision blocks it.
+- Routine merges of approved roadmap PRs are authorized after review and successful CI. Never deploy or change GitHub security/account settings or release configuration without separate explicit authorization.
 - If implementation reveals a product decision, data-loss risk, incompatible architecture, licensing uncertainty or major scope change, stop and ask. Do not guess.
 - Update this roadmap's status/evidence as part of the batch's final report. A roadmap status update itself must be committed on the working branch and included in the batch diff.
 - Never mark an entire batch complete while any task remains unverified or blocked.
@@ -240,7 +232,14 @@ Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-p
 
 **Purpose:** Design the architecture before introducing new engines or persistence.
 
-**Dependencies:** Batch 0 owner verification.
+**Dependencies:** Batch 0 owner verification, except the owner-authorized E0.1 measurement gate below, which may run after R6d integration and its CI verification.
+
+### E0.1 — Measure the existing XLSX feasibility spike
+[ ] **NOT STARTED — WAITING FOR R6D INTEGRATION**
+
+After PR #3 is integrated into `main` and retargeted CI passes, perform only the outstanding E0 measurements defined in `docs/BATCH-1-EXECUTION-PLAN.md` and `research/2026-11-13/03-excel-workspace.md`. Reuse the existing research; do not repeat the library/security survey. Compare the two already-specified scratch routes on the same three representative workbooks, record browser/XML/performance/bundle observations, and issue a clear GO/NO-GO recommendation. Do not edit application source, install production dependencies, alter CSV behavior or automatically begin the ZIP reader.
+
+**Required verification:** Results report with input hashes/source, environment, methods, raw observations, limitations and decision gates. No application source changes; roadmap and results report only. Stop after E0.1.
 
 ### B1.1 — Define application/module boundaries
 [ ] **NOT STARTED**
@@ -1153,6 +1152,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Run the baseline and produce the Batch 0 recovery report.
 6. Update task statuses/evidence accurately.
-7. Stop and wait for the product owner's review before Batch 1.
+7. Follow the current owner-authorized workflow and explicit task gates. In the present sequence, integrate R6d, then perform E0.1 only and stop before any parser implementation.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**

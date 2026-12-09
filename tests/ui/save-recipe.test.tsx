@@ -127,8 +127,8 @@ function setup(storage: KeyValueStorage) {
   }
 }
 
-function saveStatus(): HTMLElement | undefined {
-  return screen.getAllByRole('status').find((element) => element.textContent?.includes('Recipe saved'))
+function saveStatus(): HTMLElement {
+  return screen.getByRole('status', { name: 'Recipe save status' })
 }
 
 describe('saving steps as a recipe', () => {
@@ -140,6 +140,10 @@ describe('saving steps as a recipe', () => {
     fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'removeEmptyRows' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
     await harness.waitForApply()
+
+    const status = saveStatus()
+    expect(status.textContent).toBe('')
+    expect(status.className).toContain('sr-only')
 
     const form = harness.openSaveForm()
     const nameInput = within(form).getByLabelText('Recipe name')
@@ -155,7 +159,8 @@ describe('saving steps as a recipe', () => {
 
     fireEvent.click(within(form).getByRole('button', { name: 'Save recipe' }))
 
-    expect(saveStatus()).toBeDefined()
+    expect(saveStatus()).toBe(status)
+    expect(status).toHaveTextContent('Recipe saved.')
     expect(screen.getByRole('link', { name: 'View recipes' })).toHaveAttribute('href', '/recipes')
     expect(screen.queryByRole('form', { name: SAVE_FORM })).toBeNull()
     expect(screen.getByRole('button', { name: SAVE_FORM })).toHaveFocus()
