@@ -226,9 +226,11 @@ Trace where original file bytes, parsed data, working data, recipes and preferen
 **Required verification:** Produce a data lifecycle diagram or table and a risk register covering data loss, memory pressure, worker lifecycle, storage limits, privacy and recovery. Support findings with source references and tests.
 
 ### B0.5 — Reconcile legacy roadmap items and publish the baseline report
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
-Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
+Map P0-P17, post-P17 R1-R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
+
+**Evidence:** `docs/B0.5-RECOVERY-REPORT.md` delivered current-state report, feature matrix, risk register, baseline and recommended batch order; B0.1–B0.4 outputs referenced.
 
 **Required verification:** Deliver a concise current-state report, feature matrix, risk register, test baseline and recommended batch order. The owner must be able to distinguish verified facts from documentation claims and assumptions.
 
