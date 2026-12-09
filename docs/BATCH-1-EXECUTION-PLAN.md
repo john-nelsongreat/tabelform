@@ -1,51 +1,85 @@
-# Batch 1 — E0.1 XLSX feasibility measurements
+# Batch 1 — Architecture, module contracts and technical feasibility
 
-**State:** E0.1 executed after R6d PR #3 integration and green post-merge CI. Results are in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`; recommendation is NO-GO for the currently proposed Route A. No ZIP-reader or application implementation has started.
+**Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Existing research to reuse:**
+**Current position (2026-12-09):** E0.1 is complete and recommends **NO-GO for the current Route A design**. Its evidence is in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`. No parser, ZIP reader or application-source implementation has started. E0.2 is the proposed, narrowly scoped follow-up measurement described below; it is not a new batch.
 
-- `C:\Users\great\Music\cleanshit\research\2026-11-13\03-excel-workspace.md` — E0 two-route spike, constraints, security model and performance targets.
-- `C:\Users\great\Music\cleanshit\research\2026-11-13\02-expansion-architecture-and-contracts.md` — proposed engine boundaries and contract decisions.
-- `C:\Users\great\Music\cleanshit\research\2026-11-13\00-INDEX.md` and `09-implementation-handoff-prompts.md` — research state and sequence.
+## Research to reuse
 
-These are prior research/proposals, not completed E0 measurements. Do not repeat their package/library/security survey. Measure only the outstanding E0 questions and state when a decision depends on new evidence.
+Do not repeat completed library/security research. Start from:
+- `research/2026-11-13/03-excel-workspace.md` — original E0 routes, constraints, security model and performance budgets.
+- `research/2026-11-13/02-expansion-architecture-and-contracts.md` — proposed engine boundaries and contracts.
+- `research/2026-11-13/00-INDEX.md` and `09-implementation-handoff-prompts.md` — research state and original sequencing.
+- `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` — actual Route A measurements, worker incompatibility and security observations.
 
-## E0.1 task
+The original no-install restriction applied to E0.1. A separate, explicit E0.2 scope authorization is required before any temporary package installation.
 
-**Objective:** Determine whether a safe, bounded, browser-based read-only `.xlsx` foundation is feasible under the approved product direction while preserving the existing CSV application. Give a clear GO/NO-GO recommendation for moving to subsequent architecture/implementation tasks.
+## Completed gate: E0.1 — Route A feasibility
 
-**Dependency:** PR #3 integrated into `main`; retargeted full CI green.
+**Status:** [P] IMPLEMENTED — AWAITING OWNER VERIFICATION; **NO-GO for the current Route A design**.
 
-**Scope and method:**
+- Dedicated Workers in tested Chromium, Firefox and WebKit did not provide `DOMParser`.
+- The main-thread diagnostic exceeded the 10k×10 performance budget and produced a 36.41-second main-thread stall on the 100k×10 case.
+- Route B (`read-excel-file`) runtime, worker behavior and bundle impact were not measured under E0.1's no-install rule.
+- Security probes and raw measurements are documented in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`.
 
-1. The research specifies representative workbook shapes but does not provide named fixture files; the designated `research/2026-11-13/spike-xlsx/` directory is absent. Use only safe synthetic data: generate small plain-grid and dates+merged-cells+formulas `.xlsx` fixtures in the scratch spike folder, and use the existing `portfolio/retail-performance-analysis/workbook/savannah-mart-performance-2026.xlsx` as the 50k-row workbook (its README explicitly states the dataset is synthetic). Record generator/library version and SHA-256 for each workbook. Use identical input bytes across every route. Do not use the unrelated BMI, research-register or other personal-looking workbook files.
-2. Compare only the two routes already specified in E0: (a) a scratch prototype using ZIP directory parsing, browser `DecompressionStream('deflate-raw')` and `DOMParser`; (b) `read-excel-file` in a worker. Follow the stricter E0 implementation-handoff constraint in `09-implementation-handoff-prompts.md`: do not install any dependency, including in scratch. For route (b), use already-recorded metadata/docs and size evidence, and explicitly label runtime fidelity/performance as `unmeasured-at-runtime`; do not present it as a completed two-route runtime comparison.
-3. Record per-workbook fidelity observations, parse time, peak-memory evidence where measurable, output limits, and route-specific errors. Note exact browser/OS/runtime versions and repeat runs sufficiently to expose variability; report raw observations, not just averages.
-4. Check the browser support question that remains open in the research: availability/behavior of `DecompressionStream('deflate-raw')` and the relevant DOM/XML features in the oldest intended Firefox and Safari versions. Record versions and actual observations; do not claim support for versions not tested.
-5. Probe `DOMParser` behavior with `DOCTYPE`/`ENTITY` inputs. Regardless of observed browser behavior, treat pre-parse rejection of these declarations as a required defense unless evidence and a reviewed design prove otherwise.
-6. Do not install or bundle route (b) under the existing E0 hard-stop constraint. Reuse the prior research's description of `check:dist` and record route (b)'s actual added bundle size/gate result as `unmeasured`; any scratch install/bundle step requires a separate owner-approved E0 scope change. Do not relax or change the guard.
-7. Compare observations against the existing E0 performance budgets in `03-excel-workspace.md` §8 (10k×10 import <1.5 s; 100k×10 within limits and no synchronous frame >200 ms; peak JS heap ≤2.5× comparable CSV). Clearly mark any budget that the spike cannot measure reliably; do not manufacture a pass.
+Do not revive the current Route A design or start its ZIP/XML parser implementation.
+
+## Proposed follow-up gate: E0.2 — Route B feasibility comparison
+
+**Purpose:** Resolve the one material unknown left by E0.1: whether the existing candidate library can satisfy worker, performance, bundle, browser and security constraints.
+
+**Authorization state:** Planned only. Do not start until the owner explicitly authorizes this scratch-only scope.
+
+**Allowed scope after authorization:**
+1. Create an isolated scratch project outside the repository.
+2. Temporarily install and evaluate `read-excel-file`; record exact version, license, transitive dependencies and package provenance.
+3. Use the same safe synthetic workbook shapes and input hashes as E0.1 where available. Do not use personal-looking or proprietary workbooks.
+4. Measure parsing in the intended worker context, including the representative 10k×10 and 100k×10 cases; report repetitions, variance, memory evidence where measurable, and main-thread responsiveness.
+5. Measure minified and compressed bundle contribution and assess the existing `check:dist` constraints without changing the guard.
+6. Inspect supported workbook features, fidelity limits, malformed-file behavior, archive/resource protections and browser compatibility.
+7. Inspect the repository's actual browser support configuration and recommend a supported browser floor based on evidence, not assumptions.
+8. Compare Route B directly with E0.1's Route A evidence and the original E0 performance budgets.
 
 **No-touch boundaries:**
+- No changes to repository source, tests, fixtures, package manifests/lockfiles, build configuration, CI, deployment or production dependencies.
+- No application parser, ZIP reader, Excel worker or UI implementation.
+- No change to the approved full data-workbook product ambition. Instead, document which parts can be supported safely and which require explicit fidelity limits or staged delivery.
+- No release, GitHub setting or behavior-document changes.
 
-- No application source, tests, fixtures, package manifests/lockfiles, build config, CI, or deployment changes.
-- Scratch prototypes, temporary dependencies and test inputs stay outside the repository and are removed or retained only in the approved scratch location.
-- Do not use proprietary/user data without explicit authorization. Do not download benchmark workbooks unless the owner approves their source and terms.
-- No parser/library selection is silently finalized, no production dependency added, and no user-facing Excel support promised.
-- No changes to the CSV model, worker protocol, behavior docs, product brief, security settings, or releases.
+**Deliverable:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, with exact commands, environment, package/version/license, workbook identities and hashes, raw measurements, bundle impact, worker/browser results, fidelity/security limitations, comparison against E0.1, and a GO/NO-GO recommendation.
 
-**Deliverable:** `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`, containing the exact input identities/hashes and source/license, methodology, environment, commands, measurements by route and workbook, repetitions/variance, DOMParser/entity observations, bundle/gate impact, limits, assumptions, unsupported cases, and a concise GO/NO-GO table. The report must separate measured facts, existing sourced research, assumptions and unresolved questions.
+**Pass gate:** Recommend GO only if Route B demonstrates worker-compatible operation, acceptable performance and bundle cost, a defensible security/resource-limit model, and an honest supported-workbook boundary. Otherwise recommend the smallest viable alternative. Do not begin parser implementation merely because the package loads.
 
-**Pass recommendation:** Recommend GO only if at least one route demonstrates a maintainable way to read the explicitly bounded subset without violating the no-network, no-formula-execution, no-silent-data-change and resource-limit constraints; available browser support is adequate or has a clear refusal path; the existing performance budgets are met or any exception is explicitly justified; and the route's bundle/security maintenance cost is acceptable. Otherwise recommend NO-GO or a narrowly scoped follow-up measurement—do not begin parser implementation.
+**Stop condition:** Finish the report and update the roadmap, then stop for review of any unresolved architectural or product-scope decision. Do not automatically begin a ZIP reader or add a production dependency.
 
-**Owner decisions to identify, not presume:**
+## Batch 1 execution order
 
-- Whether to accept the proposed self-owned ZIP/OOXML parser maintenance burden if it is the only acceptable route.
-- Whether to approve a production dependency if the library route is recommended.
-- Confirmation of the supported browser floor if available browser measurements materially constrain the route.
-- Confirmation that the user-facing promise is bounded “read Excel”/read-only import rather than broad workbook support, consistent with the approved roadmap's fidelity limits.
-- Approval of any shared `DatasetView`/type metadata or behavior-document change. E0.1 must not make these changes.
+Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
 
-**Focused verification:** Re-run each measured case and verify input hashes match across routes; archive raw logs/results; verify `git diff --name-only` contains only the E0.1 results report and roadmap evidence update. No application tests are expected because no app code changes.
+1. **E0.2 — Route B feasibility comparison** (only after explicit scratch-scope authorization; it resolves the outstanding Excel feasibility gate).
+2. **B1.1 — Application/module boundaries.**
+3. **B1.2 — Canonical tabular exchange contract.**
+4. **B1.3 — File detection and import routing.**
+5. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval.
+6. **B1.5 — Persistence/local database options.**
+7. **B1.6 — Analytics and visualization technology research.**
+8. **B1.7 — Architecture decision records and implementation boundaries.**
 
-**Stop condition:** After the results and roadmap update, stop. Do not automatically start ZIP reader, dependency addition, workbook UI, or any other Batch 1 task.
+Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
+
+**Batch 1 exit:** Owner-reviewed architecture and technology decisions, evidence-backed Excel feasibility and fidelity limits, and a documented implementation sequence. Batch 2 or any parser/application implementation starts only when its roadmap dependencies and approval gates are satisfied.
+
+## Reporting and integration workflow
+
+For each task, OpenCode must:
+- implement or investigate only the assigned scope;
+- run focused checks immediately;
+- if a required CI run applies, wait for completion, diagnose/fix failures and rerun until green or genuinely blocked;
+- push the branch and open/update the dependency-correct PR;
+- provide one consolidated final report only after required CI is complete;
+- include commit, PR, changed files, commands/results, CI run URL, risks and roadmap status.
+
+After the assistant reviews the final report and deems the work fit, routine integration of approved roadmap work may proceed. Complete merge, dependent-PR retargeting, push/synchronization and post-merge CI before beginning the next task. Do not wait for a separate monitoring prompt.
+
+Routine integration authority does not include production deployment, destructive operations, GitHub account/security-setting changes, release actions or unapproved changes to owner-controlled product behavior. Use `[P]` for implemented work awaiting owner verification; only the owner may set `[x]`.
