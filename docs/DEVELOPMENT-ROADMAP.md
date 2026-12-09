@@ -67,6 +67,54 @@ The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap 
 
 ---
 
+
+## 2A. Pre-expansion stabilization — takeover report and legacy release queue
+
+**Purpose:** Protect the already-working CSV product and reconcile its outstanding engineering queue before expansion work begins.
+
+**Evidence received:** The product owner supplied an OpenCode read-only takeover report dated 2026-12-09 for the local Tabelform repository. It reports a clean worktree at main commit 2b9e4a8 (tag baseline-26), successful CI run 47694148318, successful Pages deployment run 47694457924, 848 Vitest tests and 137 Playwright tests passing on that verified main CI run, and a live-site HTTP 200. It also reports an unmerged branch r6c-status-selectors at 6166267, seven conditional live-region concerns, release-readiness gaps, and stale audit/documentation records.
+
+**Evidence status:** This is a user-provided agent report, not a fresh GitHub verification performed by this roadmap. Treat its details as a strong starting hypothesis, not unquestionable current state. Recheck remote refs, branch ancestry, CI run details, current source and current deployment before acting. The report's statement that current main is 2b9e4a8 is historical as of its audit date and must not be assumed to remain true.
+
+**Important authorization boundary:** Publishing this plan authorizes planning and repository documentation updates only. It does not authorize OpenCode to merge branches, change GitHub settings, tag/release, deploy, or make product-owner-controlled behavior decisions. Those actions require separate explicit owner approval.
+
+### Stabilization task S0.1 — Re-establish remote repository state and R6c evidence
+[ ] **NOT STARTED**
+
+Inspect the current local worktree, current branch, remote main, all relevant remote branches/tags, and the exact ancestry of r6c-status-selectors. Confirm whether commit 6166267 is still available and whether it is still one commit ahead of the current main. Inspect the branch diff and its workflow history. Trigger or request CI only if repository policy and available permissions allow it; do not merge, rebase, cherry-pick, force-push or delete branches.
+
+**Required verification:** Record exact SHAs, branch ancestry, PR status, CI run IDs and actual executed test results. Distinguish a workflow that is absent from one that ran and failed. If CI cannot be triggered, report the exact blocker and stop this task at [!] or [~].
+
+### Stabilization task S0.2 — Obtain owner ruling on R6c and the R6d accessibility scope
+[ ] **NOT STARTED**
+
+Review the R6c changes and the reported accessibility findings against current source and docs/BEHAVIOR.md §21. Identify the seven reported conditional live regions and re-check whether each still violates the documented requirement. Preserve the reported ImportPage.tsx:275 exception as an explicit owner decision point. Do not implement R6d or change behavior documentation until the owner has approved the precise scope and the ImportPage ruling.
+
+**Required verification:** Produce an evidence-backed decision brief listing each current finding, source location, existing test, proposed correction and owner decision required. No source changes in this task.
+
+### Stabilization task S0.3 — Implement approved R6c/R6d accessibility work only after authorization
+[ ] **NOT STARTED**
+
+This task is conditional. It may begin only after the owner explicitly approves the R6c integration decision, R6d scope and ImportPage exception ruling. Follow CONVENTIONS.md: work on a dedicated branch, test first, do not commit to main, do not merge, and do not weaken tests. Keep the change limited to the approved accessibility work.
+
+**Required verification:** Assert live-region presence at rest and stable node identity across content updates; run focused tests, full Vitest, typecheck, lint, build and full Playwright suite in CI. Record executed counts and evidence. If R6c has not passed CI and been owner-approved for merge, do not base R6d on it.
+
+### Stabilization task S0.4 — Reconcile release-readiness findings without assuming a v1.0 release
+[ ] **NOT STARTED**
+
+Recheck the reported package version, tags/releases/changelog/build-SHA status, branch protection, Dependabot, secret scanning, Actions pinning and deployment security headers. Classify each as: required before any further development, required only before a public v1.0 release, optional hardening, platform limitation, or owner decision. Do not change repository settings, dependency versions, release metadata or deployment configuration in this task.
+
+**Required verification:** Evidence-backed release-readiness matrix with exact current settings and recommended owner decisions. Do not assume that a v1.0 release must precede product expansion.
+
+### Stabilization task S0.5 — Reconcile stale audit records and repository documentation
+[ ] **NOT STARTED**
+
+Inspect audit-2026-12-core/FINDINGS.md, README roadmap/status text, docs/BEHAVIOR.md, and other referenced audit records against the current source and commit history. Correct factual drift only where the evidence is clear and document ownership permits it. Do not delete historical findings or silently close items. Product behavior documents remain owner-controlled; propose changes separately where approval is needed.
+
+**Required verification:** A finding-by-finding reconciliation table with current status, source/commit evidence, proposed disposition and files that need owner approval. Documentation checks and link/path checks must pass for any edits.
+
+**Stabilization exit criteria:** The owner has reviewed the R6c/R6d decision brief and release-readiness matrix; any explicitly authorized accessibility work is complete and tested; stale records have a documented disposition. This milestone does not require cutting v1.0. Do not start feature expansion merely because the investigation tasks are finished.
+
 ## 3. How this roadmap is tracked
 
 Every task has its own status. Do not mark a task owner-verified just because code was written or tests passed.
@@ -145,9 +193,9 @@ The batches below are deliberately multi-task. Each task is a bounded unit with 
 
 ## Batch 0 — Repository recovery, current-state audit and baseline
 
-**Purpose:** Establish the actual state of the repository before changing architecture or application code.
+**Purpose:** Consolidate the takeover evidence, independently verify the current repository state, and establish a fresh baseline before changing architecture or application code.
 
-**Dependencies:** None. This is the mandatory first batch.
+**Dependencies:** Pre-expansion stabilization task S0.1 must establish the current branch/remote baseline. S0.2 may run alongside Batch 0 investigation. Any source-level stabilization authorized under S0.3 must be completed and owner-verified before expansion architecture begins. Batch 0 does not replace the stabilization milestone.
 
 ### B0.1 — Read project rules and recover product behavior
 [ ] **NOT STARTED**
@@ -159,7 +207,7 @@ Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUC
 ### B0.2 — Map the implemented application from source
 [ ] **NOT STARTED**
 
-Inspect routes, screens, state/session providers, import/clean/export cores, recipe/replay logic, compute engine, worker protocol, storage use, fixtures and tests. Trace the real user journeys from import through export and recipe replay. Classify each capability as implemented and verified, partially implemented, documented only, absent or broken. Do not treat README claims as proof.
+Inspect routes, screens, state/session providers, import/clean/export cores, recipe/replay logic, compute engine, worker protocol, storage use, fixtures and tests. Trace the real user journeys from import through export and recipe replay. Specifically verify the takeover report's P0–P17 reconciliation, post-P17 R1–R7 work, R6a/R6b/R6c status, seven conditional live-region findings, F1a/F1b distinction and reported architecture boundaries. Classify each capability as implemented and verified, partially implemented, documented only, absent or broken. Do not treat README claims or the takeover report alone as proof.
 
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
@@ -180,11 +228,11 @@ Trace where original file bytes, parsed data, working data, recipes and preferen
 ### B0.5 — Reconcile legacy roadmap items and publish the baseline report
 [ ] **NOT STARTED**
 
-Map P0–P17 and the old F1, A1/F2, F3, F4, E0 and release-preparation items into the approved roadmap. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Include the current OpenCode state-recovery report if one exists in the working environment; do not assume it exists in GitHub. Do not delete historical milestones.
+Map P0–P17, post-P17 R1–R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
 
 **Required verification:** Deliver a concise current-state report, feature matrix, risk register, test baseline and recommended batch order. The owner must be able to distinguish verified facts from documentation claims and assumptions.
 
-**Batch exit criteria:** The owner has reviewed the recovery report and approved any necessary corrections to the plan. No new application behavior is implemented in Batch 0.
+**Batch exit criteria:** The owner has reviewed the recovery report, feature matrix, risk register, baseline and stabilization findings, and approved any necessary corrections to the plan. No new application behavior is implemented in Batch 0. Batch 0 completion does not automatically authorize Batch 1; outstanding stabilization gates and owner decisions must also be resolved.
 
 ---
 
@@ -1038,11 +1086,13 @@ Run the complete test/verification matrix, CSV and Excel round-trip corpus, proj
 
 The normal order is:
 
-`0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16`
+`S0 (pre-expansion stabilization) → 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16`
 
 Important gates:
 
-- Batch 0 must be reviewed before architecture work.
+- Pre-expansion stabilization must establish the R6c/R6d position and record release-readiness decisions before feature expansion.
+- Batch 0 must be reviewed before architecture work and must verify, not blindly repeat, the 2026-12-09 takeover report.
+- Do not assume v1.0 release tagging is a prerequisite for feature development; classify and obtain owner decisions on release gates first.
 - Batch 1 decisions must be approved before project/storage/Excel implementation.
 - Batch 2 and 3 establish project persistence and recovery before integrating existing CSV or adding Excel.
 - Batch 4 preserves and project-enables CSV.
@@ -1105,4 +1155,4 @@ When starting work from this roadmap:
 6. Update task statuses/evidence accurately.
 7. Stop and wait for the product owner's review before Batch 1.
 
-**The roadmap is a controlled plan, not blanket permission to implement every listed feature. Owner verification and explicit batch authorization govern progression.**
+**The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**
