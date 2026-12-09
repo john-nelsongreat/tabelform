@@ -69,8 +69,8 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
 
-1. **B1.1 - Application/module boundaries.**
-2. **B1.2 — Canonical tabular exchange contract.**
+1. **B1.1 - Application/module boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md`; no application code changed.
+2. **B1.2 — Canonical tabular exchange contract.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md`; no application code changed.
 3. **B1.3 — File detection and import routing.**
 4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval.
 5. **B1.5 — Persistence/local database options.**

@@ -266,11 +266,13 @@ Design the shared application shell and independent modules for project manageme
 **Required verification:** Architecture diagram plus module responsibility/dependency table. Review for cycles, duplicated ownership and accidental coupling. No application code unless a separately approved architecture spike is necessary.
 
 ### B1.2 — Define the canonical tabular exchange contract
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Specify the minimum common interface through which analytics, quality and visualization can consume data from either engine. Include stable column identifiers, display names, logical types, row access/streaming strategy, null representation, provenance and source references. Ensure the contract does not flatten away Excel workbook/sheet/cell metadata; Excel retains ownership of workbook-specific information and maps changes back through its own engine.
 
-**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange.
+**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); design-only, no application code changed.
+
+**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. Design delivered; executable contract tests deferred to the Batch 2 implementation phase pending required gates.
 
 ### B1.3 — Define file detection and import routing
 [ ] **NOT STARTED**
