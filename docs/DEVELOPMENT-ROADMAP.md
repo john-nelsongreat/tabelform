@@ -1,20 +1,22 @@
 # Development roadmap
 
-Status markers: `[ ]` not started, `[P]` passed/proposed evidence, `[!]` blocked or needs owner review.
+Status markers: `[P]` implementation/evidence is present and awaits owner verification; `[x]` is reserved for owner-verified work; `[ ]` not started; `[!]` open risk or an owner decision. The agent must not change a task to `[x]`.
 
-## S0 follow-up and release readiness
+## Stabilization and integration
 
-- `[P]` **S0.1 Recovery evidence:** origin/main, local branch state, R6c evidence and baseline record captured in `docs/BATCH-0-RECOVERY-REPORT.md`.
-- `[P]` **S0.2 R6c/R6d decision brief:** source-region census and owner decisions recorded in `docs/S0.2-R6C-R6D-DECISION-BRIEF.md`.
-- `[P]` **S0.3 R6d live-region conversion:** seven confirmed conditional live-region families converted to persistent named regions; `/import` progress remains transient and the summary is a persistent named region. Branch `s0.3-r6d-live-regions`; 137 focused Vitest tests passed and typecheck/lint passed. Full `npm run verify`: 62 Vitest files / 852 tests passed, scope 71/0, dist 0, dev-check HTTP 200.
-- `[P]` **Layout-test synchronization:** `e2e/clean-layout.spec.ts` now waits for media-query layout state with `expect.poll`; the assertion and fixture behavior are unchanged. Focused run: 6/6 passed.
-- `[P]` **S0.4 Release-readiness matrix:** see `docs/S0.4-RELEASE-READINESS.md`. Evidence-only; no settings, releases, tags or deployment changes made.
-- `[P]` **S0.5 Documentation reconciliation:** README fixture count corrected from 38 to 41, local Playwright baseline and R6d state reconciled, schema README corrected, external audit ledger annotated. `PRODUCT_BRIEF.md` and `BEHAVIOR.md` are unchanged.
+- `[P]` **R6c route-qualified E2E selectors:** PR #2 (`r6c-status-selectors` → `main`) changes only six E2E specs and the twelve intended `/clean` role locators. Verified diff: `e2e/a11y.spec.ts`, `clean.spec.ts`, `export.spec.ts`, `recipes.spec.ts`, `replay.spec.ts`, `sample.spec.ts`; no source/docs/config changes. PR CI `48309775327` passed; PR is open, not merged. Awaiting owner review/merge.
+- `[P]` **R6d always-mounted status regions:** `5dee5a996051cc1bdf0373e0d959beed65fe2711` on `s0.3-r6d-live-regions`. CI run `48314169201` succeeded: 62 Vitest files / 852 tests, 137/137 Playwright, typecheck, lint, build, scope, dist, dev-server smoke. R6d PR #3 targets `r6c-status-selectors` to preserve the dependency; do not merge either PR without owner approval.
+- `[P]` **Layout assertion synchronization:** `e2e/clean-layout.spec.ts` uses async layout-state waits; assertions are preserved. Focused run 6/6 passed and R6d CI E2E passed 137/137. Keep the historical local 136/137 timing failure as a separate intermittent-test risk; no assertion was weakened.
+- `[P]` **S0.4 release-readiness evidence:** `docs/S0.4-RELEASE-READINESS.md`; no GitHub settings, release metadata, deployment configuration or live deployment changed. v1.0 identity and platform hardening are deferred, not prerequisites for expansion.
+- `[P]` **S0.5 documentation reconciliation:** fixture count 41, schema README corrected, local E2E baseline distinguished from CI, external audit ledger annotated. `PRODUCT_BRIEF.md` and `BEHAVIOR.md` remain untouched. Follow-up summary: `docs/S0-FOLLOWUP-REPORT.md`.
 
-## Evidence notes
+## Separate follow-ups (not Batch 1 blockers)
 
-- R6c branch: `6166267`; PR #2: https://github.com/john-nelsongreat/tabelform/pull/2. Open; do not merge.
-- R6d is stacked from R6c on `s0.3-r6d-live-regions` until PR #2 is merged.
-- Route-attribution follow-up: 15 remaining bare Vitest/e2e queries; `/clean` 12 name-qualified, `/recipes` 2 name-qualified, `/replay/:id` 1 name-qualified, `AT_RISK=0`.
-- Local Playwright accepted baseline: 136 passed / 1 failed at `e2e/clean-layout.spec.ts:94`; the layout race is test synchronization work, not an assertion weakened or a fully-green claim.
-- v1.0 release identity is optional before expansion. Platform settings remain owner approval only.
+- `[ ]` **Manual screen-reader verification:** verify announcement timing and region names for the converted live regions with supported assistive technology; record browser/AT versions and observed results. Automated axe is not a substitute.
+- `[ ]` **Local E2E variability:** investigate the prior local-only 136/137 `clean-layout.spec.ts` failure and rerun history. Preserve all assertions and report local outcomes separately from CI.
+
+## Batch 1 — Excel/XLSX foundation
+
+**Plan prepared; implementation not started.** See `docs/BATCH-1-EXECUTION-PLAN.md` for ordered tasks, dependencies, acceptance criteria, focused tests, full verification, and no-touch boundaries. Reuse the existing 2026-11-13 Excel architecture/security research; do not repeat the library survey. The E0 measurement spike remains unrun and is the first gate. No user-facing Excel support is promised by this planning entry.
+
+Batch 1's planned sequence: B1.1 E0 feasibility gate → B1.2 bounded ZIP reader → B1.3 OOXML raw-grid decoder → B1.4 fidelity/security/refusal semantics → B1.5 isolated on-demand worker. Excel UI and integration with CSV cleaning, recipes, and export remain dependent follow-on work.

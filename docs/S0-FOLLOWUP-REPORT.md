@@ -61,5 +61,7 @@ These are recommendations requiring owner approval. v1.0 is not a prerequisite f
 ## PR and branch state
 
 - R6c PR #2 remains open and is not merged.
-- R6d work remains on the dedicated branch and is not committed or pushed in this pass.
+- R6d commit `5dee5a996051cc1bdf0373e0d959beed65fe2711` is pushed on the dedicated branch. Its successful CI run is `48314169201` (https://github.com/john-nelsongreat/tabelform/actions/runs/48314169201).
+- PR #3 is prepared against `r6c-status-selectors`, preserving the dependency on PR #2. Neither PR was merged.
+- Manual screen-reader verification and local-only E2E variability are separate follow-ups, not release or Batch 1 blockers.
 - No GitHub setting, release metadata or deployment change was made.

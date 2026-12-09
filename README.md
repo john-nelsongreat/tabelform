@@ -1218,24 +1218,23 @@ not move.
 
 ## Roadmap
 
-Intent, in priority order. No delivery dates are promised, and nothing below is approved work
-beyond P17 itself.
+No delivery dates are promised. Current task status and evidence are tracked in
+[docs/DEVELOPMENT-ROADMAP.md](docs/DEVELOPMENT-ROADMAP.md); planning does not itself authorize
+implementation.
 
-1. **P17 — this change:** the MIT licence, current README guidance and reproducible production
+1. **P17 — completed:** the MIT licence, current README guidance and reproducible production
    screenshot evidence. No application behavior changes.
-2. **F1 — next, blocked:** an explicit export delimiter choice and UTF-16 handling. F1 stays
-   blocked until the human owner amends `docs/BEHAVIOR.md`; this prompt does not make that
-   amendment.
-3. **A1/F2:** column profiling and the trust affordances that depend on it.
-4. **F3:** recipe versioning, compatibility and portability work.
-5. **F4:** CI coverage for feature branches and pull requests.
-6. **E0:** XLSX feasibility research, before any implementation decision is taken.
-7. **Release preparation:** the Pages pipeline in Deployment has run and the served bytes are
-   verified against the commit they were built from (2026-12-05). Still open:
-   response-header and CSP control (GitHub Pages decides those, not this repository), dependency
-   advisory maintenance, broader browser and spreadsheet
-   evidence, and the trademark register search that the 2026-12-04 collision check could not
-   complete. Each needs owner approval and none is completed by P17.
+2. **Batch 1 — approved for planning, not started:** establish an isolated read-only XLSX foundation.
+   The outstanding E0 measurement is its first gate; existing research is recorded under
+   `C:\Users\great\Music\cleanshit\research\2026-11-13\`. This plan does not add XLSX support,
+   approve a parser dependency, or change the CSV behavior. See
+   [docs/BATCH-1-EXECUTION-PLAN.md](docs/BATCH-1-EXECUTION-PLAN.md).
+3. **F1, A1/F2, F3 and F4:** remain separate deferred roadmap work; no implementation is authorized
+   by this README update.
+4. **Release preparation:** the Pages pipeline and served bytes were verified against the deployed
+   commit on 2026-12-05. Response-header/CSP control, dependency advisory maintenance, broader
+   browser and spreadsheet evidence, and the trademark register search remain open owner decisions.
+   v1.0 identity and GitHub platform hardening are not prerequisites for Batch 1.
 
 A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
 
