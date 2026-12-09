@@ -62,7 +62,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     await expect(cleaned).toContainText('Grace Hopper')
 
     await page.getByRole('button', { name: 'Remove step 1' }).click()
-    await expect(page.getByRole('status')).toContainText('Removed step 1.')
+    await expect(page.getByRole('status', { name: 'Cleaning steps status' })).toContainText('Removed step 1.')
     await expect(page.getByText(/5 rows imported → 5 rows now; 0 steps/)).toBeVisible()
     await expect(tableRegion(page, 'Cleaned data rows')).toContainText(' Grace Hopper')
   })

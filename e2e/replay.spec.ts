@@ -160,7 +160,9 @@ test.describe('replay screen at 1440 px', () => {
     const form = page.getByRole('form', { name: 'Save steps as a recipe' })
     await form.getByLabel('Recipe name').fill('Customers cleanup')
     await form.getByRole('button', { name: 'Save recipe' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Recipe saved.' })).toBeVisible()
+    const savedRegion = page.getByRole('status', { name: 'Recipe save status' })
+    await expect(savedRegion).toContainText('Recipe saved.')
+    await expect(savedRegion).toBeVisible()
 
     await page.getByRole('link', { name: 'View recipes' }).click()
     const card = recipeCard(page, 'Customers cleanup')
@@ -208,7 +210,9 @@ test.describe('replay screen at 1440 px', () => {
     await expect(cleaned).toContainText('notes')
 
     await page.getByRole('button', { name: 'Remove step 1' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Removed step 1.' })).toBeVisible()
+    const stepsRegion = page.getByRole('status', { name: 'Cleaning steps status' })
+    await expect(stepsRegion).toContainText('Removed step 1.')
+    await expect(stepsRegion).toBeVisible()
     await expect(page.getByText(/2 rows imported → 2 rows now; 1 step/)).toBeVisible()
   })
 
