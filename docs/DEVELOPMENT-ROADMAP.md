@@ -293,9 +293,11 @@ Compare viable browser-compatible XLSX libraries and, if relevant, calculation e
 **Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. No production dependency is added until the owner approves the choice.
 
 ### B1.5 — Research persistence and local database options
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
+
+**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered the persistence options comparison and proposed decision record (IndexedDB for structured artifacts, origin-private storage for binaries, keep small preferences in existing storage); design-only, no application code changed.
 
 **Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. Owner approval required before committing to a persistence technology.
 
