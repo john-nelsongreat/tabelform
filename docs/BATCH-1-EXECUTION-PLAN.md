@@ -75,7 +75,7 @@ Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP
 4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval. — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md`; recommendation: GO for Route B subject to recorded conditions; no production dependency added.
 5. **B1.5 — Persistence/local database options.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md`; no application code changed.
 6. **B1.6 — Analytics and visualization technology research.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md`; no production dependency added.
-7. **B1.7 — Architecture decision records and implementation boundaries.**
+7. **B1.7 — Architecture decision records and implementation boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md`; no application code changed.
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 

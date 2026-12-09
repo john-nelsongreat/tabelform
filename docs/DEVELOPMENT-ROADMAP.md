@@ -311,9 +311,11 @@ Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and 
 **Required verification:** Reproducible benchmark plan/results and a recommendation by workload. Identify which computations remain deterministic and local. No production dependency until owner approval.
 
 ### B1.7 — Define architecture decision records and implementation boundaries
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Record approved decisions, rejected alternatives, reasons, trade-offs, dependencies and migration implications. Identify which decisions are reversible. Define how new connectors can be added in the future through an import/source adapter contract, but do not implement connector functionality.
+
+**Evidence:** `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` delivered the ADR set (Routes A/B, exchange contract, module boundaries, import routing, persistence, analytics/visualization); no application code changed.
 
 **Required verification:** Decision records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. Owner reviews decisions before Batch 2.
 
