@@ -212,7 +212,7 @@ On 2026-12-06 two suites were added on top of that baseline:
 `tests/scripts/deploy-gate.test.mjs` (node environment, 2 tests) pins the Pages deploy gate, and
 `tests/ui/clean-preview-stale-revision.test.tsx` (jsdom, 3 tests) covers a preview that completes
 after a newer import. `tests/check-dist.test.mjs` (10 tests, no docblock) guards the guard that
-grades the shipped bundle. The delivered tree therefore measures 852 Vitest tests in 62 files with
+grades the shipped bundle. The delivered tree therefore measures 848 Vitest tests in 62 files with
 0 skipped. Vitest's own summary is the authority for both numbers: the last green pair was
 `Test Files  62 passed (62)` and `Tests  846 passed (846)`, logged by CI at the previous tip, and
 this tree adds two tests to that collection. The local whole-suite run on this tree collected 848 and
@@ -221,9 +221,9 @@ failures read `Error: Test timed out in 15000ms` on a 2-CPU host, and both offen
 alone (2,788 ms and 2,687 ms), so the green pass figure belongs to CI. Of those 62 files, 23 carry a `// @vitest-environment jsdom` docblock and the other 39 run in Node
 (33 declare `node` explicitly, 6 rely on the configured default).
 No third suite was added here: this slice put 3 more tests into the existing `tests/ui/clean-page.test.tsx`, which is why the file count stayed 62 while the test count rose by three, and CI `run_id 47671839131` is the authority for both figures.
-R6b added no file either: it put one route sweep into `tests/ui/app-a11y.test.tsx` and one named-region arm into `tests/ui/clean-page.test.tsx`, which moved the test count from 846 to 848 while the file count stayed 62.
-R6d adds four Vitest assertions/coverage points and moves the Vitest collection to 852 in 62 files. R6d converts the confirmed conditional live regions to always-mounted named status regions and moves the `/import` summary to a persistent labelled region. It does not change `docs/BEHAVIOR.md`.
-Playwright collection is unchanged at 137 tests in 13 files, read from `playwright test --list`. The accepted local baseline is 136 passed and 1 failed in `e2e/clean-layout.spec.ts:94`; focused reruns passed 3/3 for that spec, and the async layout synchronization is tracked separately. CI carries the authoritative full-suite verdict.
+R6b added no file either: it put one route sweep into `tests/ui/app-a11y.test.tsx` and one named-region arm into `tests/ui/clean-page.test.tsx`, which is why the test count moved from 846 to 848 while the file count stayed 62.
+R6d then added four tests in the existing UI test files. CI run `48314169201` passed 62 Vitest files / 852 tests and 137/137 Playwright tests, with typecheck, lint, build, scope, dist and dev-server smoke also passing. R6d is in PR #3, stacked on R6c PR #2; the final R6d PR run after retargeting is recorded in the development roadmap.
+Playwright collection is unchanged at 137 tests in 13 files, read from `playwright test --list`. The suite itself was not run on this tree locally: the preview port is held by an unrelated app, so `npm run test:e2e` exits before chromium starts and CI carries that verdict.
 
 Playwright never reuses an already running server, so `npm run test:e2e` always measures the
 bundle that run just built; the perf config starts its own target too.
@@ -1218,25 +1218,20 @@ not move.
 
 ## Roadmap
 
-No delivery dates are promised. Current task status and evidence are tracked in
-[docs/DEVELOPMENT-ROADMAP.md](docs/DEVELOPMENT-ROADMAP.md); planning does not itself authorize
-implementation.
+The approved product direction and controlled OpenCode execution plan now live in
+[docs/DEVELOPMENT-ROADMAP.md](docs/DEVELOPMENT-ROADMAP.md). It defines the product decisions,
+architecture direction, development batches, task-level testing requirements, owner-verification
+statuses and implementation gates.
 
-1. **P17 — completed:** the MIT licence, current README guidance and reproducible production
-   screenshot evidence. No application behavior changes.
-2. **Batch 1 — approved for planning, not started:** establish an isolated read-only XLSX foundation.
-   The outstanding E0 measurement is its first gate; existing research is recorded under
-   `C:\Users\great\Music\cleanshit\research\2026-11-13\`. This plan does not add XLSX support,
-   approve a parser dependency, or change the CSV behavior. See
-   [docs/BATCH-1-EXECUTION-PLAN.md](docs/BATCH-1-EXECUTION-PLAN.md).
-3. **F1, A1/F2, F3 and F4:** remain separate deferred roadmap work; no implementation is authorized
-   by this README update.
-4. **Release preparation:** the Pages pipeline and served bytes were verified against the deployed
-   commit on 2026-12-05. Response-header/CSP control, dependency advisory maintenance, broader
-   browser and spreadsheet evidence, and the trademark register search remain open owner decisions.
-   v1.0 identity and GitHub platform hardening are not prerequisites for Batch 1.
+The older P17/F1/A1/F2/F3/F4/E0 sequence below has been superseded as the forward-looking plan.
+It is retained here as historical context for the state of the project before the expanded
+Tabelform direction was approved. Batch 0 of the new roadmap must reconcile those historical
+items against the actual source code; their appearance here is not evidence that they are
+implemented or still required.
 
-A backend or cloud service, AI features, Dashboard Studio and payments are not approved scope.
+No future feature is considered complete merely because it is described in the roadmap. Work
+must be implemented in an approved batch, tested, reported and explicitly verified by the
+product owner.
 
 ## Licence
 

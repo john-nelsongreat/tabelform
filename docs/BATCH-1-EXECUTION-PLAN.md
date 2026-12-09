@@ -1,78 +1,51 @@
-# Batch 1 — Excel/XLSX foundation execution plan
+# Batch 1 — E0.1 XLSX feasibility measurements
 
-**State:** Plan prepared; implementation has not started. Batch tasks remain unstarted until owner authorizes execution. This plan moves the product toward read-only `.xlsx` import without changing the existing CSV application or promising a user-facing Excel feature before the foundation is verified.
+**State:** Execution plan only; E0.1 has not started. It may start only after R6d PR #3 is integrated into `main` and post-retarget CI passes. No ZIP-reader or application implementation is authorized by this task.
 
-**Prior research to reuse:** `C:\Users\great\Music\cleanshit\research\2026-11-13\03-excel-workspace.md` (E0–E6 sequence and security model) and `02-expansion-architecture-and-contracts.md` (module boundary and data contracts). These are detailed research/proposals, not completed E0 measurements or shipped code. Do not repeat their library survey or reopen settled CSV architecture. The E0 measurements below remain outstanding. If E0 or implementation requires one of the explicit owner decisions in the research, stop at that gate and request the decision; do not infer parser/library approval.
+**Existing research to reuse:**
 
-## Batch outcome and boundaries
+- `C:\Users\great\Music\cleanshit\research\2026-11-13\03-excel-workspace.md` — E0 two-route spike, constraints, security model and performance targets.
+- `C:\Users\great\Music\cleanshit\research\2026-11-13\02-expansion-architecture-and-contracts.md` — proposed engine boundaries and contract decisions.
+- `C:\Users\great\Music\cleanshit\research\2026-11-13\00-INDEX.md` and `09-implementation-handoff-prompts.md` — research state and sequence.
 
-Batch 1 establishes an isolated, testable `.xlsx` reading foundation. It does not add an Excel button, route, sheet picker, or user-facing import workflow; those are dependent work after this batch's foundation and fidelity gates are accepted.
+These are prior research/proposals, not completed E0 measurements. Do not repeat their package/library/security survey. Measure only the outstanding E0 questions and state when a decision depends on new evidence.
 
-**In scope:** complete the still-unrun E0 comparison; then, only on a recorded GO and any required owner decision, implement bounded ZIP/OOXML reading, explicit refusal/fidelity behavior, and an isolated on-demand Excel worker. Keep the output in a workbook-specific contract until an owner-approved adapter contract is available.
+## E0.1 task
+
+**Objective:** Determine whether a safe, bounded, browser-based read-only `.xlsx` foundation is feasible under the approved product direction while preserving the existing CSV application. Give a clear GO/NO-GO recommendation for moving to subsequent architecture/implementation tasks.
+
+**Dependency:** PR #3 integrated into `main`; retargeted full CI green.
+
+**Scope and method:**
+
+1. Locate and verify the three representative workbooks specified by the existing research: a plain grid; a workbook containing dates, merged cells and formulas; and a 50k-row workbook. Use the same input bytes for both routes. If the research's test workbooks cannot be located, record that as a blocker and request the missing inputs; do not silently substitute or claim the requested measurements were performed.
+2. Compare only the two routes already specified in E0: (a) a scratch prototype using ZIP directory parsing, browser `DecompressionStream('deflate-raw')` and `DOMParser`; (b) `read-excel-file` in a worker, installed in a disposable scratch directory only. Do not add a package to this repository.
+3. Record per-workbook fidelity observations, parse time, peak-memory evidence where measurable, output limits, and route-specific errors. Note exact browser/OS/runtime versions and repeat runs sufficiently to expose variability; report raw observations, not just averages.
+4. Check the browser support question that remains open in the research: availability/behavior of `DecompressionStream('deflate-raw')` and the relevant DOM/XML features in the oldest intended Firefox and Safari versions. Record versions and actual observations; do not claim support for versions not tested.
+5. Probe `DOMParser` behavior with `DOCTYPE`/`ENTITY` inputs. Regardless of observed browser behavior, treat pre-parse rejection of these declarations as a required defense unless evidence and a reviewed design prove otherwise.
+6. Measure route (b)'s added bundle size in scratch and the effect the resulting bundle patterns would have on the repository's existing `check:dist` guard. Do not relax or change that guard.
+7. Compare observations against the existing E0 performance budgets in `03-excel-workspace.md` §8 (10k×10 import <1.5 s; 100k×10 within limits and no synchronous frame >200 ms; peak JS heap ≤2.5× comparable CSV). Clearly mark any budget that the spike cannot measure reliably; do not manufacture a pass.
 
 **No-touch boundaries:**
 
-- Do not change the existing CSV import, dataset, cleaning, recipe, replay, export, or worker protocols/behavior. In particular, do not change `src/core/**`, `src/compute/**`, `src/worker/**`, CSV fixtures, or CSV user-facing copy.
-- Do not add a runtime dependency or fetch packages from a non-registry URL without an E0 result and explicit owner approval.
-- No `.xls`, `.xlsx` export, multiple-sheet/multiple-dataset import, formula evaluation, silent conversion of ambiguous dates, or silent flattening of merged cells.
-- No backend, network fetch of workbook relationships, GitHub settings, deployment, release/version/tag, or unrelated roadmap work.
-- Do not edit `docs/BEHAVIOR.md` or `docs/PRODUCT_BRIEF.md` as part of this plan without the required owner review.
-- Never weaken, skip, or delete an assertion to make a task pass. Preserve the observed local E2E baseline separately from the CI verdict.
+- No application source, tests, fixtures, package manifests/lockfiles, build config, CI, or deployment changes.
+- Scratch prototypes, temporary dependencies and test inputs stay outside the repository and are removed or retained only in the approved scratch location.
+- Do not use proprietary/user data without explicit authorization. Do not download benchmark workbooks unless the owner approves their source and terms.
+- No parser/library selection is silently finalized, no production dependency added, and no user-facing Excel support promised.
+- No changes to the CSV model, worker protocol, behavior docs, product brief, security settings, or releases.
 
-## Ordered tasks
+**Deliverable:** `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`, containing the exact input identities/hashes and source/license, methodology, environment, commands, measurements by route and workbook, repetitions/variance, DOMParser/entity observations, bundle/gate impact, limits, assumptions, unsupported cases, and a concise GO/NO-GO table. The report must separate measured facts, existing sourced research, assumptions and unresolved questions.
 
-### B1.1 — Finish E0 feasibility spike (gate; no application code)
+**Pass recommendation:** Recommend GO only if at least one route demonstrates a maintainable way to read the explicitly bounded subset without violating the no-network, no-formula-execution, no-silent-data-change and resource-limit constraints; available browser support is adequate or has a clear refusal path; the existing performance budgets are met or any exception is explicitly justified; and the route's bundle/security maintenance cost is acceptable. Otherwise recommend NO-GO or a narrowly scoped follow-up measurement—do not begin parser implementation.
 
-**Dependency:** none. Reuse the existing research; this task performs only the still-missing measurements.
+**Owner decisions to identify, not presume:**
 
-**Scope:** in a disposable scratch area, compare the two already-defined routes against the same three representative workbooks (plain grid; dates/merged cells/formulas; 50k-row). Measure fidelity, elapsed time, memory where available, bundle impact/`check:dist` implications, and the oldest supported Firefox/Safari behavior. Probe `DOMParser` handling of `DOCTYPE`/`ENTITY`. The candidate dependency is installed only in scratch, never in the app.
+- Whether to accept the proposed self-owned ZIP/OOXML parser maintenance burden if it is the only acceptable route.
+- Whether to approve a production dependency if the library route is recommended.
+- Confirmation of the supported browser floor if available browser measurements materially constrain the route.
+- Confirmation that the user-facing promise is bounded “read Excel”/read-only import rather than broad workbook support, consistent with the approved roadmap's fidelity limits.
+- Approval of any shared `DatasetView`/type metadata or behavior-document change. E0.1 must not make these changes.
 
-**Acceptance:** a dated GO/NO-GO report records inputs, environment, commands, measurements, limitations, and the selected route. It states whether the existing research's zero-dependency recommendation survives the measurements. Any remaining choice requiring owner judgment is presented explicitly. No app source or manifest changes.
+**Focused verification:** Re-run each measured case and verify input hashes match across routes; archive raw logs/results; verify `git diff --name-only` contains only the E0.1 results report and roadmap evidence update. No application tests are expected because no app code changes.
 
-**Focused verification:** rerun the spike against all three inputs and capture reproducible output; confirm `git diff` in the app repo is empty. No full code verification is required when the app repo is unchanged.
-
-### B1.2 — Bounded ZIP container reader
-
-**Dependency:** B1.1 GO and owner approval of the parser route if required.
-
-**Scope:** isolated `src/excel/container/` modules for ZIP directory inspection and streaming inflate, with Excel-specific limits. Parse entries as data, never filesystem paths. Enforce entry count, per-entry and total expanded-byte budgets, and compression-ratio limits while inflating; abort on budget breach.
-
-**Acceptance:** no dependency is added unless separately approved; valid stored/deflated fixtures are read; malformed/truncated directories, unsupported compression, traversal-like names, entry-count overflow, high-ratio content, and expanded-byte overflow fail with stable typed errors; budget enforcement occurs before unbounded materialization.
-
-**Focused tests:** `npx vitest run tests/excel/container` (test files added for directory parsing, inflate success, truncation, path/name rejection, and each limit). Include deterministic small crafted fixtures; do not commit large/binary customer data.
-
-### B1.3 — OOXML metadata and raw-grid decoder
-
-**Dependency:** B1.2.
-
-**Scope:** parse only the required workbook relationships/parts, selected sheet metadata, styles, shared strings, and cell records into an isolated workbook grid. Build objects from explicit fields or null-prototype maps. Preserve cell text as strings at the boundary; retain raw format/formula metadata only in the Excel-specific model.
-
-**Acceptance:** golden fixtures produce exact expected strings and sheet metadata; shared and inline strings, numeric/text/boolean cells, missing cells, duplicate headers, and malformed references have named tests. Formula text is never evaluated; cached values only. Date serials are not silently converted. External relationships are never fetched; unsupported content is refused or explicitly represented for the fidelity task.
-
-**Focused tests:** `npx vitest run tests/excel/ooxml tests/excel/decode`. Use XML fixtures for namespace variation, entities, malformed XML, and formula-like string cells. No workbook-supplied string reaches HTML, URL, style, or script contexts.
-
-### B1.4 — Fidelity report, refusal semantics, and resource limits
-
-**Dependency:** B1.3.
-
-**Scope:** workbook-specific fidelity/error report and explicit refusal rules, including merged cells, unresolved formula caches, unsupported parts, malformed relationships, and size/dimension limits. Trust observed rows over declared dimensions; apply the existing cell ceiling without changing CSV limits.
-
-**Acceptance:** every refusal/loss/retained-raw condition has a typed report entry and count/address where available; no information is silently dropped or changed. A workbook above limits is rejected before oversized allocation. `DOCTYPE`/`ENTITY` payloads are rejected before `DOMParser`; network is not used. Formula-like text is passed as inert string data and covered by tests.
-
-**Focused tests:** `npx vitest run tests/excel/fidelity tests/excel/security`. Add negative cases for XML entities, external relationships, formulas, merged ranges, malicious dimensions, and decompression limits.
-
-### B1.5 — Isolated on-demand Excel worker
-
-**Dependency:** B1.2–B1.4. The worker's output contract remains Excel-specific until the shared adapter/behavior decision is approved.
-
-**Scope:** a separate worker lifecycle, created only for an Excel read and terminated on cancellation/disposal. Do not extend or alter the existing CSV worker protocol. Keep requests/results typed and bounded.
-
-**Acceptance:** parsing does not run synchronously on the main thread; create-on-demand and termination are proven; stale/cancelled responses cannot replace a newer result; errors are actionable typed results; CSV worker tests and protocol remain unchanged. No UI route is added in Batch 1.
-
-**Focused tests:** `npx vitest run tests/excel/worker` plus worker lifecycle/unit tests; add a browser-level responsiveness test only if the existing harness supports it without changing unrelated E2E infrastructure.
-
-## Batch verification and completion gate
-
-After each implementation task, run its focused Vitest command and then `npm run verify`. Before marking the batch evidence complete, run `npm run test:e2e` and the repository CI workflow; report every result verbatim. Current local history includes a 136/137 E2E baseline and an intermittent layout timing failure. Do not weaken assertions or call local E2E fully green based on focused retries; report local and CI results separately. Batch 1 is complete only when all five tasks meet their criteria, full verification passes in CI, the workbook-specific security/fidelity cases pass, and the owner has reviewed the GO/NO-GO and any required contract decision.
-
-**Not included in Batch 1:** Excel UI/route, CSV adapter, sheet picker, cleaning/replay/export integration, analytics, declared column-kind behavior, recipes/schema migration, `.xlsx` export, and release/platform hardening. These are separate dependent tasks; schedule them only after the foundation and contract review.
+**Stop condition:** After the results and roadmap update, stop. Do not automatically start ZIP reader, dependency addition, workbook UI, or any other Batch 1 task.
