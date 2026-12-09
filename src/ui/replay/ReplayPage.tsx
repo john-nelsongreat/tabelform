@@ -249,6 +249,16 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
     session.projection !== null && session.projection.ok ? session.projection : null
   const compatibility = session.compatibility
   const differences = settingsDifferences(recipe.importSettings, session.settings)
+  const replayStatus =
+    session.file === null
+      ? ''
+      : session.status === 'staging'
+        ? `Reading and parsing ${session.file.fileName}…`
+        : session.status === 'projecting'
+          ? 'Applying the recipe…'
+          : session.status === 'confirming'
+            ? 'Applying the recipe to your workspace…'
+            : ''
 
   const displayNames = staged === null ? [] : columnDisplayNames(staged.dataset.columns)
   const displayById = new Map(
@@ -406,18 +416,13 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
         </details>
       )}
 
-      {(session.status === 'staging' ||
-        session.status === 'projecting' ||
-        session.status === 'confirming') &&
-        session.file !== null && (
-          <p role="status" aria-label="Replay status" className={`text-sm font-medium ${PROSE}`}>
-            {session.status === 'staging'
-              ? `Reading and parsing ${session.file.fileName}…`
-              : session.status === 'projecting'
-                ? 'Applying the recipe…'
-                : 'Applying the recipe to your workspace…'}
-          </p>
-        )}
+      <p
+        role="status"
+        aria-label="Replay status"
+        className={replayStatus === '' ? 'sr-only' : `text-sm font-medium ${PROSE}`}
+      >
+        {replayStatus}
+      </p>
 
       {session.status === 'importFailed' && session.failedImport !== null && (
         <section

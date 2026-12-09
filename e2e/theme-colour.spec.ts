@@ -225,7 +225,7 @@ async function prepare(page: Page, route: RouteKey): Promise<void> {
   if (route === 'clean') {
     await page.goto(at('/import'))
     await page.getByRole('button', { name: 'Try the sample file' }).click()
-    await expect(page.getByRole('status')).toContainText('30 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Formula-like values found' })).toBeVisible()

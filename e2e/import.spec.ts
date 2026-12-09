@@ -137,7 +137,7 @@ test.describe('import screen at 1440 px', () => {
 
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'city'])
-    await expect(page.getByRole('status')).toContainText('dropped.csv')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('dropped.csv')
     await expect(page.getByRole('button', { name: 'Download original file' })).toBeEnabled()
   })
 
@@ -150,9 +150,9 @@ test.describe('import screen at 1440 px', () => {
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])
     await expect(page.getByRole('cell', { name: 'Ada Lovelace' })).toBeVisible()
     await expect(page.getByText('Showing 3 of 3 rows')).toBeVisible()
-    await expect(page.getByRole('status')).toContainText('customers-clean.csv')
-    await expect(page.getByRole('status')).toContainText('3 records')
-    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by Tabelform)')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('customers-clean.csv')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Delimiter: comma (detected by Tabelform)')
   })
 
   test('windows-1252.csv warns, and the encoding override fixes the text', async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe('import screen at 1440 px', () => {
     await expect(table).toContainText(`Z${String.fromCharCode(0xfc)}rich`)
     await expect(table).toContainText(`Caf${String.fromCharCode(0xe9)}`)
     await expect(page.getByRole('article', { name: 'Text that could not be decoded' })).toHaveCount(0)
-    await expect(page.getByRole('status')).toContainText('Encoding: Windows-1252')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Encoding: Windows-1252')
   })
 
   test('malformed-unterminated-quote.csv shows the error panel and recovers', async ({ page }) => {
@@ -191,7 +191,7 @@ test.describe('import screen at 1440 px', () => {
     // The same file re-imported with the delimiter set by hand: still a parse error, and the
     // summary now says "set by you" instead of "detected by Tabelform".
     await page.getByLabel('Delimiter').selectOption(',')
-    await expect(page.getByRole('status')).toContainText('Delimiter: comma (set by you)')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Delimiter: comma (set by you)')
     await expect(page.getByRole('alert')).toBeVisible()
 
     await page.getByRole('button', { name: 'Try another encoding' }).click()
@@ -223,7 +223,7 @@ test.describe('import screen at 1440 px', () => {
 
     expect(await headerLabels(page)).toEqual(['id', 'name'])
     await expect(page.getByRole('cell', { name: 'Ada' })).toBeVisible()
-    await expect(page.getByRole('status')).toContainText('Header: record 3')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Header: record 3')
 
     const disclosure = page.getByRole('button', { name: /ignored records \(2\)/i })
     await expect(disclosure).toHaveAttribute('aria-expanded', 'false')

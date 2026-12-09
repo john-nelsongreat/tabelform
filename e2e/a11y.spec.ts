@@ -58,7 +58,7 @@ async function openImport(page: Page, file: string): Promise<void> {
   await page.goto(at('/import'))
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
   await page.setInputFiles('#csv-file', fixture(file))
-  await expect(page.getByRole('status')).toContainText('records')
+  await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('records')
 }
 
 async function openWorkspace(page: Page, file: string): Promise<void> {
@@ -155,7 +155,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await page.goto(at('/import'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
-      await expect(page.getByRole('status')).toContainText('30 records')
+      await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
       await failOnSeriousViolations(page, `import sample at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `import sample at ${width}`)
     })
@@ -163,7 +163,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     test('cleaning screen with the sample loaded and the export copy visible', async ({ page }) => {
       await page.goto(at('/import'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
-      await expect(page.getByRole('status')).toContainText('30 records')
+      await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
       await page.getByRole('button', { name: 'Continue to cleaning' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
       await expect(page.getByText('The export will contain 30 rows × 6 columns.')).toBeVisible()

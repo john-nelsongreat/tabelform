@@ -270,9 +270,17 @@ export function ImportPage() {
         </section>
       )}
 
+      <p
+        role="status"
+        aria-label="Import progress status"
+        className={isReading ? 'text-sm font-medium text-ink' : 'sr-only'}
+      >
+        {isReading ? `Reading and parsing ${fileName}…` : ''}
+      </p>
+
       {bytes !== null && (
         <section
-          role="status"
+          role="region"
           aria-labelledby="summary-heading"
           className="rounded-lg border border-line p-4"
         >
@@ -280,7 +288,6 @@ export function ImportPage() {
             Import summary
           </h2>
           <ul className={`mt-1 flex flex-col gap-1 text-sm ${PROSE}`}>
-            {isReading && <li className="font-medium">{`Reading and parsing ${fileName}…`}</li>}
             <li>File: {fileName}</li>
             <li>
               Size: {sizeBytes.toLocaleString('en-US')} bytes ({(sizeBytes / MiB).toFixed(2)} MiB)

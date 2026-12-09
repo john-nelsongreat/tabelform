@@ -248,19 +248,25 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
           {operations.length === 0 && (
             <p className={PROSE_SMALL}>{DISABLED_REASON}</p>
           )}
-          {saved && (
-            <p role="status" aria-label="Recipe save status" className="text-sm font-medium text-ink">
-              Recipe saved.{' '}
-              <Link
-                to="/recipes"
-                className={LINK}
-              >
-                View recipes
-              </Link>
-            </p>
-          )}
         </div>
       )}
+      <p
+        role="status"
+        aria-label="Recipe save status"
+        className={saved ? 'text-sm font-medium text-ink' : 'sr-only'}
+      >
+        {saved && (
+          <>
+            Recipe saved.{' '}
+            <Link
+              to="/recipes"
+              className={LINK}
+            >
+              View recipes
+            </Link>
+          </>
+        )}
+      </p>
     </section>
   )
 }

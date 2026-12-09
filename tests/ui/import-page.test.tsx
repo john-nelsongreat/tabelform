@@ -216,7 +216,7 @@ describe('import screen drop zone', () => {
 
     expect(harness.session().fileName).toBe('dropped.csv')
     expect(harness.headerCells()).toEqual(['id', 'city'])
-    expect(screen.getByRole('status')).toHaveTextContent('dropped.csv')
+    expect(screen.getByRole('region', { name: 'Import summary' })).toHaveTextContent('dropped.csv')
   })
 
   it('ignores a drop that carries no file', async () => {
@@ -338,14 +338,14 @@ describe('import screen summary', () => {
 
     await harness.uploadBytes('staff.csv', bytes)
 
-    const status = screen.getByRole('status')
-    expect(status).toHaveTextContent('staff.csv')
-    expect(status).toHaveTextContent(`${bytes.byteLength} bytes`)
-    expect(status).toHaveTextContent('2 records')
-    expect(status).toHaveTextContent('2 columns')
-    expect(status).toHaveTextContent('semicolon')
-    expect(status).toHaveTextContent('detected by Tabelform')
-    expect(status).toHaveTextContent('UTF-8')
+    const summary = screen.getByRole('region', { name: 'Import summary' })
+    expect(summary).toHaveTextContent('staff.csv')
+    expect(summary).toHaveTextContent(`${bytes.byteLength} bytes`)
+    expect(summary).toHaveTextContent('2 records')
+    expect(summary).toHaveTextContent('2 columns')
+    expect(summary).toHaveTextContent('semicolon')
+    expect(summary).toHaveTextContent('detected by Tabelform')
+    expect(summary).toHaveTextContent('UTF-8')
   })
 
   it('lists the records above the header in a collapsed disclosure', async () => {

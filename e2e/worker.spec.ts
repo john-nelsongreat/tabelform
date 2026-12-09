@@ -56,7 +56,7 @@ test.describe('web worker', () => {
     await openImportScreen(page)
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
     // The first worker of the run pays for the dev server compiling the worker chunk.
-    await expect(page.getByRole('status')).toContainText('5 records', { timeout: 30_000 })
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records', { timeout: 30_000 })
     await expect(page.getByText(FALLBACK_NOTICE)).toHaveCount(0)
     expect(await page.evaluate(() => (window as Window & { __workerCount?: number }).__workerCount)).toBe(1)
 
@@ -98,7 +98,7 @@ test.describe('web worker', () => {
     await chooser.setFiles([])
 
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('status')).toContainText(
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText(
       `${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} records`,
       { timeout: 30_000 },
     )
@@ -116,9 +116,9 @@ test.describe('web worker', () => {
     await page.selectOption('#delimiter', ';')
     await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
 
-    await expect(page.getByRole('status')).toContainText('customers-clean.csv', { timeout: 30_000 })
-    await expect(page.getByRole('status')).toContainText('3 records')
-    await expect(page.getByRole('status')).toContainText('Delimiter: comma (detected by Tabelform)')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('customers-clean.csv', { timeout: 30_000 })
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Delimiter: comma (detected by Tabelform)')
     await expect(page.getByRole('table')).toContainText('Ada Lovelace')
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])
   })
@@ -137,7 +137,7 @@ test.describe('web worker', () => {
 
     await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
 
-    await expect(page.getByRole('status')).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await expect(page.getByRole('table')).toContainText('Ada Lovelace')
     await expect(page.getByText(FALLBACK_NOTICE)).toBeVisible()
   })

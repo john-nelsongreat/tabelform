@@ -137,7 +137,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
-    await expect(page.getByRole('status')).toContainText('5 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
     await addTrimStep(page)
@@ -294,7 +294,7 @@ test.describe('replay screen at 1440 px', () => {
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
     await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
-    await expect(page.getByRole('status')).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)
     await expect(page.getByText(/3 rows imported → 3 rows now; 1 step/)).toBeVisible()
@@ -337,7 +337,7 @@ test.describe('replay screen at 1440 px', () => {
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
     await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
-    await expect(page.getByRole('status')).toContainText('3 records')
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)
 
@@ -498,7 +498,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles with the generated file path.
     await page.setInputFiles('#csv-file', LARGE_FIXTURE)
-    await expect(page.getByRole('status')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Replay status' })).toBeVisible()
 
     await page.getByText('Import settings for this file').click()
     await expect(page.getByLabel('Delimiter')).toBeVisible()
