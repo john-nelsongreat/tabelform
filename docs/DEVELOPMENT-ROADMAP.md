@@ -275,11 +275,13 @@ Specify the minimum common interface through which analytics, quality and visual
 **Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. Design delivered; executable contract tests deferred to the Batch 2 implementation phase pending required gates.
 
 ### B1.3 — Define file detection and import routing
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered the content-based detection design (text vs ZIP signature), routing rules and the detection decision table; design-only, no application code changed.
+
+**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. Design delivered; executable detection tests deferred to the Batch 2 implementation phase pending required gates.
 
 ### B1.4 — Research Excel libraries and workbook fidelity
 [ ] **NOT STARTED**
