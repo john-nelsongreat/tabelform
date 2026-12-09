@@ -257,9 +257,11 @@ The owner authorized scratch-only temporary installation/evaluation of `read-exc
 **Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made.
 
 ### B1.1 - Define application/module boundaries
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
 
 Design the shared application shell and independent modules for project management, CSV, Excel, data quality, transformation, analytics, visualization, workflows, reports and optional AI. Specify ownership boundaries, allowed dependencies and which modules must not import or mutate another engine's internals. Reuse existing code where sound; do not perform a speculative rewrite.
+
+**Evidence:** `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md` delivered module boundary design and dependency rules; no application code changed.
 
 **Required verification:** Architecture diagram plus module responsibility/dependency table. Review for cycles, duplicated ownership and accidental coupling. No application code unless a separately approved architecture spike is necessary.
 

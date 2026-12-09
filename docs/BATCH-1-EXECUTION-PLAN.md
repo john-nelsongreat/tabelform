@@ -69,14 +69,13 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
 
-1. **E0.2 — Route B feasibility comparison** — [P] complete, conditional GO; awaiting owner verification. Do not repeat.
-2. **B1.1 — Application/module boundaries.**
-3. **B1.2 — Canonical tabular exchange contract.**
-4. **B1.3 — File detection and import routing.**
-5. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval.
-6. **B1.5 — Persistence/local database options.**
-7. **B1.6 — Analytics and visualization technology research.**
-8. **B1.7 — Architecture decision records and implementation boundaries.**
+1. **B1.1 - Application/module boundaries.**
+2. **B1.2 — Canonical tabular exchange contract.**
+3. **B1.3 — File detection and import routing.**
+4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval.
+5. **B1.5 — Persistence/local database options.**
+6. **B1.6 — Analytics and visualization technology research.**
+7. **B1.7 — Architecture decision records and implementation boundaries.**
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 
