@@ -44,6 +44,7 @@ export interface ProjectRepository {
   getProject(id: string): Promise<Project | null>
   updateProject(id: string, patch: { name?: string; description?: string }): Promise<Project>
   archiveProject(id: string): Promise<Project>
+  restoreProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
   createSourceFile(input: Omit<ProjectSourceFile, 'createdAt'> & { createdAt?: string }): Promise<ProjectSourceFile>
   addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
@@ -216,6 +217,7 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'project-created': 'Project created',
   'project-renamed': 'Project details updated',
   'project-archived': 'Project archived',
+  'project-restored': 'Project restored',
   'source-imported': 'Source file added to project',
   'dataset-created': 'Dataset added to project',
   'dataset-removed': 'Dataset removed from project',
@@ -414,6 +416,33 @@ export function createProjectRepository(
           projectId,
           kind: 'project-archived',
           summary: 'Project archived',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId: null,
+        })
+        await done
+        return next
+      })
+    },
+
+    async restoreProject(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const current = await getProjectInTransaction(projects, projectId)
+        if (current.archivedAt === null) {
+          await done
+          return current
+        }
+        const timestamp = now().toISOString()
+        const next = projectSchema.parse({ ...current, archivedAt: null, updatedAt: timestamp })
+        projects.put(next)
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'project-restored',
+          summary: ACTIVITY_SUMMARIES['project-restored'],
           createdAt: timestamp,
           sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
           datasetId: null,
