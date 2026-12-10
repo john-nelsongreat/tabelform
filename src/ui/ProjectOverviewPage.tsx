@@ -179,7 +179,7 @@ export function ProjectOverviewPage() {
             ))}
           </section>
         </>
-      ) : null}
+      )}
     </section>
   )
 }
