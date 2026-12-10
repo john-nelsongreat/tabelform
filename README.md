@@ -70,7 +70,7 @@ architecture and feasibility work is recorded in `docs/DEVELOPMENT-ROADMAP.md`. 
 persistent local projects, IndexedDB project metadata and dataset references, original uploaded
 file Blobs, project activity, recent-project navigation, project lifecycle controls and
 project-scoped CSV imports. Original source bytes remain separate from project metadata and
-dataset references; removing a dataset reference does not silently delete the source file.
+dataset references; removing a dataset reference does not silently delete the source file. If IndexedDB quota is exhausted, permanently deleting an unused project (after exporting anything needed) removes that project's datasets, original source files and activity; unlinking a dataset alone does not reclaim its source Blob.
 
 The Batch 2 audit branch passed CI run
 [48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280):
