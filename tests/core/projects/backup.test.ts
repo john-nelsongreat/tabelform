@@ -136,4 +136,22 @@ describe('project backup archive', () => {
     }
     await expect(createProjectBackup(invalid)).rejects.toThrow()
   })
+
+  it('rejects cyclic dataset ancestry before creating a backup', async () => {
+    const input = await fixture()
+    const invalid = {
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, parentDatasetId: dataset.id })),
+    }
+    await expect(createProjectBackup(invalid)).rejects.toThrow('cyclic dataset ancestry')
+  })
+
+  it('rejects cross-dataset and cyclic version lineage before creating a backup', async () => {
+    const input = await fixture()
+    const invalid = {
+      ...input,
+      versions: input.versions.map((version) => ({ ...version, parentVersionId: version.id })),
+    }
+    await expect(createProjectBackup(invalid)).rejects.toThrow('cyclic dataset version lineage')
+  })
 })
