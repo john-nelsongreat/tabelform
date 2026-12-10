@@ -734,6 +734,7 @@ test.describe('persistent projects', () => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Duplicate source identity')
     await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Duplicate source identity' })).toBeVisible()
     const projectId = page.url().split('/projects/')[1] ?? ''
     const file = {
       name: 'same.csv',
@@ -745,6 +746,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toBeVisible()
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({ ...file, name: 'same-copy.csv' })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -774,6 +776,7 @@ test.describe('persistent projects', () => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Atomic backup')
     await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Atomic backup' })).toBeVisible()
     const originalProjectId = page.url().split('/projects/')[1] ?? ''
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({
@@ -784,6 +787,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${originalProjectId}`))
+    await expect(page.getByRole('button', { name: 'Export project backup' })).toBeVisible()
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Export project backup' }).click()
     const download = await downloadPromise
