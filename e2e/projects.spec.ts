@@ -304,6 +304,52 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('alert')).toContainText('Project storage is unavailable')
   })
 
+  test('aborts all queued project writes when a later activity write fails', async ({ page }) => {
+    await page.addInitScript(() => {
+      const originalAdd = IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
+        if (
+          this.name === 'activity'
+          && typeof value === 'object'
+          && value !== null
+          && 'kind' in value
+          && value.kind === 'project-created'
+        ) {
+          throw new DOMException('Simulated quota exhaustion', 'QuotaExceededError')
+        }
+        return key === undefined ? originalAdd.call(this, value) : originalAdd.call(this, value, key)
+      }
+    })
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Must not partially save')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('alert')).toContainText('Browser storage is full')
+
+    const counts = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'activity'], 'readonly')
+      const [projects, activity] = await Promise.all([
+        new Promise<number>((resolve, reject) => {
+          const request = transaction.objectStore('projects').count()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<number>((resolve, reject) => {
+          const request = transaction.objectStore('activity').count()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+      ])
+      database.close()
+      return { projects, activity }
+    })
+    expect(counts).toEqual({ projects: 0, activity: 0 })
+  })
+
   test('renames, archives and permanently deletes only after confirmation', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Project lifecycle')
