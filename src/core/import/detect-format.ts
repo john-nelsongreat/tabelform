@@ -507,12 +507,18 @@ function validateZipStructure(bytes: Uint8Array): ZipStructure {
   if (zip64) return corruptZip('ZIP64 version or extra field is not supported', true, encrypted)
 
   spans.sort((a, b) => a.start - b.start)
-  for (let i = 1; i < spans.length; i += 1) {
-    const previous = spans[i - 1]!
-    const current = spans[i]!
-    if (current.start < previous.end) {
+  let expectedLocalOffset = 0
+  for (const span of spans) {
+    if (span.start < expectedLocalOffset) {
       return corruptZip('overlapping local-file records or data descriptors', false, encrypted)
     }
+    if (span.start !== expectedLocalOffset) {
+      return corruptZip('unreferenced bytes or local records in the local-file area', false, encrypted)
+    }
+    expectedLocalOffset = span.end
+  }
+  if (expectedLocalOffset !== cdStart) {
+    return corruptZip('central directory does not account for every local-file record', false, encrypted)
   }
 
   return {
