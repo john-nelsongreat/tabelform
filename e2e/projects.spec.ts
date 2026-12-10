@@ -637,56 +637,41 @@ test.describe('persistent projects', () => {
     await expect(page).toHaveURL(/\\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
 
-    await page.evaluate(async () => {
-      const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects')
-        request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error)
-      })
-      const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
-      const datasetStore = transaction.objectStore('datasets')
-      const versionStore = transaction.objectStore('datasetVersions')
-      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = datasetStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      const original = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = versionStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
+    const created = await page.evaluate(async (id) => {
+      const { createProjectRepository } = await import('/src/core/projects/repository.ts')
+      const repository = createProjectRepository()
+      const datasets = await repository.listDatasets(id)
+      const dataset = datasets[0]
+      if (dataset === undefined) throw new Error('Expected the imported dataset')
+      const versions = await repository.listDatasetVersions(id, dataset.id)
+      const parent = versions.find((version) => version.id === dataset.currentVersionId) ?? versions[0]
+      if (parent === undefined) throw new Error('Expected the original dataset version')
       const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
-      const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
-      const version = {
-        ...original,
-        id: 'snapshot-version-2',
-        version: 2,
-        parentVersionId: original.id,
-        storageKind: 'snapshot',
-        contentHash: hash,
+      const version = await repository.createDatasetVersion({
+        projectId: id,
+        datasetId: dataset.id,
+        parentVersionId: parent.id,
         payload,
+        engine: 'csv',
+        importSettings: parent.importSettings,
         rowCount: 2,
         columnCount: 2,
         operationLog: [{
           type: 'test-transform',
-          parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported' }),
+          parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported', delimiter: ',' }),
           softwareVersion: 'test-fixture',
           schemaVersion: 1,
         }],
-        restoredFromVersionId: null,
-        createdAt: new Date().toISOString(),
-      }
-      versionStore.add(version)
-      datasetStore.put({ ...dataset, version: 2, currentVersionId: version.id })
-      await new Promise<void>((resolve, reject) => {
-        transaction.oncomplete = () => resolve()
-        transaction.onerror = () => reject(transaction.error)
-        transaction.onabort = () => reject(transaction.error)
       })
-      database.close()
-    })
+      return {
+        version: version.version,
+        storageKind: version.storageKind,
+        parametersJson: version.operationLog[0]?.parametersJson ?? '',
+      }
+    }, projectId)
+    expect(created).toMatchObject({ version: 2, storageKind: 'snapshot' })
+    expect(created.parametersJson).not.toContain('must-not-be-exported')
+    expect(created.parametersJson).toContain('[REDACTED]')
 
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
