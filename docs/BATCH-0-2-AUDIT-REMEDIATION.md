@@ -5,7 +5,7 @@
 
 ## Executive result
 
-The audit found several implementation gaps that could be corrected without changing the approved product scope. Corrections are included in this branch and are not considered verified until this PR's CI passes.
+The audit found several implementation gaps that could be corrected without changing the approved product scope. Corrections are included in this branch. Final verification passed on commit `a5b4674763a718734aa9bdd01693abe6012bdf43` in CI run `48605011280`.
 
 Batch 0/1 corrections are already merged in PR #7 at merge commit `305f4d197bc920edb54cd0bc41d143b573692710`. Its final head `640326e302dcf0bd18184579314fc063a27fe101` passed CI run `48572390540` with 902 unit tests and 137/137 Playwright tests; post-merge CI `48574572699` passed.
 
@@ -15,10 +15,10 @@ The previous Batch 2 PR #8 is superseded by this audit-verification PR because t
 
 | Area | Finding | Correction |
 |---|---|---|
-| CSV import resource guard | The UI promised to reject files over 50 MiB before reading, but the file was first copied into an ArrayBuffer and rejected later. | Added a reusable pre-read size guard, invalid-size handling, read-error reporting, and protection against out-of-order asynchronous file selections. |
+| CSV import resource guard | The UI promised to reject files over 50 MiB before reading, but the file was first copied into an ArrayBuffer and rejected later. A file could also be replaced while its project save was pending. | Added a reusable pre-read size guard, invalid-size handling, read-error reporting, protection against out-of-order asynchronous file selections, and disabled replacement while saving. |
 | IndexedDB connection lifecycle | A version-change event closed the connection while the repository continued caching the closed connection. | Stale connections now close and the old app tab is required to refresh; an older app version is not allowed to reopen a newer database version. |
 | Blocked database opens | A blocked open could later succeed after its promise had already been rejected, leaking a connection. | Late success closes the connection instead of leaving it open. |
-| Transaction failures | Transaction-completion rejection could be unobserved when an earlier request or validation error exited the operation. | The completion promise is observed immediately while still propagating failures to callers that await it. |
+| Transaction failures | Transaction-completion rejection could be unobserved when an earlier request or validation error exited the operation; a queued write could otherwise commit despite a later repository-level failure. | The completion promise is observed immediately, and repository-level failures abort the active IndexedDB transaction. A browser test injects a late write failure and verifies atomic rollback. |
 | Stored references | Some source/dataset/parent checks trusted unchecked casts rather than validating stored records. | Source-file and dataset references are parsed and checked before they are used or removed. |
 | Activity ordering | Events created in the same millisecond could be returned in arbitrary order. | Added a backward-compatible per-project sequence number and deterministic ordering. |
 | Activity navigation | Removed datasets could retain dead links in the activity feed. | Only extant dataset references are linked. |
@@ -42,6 +42,16 @@ The remediation updated the committed lockfile, including ESLint/TypeScript-ESLi
 - Typecheck, lint, build, scope guard, distribution guard, dev-server smoke and Chromium installation: all passed.
 - CI runner is pinned to `ubuntu-24.04`. The earlier `ubuntu-latest` image had moved to an image whose apt repositories did not provide several Playwright font packages; the failure was environmental, not an application test failure.
 - Earlier failures are retained: run `48602778465` had one archived-project locator timeout; run `48604052354` failed during Playwright system-dependency installation on the changing `ubuntu-latest` image. Both causes were corrected and the final run passed.
+
+## Final verification
+
+- Commit: `a5b4674763a718734aa9bdd01693abe6012bdf43`.
+- CI run: `48605011280` — success.
+- Unit tests: 68 files, 918 tests passed.
+- Chromium Playwright: 148/148 passed.
+- Dependency audit: 0 vulnerabilities.
+- Typecheck, lint, build, scope guard, distribution guard and development-server smoke: passed.
+- CI runner pinned to Ubuntu 24.04; checkout/setup actions updated to Node 24-compatible releases. Vite config import uses an explicit `.ts` extension.
 
 ## Historical evidence reconciliation
 
