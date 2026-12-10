@@ -167,6 +167,19 @@ function assertRelationships(manifest: Manifest): void {
 
 export async function createProjectBackup(input: ProjectBackupData): Promise<Blob> {
   const project = projectSchema.parse(input.project)
+  if (
+    input.datasets.length > MAX_PROJECTS_RESOURCES
+    || input.activity.length > MAX_PROJECTS_RESOURCES
+    || input.sources.length > MAX_PROJECTS_RESOURCES
+    || input.versions.length > MAX_PROJECTS_RESOURCES
+  ) {
+    throw new Error('The project contains too many records to export safely.')
+  }
+  const payloadBytes = input.sources.reduce((total, source) => total + source.bytes.size, 0)
+    + input.versions.reduce((total, version) => total + (version.storageKind === 'snapshot' ? version.payload?.size ?? 0 : 0), 0)
+  if (payloadBytes > MAX_PROJECT_BACKUP_BYTES - HEADER_BYTES) {
+    throw new Error('This project backup exceeds the 250 MiB safety limit. Export or delete some large project files first.')
+  }
   const datasets = input.datasets.map((item) => projectDatasetSchema.parse(item))
   const datasetIds = new Set(datasets.map((item) => item.id))
   const activity = input.activity.map((item) => {
