@@ -283,7 +283,7 @@ Specify the minimum common interface through which analytics, quality and visual
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and executable detection tests in `tests/core/import/detect-format.test.ts` (42 tests; final updated-head CI pending); design-only utility, no user-facing import feature added.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and 42 executable detection tests in `tests/core/import/detect-format.test.ts` (CI run `48571470264` passed on code head `20c36eb`; final PR-head CI `48572390540` passed); design-only utility, no user-facing import feature added.
 
 **Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path XLSX routing tests (oversized and mislabeled files through the Excel import path) are deferred until Batch 5, when the Excel engine/import flow exists.
 
@@ -359,13 +359,13 @@ Define project identity, name, description, creation/update timestamps, archive/
 **Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records. Owner should verify project metadata remains separate from dataset contents.
 
 ### B2.2 — Implement project persistence repository
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
-**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity and retained source bytes after dataset unlinking. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection and unavailable-storage handling. Unit tests cover quota, security, invalid-state and transaction error mapping. PR #8, commit `2b494b6`; CI run `48582809053` passed (67 files / 912 tests; 142 Playwright tests).
 
-**Remaining:** Add focused quota-exhaustion, malformed/corrupt-record, interrupted-write and multi-tab/version-change tests before marking complete.
+**Remaining:** Multi-tab/version-change and actual quota-exhaustion behavior should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
 
 **Required verification:** Repository tests against the real browser storage implementation or a faithful test adapter; transaction, quota/error, reload-persistence and corruption tests.
 
@@ -401,9 +401,9 @@ Allow one project to contain multiple source files and multiple datasets derived
 
 Record meaningful project events (import, derived dataset created, operation applied, analysis saved, dashboard changed) with timestamps and references. Avoid storing sensitive cell values in activity text. Provide recent projects/items navigation.
 
-**Evidence:** Activity records are created for project creation/update/archive, source imports, dataset creation and dataset removal. Summaries are fixed event descriptions and do not include cell values. The project overview displays recent activity. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+**Evidence:** Activity records are created for project creation/update/archive, source imports, dataset creation and dataset removal. Summaries are fixed event descriptions and do not include cell values. The project overview displays recent activity and links dataset-related activity to the corresponding dataset. PR #8, commit `2b494b6`; CI run `48582809053` passed.
 
-**Remaining:** Wire operation-applied, analysis-saved and dashboard events when those features exist; add recent-item navigation and focused event-order/project-isolation tests.
+**Remaining:** Wire operation-applied, analysis-saved and dashboard events when those features exist; add focused event-order/project-isolation tests. The event types and safe summaries are defined, but later feature batches must emit their own events.
 
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
