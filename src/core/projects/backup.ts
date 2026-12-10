@@ -53,6 +53,8 @@ const versionMetadataSchema = z.object({
   operationLog: z.array(z.object({
     type: z.string().trim().min(1).max(80),
     parametersJson: z.string().max(65536),
+    softwareVersion: z.string().trim().min(1).max(64),
+    schemaVersion: z.number().int().positive(),
   }).strict()).max(100),
   restoredFromVersionId: z.string().min(1).max(128).nullable(),
   createdAt: z.string().datetime({ offset: true }),
