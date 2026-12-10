@@ -105,7 +105,7 @@ describe('project backup archive', () => {
   })
 
   it('rejects files without the Tabelform backup signature', async () => {
-    await expect(parseProjectBackup(new Blob(['not a backup']))).rejects.toThrow('not a Tabelform project backup')
+    await expect(parseProjectBackup(new Blob(['not a Tabelform backup file']))).rejects.toThrow('not a Tabelform project backup')
   })
 
   it('rejects corrupted binary payloads by SHA-256', async () => {
