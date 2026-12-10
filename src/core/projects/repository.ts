@@ -287,7 +287,7 @@ function redactOperationParameters(value: unknown, depth = 0): unknown {
   return value
 }
 
-function normalizeOperationLog(entries: Array<{
+export function normalizeOperationLog(entries: Array<{
   type: string
   parametersJson: string
   softwareVersion: string
