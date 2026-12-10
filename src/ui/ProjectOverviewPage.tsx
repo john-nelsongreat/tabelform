@@ -118,10 +118,8 @@ export function ProjectOverviewPage() {
           throw new Error('This saved dataset snapshot failed its integrity check. It was not opened.')
         }
         payload = version.payload
-        if (version.sourceFileId !== null) {
-          const source = await repository.getSourceFile(project.id, version.sourceFileId)
-          if (source !== null) fileName = source.fileName
-        }
+        // A snapshot is self-contained; do not make recovery depend on the original source file.
+        fileName = dataset.name
       } else {
         if (version.sourceFileId === null) {
           throw new Error('This dataset version has no original source file to reopen.')
