@@ -422,60 +422,60 @@ Record meaningful project events (import, derived dataset created, operation app
 **Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The owner has authorized progression once these conditions are met; individual B2 `[P]` statuses remain awaiting owner verification and must not be changed to `[x]` by automation. Publish the audit-closure report before the first Batch 3 code change.
 
 ### B3.1 — Implement immutable source-file storage
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Store original imported bytes separately from project metadata and derived datasets. Record filename, detected format, size, import timestamp, content hash and project relationship. Treat originals as read-only. Handle duplicate imports deliberately without confusing identity and content equality.
 
 **Required verification:** Binary integrity/hash tests, reload/reopen tests, duplicate-file behavior, quota failure tests and proof that transformations never mutate original bytes.
 
 ### B3.2 — Implement dataset version model
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Represent imported and transformed datasets as identifiable versions with parent/source references, schema, engine type, creation metadata and transformation provenance. Define retention and deletion semantics. Avoid copying full datasets unnecessarily where a safe operation log or storage strategy is more efficient, but never trade away recoverability.
 
 **Required verification:** Version graph tests, branching tests, stable identity tests and recovery tests for a previous version.
 
 ### B3.3 — Implement transformation provenance and data lineage
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. Ensure lineage works for both CSV and Excel while retaining Excel-specific workbook references.
 
 **Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a derived dataset back to its source and operations.
 
 ### B3.4 — Implement autosave and safe project reopening
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Persist project changes at safe transaction boundaries. Restore the last consistent project state after reload or browser restart. Detect incomplete writes and present recovery choices where needed. Do not autosave destructive operations before preview/approval.
 
 **Required verification:** Reload/restart tests, simulated interrupted-write tests, recovery tests and proof that unapproved previews are not committed.
 
 ### B3.5 — Implement version comparison and restoration foundation
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Allow users to inspect available dataset versions and restore or branch from a prior version without destroying newer work. Clearly distinguish restore, duplicate/branch and permanent deletion.
 
 **Required verification:** Version transition tests, restore correctness, branch independence and UI confirmation tests.
 
 ### B3.6 — Implement local project backup and restore
-[x] **IMPLEMENTED — VERIFIED (OWNER-AUTHORIZED ASSISTANT SIGN-OFF)**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Define an exportable project backup format with manifest, versioning, integrity hashes and safe handling of source files and derived artifacts. Import must validate content before changing existing projects and must not overwrite a project silently.
 
 **Required verification:** Round-trip backup/restore tests, corrupt archive/manifest tests, duplicate project ID handling and interrupted import tests.
 
-**Batch exit criteria:** Projects and datasets survive reloads, versions can be traced/restored, and original data is protected. B3.1–B3.6 are signed off under the owner's explicit 2026-12-10 authorization after the final verification below. This is not a claim that the owner personally performed device or manual application testing.
+**Batch exit criteria:** The implementation and automated verification criteria are met. Owner application-level verification remains pending; B3.1–B3.6 stay `[P]` and must not be changed to `[x]` by automation.
 
 ---
 
 **Batch 3 final verification record — 2026-12-10**
 
 - **Implementation PRs:** PR #15 (versioning/recovery foundation, merged) and PR #18 (audit hardening, provenance UI and final acceptance record).
-- **Final PR #18 head:** 4aa0c2cfe2d8244742c9ba4ff42326267bb9888f.
-- **CI:** GitHub Actions run 48671860974 passed on that exact head.
+- **Previously verified PR #18 head:** 4aa0c2cfe2d8244742c9ba4ff42326267bb9888f.
+- **CI:** GitHub Actions run 48671860974 passed on that exact head. A subsequent backup activity-ID validation change requires fresh CI on the current PR head.
 - **Results:** 951 unit tests across 71 test files; 154/154 Playwright browser tests; dependency audit found 0 vulnerabilities; typecheck, lint, build, scope guard, dist guard and dev-server smoke all passed.
 - **Coverage:** SHA-256 source/snapshot integrity; duplicate import identity; immutable originals; snapshot recovery after source corruption; ordered/redacted provenance; backup export/import redaction; version/source relationship validation; current-version pointer and highest-version consistency; duplicate IDs and version numbers; parent/restore graph-cycle checks; branch-vs-restore semantics; metadata comparison; restore-as-new-version; branch independence; backup size preflight, payload hashes, relationship checks, ID remapping and transactional recovery.
 - **Known accepted limits:** Actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced; quota/error mapping and transaction-abort rollback are tested. Provenance redaction is key-name based, not a general PII detector. Version retention is explicit, with no automatic pruning. No production XLSX parser, OPFS, cloud sync, deployment or release is included.
-- **Owner approval:** The owner explicitly authorized assistant sign-off for open progression/approval gates on 2026-12-10. B3.1–B3.6 are therefore marked [x] based on the verified implementation and CI evidence. No claim is made that the owner personally ran manual device checks.
+- **Owner verification:** The user authorized finishing Batch 3 and resolving its issues on 2026-12-10. That authorization did not include marking owner verification/sign-off complete without the user's application-level checks. B3.1–B3.6 remain `[P]`.
 
 **Cross-batch boundary:** The version API is the Batch 3 persistence foundation. Connecting approved CSV cleaning results to createDatasetVersion() remains B4.3; do not claim cleaned results are persisted until that integration is implemented and verified.
 
