@@ -78,7 +78,7 @@ Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 
-**Batch 1 exit:** Owner-reviewed architecture and technology decisions, evidence-backed Excel feasibility and fidelity limits, and a documented implementation sequence. Batch 2 or any parser/application implementation starts only when its roadmap dependencies and approval gates are satisfied.
+**Batch 1 exit / owner disposition (2026-12-10):** The owner approved progression to Batch 2 with explicit deferrals recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. This is not a claim that every B1 subtask is fully verified. IndexedDB is approved for Batch 2 project metadata and original source Blobs only. Excel Route B remains conditional; no production parser/dependency is authorized. Chart accessibility remains open for the dashboard gate.
 
 ## Reporting and integration workflow
 

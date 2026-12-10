@@ -325,6 +325,8 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 
 **Batch exit criteria:** Owner-approved architecture and technology decisions; no broad application rewrite.
 
+**Owner progression disposition (2026-12-10):** The owner approved proceeding to Batch 2 with the explicit deferrals recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. This authorizes the Batch 2 project foundation; it does not mark unfinished Batch 0/1 subtasks as `[x]`, approve the conditional Excel parser, or waive the later Excel/analytics gates.
+
 ---
 
 ## Documentation reconciliation — roadmap vs legacy guidance
@@ -345,51 +347,67 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 
 **Purpose:** Make projects the main organizational unit before adding advanced engines.
 
-**Dependencies:** Batches 0 and 1 owner verified.
+**Dependencies:** Owner-approved Batch 0/1 progression gate dated 2026-12-10; accepted deferrals and later-batch restrictions are recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. Do not interpret this as approval to begin Batch 3 or adopt an Excel parser.
 
 ### B2.1 — Implement project domain model and validation
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Define project identity, name, description, creation/update timestamps, archive/deletion state, schema version and references to child resources. Use stable IDs, explicit validation and migration-ready schemas. Do not embed entire dataset contents in project metadata.
 
-**Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records.
+**Evidence:** `src/core/projects/model.ts` defines schema-versioned project, dataset-reference and activity records; `tests/core/projects/model.test.ts` covers name validation, malformed/unsupported schema versions and exclusion of dataset rows from project metadata. Implemented in PR #8, commit `7b8978e`; latest-head CI run `48580727115` passed.
+
+**Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records. Owner should verify project metadata remains separate from dataset contents.
 
 ### B2.2 — Implement project persistence repository
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
+
+**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity and retained source bytes after dataset unlinking. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+
+**Remaining:** Add focused quota-exhaustion, malformed/corrupt-record, interrupted-write and multi-tab/version-change tests before marking complete.
 
 **Required verification:** Repository tests against the real browser storage implementation or a faithful test adapter; transaction, quota/error, reload-persistence and corruption tests.
 
 ### B2.3 — Build project list and project creation flow
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Create a project home/list screen that supports creating, opening, renaming, archiving and safely deleting projects. Explain destructive actions and require confirmation. Include empty, loading, error and populated states. Follow the existing design tokens, responsive behavior and accessibility conventions.
 
-**Required verification:** Component tests and Playwright coverage for the full project lifecycle, keyboard access, responsive layouts and persistence after reload.
+**Evidence:** `src/ui/ProjectsPage.tsx` and project routes support create, open, rename, archive and confirmation-gated permanent deletion. Playwright covers lifecycle and reload persistence; UI tests cover create/rename/empty state. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+
+**Required verification:** Component tests and Playwright coverage for the full project lifecycle, keyboard access, responsive layouts and persistence after reload. Owner should complete keyboard/responsive review.
 
 ### B2.4 — Build the project overview workspace
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Create a project overview showing its datasets, recent activity, saved analyses, dashboards, reports and workflows. Empty states should guide the next useful action without implying nonexistent features. Do not display fabricated metrics or sample content as user data.
+
+**Evidence:** `src/ui/ProjectOverviewPage.tsx` shows project datasets, recent activity and honest empty states for analyses, dashboards, reports and workflows. Playwright covers populated overview and activity after import. PR #8, commit `7b8978e`; CI run `48580727115` passed.
 
 **Required verification:** UI tests for empty/populated/error states, correct project scoping and navigation. Accessibility checks for headings, landmarks and controls.
 
 ### B2.5 — Implement multi-dataset project relationships
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Allow one project to contain multiple source files and multiple datasets derived from them. Define explicit relationships and stable references. Prevent one dataset's changes from silently replacing another dataset. Support removing a project reference without accidentally deleting shared/original content unless the user explicitly chooses permanent deletion.
 
-**Required verification:** Domain/repository tests for multiple datasets, relationships, deletion semantics, orphan prevention and project isolation.
+**Evidence:** `ProjectRepository.addImportedDataset` stores multiple reviewed CSV imports as separate project datasets with original source Blobs and stable references. Dataset unlinking preserves original source bytes; parent datasets with derived children cannot be removed. Playwright covers two imports and source retention. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+
+**Required verification:** Domain/repository tests for multiple datasets, relationships, deletion semantics, orphan prevention and project isolation. Add explicit derived-child orphan-prevention tests.
 
 ### B2.6 — Implement project activity and recent-item navigation
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Record meaningful project events (import, derived dataset created, operation applied, analysis saved, dashboard changed) with timestamps and references. Avoid storing sensitive cell values in activity text. Provide recent projects/items navigation.
 
+**Evidence:** Activity records are created for project creation/update/archive, source imports, dataset creation and dataset removal. Summaries are fixed event descriptions and do not include cell values. The project overview displays recent activity. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+
+**Remaining:** Wire operation-applied, analysis-saved and dashboard events when those features exist; add recent-item navigation and focused event-order/project-isolation tests.
+
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
-**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available.
+**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. Batch 2 remains in progress until B2.2 and B2.6 are completed and all required tasks receive owner verification.
 
 ---
 
@@ -1139,7 +1157,7 @@ Important gates:
 - Pre-expansion stabilization must establish the R6c/R6d position and record release-readiness decisions before feature expansion.
 - Batch 0 must be reviewed before architecture work and must verify, not blindly repeat, the 2026-12-09 takeover report.
 - Do not assume v1.0 release tagging is a prerequisite for feature development; classify and obtain owner decisions on release gates first.
-- Batch 1 decisions must be approved before project/storage/Excel implementation.
+- The owner approved the Batch 0/1 progression gate for Batch 2 on 2026-12-10 with explicit deferrals in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`; B1.4 remains conditional before Excel work and B1.6 chart accessibility remains gated before dashboard finalization.
 - Batch 2 and 3 establish project persistence and recovery before integrating existing CSV or adding Excel.
 - Batch 4 preserves and project-enables CSV.
 - Batches 5 and 6 deliver the Excel milestone. **External connectors (Batch 14) cannot begin until Batch 6 is owner verified.**
@@ -1194,11 +1212,11 @@ A batch is owner-complete only when every required task is `[x]` and its exit cr
 When starting work from this roadmap:
 
 1. Read this entire document and the repository's current `CONVENTIONS.md`, `docs/BEHAVIOR.md`, product brief/addendum and package scripts.
-2. Start with Batch 0 only.
-3. Do not implement application features during Batch 0.
+2. Batch 0 and Batch 1 recovery/research have been completed to the owner-approved progression gate; do not repeat them unless a specific outstanding condition is reopened.
+3. The owner authorized Batch 2 on 2026-12-10. Start with B2.1 and follow B2.1–B2.6 in dependency order, using the current source and PR #8 as the implementation baseline.
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
-5. Run the baseline and produce the Batch 0 recovery report.
-6. Update task statuses/evidence accurately.
-7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized the continuous Batch 0 and Batch 1 investigation sequence. Complete B0.1–B0.5, then B1.1–B1.7 in dependency order. This authorization does not approve production parser/application implementation, Batch 2, deployment or release.
+5. Preserve the existing CSV workflow and local-first behavior. Keep source bytes separate from project metadata and dataset references.
+6. Update task statuses/evidence accurately. Use `[P]` for implemented work awaiting owner verification; use `[~]` where acceptance criteria remain incomplete.
+7. Do not begin Batch 3 until Batch 2 is owner verified. The Batch 0/1 approval does not approve Excel parser adoption, deployment or release.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**
