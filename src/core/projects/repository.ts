@@ -263,7 +263,7 @@ export function createProjectRepository(
   }
 
   async function withDatabase<T>(work: (database: IDBDatabase) => Promise<T>): Promise<T> {
-    let activeTransaction: IDBTransaction | null = null
+    const activeTransaction: { current: IDBTransaction | null } = { current: null }
     try {
       const database = await getDatabase()
       // Track the operation's transaction so application-level validation failures also abort
@@ -277,8 +277,9 @@ export function createProjectRepository(
               mode?: IDBTransactionMode,
               options?: IDBTransactionOptions,
             ) => {
-              activeTransaction = target.transaction(storeNames, mode, options)
-              return activeTransaction
+              const transaction = target.transaction(storeNames, mode, options)
+              activeTransaction.current = transaction
+              return transaction
             }
           }
           const value: unknown = Reflect.get(target, property, target)
@@ -288,7 +289,7 @@ export function createProjectRepository(
       return await work(trackedDatabase)
     } catch (error) {
       try {
-        activeTransaction?.abort()
+        activeTransaction.current?.abort()
       } catch {
         // A transaction that already completed or aborted cannot be aborted again.
       }
