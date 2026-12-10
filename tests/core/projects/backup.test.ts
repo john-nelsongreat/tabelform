@@ -53,7 +53,7 @@ async function fixture(): Promise<ProjectBackupData> {
     storageKind: 'source-reference' as const,
     contentHash,
     payload: null,
-    importSettings: { delimiter: ',', encoding: 'utf-8' as const, headerRecordIndex: 1 },
+    importSettings: { delimiter: ',' as const, encoding: 'utf-8' as const, headerRecordIndex: 1 },
     rowCount: 1,
     columnCount: 2,
     operationLog: [],
