@@ -61,6 +61,22 @@ export interface ProjectRepository {
   listDatasets(projectId: string): Promise<ProjectDataset[]>
   listDatasetVersions(projectId: string, datasetId: string): Promise<ProjectDatasetVersion[]>
   getDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion | null>
+  createDatasetVersion(input: {
+    projectId: string
+    datasetId: string
+    parentVersionId: string
+    payload: Blob
+    engine: 'csv' | 'excel'
+    importSettings?: ProjectImportSettings | null
+    rowCount: number | null
+    columnCount: number | null
+    operationLog: Array<{
+      type: string
+      parametersJson: string
+      softwareVersion: string
+      schemaVersion: number
+    }>
+  }): Promise<ProjectDatasetVersion>
   restoreDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion>
   branchDatasetVersion(projectId: string, datasetId: string, versionId: string, name: string): Promise<ProjectDataset>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
@@ -251,6 +267,57 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
 
 function makeId(): string {
   return globalThis.crypto.randomUUID()
+}
+
+function redactOperationParameters(value: unknown, depth = 0): unknown {
+  if (depth > 20) {
+    throw new ProjectRepositoryError('invalid-record', 'Operation provenance is nested too deeply to store safely.')
+  }
+  if (Array.isArray(value)) return value.map((item) => redactOperationParameters(item, depth + 1))
+  if (typeof value === 'object' && value !== null) {
+    const output: Record<string, unknown> = {}
+    for (const [key, item] of Object.entries(value)) {
+      output[key] = /password|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i.test(key)
+        ? '[REDACTED]'
+        : redactOperationParameters(item, depth + 1)
+    }
+    return output
+  }
+  return value
+}
+
+function normalizeOperationLog(entries: Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}>): Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}> {
+  if (entries.length > 100) {
+    throw new ProjectRepositoryError('invalid-record', 'A dataset version cannot contain more than 100 recorded operations.')
+  }
+  return entries.map((entry) => {
+    let parameters: unknown
+    try {
+      parameters = JSON.parse(entry.parametersJson) as unknown
+    } catch {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance must contain valid JSON parameters.')
+    }
+    const safeJson = JSON.stringify(redactOperationParameters(parameters))
+    if (safeJson.length > 65536) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
+    }
+    return {
+      type: entry.type,
+      parametersJson: safeJson,
+      softwareVersion: entry.softwareVersion,
+      schemaVersion: entry.schemaVersion,
+    }
+  })
 }
 
 async function calculateSourceHash(bytes: Blob): Promise<string> {
