@@ -50,7 +50,12 @@ export function ProjectOverviewPage() {
     if (repository === null || project === null) return
     try {
       await repository.archiveProject(project.id)
-      setProject(await repository.getProject(project.id))
+      const [nextProject, nextActivity] = await Promise.all([
+        repository.getProject(project.id),
+        repository.listActivity(project.id, 20),
+      ])
+      setProject(nextProject)
+      setActivity(nextActivity)
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The project could not be archived.')
