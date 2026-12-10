@@ -314,8 +314,9 @@ export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData>
     if (version.storageKind === 'snapshot' && (payload === null || descriptor?.contentHash !== version.contentHash)) {
       throw new Error('A dataset snapshot payload is missing.')
     }
+    const { payloadEntryId: _payloadEntryId, ...versionRecord } = version
     return projectDatasetVersionSchema.parse({
-      ...version,
+      ...versionRecord,
       payload,
     })
   })
