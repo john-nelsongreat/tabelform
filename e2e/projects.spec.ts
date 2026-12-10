@@ -141,6 +141,79 @@ test.describe('persistent projects', () => {
     expect(retained.project.sourceFileIds).toHaveLength(2)
   })
 
+  test('prevents removing a parent dataset while derived child datasets still reference it', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Dataset relationship project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Dataset relationship project' })).toBeVisible()
+
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'datasets'], 'readwrite')
+      const projects = transaction.objectStore('projects')
+      const projectRequest = projects.getAll()
+      const project = await new Promise<{
+        id: string
+        datasetIds: string[]
+        updatedAt: string
+      }>((resolve, reject) => {
+        projectRequest.onsuccess = () => {
+          const value = projectRequest.result[0]
+          if (value === undefined) reject(new Error('Expected the project to exist'))
+          else resolve(value)
+        }
+        projectRequest.onerror = () => reject(projectRequest.error)
+      })
+      const timestamp = '2026-12-10T16:00:00.000Z'
+      transaction.objectStore('datasets').put({
+        id: 'parent-dataset',
+        projectId: project.id,
+        name: 'Parent dataset',
+        sourceFileId: null,
+        parentDatasetId: null,
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      transaction.objectStore('datasets').put({
+        id: 'child-dataset',
+        projectId: project.id,
+        name: 'Derived child dataset',
+        sourceFileId: null,
+        parentDatasetId: 'parent-dataset',
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      projects.put({
+        ...project,
+        datasetIds: ['parent-dataset', 'child-dataset'],
+        updatedAt: timestamp,
+      })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
+
+    await page.reload()
+    await expect(page.getByText('Parent dataset')).toBeVisible()
+    await expect(page.getByText('Derived child dataset')).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Remove Parent dataset from project' }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Remove derived datasets before removing their parent dataset.',
+    )
+    await expect(page.getByText('Parent dataset')).toBeVisible()
+    await expect(page.getByText('Derived child dataset')).toBeVisible()
+  })
+
   test('reports malformed stored project records without silently overwriting them', async ({ page }) => {
     await openProjects(page)
     await page.evaluate(async () => {
