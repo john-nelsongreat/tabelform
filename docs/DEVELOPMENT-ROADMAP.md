@@ -347,7 +347,7 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 
 **Purpose:** Make projects the main organizational unit before adding advanced engines.
 
-**Dependencies:** Owner-approved Batch 0/1 progression gate dated 2026-12-10; accepted deferrals and later-batch restrictions are recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. Do not interpret this as approval to begin Batch 3 or adopt an Excel parser.
+**Dependencies:** Owner-approved Batch 0/1 progression gate dated 2026-12-10; accepted deferrals and later-batch restrictions are recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. The owner has since explicitly instructed that, after this cross-batch audit and remediation, work may progress through Batch 3–5. This does not waive B2 verification/status rules or the conditional B1.4 production-parser gate.
 
 ### B2.1 — Implement project domain model and validation
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
@@ -365,7 +365,7 @@ Implement the owner-approved local database adapter and repository operations fo
 
 **Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection and unavailable-storage handling. Unit tests cover quota, security, invalid-state and transaction error mapping. PR #8, commit `2b494b6`; CI run `48582809053` passed (67 files / 912 tests; 142 Playwright tests).
 
-**Remaining:** Multi-tab/version-change and actual quota-exhaustion behavior should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
+**Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name. E2E covers stale-tab version upgrades. **Remaining:** Actual quota exhaustion, interrupted-write/restart recovery and large-file performance should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
 
 **Required verification:** Repository tests against the real browser storage implementation or a faithful test adapter; transaction, quota/error, reload-persistence and corruption tests.
 
@@ -397,13 +397,13 @@ Allow one project to contain multiple source files and multiple datasets derived
 **Required verification:** Domain/repository tests for multiple datasets, relationships, deletion semantics, orphan prevention and project isolation. Add explicit derived-child orphan-prevention tests.
 
 ### B2.6 — Implement project activity and recent-item navigation
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Record meaningful project events (import, derived dataset created, operation applied, analysis saved, dashboard changed) with timestamps and references. Avoid storing sensitive cell values in activity text. Provide recent projects/items navigation.
 
-**Evidence:** Activity records are created for project creation/update/archive, source imports, dataset creation and dataset removal. Summaries are fixed event descriptions and do not include cell values. The project overview displays recent activity and links dataset-related activity to the corresponding dataset. PR #8, commit `2b494b6`; CI run `48582809053` passed.
+**Evidence:** Activity records cover project creation/update/archive, source imports, dataset creation and dataset removal. Each project receives a monotonically increasing event sequence; summaries are fixed and do not include cell values. The project overview orders events, avoids links to removed datasets, and the home screen links to the three most recently updated active projects. Archive updates activity immediately. Playwright covers event order, privacy-safe summaries, project isolation, deletion cascade and recent-project navigation.
 
-**Remaining:** Wire operation-applied, analysis-saved and dashboard events when those features exist; add focused event-order/project-isolation tests. The event types and safe summaries are defined, but later feature batches must emit their own events.
+**Remaining:** Operation-applied, analysis-saved and dashboard events will be emitted by later batches when those features exist; no placeholder events are created for features that do not exist yet.
 
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
