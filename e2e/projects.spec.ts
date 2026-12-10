@@ -638,7 +638,8 @@ test.describe('persistent projects', () => {
     await page.goto(at(`/projects/${projectId}`))
 
     const created = await page.evaluate(async (id) => {
-      const { createProjectRepository } = await import('/src/core/projects/repository.ts')
+      const repositoryModule = '/src/core/projects/repository.ts'
+      const { createProjectRepository } = await import(repositoryModule)
       const repository = createProjectRepository()
       const datasets = await repository.listDatasets(id)
       const dataset = datasets[0]
