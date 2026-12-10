@@ -622,6 +622,48 @@ test.describe('persistent projects', () => {
     expect(seeded.originalVersionId).not.toBe('')
   })
 
+  test('exports and restores a project backup as a separate isolated project', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Backup recovery')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Backup recovery' })).toBeVisible()
+    const originalProjectId = page.url().split('/projects/')[1] ?? ''
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'backup.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,score\\nAda,99\\n'),
+    })
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+    await page.goto(at(`/projects/${originalProjectId}`))
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export project backup' }).click()
+    const download = await downloadPromise
+    expect(download.suggestedFilename()).toBe('backup-recovery.tfbackup')
+    const backupPath = await download.path()
+    expect(backupPath).not.toBeNull()
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.locator('input[type="file"]').setInputFiles(backupPath as string)
+    await expect(page.getByRole('heading', { name: 'Copy of Backup recovery' })).toBeVisible()
+    const restoredProjectId = page.url().split('/projects/')[1] ?? ''
+    expect(restoredProjectId).not.toBe(originalProjectId)
+    await expect(page.getByText('backup.csv', { exact: true })).toBeVisible()
+    await expect(page.getByText('1 version record(s)')).toBeVisible()
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Open saved dataset' }).click()
+    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page.getByText('Ada')).toBeVisible()
+
+    await page.goto(at('/projects'))
+    await expect(page.getByRole('link', { name: 'Backup recovery' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Copy of Backup recovery' })).toBeVisible()
+  })
+
   test('stale project tabs require refresh after another tab upgrades the database', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Version change project')
