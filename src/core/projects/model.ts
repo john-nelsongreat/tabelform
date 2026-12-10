@@ -37,6 +37,7 @@ export const projectActivityKindSchema = z.enum([
   'project-created',
   'project-renamed',
   'project-archived',
+  'project-restored',
   'source-imported',
   'dataset-created',
   'dataset-removed',
