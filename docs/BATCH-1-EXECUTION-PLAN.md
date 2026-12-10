@@ -2,7 +2,7 @@
 
 **Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are complete as documentation/evidence deliverables. All tasks are `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` (owner verification only). No parser, ZIP reader, Excel implementation, project implementation, production dependency, deployment or release has been started. Post-merge CI `48526567454` green on `main` at `59e3b3b`.
+**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. All tasks are `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` (owner verification only). No parser, ZIP reader, Excel implementation, project implementation, production dependency, deployment or release has been started. Post-merge CI `48526567454` green on `main` at `59e3b3b`.
 
 ## Research to reuse
 
@@ -32,7 +32,7 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Status:** [P] IMPLEMENTED — AWAITING OWNER VERIFICATION; **RECOMMENDATION: CONDITIONAL GO FOR ROUTE B**.
 
-**Authorization/evidence:** Owner authorized the scratch-only evaluation on 2026-12-09. Implementation/evaluation is complete, documented in `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, committed as `7e3e53a3c8e7d65098dfe6683b7af0630bd3f877` on `batch1-e0.2-route-b`, and submitted in PR #5. CI run `48363934146` succeeded (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke and Playwright smoke). PR #5 **merged** at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green. PR #6 (`batch0-1-recovery-architecture`, all Batch 0 + Batch 1 corrections) **merged** at `59e3b3b`; post-merge main CI `48526567454` green (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke, Playwright e2e smoke — all green in 2m26s).
+**Authorization/evidence:** Owner authorized the scratch-only evaluation on 2026-12-09. Implementation/evaluation is complete, documented in `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, committed as `7e3e53a3c8e7d65098dfe6683b7af0630bd3f877` on `batch1-e0.2-route-b`, and submitted in PR #5. CI run `48363934146` succeeded (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke and Playwright smoke). PR #5 **merged** at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green. PR #6 (`batch0-1-recovery-architecture`, original Batch 0 + Batch 1 completion) **merged** at `59e3b3b`; post-merge main CI `48526567454` green (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke, Playwright e2e smoke — all green in 2m26s). PR #7 (`batch0-1-corrections`, this review-correction phase) is open; CI run `48537911095` green at time of submission.
 
 **Allowed scope after authorization:**
 1. Create an isolated scratch project outside the repository.
