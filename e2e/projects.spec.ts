@@ -675,7 +675,7 @@ test.describe('persistent projects', () => {
     expect(created.parametersJson).not.toContain('must-not-be-exported')
     expect(created.parametersJson).toContain('[REDACTED]')
 
-    const failedWrite = await page.evaluate(async (id, parentVersionId) => {
+    const failedWrite = await page.evaluate(async ({ id, parentVersionId }) => {
       const originalAdd = IDBObjectStore.prototype.add
       IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
         if (
@@ -720,7 +720,7 @@ test.describe('persistent projects', () => {
       if (dataset === undefined) throw new Error('Expected the dataset after rollback')
       const versions = await repository.listDatasetVersions(id, dataset.id)
       return { currentVersion: dataset.version, versionCount: versions.length }
-    }, projectId, created.versionId)
+    }, { id: projectId, parentVersionId: created.versionId })
     expect(failedWrite).toEqual({ currentVersion: 2, versionCount: 2 })
 
     await page.reload()
