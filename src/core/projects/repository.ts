@@ -480,7 +480,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -607,7 +607,7 @@ export function createProjectRepository(
           sourceFileId: sourceFile.id,
           engine: input.detectedFormat === 'xlsx' ? 'excel' : 'csv',
           storageKind: 'source-reference',
-          contentHash: sourceFile.contentHash,
+          contentHash,
           payload: null,
           importSettings: input.importSettings,
           rowCount: input.rowCount,
@@ -730,10 +730,7 @@ export function createProjectRepository(
         if (dataset.projectId !== projectId) { await done; return [] }
         const values: unknown[] = await requestResult(transaction.objectStore(VERSIONS).index('projectDataset').getAll([projectId, datasetId]))
         await done
-        return values.map((value) => {
-          const raw = value as { id?: unknown }
-          return projectDatasetVersionSchema.parse(value)
-        }).sort((left, right) => right.version - left.version)
+        return values.map((value) => projectDatasetVersionSchema.parse(value)).sort((left, right) => right.version - left.version)
       })
     },
 
