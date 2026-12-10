@@ -212,9 +212,9 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
-**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 62 files / 852 tests PASS; Playwright chromium export.spec.ts 13/13 PASS (including `e2e/export.spec.ts:317`, previously reported `NotReadableError`); CI green at 137/137 on post-merge CI `48526567454`.
+**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 887 tests PASS on PR #7 pre-correction head `34656a9` (CI `48567365873`); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The current review correction adds 11 ZIP detection tests; updated-head CI is pending.
 
-**Root cause unresolved:** The previously reported local `NotReadableError` at `e2e/export.spec.ts:317` could not be reproduced across 5 targeted/full-spec runs. Root cause is not established. B0.3 remains `[~]` IN PROGRESS pending owner decision on whether non-reproducibility resolves the failure.
+**Root cause unresolved:** The previously reported local `NotReadableError` at `e2e/export.spec.ts:317` could not be reproduced across 5 targeted/full-spec runs. Root cause is not established. B0.3 remains `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; the original failure root cause is unproven, and the owner may decide whether non-reproducibility is sufficient.
 
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
