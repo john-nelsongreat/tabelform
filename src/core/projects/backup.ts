@@ -29,8 +29,8 @@ const sourceMetadataSchema = z.object({
   sizeBytes: z.number().int().nonnegative(),
   createdAt: z.string().datetime({ offset: true }),
   detectedFormat: z.enum(['csv', 'xlsx']).optional(),
-  hashAlgorithm: z.literal('SHA-256').optional(),
-  contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
+  hashAlgorithm: z.literal('SHA-256'),
+  contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
 }).strict()
 
 const versionMetadataSchema = z.object({
@@ -118,6 +118,8 @@ function assertRelationships(manifest: Manifest): void {
       throw new Error('A dataset in the backup has an invalid relationship.')
     }
   }
+  const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
+  const payloadById = new Map(manifest.payloads.map((payload) => [payload.entryId, payload]))
   for (const version of manifest.versions) {
     if (
       version.projectId !== projectId
@@ -129,10 +131,15 @@ function assertRelationships(manifest: Manifest): void {
       throw new Error('A dataset version in the backup has an invalid lineage reference.')
     }
     if (version.storageKind === 'source-reference') {
-      if (version.sourceFileId === null || version.payloadEntryId !== null) {
+      const source = version.sourceFileId === null ? undefined : sourceById.get(version.sourceFileId)
+      if (version.sourceFileId === null || version.payloadEntryId !== null || source === undefined || source.contentHash !== version.contentHash) {
         throw new Error('A source-reference version has an invalid source or payload reference.')
       }
-    } else if (version.payloadEntryId !== `version:${version.id}` || !payloadIds.has(version.payloadEntryId)) {
+    } else if (
+      version.payloadEntryId !== `version:${version.id}`
+      || !payloadIds.has(version.payloadEntryId)
+      || payloadById.get(version.payloadEntryId)?.contentHash !== version.contentHash
+    ) {
       throw new Error('A snapshot version is missing its binary payload.')
     }
   }
@@ -295,14 +302,16 @@ export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData>
 
   const sources: ProjectSourceFile[] = manifest.sources.map((source) => {
     const bytes = payloadBlobs.get(`source:${source.id}`)
-    if (bytes === undefined || bytes.size !== source.sizeBytes) {
+    const descriptor = manifest.payloads.find((item) => item.entryId === `source:${source.id}`)
+    if (bytes === undefined || bytes.size !== source.sizeBytes || descriptor?.contentHash !== source.contentHash) {
       throw new Error('A source-file payload is missing or has an inconsistent size.')
     }
     return projectSourceFileSchema.parse({ ...source, bytes })
   })
   const versions: ProjectDatasetVersion[] = manifest.versions.map((version) => {
     const payload = version.payloadEntryId === null ? null : payloadBlobs.get(version.payloadEntryId) ?? null
-    if (version.storageKind === 'snapshot' && payload === null) {
+    const descriptor = version.payloadEntryId === null ? undefined : manifest.payloads.find((item) => item.entryId === version.payloadEntryId)
+    if (version.storageKind === 'snapshot' && (payload === null || descriptor?.contentHash !== version.contentHash)) {
       throw new Error('A dataset snapshot payload is missing.')
     }
     return projectDatasetVersionSchema.parse({
