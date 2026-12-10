@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest'
+
+import { createProjectBackup, parseProjectBackup } from '../../../src/core/projects/backup'
+import { sha256Blob } from '../../../src/core/projects/hash'
+import type { ProjectBackupData } from '../../../src/core/projects/backup'
+
+async function fixture(): Promise<ProjectBackupData> {
+  const now = '2026-12-10T12:00:00.000Z'
+  const bytes = new Blob(['name,age\\nAda,36\\n'], { type: 'text/csv' })
+  const contentHash = await sha256Blob(bytes)
+  const project = {
+    schemaVersion: 1 as const,
+    id: 'project-1',
+    name: 'Customer analysis',
+    description: 'Backup fixture',
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+    datasetIds: ['dataset-1'],
+    sourceFileIds: ['source-1'],
+  }
+  const source = {
+    id: 'source-1',
+    projectId: project.id,
+    fileName: 'customers.csv',
+    mediaType: 'text/csv',
+    sizeBytes: bytes.size,
+    createdAt: now,
+    detectedFormat: 'csv' as const,
+    hashAlgorithm: 'SHA-256' as const,
+    contentHash,
+    bytes,
+  }
+  const dataset = {
+    id: 'dataset-1',
+    projectId: project.id,
+    name: 'customers.csv',
+    sourceFileId: source.id,
+    parentDatasetId: null,
+    version: 1,
+    currentVersionId: 'version-1',
+    createdAt: now,
+    updatedAt: now,
+  }
+  const version = {
+    id: 'version-1',
+    projectId: project.id,
+    datasetId: dataset.id,
+    version: 1,
+    parentVersionId: null,
+    sourceFileId: source.id,
+    engine: 'csv' as const,
+    storageKind: 'source-reference' as const,
+    contentHash,
+    payload: null,
+    importSettings: { delimiter: ',', encoding: 'utf-8' as const, headerRecordIndex: 1 },
+    rowCount: 1,
+    columnCount: 2,
+    operationLog: [],
+    restoredFromVersionId: null,
+    createdAt: now,
+  }
+  const snapshot = new Blob(['derived snapshot'], { type: 'application/json' })
+  const snapshotHash = await sha256Blob(snapshot)
+  const snapshotVersion = {
+    ...version,
+    id: 'version-2',
+    version: 2,
+    parentVersionId: version.id,
+    storageKind: 'snapshot' as const,
+    contentHash: snapshotHash,
+    payload: snapshot,
+    restoredFromVersionId: null,
+  }
+  return {
+    project,
+    datasets: [dataset],
+    activity: [{
+      id: 'activity-1',
+      projectId: project.id,
+      kind: 'project-created',
+      summary: 'Project created',
+      createdAt: now,
+      sequence: 0,
+      datasetId: null,
+    }],
+    sources: [source],
+    versions: [version, snapshotVersion],
+  }
+}
+
+describe('project backup archive', () => {
+  it('round-trips project metadata, original bytes, version lineage and snapshot payloads', async () => {
+    const input = await fixture()
+    const backup = await createProjectBackup(input)
+    const restored = await parseProjectBackup(backup)
+
+    expect(restored.project).toEqual(input.project)
+    expect(restored.datasets).toEqual(input.datasets)
+    expect(restored.sources[0]?.contentHash).toBe(input.sources[0]?.contentHash)
+    expect(await restored.sources[0]?.bytes.text()).toBe(await input.sources[0]?.bytes.text())
+    expect(restored.versions).toHaveLength(2)
+    expect(restored.versions[0]?.storageKind).toBe('source-reference')
+    expect(await restored.versions[1]?.payload?.text()).toBe('derived snapshot')
+  })
+
+  it('rejects files without the Tabelform backup signature', async () => {
+    await expect(parseProjectBackup(new Blob(['not a backup']))).rejects.toThrow('not a Tabelform project backup')
+  })
+
+  it('rejects corrupted binary payloads by SHA-256', async () => {
+    const backup = await createProjectBackup(await fixture())
+    const corrupted = new Blob([backup.slice(0, backup.size - 1), new Uint8Array([0])], {
+      type: backup.type,
+    })
+    await expect(parseProjectBackup(corrupted)).rejects.toThrow('SHA-256 integrity check')
+  })
+
+  it('rejects cross-project and missing lineage references before restoration', async () => {
+    const input = await fixture()
+    const invalid = {
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, projectId: 'another-project' })),
+    }
+    await expect(createProjectBackup(invalid)).rejects.toThrow()
+  })
+})
