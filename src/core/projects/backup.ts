@@ -136,7 +136,7 @@ function assertRelationships(manifest: Manifest): void {
       throw new Error('A snapshot version is missing its binary payload.')
     }
   }
-  if (manifest.activity.some((item) => item.projectId !== projectId || (item.datasetId !== null && !datasetIds.has(item.datasetId)))) {
+  if (manifest.activity.some((item) => item.projectId !== projectId)) {
     throw new Error('The backup activity contains an invalid project or dataset reference.')
   }
 }
@@ -144,7 +144,13 @@ function assertRelationships(manifest: Manifest): void {
 export async function createProjectBackup(input: ProjectBackupData): Promise<Blob> {
   const project = projectSchema.parse(input.project)
   const datasets = input.datasets.map((item) => projectDatasetSchema.parse(item))
-  const activity = input.activity.map((item) => projectActivitySchema.parse(item))
+  const datasetIds = new Set(datasets.map((item) => item.id))
+  const activity = input.activity.map((item) => {
+    const parsed = projectActivitySchema.parse(item)
+    return parsed.datasetId !== null && !datasetIds.has(parsed.datasetId)
+      ? { ...parsed, datasetId: null }
+      : parsed
+  })
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
