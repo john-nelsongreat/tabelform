@@ -342,11 +342,11 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'alpha-private.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,secret\\nAda,ALPHA-ONLY-VALUE\\n'),
+      buffer: Buffer.from('name,secret\nAda,ALPHA-ONLY-VALUE\n'),
     })
     await expect(page.getByText('ALPHA-ONLY-VALUE')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(at('/projects'))
     await page.getByLabel('Project name').fill('Beta workspace')
@@ -382,11 +382,11 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'delete-with-project.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('id\\nDELETE-ME\\n'),
+      buffer: Buffer.from('id\nDELETE-ME\n'),
     })
     await expect(page.getByText('DELETE-ME')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(at('/projects'))
     await page.getByLabel('Project name').fill('Project to preserve')
