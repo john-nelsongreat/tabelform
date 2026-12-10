@@ -146,63 +146,74 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Project name').fill('Dataset relationship project')
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Dataset relationship project' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1]
+    expect(projectId).toBeTruthy()
 
-    await page.evaluate(async () => {
+    const seeded = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('tabelform:projects', 1)
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-      const transaction = database.transaction(['projects', 'datasets'], 'readwrite')
-      const projects = transaction.objectStore('projects')
-      const datasets = transaction.objectStore('datasets')
-      const timestamp = new Date().toISOString()
-      await new Promise<void>((resolve, reject) => {
-        const projectRequest = projects.getAll()
-        projectRequest.onsuccess = () => {
-          const project = projectRequest.result[0] as {
-            id: string
-            datasetIds: string[]
-            updatedAt: string
-          } | undefined
-          if (project === undefined) {
-            transaction.abort()
-            reject(new Error('Expected the project to exist'))
-            return
-          }
-          datasets.put({
-            id: 'parent-dataset',
-            projectId: project.id,
-            name: 'Parent dataset',
-            sourceFileId: null,
-            parentDatasetId: null,
-            version: 1,
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          })
-          datasets.put({
-            id: 'child-dataset',
-            projectId: project.id,
-            name: 'Derived child dataset',
-            sourceFileId: null,
-            parentDatasetId: 'parent-dataset',
-            version: 1,
-            createdAt: timestamp,
-            updatedAt: timestamp,
-          })
-          projects.put({
-            ...project,
-            datasetIds: ['parent-dataset', 'child-dataset'],
-            updatedAt: timestamp,
-          })
+      const project = await new Promise<{
+        id: string
+        datasetIds: string[]
+        updatedAt: string
+      }>((resolve, reject) => {
+        const request = database.transaction('projects', 'readonly').objectStore('projects').get(id)
+        request.onsuccess = () => {
+          if (request.result === undefined) reject(new Error('Expected the project to exist'))
+          else resolve(request.result)
         }
-        projectRequest.onerror = () => reject(projectRequest.error)
+        request.onerror = () => reject(request.error)
+      })
+      const timestamp = new Date().toISOString()
+      const transaction = database.transaction(['projects', 'datasets'], 'readwrite')
+      transaction.objectStore('datasets').put({
+        id: 'parent-dataset',
+        projectId: project.id,
+        name: 'Parent dataset',
+        sourceFileId: null,
+        parentDatasetId: null,
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      transaction.objectStore('datasets').put({
+        id: 'child-dataset',
+        projectId: project.id,
+        name: 'Derived child dataset',
+        sourceFileId: null,
+        parentDatasetId: 'parent-dataset',
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      transaction.objectStore('projects').put({
+        ...project,
+        datasetIds: ['parent-dataset', 'child-dataset'],
+        updatedAt: timestamp,
+      })
+      await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
         transaction.onerror = () => reject(transaction.error)
         transaction.onabort = () => reject(transaction.error)
       })
+      const datasets = await new Promise<Array<{ id: string; name: string; parentDatasetId: string | null }>>((resolve, reject) => {
+        const request = database.transaction('datasets', 'readonly')
+          .objectStore('datasets').index('projectId').getAll(project.id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
       database.close()
-    })
+      return datasets
+    }, projectId)
+
+    expect(seeded.map((dataset) => dataset.name).sort()).toEqual([
+      'Derived child dataset',
+      'Parent dataset',
+    ])
+    expect(seeded.find((dataset) => dataset.id === 'child-dataset')?.parentDatasetId).toBe('parent-dataset')
 
     await page.reload()
     await expect(page.getByText('Parent dataset')).toBeVisible()
