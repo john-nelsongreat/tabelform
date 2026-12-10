@@ -23,7 +23,7 @@ These results verify the merged baseline, not the later PR #18 changes. PR #18 r
 
 The backup validator compared index-array lengths to resource counts but did not prove set equality or uniqueness within the project's `datasetIds` and `sourceFileIds`. A manifest could repeat one valid ID and omit another while preserving the same length.
 
-**Correction:** Validate uniqueness and exact set equality for both project indexes. Regression tests cover duplicate-and-omit cases.
+**Correction:** Validate uniqueness and exact set equality for both project indexes, and reject duplicate activity IDs before restore can attempt conflicting primary-key writes. Regression tests cover duplicate-and-omit indexes and duplicate activity IDs.
 
 ### 2. Activity could retain an invalid dataset reference in an untrusted backup
 
