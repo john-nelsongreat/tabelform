@@ -3,22 +3,26 @@ import {
   projectDatasetSchema,
   projectSchema,
   projectSourceFileSchema,
+  projectDatasetVersionSchema,
   projectNameSchema,
   type CreateProjectInput,
   type Project,
   type ProjectActivity,
   type ProjectActivityKind,
   type ProjectDataset,
+  type ProjectDatasetVersion,
+  type ProjectImportSettings,
   type ProjectSourceFile,
 } from './model'
 import { sha256Blob } from './hash'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
-export const PROJECT_DATABASE_VERSION = 1
+export const PROJECT_DATABASE_VERSION = 2
 
 const PROJECTS = 'projects'
 const DATASETS = 'datasets'
 const SOURCES = 'sourceFiles'
+const VERSIONS = 'datasetVersions'
 const ACTIVITY = 'activity'
 
 export type ProjectRepositoryErrorCode =
@@ -47,10 +51,13 @@ export interface ProjectRepository {
   archiveProject(id: string): Promise<Project>
   restoreProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
-  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm'> & { createdAt?: string }): Promise<ProjectSourceFile>
-  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
+  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm' | 'detectedFormat'> & { createdAt?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<ProjectSourceFile>
+  getSourceFile(projectId: string, sourceFileId: string): Promise<ProjectSourceFile | null>
+  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx'; importSettings: ProjectImportSettings; rowCount: number; columnCount: number }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
   createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
   listDatasets(projectId: string): Promise<ProjectDataset[]>
+  listDatasetVersions(projectId: string, datasetId: string): Promise<ProjectDatasetVersion[]>
+  getDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion | null>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
   addActivity(input: {
     projectId: string
@@ -139,6 +146,12 @@ function openDatabase(
       if (!database.objectStoreNames.contains(SOURCES)) {
         const store = database.createObjectStore(SOURCES, { keyPath: 'id' })
         store.createIndex('projectId', 'projectId', { unique: false })
+      }
+      if (!database.objectStoreNames.contains(VERSIONS)) {
+        const store = database.createObjectStore(VERSIONS, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+        store.createIndex('datasetId', 'datasetId', { unique: false })
+        store.createIndex('projectDataset', ['projectId', 'datasetId'], { unique: false })
       }
       if (!database.objectStoreNames.contains(ACTIVITY)) {
         const store = database.createObjectStore(ACTIVITY, { keyPath: 'id' })
@@ -467,7 +480,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -479,13 +492,16 @@ export function createProjectRepository(
         const datasets = transaction.objectStore(DATASETS)
         const sources = transaction.objectStore(SOURCES)
         const activity = transaction.objectStore(ACTIVITY)
-        const [datasetRows, sourceRows, activityRows] = await Promise.all([
+        const versions = transaction.objectStore(VERSIONS)
+        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
           requestResult(datasets.index('projectId').getAllKeys(projectId)),
           requestResult(sources.index('projectId').getAllKeys(projectId)),
+          requestResult(versions.index('projectId').getAllKeys(projectId)),
           requestResult(activity.index('projectId').getAllKeys(projectId)),
         ])
         for (const key of datasetRows) datasets.delete(key)
         for (const key of sourceRows) sources.delete(key)
+        for (const key of versionRows) versions.delete(key)
         for (const key of activityRows) activity.delete(key)
         projects.delete(projectId)
         await done
@@ -568,6 +584,7 @@ export function createProjectRepository(
           sourceFileId: sourceFile.id,
           parentDatasetId: null,
           version: 1,
+          currentVersionId: version.id,
           createdAt: timestamp,
           updatedAt: timestamp,
         })
@@ -579,6 +596,25 @@ export function createProjectRepository(
           datasetIds: [...new Set([...project.datasetIds, dataset.id])],
           updatedAt: timestamp,
         }))
+        const version = projectDatasetVersionSchema.parse({
+          id: id(),
+          projectId: project.id,
+          datasetId: dataset.id,
+          version: 1,
+          parentVersionId: null,
+          sourceFileId: sourceFile.id,
+          engine: input.detectedFormat === 'xlsx' ? 'excel' : 'csv',
+          storageKind: 'source-reference',
+          contentHash: sourceFile.contentHash,
+          payload: null,
+          importSettings: input.importSettings,
+          rowCount: input.rowCount,
+          columnCount: input.columnCount,
+          operationLog: [],
+          restoredFromVersionId: null,
+          createdAt: timestamp,
+        })
+        transaction.objectStore(VERSIONS).add(version)
         const activity = transaction.objectStore(ACTIVITY)
         const firstSequence = await nextActivitySequence(activity, project.id)
         activity.add({
@@ -604,9 +640,21 @@ export function createProjectRepository(
       })
     },
 
+    async getSourceFile(projectId, sourceFileId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(SOURCES, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(SOURCES).get(sourceFileId))
+        await done
+        if (value === undefined) return null
+        const source = requireSourceFile(value, sourceFileId)
+        return source.projectId === projectId ? source : null
+      })
+    },
+
     async createDataset(input) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, input.projectId)
@@ -670,9 +718,38 @@ export function createProjectRepository(
       })
     },
 
+    async listDatasetVersions(projectId, datasetId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([DATASETS, VERSIONS], 'readonly')
+        const done = transactionResult(transaction)
+        const datasetValue: unknown = await requestResult(transaction.objectStore(DATASETS).get(datasetId))
+        if (datasetValue === undefined) { await done; return [] }
+        const dataset = requireDataset(datasetValue, datasetId)
+        if (dataset.projectId !== projectId) { await done; return [] }
+        const values: unknown[] = await requestResult(transaction.objectStore(VERSIONS).index('projectDataset').getAll([projectId, datasetId]))
+        await done
+        return values.map((value) => {
+          const raw = value as { id?: unknown }
+          return projectDatasetVersionSchema.parse(value, { path: typeof raw.id === 'string' ? [raw.id] : [] })
+        }).sort((left, right) => right.version - left.version)
+      })
+    },
+
+    async getDatasetVersion(projectId, datasetId, versionId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(VERSIONS, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(VERSIONS).get(versionId))
+        await done
+        if (value === undefined) return null
+        const version = projectDatasetVersionSchema.parse(value)
+        return version.projectId === projectId && version.datasetId === datasetId ? version : null
+      })
+    },
+
     async removeDatasetReference(projectId, datasetId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, projectId)
@@ -700,6 +777,9 @@ export function createProjectRepository(
           )
         }
         datasets.delete(datasetId)
+        const versions = transaction.objectStore(VERSIONS)
+        const versionKeys = await requestResult(versions.index('projectDataset').getAllKeys([projectId, datasetId]))
+        for (const key of versionKeys) versions.delete(key)
         const timestamp = now().toISOString()
         projects.put(projectSchema.parse({
           ...project,
