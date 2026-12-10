@@ -207,6 +207,11 @@ function requireActivity(value: unknown): ProjectActivity {
   return parsed.data
 }
 
+async function nextActivitySequence(store: IDBObjectStore, projectId: string): Promise<number> {
+  const records: unknown[] = await requestResult(store.index('projectId').getAll(projectId))
+  return records.reduce((maximum, record) => Math.max(maximum, requireActivity(record).sequence), 0) + 1
+}
+
 const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'project-created': 'Project created',
   'project-renamed': 'Project details updated',
@@ -300,6 +305,7 @@ export function createProjectRepository(
           kind: 'project-created',
           summary: 'Project created',
           createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
           datasetId: null,
         })
         await done
@@ -358,6 +364,7 @@ export function createProjectRepository(
             kind: 'project-renamed',
             summary: 'Project details updated',
             createdAt: timestamp,
+            sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
             datasetId: null,
           })
         }
@@ -381,6 +388,7 @@ export function createProjectRepository(
           kind: 'project-archived',
           summary: 'Project archived',
           createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
           datasetId: null,
         })
         await done
@@ -442,6 +450,7 @@ export function createProjectRepository(
           kind: 'source-imported',
           summary: 'Source file added to project',
           createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
           datasetId: null,
         })
         await done
@@ -491,12 +500,14 @@ export function createProjectRepository(
           updatedAt: timestamp,
         }))
         const activity = transaction.objectStore(ACTIVITY)
+        const firstSequence = await nextActivitySequence(activity, project.id)
         activity.add({
           id: id(),
           projectId: project.id,
           kind: 'source-imported',
           summary: ACTIVITY_SUMMARIES['source-imported'],
           createdAt: timestamp,
+          sequence: firstSequence,
           datasetId: dataset.id,
         })
         activity.add({
@@ -505,6 +516,7 @@ export function createProjectRepository(
           kind: 'dataset-created',
           summary: ACTIVITY_SUMMARIES['dataset-created'],
           createdAt: timestamp,
+          sequence: firstSequence + 1,
           datasetId: dataset.id,
         })
         await done
@@ -555,6 +567,7 @@ export function createProjectRepository(
           kind: 'dataset-created',
           summary: 'Dataset added to project',
           createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
           datasetId: dataset.id,
         })
         await done
@@ -619,6 +632,7 @@ export function createProjectRepository(
           kind: 'dataset-removed',
           summary: 'Dataset removed from project',
           createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
           datasetId,
         })
         await done
@@ -647,6 +661,7 @@ export function createProjectRepository(
           kind: input.kind,
           summary: ACTIVITY_SUMMARIES[input.kind],
           createdAt: now().toISOString(),
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
           datasetId: input.datasetId ?? null,
         })
         transaction.objectStore(ACTIVITY).add(activity)
@@ -665,7 +680,11 @@ export function createProjectRepository(
         await done
         return values
           .map((value) => requireActivity(value))
-          .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+          .sort((left, right) =>
+            right.sequence - left.sequence
+            || right.createdAt.localeCompare(left.createdAt)
+            || right.id.localeCompare(left.id),
+          )
           .slice(0, Math.max(0, Math.min(100, Math.floor(limit))))
       })
     },
