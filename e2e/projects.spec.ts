@@ -807,7 +807,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('Source file: snapshot.csv')).toBeVisible()
     await expect(page.getByText('test-transform', { exact: true })).toBeVisible()
     await expect(page.getByText('normalize-headers', { exact: true })).toBeVisible()
-    await expect(page.getByText('Software test-fixture · schema 1')).toBeVisible()
+    await expect(page.getByText('Software test-fixture · schema 1')).toHaveCount(2)
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?projectId=.*&reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
