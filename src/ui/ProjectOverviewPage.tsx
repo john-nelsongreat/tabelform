@@ -374,6 +374,9 @@ export function ProjectOverviewPage() {
                                       {version.importSettings === null ? 'Original import settings were not recorded' : `Delimiter ${version.importSettings.delimiter === '\t' ? 'Tab' : version.importSettings.delimiter}, ${version.importSettings.encoding}, header row ${version.importSettings.headerRecordIndex}`}
                                     </p>
                                     <p className="text-xs text-ink-muted">
+                                      Source file reference: {version.sourceFileId ?? 'Not recorded'}
+                                    </p>
+                                    <p className="text-xs text-ink-muted">
                                       Parent version: {version.parentVersionId ?? 'Original source import'}
                                     </p>
                                     <p className="text-xs text-ink-muted">
