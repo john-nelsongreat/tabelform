@@ -24,13 +24,24 @@ The previous Batch 2 PR #8 is superseded by this audit-verification PR because t
 | Activity navigation | Removed datasets could retain dead links in the activity feed. | Only extant dataset references are linked. |
 | Project navigation | The home screen lacked recent-project navigation. | Added links to the three most recently updated active projects. |
 | Archive behavior | Overview-page archiving did not refresh the activity feed, and archived projects still exposed an import link. | Archive refreshes activity immediately; archived projects no longer offer project import. |
-| Project lifecycle verification | Cross-project isolation, deletion cascade, archive behavior, activity privacy/order and stale-tab behavior lacked focused E2E coverage. | Added Playwright coverage for those behaviors and retained the parent/child orphan-prevention test. |
+| Project lifecycle verification | Cross-project isolation, deletion cascade, archive behavior, activity privacy/order, stale-tab behavior and atomic rollback lacked focused E2E coverage. | Added Playwright coverage for those behaviors, retained parent/child orphan prevention, and added rollback coverage after a queued write fails. |
+| Project import race | A new file could be selected while the project save was in progress, or a failed replacement selection could leave the previous valid import actionable. | File selection is disabled during project save; import progress/errors now disable Continue to cleaning and are rechecked by the handler. |
 
 ## Dependency security
 
-The npm audit remediation pass updated 25 lockfile package entries, including ESLint, TypeScript-ESLint, minimatch, brace-expansion and cross-spawn. A follow-up dependency update moves PapaParse and Vite to patched compatible releases and applies an Undici override. The CI workflow regenerates the lockfile, prints the resulting dependency resolution, runs `npm audit --audit-level=low`, and then installs/tests that resolution.
+The remediation updated the committed lockfile, including ESLint/TypeScript-ESLint transitive packages, PapaParse, Vite and Undici. The final CI workflow is intentionally **read-only** with respect to dependency resolution: it runs `npm ci` against the committed lockfile, then `npm audit --audit-level=low`. It does not run `npm install` or `npm audit fix` during CI and does not mutate the lockfile.
 
-**Do not treat the dependency work as complete until CI reports a clean audit.** If npm still reports advisories, the exact package, severity, fix availability and remaining remediation must be recorded here before merge.
+**Verified result:** CI run [48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280) reported 0 vulnerabilities from both the `npm ci` audit and the explicit `npm audit --audit-level=low` step. The lockfile is reproducible and the audit gate remains enforced.
+
+## Verification result
+
+- Final audit branch CI: [48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280) — **SUCCESS** on `a5b4674763a718734aa9bdd01693abe6012bdf43`.
+- Vitest: **68 test files passed**.
+- Playwright: **148 passed**.
+- Dependency audit: **0 vulnerabilities**.
+- Typecheck, lint, build, scope guard, distribution guard, dev-server smoke and Chromium installation: all passed.
+- CI runner is pinned to `ubuntu-24.04`. The earlier `ubuntu-latest` image had moved to an image whose apt repositories did not provide several Playwright font packages; the failure was environmental, not an application test failure.
+- Earlier failures are retained: run `48602778465` had one archived-project locator timeout; run `48604052354` failed during Playwright system-dependency installation on the changing `ubuntu-latest` image. Both causes were corrected and the final run passed.
 
 ## Historical evidence reconciliation
 
