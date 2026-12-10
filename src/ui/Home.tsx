@@ -15,6 +15,14 @@ export function Home() {
       </p>
       <p className="text-ink-muted">
         <Link
+          to="/projects"
+          className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Projects
+        </Link>
+      </p>
+      <p className="text-ink-muted">
+        <Link
           to="/import"
           className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
