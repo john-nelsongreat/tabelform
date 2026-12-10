@@ -209,7 +209,7 @@ function requireActivity(value: unknown): ProjectActivity {
 
 async function nextActivitySequence(store: IDBObjectStore, projectId: string): Promise<number> {
   const records: unknown[] = await requestResult(store.index('projectId').getAll(projectId))
-  return records.reduce((maximum, record) => Math.max(maximum, requireActivity(record).sequence), 0) + 1
+  return records.reduce<number>((maximum, record) => Math.max(maximum, requireActivity(record).sequence), 0) + 1
 }
 
 const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
