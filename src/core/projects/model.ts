@@ -25,7 +25,7 @@ export const projectSchema = z.object({
 export const projectDatasetSchema = z.object({
   id: idSchema,
   projectId: idSchema,
-  name: z.string().trim().min(1).max(160),
+  name: z.string().trim().min(1).max(255),
   sourceFileId: idSchema.nullable(),
   parentDatasetId: idSchema.nullable(),
   version: z.number().int().positive(),
