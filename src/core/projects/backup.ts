@@ -97,29 +97,37 @@ function assertRelationships(manifest: Manifest): void {
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
 
-  if (datasetIds.size !== manifest.datasets.length || sourceIds.size !== manifest.sources.length || versionIds.size !== manifest.versions.length || payloadIds.size !== manifest.payloads.length) {
+  if (
+    datasetIds.size !== manifest.datasets.length
+    || sourceIds.size !== manifest.sources.length
+    || versionIds.size !== manifest.versions.length
+    || payloadIds.size !== manifest.payloads.length
+    || datasetIds.size !== manifest.project.datasetIds.length
+    || sourceIds.size !== manifest.project.sourceFileIds.length
+  ) {
     throw new Error('The backup contains duplicate record identifiers.')
   }
   if (manifest.project.datasetIds.some((id) => !datasetIds.has(id)) || manifest.project.sourceFileIds.some((id) => !sourceIds.has(id))) {
     throw new Error('The backup project manifest references missing datasets or source files.')
   }
+  const payloadById = new Map(manifest.payloads.map((payload) => [payload.entryId, payload]))
   for (const source of manifest.sources) {
-    if (source.projectId !== projectId || !payloadIds.has(`source:${source.id}`)) {
+    if (source.projectId !== projectId || payloadById.get(`source:${source.id}`)?.kind !== 'source') {
       throw new Error('A source file in the backup has an invalid project or payload reference.')
     }
   }
+  const versionById = new Map(manifest.versions.map((version) => [version.id, version]))
   for (const dataset of manifest.datasets) {
     if (
       dataset.projectId !== projectId
       || (dataset.sourceFileId !== null && !sourceIds.has(dataset.sourceFileId))
       || (dataset.parentDatasetId !== null && !datasetIds.has(dataset.parentDatasetId))
-      || (dataset.currentVersionId !== undefined && !versionIds.has(dataset.currentVersionId))
+      || (dataset.currentVersionId !== undefined && versionById.get(dataset.currentVersionId)?.datasetId !== dataset.id)
     ) {
       throw new Error('A dataset in the backup has an invalid relationship.')
     }
   }
   const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
-  const payloadById = new Map(manifest.payloads.map((payload) => [payload.entryId, payload]))
   for (const version of manifest.versions) {
     if (
       version.projectId !== projectId
@@ -142,6 +150,13 @@ function assertRelationships(manifest: Manifest): void {
     ) {
       throw new Error('A snapshot version is missing its binary payload.')
     }
+  }
+  const expectedPayloadIds = new Set([
+    ...manifest.sources.map((source) => `source:${source.id}`),
+    ...manifest.versions.filter((version) => version.storageKind === 'snapshot').map((version) => `version:${version.id}`),
+  ])
+  if (expectedPayloadIds.size !== payloadIds.size || [...payloadIds].some((id) => !expectedPayloadIds.has(id))) {
+    throw new Error('The backup contains unreferenced binary payloads.')
   }
   if (manifest.activity.some((item) => item.projectId !== projectId)) {
     throw new Error('The backup activity contains an invalid project or dataset reference.')
