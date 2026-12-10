@@ -238,12 +238,32 @@ describe('project backup archive', () => {
     })).rejects.toThrow('duplicate record identifiers')
   })
 
-  it('rejects activity records that reference datasets outside the backup', async () => {
+  it('keeps historical activity when its dataset has been removed', async () => {
     const input = await fixture()
-    await expect(createProjectBackup({
+    const backup = await createProjectBackup({
       ...input,
-      activity: input.activity.map((item) => ({ ...item, datasetId: 'missing-dataset' })),
-    })).rejects.toThrow('invalid project or dataset reference')
+      activity: input.activity.map((item) => ({ ...item, datasetId: 'removed-dataset' })),
+    })
+    const restored = await parseProjectBackup(backup)
+    expect(restored.activity[0]?.datasetId).toBeNull()
+  })
+
+  it('rejects backup manifests with activity references outside the project', async () => {
+    const backup = await createProjectBackup(await fixture())
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as {
+      activity: Array<{ datasetId: string | null }>
+    }
+    manifest.activity[0]!.datasetId = 'foreign-dataset'
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const payloads = backup.slice(headerBytes + manifestLength)
+    const malformed = new Blob([magic, nextLength, manifestBytes, payloads], { type: backup.type })
+    await expect(parseProjectBackup(malformed)).rejects.toThrow('invalid project or dataset reference')
   })
 
   it('rejects cycles that pass through restored-from version references', async () => {
