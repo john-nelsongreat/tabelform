@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createProjectBackup, parseProjectBackup } from '../../../src/core/projects/backup'
+import { createProjectBackup, MAX_PROJECT_BACKUP_BYTES, parseProjectBackup } from '../../../src/core/projects/backup'
 import { sha256Blob } from '../../../src/core/projects/hash'
 import type { ProjectBackupData } from '../../../src/core/projects/backup'
 
@@ -96,6 +96,18 @@ async function fixture(): Promise<ProjectBackupData> {
 }
 
 describe('project backup archive', () => {
+  it('rejects oversized payload totals before reading or hashing their Blobs', async () => {
+    const input = await fixture()
+    const oversized = new Blob([])
+    Object.defineProperty(oversized, 'size', { value: MAX_PROJECT_BACKUP_BYTES })
+    const source = { ...input.sources[0]!, bytes: oversized, sizeBytes: MAX_PROJECT_BACKUP_BYTES }
+
+    await expect(createProjectBackup({
+      ...input,
+      sources: [source],
+    })).rejects.toThrow('250 MiB safety limit')
+  })
+
   it('round-trips project metadata, original bytes, version lineage and snapshot payloads', async () => {
     const input = await fixture()
     const backup = await createProjectBackup(input)
