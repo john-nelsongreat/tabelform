@@ -996,6 +996,12 @@ export function createProjectRepository(
 
       // Batch 2 records predate dataset version rows. Create a source-reference v1 lazily;
       // import settings and dimensions remain null because they were never persisted.
+      if (initial.source.bytes.size !== initial.source.sizeBytes) {
+        throw new ProjectRepositoryError(
+          'invalid-record',
+          'The legacy source file size does not match its stored metadata. It cannot be safely migrated or reopened.',
+        )
+      }
       const contentHash = initial.source.contentHash ?? await calculateSourceHash(initial.source.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([DATASETS, SOURCES, VERSIONS], 'readwrite')
@@ -1017,6 +1023,12 @@ export function createProjectRepository(
         const sourceValue: unknown = await requestResult(sources.get(current.sourceFileId))
         if (sourceValue === undefined) { await done; return [] }
         const source = requireSourceFile(sourceValue, current.sourceFileId)
+        if (source.bytes.size !== source.sizeBytes) {
+          throw new ProjectRepositoryError(
+            'invalid-record',
+            'The legacy source file size changed during migration. No version record was created.',
+          )
+        }
         if (source.contentHash !== undefined && source.contentHash !== contentHash) {
           throw new ProjectRepositoryError('invalid-record', 'The original source file changed while its version record was being created.')
         }
