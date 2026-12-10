@@ -387,4 +387,29 @@ test.describe('persistent projects', () => {
     expect(records.sourceFiles.every((source) => source.projectId !== deletedId)).toBe(true)
     expect(records.activity.every((item) => item.projectId !== deletedId)).toBe(true)
   })
+
+  test('stale project tabs require refresh after another tab upgrades the database', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Version change project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Version change project' })).toBeVisible()
+    await page.getByRole('link', { name: 'All projects' }).click()
+
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 2)
+        request.onupgradeneeded = () => { /* schema upgrade is simulated without changing stores */ }
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+    })
+
+    await page.getByRole('button', { name: 'Rename' }).click()
+    await page.getByLabel('New project name').fill('Stale tab rename')
+    await page.getByRole('button', { name: 'Save name' }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Project storage was upgraded in another Tabelform tab. Refresh this page before continuing.',
+    )
+  })
 })
