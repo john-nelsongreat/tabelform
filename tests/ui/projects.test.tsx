@@ -131,7 +131,8 @@ describe('projects page', () => {
     expect(await screen.findByRole('link', { name: 'Archived workspace' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
     await waitFor(() => expect(repository.restoreProject).toHaveBeenCalledWith('project-1'))
-    expect(await screen.findByText('No projects yet.')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('Show archived'))
+    expect(await screen.findByRole('link', { name: 'Archived workspace' })).toBeInTheDocument()
     expect(repository.listProjects).toHaveBeenLastCalledWith({ includeArchived: true })
   })
 
