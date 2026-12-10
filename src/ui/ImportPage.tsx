@@ -140,6 +140,7 @@ export function ImportPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
+  const [readingFile, setReadingFile] = useState(false)
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const navigate = useNavigate()
@@ -157,6 +158,7 @@ export function ImportPage() {
   async function readAndOpen(file: File): Promise<void> {
     const request = ++fileReadRequest.current
     setFileReadError(null)
+    setReadingFile(true)
     try {
       // Reject oversized files from File.size before allocating an ArrayBuffer.
       // The request token prevents a slower earlier read from replacing a newer selection.
@@ -166,10 +168,13 @@ export function ImportPage() {
     } catch (cause) {
       if (request !== fileReadRequest.current) return
       setFileReadError(cause instanceof Error ? cause.message : 'The selected file could not be read.')
+    } finally {
+      if (request === fileReadRequest.current) setReadingFile(false)
     }
   }
 
   async function continueToCleaning(): Promise<void> {
+    if (readingFile || isReading || fileReadError !== null) return
     if (projectId !== null) {
       if (repository === null || bytes === null || ok === null) {
         setProjectSaveError('Project storage is unavailable or the import is not ready.')
@@ -253,6 +258,7 @@ export function ImportPage() {
           fileName={bytes !== null ? fileName : null}
           onFile={(file) => void readAndOpen(file)}
           inputRef={fileInput}
+          disabled={savingToProject}
         />
         {fileReadError !== null && (
           <p role="alert" className="text-sm text-danger">{fileReadError}</p>
@@ -494,7 +500,7 @@ export function ImportPage() {
         <p>
           {/* A button rather than a link: the import page must render no anchors at all,
               so markup-shaped cell text can never become a link. */}
-          <button type="button" onClick={() => void continueToCleaning()} className={BTN_PRIMARY} disabled={savingToProject}>
+          <button type="button" onClick={() => void continueToCleaning()} className={BTN_PRIMARY} disabled={savingToProject || readingFile || isReading || fileReadError !== null}>
             {savingToProject ? 'Saving to project…' : 'Continue to cleaning'}
             <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
           </button>
