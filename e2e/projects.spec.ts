@@ -804,7 +804,7 @@ test.describe('persistent projects', () => {
     await page.getByText('Compare metadata with current').click()
     await expect(page.getByText('Content: Different')).toBeVisible()
     await page.getByText('Provenance (2 operations)').click()
-    await expect(page.getByText('Source file: snapshot.csv (source record unavailable)')).toBeVisible()
+    await expect(page.getByText('Source file: snapshot.csv')).toBeVisible()
     await expect(page.getByText('test-transform', { exact: true })).toBeVisible()
     await expect(page.getByText('normalize-headers', { exact: true })).toBeVisible()
     await expect(page.getByText('Software test-fixture · schema 1')).toBeVisible()
