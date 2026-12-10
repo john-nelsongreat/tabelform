@@ -616,6 +616,37 @@ test.describe('persistent projects', () => {
 
     await page.getByRole('button', { name: 'Create branch' }).first().click()
     await expect(page.getByText('Customers branch', { exact: true })).toBeVisible()
+    const branchLineage = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['datasets', 'datasetVersions'], 'readonly')
+      const datasetsRequest = transaction.objectStore('datasets').getAll()
+      const versionsRequest = transaction.objectStore('datasetVersions').getAll()
+      const [datasets, versions] = await Promise.all([
+        new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+          datasetsRequest.onsuccess = () => resolve(datasetsRequest.result as Array<Record<string, unknown>>)
+          datasetsRequest.onerror = () => reject(datasetsRequest.error)
+        }),
+        new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+          versionsRequest.onsuccess = () => resolve(versionsRequest.result as Array<Record<string, unknown>>)
+          versionsRequest.onerror = () => reject(versionsRequest.error)
+        }),
+      ])
+      const branchDataset = datasets.find((dataset) => dataset.name === 'Customers branch')
+      const branchVersion = versions.find((version) => version.datasetId === branchDataset?.id)
+      database.close()
+      return {
+        parentDatasetId: branchDataset?.parentDatasetId,
+        parentVersionId: branchVersion?.parentVersionId,
+        restoredFromVersionId: branchVersion?.restoredFromVersionId,
+      }
+    })
+    expect(branchLineage.parentDatasetId).toBe(seeded.datasetId)
+    expect(branchLineage.parentVersionId).toBeTruthy()
+    expect(branchLineage.restoredFromVersionId).toBeNull()
     expect(seeded.datasetId).not.toBe('')
     expect(seeded.originalVersionId).not.toBe('')
   })
@@ -772,6 +803,10 @@ test.describe('persistent projects', () => {
     await page.getByText('Version history').click()
     await page.getByText('Compare metadata with current').click()
     await expect(page.getByText('Content: Different')).toBeVisible()
+    await page.getByText('Provenance (2 operations)').click()
+    await expect(page.getByText('test-transform', { exact: true })).toBeVisible()
+    await expect(page.getByText('normalize-headers', { exact: true })).toBeVisible()
+    await expect(page.getByText('Software test-fixture · schema 1')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?projectId=.*&reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
