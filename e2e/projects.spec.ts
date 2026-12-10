@@ -650,7 +650,7 @@ test.describe('persistent projects', () => {
       const datasetStore = transaction.objectStore('datasets')
       const sourceStore = transaction.objectStore('sourceFiles')
       const versionStore = transaction.objectStore('datasetVersions')
-      let sourceBytes: Blob | null = null
+      const sourceHolder: { bytes?: Blob } = {}
       await new Promise<void>((resolve, reject) => {
         let dataset: Record<string, unknown> | null = null
         let original: Record<string, unknown> | null = null
@@ -662,7 +662,7 @@ test.describe('persistent projects', () => {
         const maybeWrite = () => {
           ready += 1
           if (ready !== 3 || dataset === null || original === null || source === null) return
-          sourceBytes = source.bytes as Blob
+          sourceHolder.bytes = source.bytes as Blob
           const version = {
             ...original,
             id: 'snapshot-version-2',
@@ -701,7 +701,7 @@ test.describe('persistent projects', () => {
       })
       database.close()
       return {
-        originalText: sourceBytes === null ? null : await sourceBytes.text(),
+        originalText: await (sourceHolder.bytes as Blob).text(),
         operationTypes: ['test-transform', 'normalize-headers'],
       }
     })
