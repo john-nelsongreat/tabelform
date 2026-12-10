@@ -222,12 +222,26 @@ function findEndOfCentralDirectory(
       readUint32LE(bytes, locatorOffset) === ZIP64_EOCD_LOCATOR_SIG
     let locatorPointsToZip64Eocd = false
     if (hasLocator) {
+      const locatorDisk = readUint32LE(bytes, locatorOffset + 4)
       const zip64EocdOffset = readUint32LE(bytes, locatorOffset + 8)
       const zip64EocdHigh = readUint32LE(bytes, locatorOffset + 12)
-      locatorPointsToZip64Eocd =
-        zip64EocdHigh === 0 &&
-        zip64EocdOffset + 4 <= bytes.length &&
-        readUint32LE(bytes, zip64EocdOffset) === ZIP64_EOCD_SIG
+      const totalDisks = readUint32LE(bytes, locatorOffset + 16)
+
+      // A supported single-disk ZIP64 locator must point to a ZIP64 EOCD record
+      // whose declared length ends exactly where the locator begins.
+      if (locatorDisk !== 0 || totalDisks !== 1) return null
+      if (zip64EocdHigh === 0) {
+        if (
+          zip64EocdOffset + 12 > locatorOffset ||
+          readUint32LE(bytes, zip64EocdOffset) !== ZIP64_EOCD_SIG
+        ) return null
+        const zip64RecordSize = readUint32LE(bytes, zip64EocdOffset + 4)
+        if (
+          zip64RecordSize < 44 ||
+          zip64EocdOffset + 12 + zip64RecordSize !== locatorOffset
+        ) return null
+      }
+      locatorPointsToZip64Eocd = true
     }
 
     return {
@@ -240,7 +254,7 @@ function findEndOfCentralDirectory(
         centralDirectorySize,
         centralDirectoryOffset,
       },
-      zip64: hasZip64Sentinel || hasLocator || locatorPointsToZip64Eocd,
+      zip64: hasZip64Sentinel || locatorPointsToZip64Eocd,
     }
   }
   return null
