@@ -243,7 +243,9 @@ export function ImportPage() {
       {projectId !== null && (
         <section className={CARD} aria-label="Project import destination">
           <p className="text-sm text-ink">
-            This import will be saved to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong> when you continue.
+            {searchParams.get('reopenedDataset') !== null
+              ? <>This saved dataset belongs to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong>. Continuing will reopen this version without adding a duplicate dataset.</>
+              : <>This import will be saved to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong> when you continue.</>}
           </p>
           {projectSaveError !== null && <p role="alert" className="mt-2 text-sm text-danger">{projectSaveError}</p>}
         </section>
