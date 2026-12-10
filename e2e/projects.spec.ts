@@ -634,7 +634,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
 
     const created = await page.evaluate(async (id) => {
@@ -726,7 +726,7 @@ test.describe('persistent projects', () => {
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
-    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
     await expect(page.getByText('Snapshot recovery')).toHaveCount(0)
   })
