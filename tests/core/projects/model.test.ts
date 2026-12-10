@@ -6,6 +6,7 @@ import {
   projectDatasetSchema,
   projectSchema,
   projectSourceFileSchema,
+  projectDatasetVersionSchema,
   projectNameSchema,
   validateProject,
 } from '../../../src/core/projects/model'
@@ -125,5 +126,47 @@ describe('immutable source-file metadata', () => {
   it('rejects malformed hashes and unsupported formats', () => {
     expect(projectSourceFileSchema.safeParse({ ...base, contentHash: 'sha256:not-a-digest' }).success).toBe(false)
     expect(projectSourceFileSchema.safeParse({ ...base, detectedFormat: 'xls' }).success).toBe(false)
+  })
+})
+
+
+describe('dataset version model', () => {
+  const sourceVersion = {
+    id: 'version-1',
+    projectId: 'project-1',
+    datasetId: 'dataset-1',
+    version: 1,
+    parentVersionId: null,
+    sourceFileId: 'source-1',
+    engine: 'csv' as const,
+    storageKind: 'source-reference' as const,
+    contentHash: `sha256:${'b'.repeat(64)}`,
+    payload: null,
+    importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
+    rowCount: 12,
+    columnCount: 3,
+    operationLog: [],
+    restoredFromVersionId: null,
+    createdAt: '2026-12-10T12:00:00.000Z',
+  }
+
+  it('validates an immutable imported-source version with effective import settings', () => {
+    expect(projectDatasetVersionSchema.safeParse(sourceVersion).success).toBe(true)
+  })
+
+  it('rejects source-reference versions without a source or with a payload', () => {
+    expect(projectDatasetVersionSchema.safeParse({ ...sourceVersion, sourceFileId: null }).success).toBe(false)
+    expect(projectDatasetVersionSchema.safeParse({ ...sourceVersion, payload: new Blob(['unexpected']) }).success).toBe(false)
+  })
+
+  it('accepts a snapshot version with a payload and parent lineage', () => {
+    expect(projectDatasetVersionSchema.safeParse({
+      ...sourceVersion,
+      id: 'version-2',
+      version: 2,
+      parentVersionId: 'version-1',
+      storageKind: 'snapshot',
+      payload: new Blob(['snapshot']),
+    }).success).toBe(true)
   })
 })
