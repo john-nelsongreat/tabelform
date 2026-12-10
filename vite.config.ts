@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
-import { MOUNT_PATH } from './mount-path'
+import { MOUNT_PATH } from './mount-path.ts'
 
 export default defineConfig({
   // Served by GitHub Pages as john-nelsongreat.github.io/tabelform/, so every built URL

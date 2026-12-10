@@ -63,6 +63,23 @@ screens on tokens and removed the compatibility block; that was UI layout and to
 a deployment. P17 changes no application behavior: it adds the MIT licence, this README guidance
 and reproducible screenshots of the production build.
 
+## Current expansion status (2026-12-10)
+
+The P0–P17 history above describes the original CSV workflow. The subsequent Batch 0/1
+architecture and feasibility work is recorded in `docs/DEVELOPMENT-ROADMAP.md`. Batch 2 adds
+persistent local projects, IndexedDB project metadata and dataset references, original uploaded
+file Blobs, project activity, recent-project navigation, project lifecycle controls and
+project-scoped CSV imports. Original source bytes remain separate from project metadata and
+dataset references; removing a dataset reference does not silently delete the source file. If IndexedDB quota is exhausted, permanently deleting an unused project (after exporting anything needed) removes that project's datasets, original source files and activity; unlinking a dataset alone does not reclaim its source Blob.
+
+The Batch 2 audit branch passed CI run
+[48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280):
+68 Vitest files / 918 unit tests, 148 Playwright tests, and 0 npm audit vulnerabilities.
+This is source-code verification, not a deployment claim. The hosted GitHub Pages site has not
+been updated by this work. No production XLSX parser, Excel engine, analytics, dashboards,
+cloud synchronization or backend has been added. Excel-library adoption remains blocked on the
+explicit B1.4 fidelity/security/browser-floor decision.
+
 Intended behavior is defined in [docs/BEHAVIOR.md](docs/BEHAVIOR.md); read it before
 changing anything. [CONVENTIONS.md](CONVENTIONS.md) holds the working rules.
 
@@ -152,7 +169,7 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
-npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens, the sample-data journey, plus axe accessibility checks
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe, replay and project screens, project persistence/lifecycle, the sample-data journey, plus axe accessibility checks
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
@@ -245,6 +262,16 @@ non-failing inventory of the vendor patterns that are legitimately in the bundle
 (`innerHTML`, `dangerouslySetInnerHTML`, `fetch`, `XMLHttpRequest`, `localStorage`,
 `console.warn`, `console.error`) and names every file it skipped because of its extension.
 It prints counts and file names only, never the values.
+
+## Latest verified CI
+
+Batch 2 audit verification (2026-12-10): CI run
+[48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280) passed
+on the Batch 2 audit branch. The run reported 918 Vitest tests across 68 files, 148/148
+Playwright tests, a clean typecheck/lint/build, passing scope and distribution guards, a passing
+development-server smoke test, and `npm audit --audit-level=low` with 0 vulnerabilities.
+The CI workflow uses a committed lockfile with read-only dependency installation/audit and a
+pinned Ubuntu 24.04 runner for stable Playwright system dependencies.
 
 ## Fixtures
 

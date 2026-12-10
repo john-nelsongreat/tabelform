@@ -1,0 +1,748 @@
+import {
+  projectActivitySchema,
+  projectDatasetSchema,
+  projectSchema,
+  projectSourceFileSchema,
+  projectNameSchema,
+  type CreateProjectInput,
+  type Project,
+  type ProjectActivity,
+  type ProjectActivityKind,
+  type ProjectDataset,
+  type ProjectSourceFile,
+} from './model'
+
+export const PROJECT_DATABASE_NAME = 'tabelform:projects'
+export const PROJECT_DATABASE_VERSION = 1
+
+const PROJECTS = 'projects'
+const DATASETS = 'datasets'
+const SOURCES = 'sourceFiles'
+const ACTIVITY = 'activity'
+
+export type ProjectRepositoryErrorCode =
+  | 'storage-unavailable'
+  | 'quota-exceeded'
+  | 'not-found'
+  | 'invalid-record'
+  | 'conflict'
+  | 'transaction-failed'
+
+export class ProjectRepositoryError extends Error {
+  readonly code: ProjectRepositoryErrorCode
+
+  constructor(code: ProjectRepositoryErrorCode, message: string, options?: ErrorOptions) {
+    super(message, options)
+    this.name = 'ProjectRepositoryError'
+    this.code = code
+  }
+}
+
+export interface ProjectRepository {
+  createProject(input: CreateProjectInput): Promise<Project>
+  listProjects(options?: { includeArchived?: boolean }): Promise<Project[]>
+  getProject(id: string): Promise<Project | null>
+  updateProject(id: string, patch: { name?: string; description?: string }): Promise<Project>
+  archiveProject(id: string): Promise<Project>
+  restoreProject(id: string): Promise<Project>
+  deleteProject(id: string): Promise<boolean>
+  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt'> & { createdAt?: string }): Promise<ProjectSourceFile>
+  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
+  createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
+  listDatasets(projectId: string): Promise<ProjectDataset[]>
+  removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
+  addActivity(input: {
+    projectId: string
+    kind: ProjectActivityKind
+    datasetId?: string | null
+  }): Promise<ProjectActivity>
+  listActivity(projectId: string, limit?: number): Promise<ProjectActivity[]>
+}
+
+export function mapProjectStorageError(error: unknown): ProjectRepositoryError {
+  if (error instanceof ProjectRepositoryError) return error
+  const errorName = typeof error === 'object' && error !== null && 'name' in error
+    && typeof error.name === 'string' ? error.name : ''
+  if (errorName === 'ZodError') {
+    return new ProjectRepositoryError('invalid-record', 'Project details are invalid. Check the fields and try again.', { cause: error })
+  }
+  if (errorName === 'QuotaExceededError') {
+    return new ProjectRepositoryError(
+      'quota-exceeded',
+      'Browser storage is full. Removing a dataset reference does not delete its original file. To free space now, permanently delete an unused project from Projects; this removes all datasets in that project, original source files and activity. Export anything you need first.',
+      { cause: error },
+    )
+  }
+  if (errorName === 'VersionError') {
+    return new ProjectRepositoryError(
+      'storage-unavailable',
+      'Project storage was upgraded by a newer Tabelform version. Refresh this page to continue.',
+      { cause: error },
+    )
+  }
+  if (['SecurityError', 'InvalidStateError'].includes(errorName)) {
+    return new ProjectRepositoryError(
+      'storage-unavailable',
+      'Project storage is unavailable in this browser session. Check browser storage permissions and try again.',
+      { cause: error },
+    )
+  }
+  return new ProjectRepositoryError(
+    'transaction-failed',
+    'The project change could not be completed. No partial change was saved.',
+    { cause: error },
+  )
+}
+
+function requestResult<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed.'))
+  })
+}
+
+function transactionResult(transaction: IDBTransaction): Promise<void> {
+  const result = new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve()
+    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted.'))
+    transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed.'))
+  })
+  // A request/validation failure may exit before the caller awaits transaction completion.
+  // Keep the rejection observed while preserving it for callers that do await the transaction.
+  void result.catch(() => undefined)
+  return result
+}
+
+function openDatabase(
+  factory: IDBFactory,
+  onVersionChange: () => void,
+): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    let request: IDBOpenDBRequest
+    let settled = false
+    try {
+      request = factory.open(PROJECT_DATABASE_NAME, PROJECT_DATABASE_VERSION)
+    } catch (error) {
+      reject(mapProjectStorageError(error))
+      return
+    }
+    request.onupgradeneeded = () => {
+      const database = request.result
+      if (!database.objectStoreNames.contains(PROJECTS)) {
+        database.createObjectStore(PROJECTS, { keyPath: 'id' })
+      }
+      if (!database.objectStoreNames.contains(DATASETS)) {
+        const store = database.createObjectStore(DATASETS, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+      }
+      if (!database.objectStoreNames.contains(SOURCES)) {
+        const store = database.createObjectStore(SOURCES, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+      }
+      if (!database.objectStoreNames.contains(ACTIVITY)) {
+        const store = database.createObjectStore(ACTIVITY, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+        store.createIndex('createdAt', 'createdAt', { unique: false })
+      }
+    }
+    request.onsuccess = () => {
+      const database = request.result
+      database.onversionchange = () => {
+        database.close()
+        onVersionChange()
+      }
+      // A blocked open may be rejected for the UI, then complete after the old tab closes.
+      // Do not leak that late connection.
+      if (settled) {
+        database.close()
+        return
+      }
+      settled = true
+      resolve(database)
+    }
+    request.onerror = () => {
+      if (settled) return
+      settled = true
+      reject(mapProjectStorageError(request.error))
+    }
+    request.onblocked = () => {
+      if (settled) return
+      settled = true
+      reject(new ProjectRepositoryError(
+        'storage-unavailable',
+        'Project storage is open in another tab. Close older Tabelform tabs and try again.',
+      ))
+    }
+  })
+}
+
+function requireProject(value: unknown, id: string): Project {
+  const parsed = projectSchema.safeParse(value)
+  if (!parsed.success || parsed.data.id !== id) {
+    throw new ProjectRepositoryError('invalid-record', 'Stored project data is invalid. No data was overwritten; preserve this browser data before attempting recovery.')
+  }
+  return parsed.data
+}
+
+function requireDataset(value: unknown, id: string): ProjectDataset {
+  const parsed = projectDatasetSchema.safeParse(value)
+  if (!parsed.success || parsed.data.id !== id) {
+    throw new ProjectRepositoryError('invalid-record', 'A stored dataset reference is invalid.')
+  }
+  return parsed.data
+}
+
+function requireSourceFile(value: unknown, id: string): ProjectSourceFile {
+  const parsed = projectSourceFileSchema.safeParse(value)
+  if (!parsed.success || parsed.data.id !== id) {
+    throw new ProjectRepositoryError('invalid-record', 'A stored source-file record is invalid.')
+  }
+  return parsed.data
+}
+
+function requireActivity(value: unknown): ProjectActivity {
+  const parsed = projectActivitySchema.safeParse(value)
+  if (!parsed.success) {
+    throw new ProjectRepositoryError('invalid-record', 'A stored activity record is invalid.')
+  }
+  return parsed.data
+}
+
+async function nextActivitySequence(store: IDBObjectStore, projectId: string): Promise<number> {
+  const records: unknown[] = await requestResult(store.index('projectId').getAll(projectId))
+  return records.reduce<number>((maximum, record) => Math.max(maximum, requireActivity(record).sequence), 0) + 1
+}
+
+const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
+  'project-created': 'Project created',
+  'project-renamed': 'Project details updated',
+  'project-archived': 'Project archived',
+  'project-restored': 'Project restored',
+  'source-imported': 'Source file added to project',
+  'dataset-created': 'Dataset added to project',
+  'dataset-removed': 'Dataset removed from project',
+  'operation-applied': 'Cleaning operation applied',
+  'analysis-saved': 'Analysis saved',
+  'dashboard-updated': 'Dashboard updated',
+  'report-created': 'Report created',
+  'workflow-run': 'Workflow run recorded',
+}
+
+function makeId(): string {
+  return globalThis.crypto.randomUUID()
+}
+
+export function createProjectRepository(
+  factory: IDBFactory = globalThis.indexedDB,
+  options: { now?: () => Date; id?: () => string } = {},
+): ProjectRepository {
+  if (factory === undefined) {
+    throw new ProjectRepositoryError('storage-unavailable', 'IndexedDB is not available in this browser.')
+  }
+  const now = options.now ?? (() => new Date())
+  const id = options.id ?? makeId
+  let databasePromise: Promise<IDBDatabase> | null = null
+  let databaseRequiresReload = false
+
+  function getDatabase(): Promise<IDBDatabase> {
+    if (databaseRequiresReload) {
+      throw new ProjectRepositoryError(
+        'storage-unavailable',
+        'Project storage was upgraded in another Tabelform tab. Refresh this page before continuing.',
+      )
+    }
+    if (databasePromise === null) {
+      const opening = openDatabase(factory, () => {
+        databaseRequiresReload = true
+        if (databasePromise === opening) databasePromise = null
+      }).catch((error: unknown) => {
+        if (databasePromise === opening) databasePromise = null
+        throw error
+      })
+      databasePromise = opening
+    }
+    return databasePromise
+  }
+
+  async function withDatabase<T>(work: (database: IDBDatabase) => Promise<T>): Promise<T> {
+    const activeTransaction: { current: IDBTransaction | null } = { current: null }
+    try {
+      const database = await getDatabase()
+      // Track the operation's transaction so application-level validation failures also abort
+      // queued writes. IndexedDB aborts on request errors, but not on exceptions thrown by our
+      // async repository code after an earlier write request has already been queued.
+      const trackedDatabase = new Proxy(database, {
+        get(target, property) {
+          if (property === 'transaction') {
+            return (
+              storeNames: string | string[],
+              mode?: IDBTransactionMode,
+              options?: IDBTransactionOptions,
+            ) => {
+              const transaction = target.transaction(storeNames, mode, options)
+              activeTransaction.current = transaction
+              return transaction
+            }
+          }
+          const value: unknown = Reflect.get(target, property, target)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+      return await work(trackedDatabase)
+    } catch (error) {
+      try {
+        activeTransaction.current?.abort()
+      } catch {
+        // A transaction that already completed or aborted cannot be aborted again.
+      }
+      throw mapProjectStorageError(error)
+    }
+  }
+
+  async function getProjectInTransaction(
+    store: IDBObjectStore,
+    projectId: string,
+  ): Promise<Project> {
+    const value: unknown = await requestResult(store.get(projectId))
+    if (value === undefined) {
+      throw new ProjectRepositoryError('not-found', 'This project no longer exists.')
+    }
+    return requireProject(value, projectId)
+  }
+
+  return {
+    async createProject(input) {
+      return withDatabase(async (database) => {
+        const timestamp = now().toISOString()
+        const project = projectSchema.parse({
+          schemaVersion: 1,
+          id: id(),
+          name: projectNameSchema.parse(input.name),
+          description: input.description ?? '',
+          createdAt: timestamp,
+          updatedAt: timestamp,
+          archivedAt: null,
+          datasetIds: [],
+          sourceFileIds: [],
+        })
+        const transaction = database.transaction([PROJECTS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        transaction.objectStore(PROJECTS).add(project)
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId: project.id,
+          kind: 'project-created',
+          summary: 'Project created',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
+          datasetId: null,
+        })
+        await done
+        return project
+      })
+    },
+
+    async listProjects(options = {}) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(PROJECTS, 'readonly')
+        const done = transactionResult(transaction)
+        const values: unknown[] = await requestResult(transaction.objectStore(PROJECTS).getAll())
+        await done
+        const projects = values.map((value) => {
+          const parsed = projectSchema.safeParse(value)
+          if (!parsed.success) {
+            throw new ProjectRepositoryError('invalid-record', 'Stored project data is invalid.')
+          }
+          return parsed.data
+        })
+        return projects
+          .filter((project) => options.includeArchived === true || project.archivedAt === null)
+          .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      })
+    },
+
+    async getProject(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(PROJECTS, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
+        await done
+        if (value === undefined) return null
+        return requireProject(value, projectId)
+      })
+    },
+
+    async updateProject(projectId, patch) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const current = await getProjectInTransaction(projects, projectId)
+        const timestamp = now().toISOString()
+        const next = projectSchema.parse({
+          ...current,
+          name: patch.name === undefined ? current.name : projectNameSchema.parse(patch.name),
+          description: patch.description === undefined ? current.description : patch.description,
+          updatedAt: timestamp,
+        })
+        projects.put(next)
+        if (patch.name !== undefined || patch.description !== undefined) {
+          transaction.objectStore(ACTIVITY).add({
+            id: id(),
+            projectId,
+            kind: 'project-renamed',
+            summary: 'Project details updated',
+            createdAt: timestamp,
+            sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+            datasetId: null,
+          })
+        }
+        await done
+        return next
+      })
+    },
+
+    async archiveProject(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const current = await getProjectInTransaction(projects, projectId)
+        const timestamp = now().toISOString()
+        const next = projectSchema.parse({ ...current, archivedAt: timestamp, updatedAt: timestamp })
+        projects.put(next)
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'project-archived',
+          summary: 'Project archived',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId: null,
+        })
+        await done
+        return next
+      })
+    },
+
+    async restoreProject(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const current = await getProjectInTransaction(projects, projectId)
+        if (current.archivedAt === null) {
+          await done
+          return current
+        }
+        const timestamp = now().toISOString()
+        const next = projectSchema.parse({ ...current, archivedAt: null, updatedAt: timestamp })
+        projects.put(next)
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'project-restored',
+          summary: ACTIVITY_SUMMARIES['project-restored'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId: null,
+        })
+        await done
+        return next
+      })
+    },
+
+    async deleteProject(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const current: unknown = await requestResult(projects.get(projectId))
+        if (current === undefined) {
+          await done
+          return false
+        }
+        requireProject(current, projectId)
+        const datasets = transaction.objectStore(DATASETS)
+        const sources = transaction.objectStore(SOURCES)
+        const activity = transaction.objectStore(ACTIVITY)
+        const [datasetRows, sourceRows, activityRows] = await Promise.all([
+          requestResult(datasets.index('projectId').getAllKeys(projectId)),
+          requestResult(sources.index('projectId').getAllKeys(projectId)),
+          requestResult(activity.index('projectId').getAllKeys(projectId)),
+        ])
+        for (const key of datasetRows) datasets.delete(key)
+        for (const key of sourceRows) sources.delete(key)
+        for (const key of activityRows) activity.delete(key)
+        projects.delete(projectId)
+        await done
+        return true
+      })
+    },
+
+    async createSourceFile(input) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, SOURCES, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new files.')
+        }
+        if (!(input.bytes instanceof Blob) || input.bytes.size !== input.sizeBytes) {
+          throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
+        }
+        const timestamp = input.createdAt ?? now().toISOString()
+        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp })
+        transaction.objectStore(SOURCES).add(source)
+        projects.put(projectSchema.parse({
+          ...project,
+          sourceFileIds: [...new Set([...project.sourceFileIds, source.id])],
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId: project.id,
+          kind: 'source-imported',
+          summary: 'Source file added to project',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
+          datasetId: null,
+        })
+        await done
+        return source
+      })
+    },
+
+
+    async addImportedDataset(input) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new files.')
+        }
+        if (!(input.bytes instanceof Blob)) {
+          throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
+        }
+        const timestamp = now().toISOString()
+        const sourceFile = projectSourceFileSchema.parse({
+          id: id(),
+          projectId: project.id,
+          fileName: input.fileName,
+          mediaType: input.mediaType ?? 'text/csv',
+          sizeBytes: input.bytes.size,
+          createdAt: timestamp,
+          bytes: input.bytes,
+        })
+        const dataset = projectDatasetSchema.parse({
+          id: id(),
+          projectId: project.id,
+          name: input.fileName,
+          sourceFileId: sourceFile.id,
+          parentDatasetId: null,
+          version: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        transaction.objectStore(SOURCES).add(sourceFile)
+        transaction.objectStore(DATASETS).add(dataset)
+        projects.put(projectSchema.parse({
+          ...project,
+          sourceFileIds: [...new Set([...project.sourceFileIds, sourceFile.id])],
+          datasetIds: [...new Set([...project.datasetIds, dataset.id])],
+          updatedAt: timestamp,
+        }))
+        const activity = transaction.objectStore(ACTIVITY)
+        const firstSequence = await nextActivitySequence(activity, project.id)
+        activity.add({
+          id: id(),
+          projectId: project.id,
+          kind: 'source-imported',
+          summary: ACTIVITY_SUMMARIES['source-imported'],
+          createdAt: timestamp,
+          sequence: firstSequence,
+          datasetId: dataset.id,
+        })
+        activity.add({
+          id: id(),
+          projectId: project.id,
+          kind: 'dataset-created',
+          summary: ACTIVITY_SUMMARIES['dataset-created'],
+          createdAt: timestamp,
+          sequence: firstSequence + 1,
+          datasetId: dataset.id,
+        })
+        await done
+        return { sourceFile, dataset }
+      })
+    },
+
+    async createDataset(input) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new datasets.')
+        }
+        if (input.sourceFileId !== null) {
+          const source: unknown = await requestResult(transaction.objectStore(SOURCES).get(input.sourceFileId))
+          if (source === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The source file does not belong to this project.')
+          }
+          const sourceFile = requireSourceFile(source, input.sourceFileId)
+          if (sourceFile.projectId !== project.id) {
+            throw new ProjectRepositoryError('conflict', 'The source file does not belong to this project.')
+          }
+        }
+        if (input.parentDatasetId !== null) {
+          const parent: unknown = await requestResult(transaction.objectStore(DATASETS).get(input.parentDatasetId))
+          if (parent === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The parent dataset does not belong to this project.')
+          }
+          const parentDataset = requireDataset(parent, input.parentDatasetId)
+          if (parentDataset.projectId !== project.id) {
+            throw new ProjectRepositoryError('conflict', 'The parent dataset does not belong to this project.')
+          }
+        }
+        const timestamp = input.createdAt ?? now().toISOString()
+        const dataset = projectDatasetSchema.parse({ ...input, createdAt: timestamp, updatedAt: timestamp })
+        transaction.objectStore(DATASETS).add(dataset)
+        projects.put(projectSchema.parse({
+          ...project,
+          datasetIds: [...new Set([...project.datasetIds, dataset.id])],
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId: project.id,
+          kind: 'dataset-created',
+          summary: 'Dataset added to project',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
+          datasetId: dataset.id,
+        })
+        await done
+        return dataset
+      })
+    },
+
+    async listDatasets(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(DATASETS, 'readonly')
+        const done = transactionResult(transaction)
+        const values: unknown[] = await requestResult(
+          transaction.objectStore(DATASETS).index('projectId').getAll(projectId),
+        )
+        await done
+        return values.map((value) => {
+          const raw = value as { id?: unknown }
+          return requireDataset(value, typeof raw.id === 'string' ? raw.id : '')
+        }).sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+      })
+    },
+
+    async removeDatasetReference(projectId, datasetId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, projectId)
+        const datasets = transaction.objectStore(DATASETS)
+        const value: unknown = await requestResult(datasets.get(datasetId))
+        if (value === undefined) {
+          await done
+          return false
+        }
+        const targetDataset = requireDataset(value, datasetId)
+        if (targetDataset.projectId !== projectId) {
+          await done
+          return false
+        }
+        const projectDatasets: unknown[] = await requestResult(datasets.index('projectId').getAll(projectId))
+        const hasChildren = projectDatasets.some((candidate) => {
+          const raw = candidate as { id?: unknown }
+          const child = requireDataset(candidate, typeof raw.id === 'string' ? raw.id : '')
+          return child.id !== datasetId && child.parentDatasetId === datasetId
+        })
+        if (hasChildren) {
+          throw new ProjectRepositoryError(
+            'conflict',
+            'Remove derived datasets before removing their parent dataset.',
+          )
+        }
+        datasets.delete(datasetId)
+        const timestamp = now().toISOString()
+        projects.put(projectSchema.parse({
+          ...project,
+          datasetIds: project.datasetIds.filter((existing) => existing !== datasetId),
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'dataset-removed',
+          summary: 'Dataset removed from project',
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId,
+        })
+        await done
+        return true
+      })
+    },
+
+    async addActivity(input) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), input.projectId)
+        if (input.datasetId != null) {
+          const dataset: unknown = await requestResult(transaction.objectStore(DATASETS).get(input.datasetId))
+          if (dataset === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The dataset does not belong to this project.')
+          }
+          const projectDataset = requireDataset(dataset, input.datasetId)
+          if (projectDataset.projectId !== project.id) {
+            throw new ProjectRepositoryError('conflict', 'The dataset does not belong to this project.')
+          }
+        }
+        const activity = projectActivitySchema.parse({
+          id: id(),
+          projectId: project.id,
+          kind: input.kind,
+          summary: ACTIVITY_SUMMARIES[input.kind],
+          createdAt: now().toISOString(),
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), project.id),
+          datasetId: input.datasetId ?? null,
+        })
+        transaction.objectStore(ACTIVITY).add(activity)
+        await done
+        return activity
+      })
+    },
+
+    async listActivity(projectId, limit = 20) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(ACTIVITY, 'readonly')
+        const done = transactionResult(transaction)
+        const values: unknown[] = await requestResult(
+          transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId),
+        )
+        await done
+        return values
+          .map((value) => requireActivity(value))
+          .sort((left, right) =>
+            right.sequence - left.sequence
+            || right.createdAt.localeCompare(left.createdAt)
+            || right.id.localeCompare(left.id),
+          )
+          .slice(0, Math.max(0, Math.min(100, Math.floor(limit))))
+      })
+    },
+  }
+}

@@ -1,0 +1,86 @@
+# Batch 0–2 audit and remediation
+
+**Audit date:** 2026-12-10  
+**Scope:** merged Batch 0/1 work on `main`, Batch 2 implementation and the PR branch, project lifecycle, import limits, IndexedDB behavior, tests, dependency lockfile, and roadmap evidence.
+
+## Executive result
+
+The audit found several implementation gaps that could be corrected without changing the approved product scope. Corrections are included in this branch. Final verification passed on commit `a5b4674763a718734aa9bdd01693abe6012bdf43` in CI run `48605011280`.
+
+Batch 0/1 corrections are already merged in PR #7 at merge commit `305f4d197bc920edb54cd0bc41d143b573692710`. Its final head `640326e302dcf0bd18184579314fc063a27fe101` passed CI run `48572390540` with 902 unit tests and 137/137 Playwright tests; post-merge CI `48574572699` passed.
+
+The previous Batch 2 PR #8 is superseded by this audit-verification PR because the original PR's workflow queue became stuck behind a dependency-remediation run. PR #8 is to be closed only after this replacement PR passes.
+
+## Findings and corrections
+
+| Area | Finding | Correction |
+|---|---|---|
+| CSV import resource guard | The UI promised to reject files over 50 MiB before reading, but the file was first copied into an ArrayBuffer and rejected later. A file could also be replaced while its project save was pending. | Added a reusable pre-read size guard, invalid-size handling, read-error reporting, protection against out-of-order asynchronous file selections, and disabled replacement while saving. |
+| IndexedDB connection lifecycle | A version-change event closed the connection while the repository continued caching the closed connection. | Stale connections now close and the old app tab is required to refresh; an older app version is not allowed to reopen a newer database version. |
+| Blocked database opens | A blocked open could later succeed after its promise had already been rejected, leaking a connection. | Late success closes the connection instead of leaving it open. |
+| Transaction failures | Transaction-completion rejection could be unobserved when an earlier request or validation error exited the operation; a queued write could otherwise commit despite a later repository-level failure. | The completion promise is observed immediately, and repository-level failures abort the active IndexedDB transaction. A browser test injects a late write failure and verifies atomic rollback. |
+| Stored references | Some source/dataset/parent checks trusted unchecked casts rather than validating stored records. | Source-file and dataset references are parsed and checked before they are used or removed. |
+| Activity ordering | Events created in the same millisecond could be returned in arbitrary order. | Added a backward-compatible per-project sequence number and deterministic ordering. |
+| Activity navigation | Removed datasets could retain dead links in the activity feed. | Only extant dataset references are linked. |
+| Project navigation | The home screen lacked recent-project navigation. | Added links to the three most recently updated active projects. |
+| Archive behavior | Overview-page archiving did not refresh the activity feed, and archived projects still exposed an import link. | Archive refreshes activity immediately; archived projects no longer offer project import. |
+| Project lifecycle verification | Cross-project isolation, deletion cascade, archive behavior, activity privacy/order, stale-tab behavior and atomic rollback lacked focused E2E coverage. | Added Playwright coverage for those behaviors, retained parent/child orphan prevention, and added rollback coverage after a queued write fails. |
+| Project import race | A new file could be selected while the project save was in progress, or a failed replacement selection could leave the previous valid import actionable. | File selection is disabled during project save; import progress/errors now disable Continue to cleaning and are rechecked by the handler. |
+
+## Dependency security
+
+The remediation updated the committed lockfile, including ESLint/TypeScript-ESLint transitive packages, PapaParse, Vite and Undici. The final CI workflow is intentionally **read-only** with respect to dependency resolution: it runs `npm ci` against the committed lockfile, then `npm audit --audit-level=low`. It does not run `npm install` or `npm audit fix` during CI and does not mutate the lockfile.
+
+**Verified result:** CI run [48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280) reported 0 vulnerabilities from both the `npm ci` audit and the explicit `npm audit --audit-level=low` step. The lockfile is reproducible and the audit gate remains enforced.
+
+## Verification result
+
+- Final audit branch CI: [48605011280](https://github.com/john-nelsongreat/tabelform/actions/runs/48605011280) — **SUCCESS** on `a5b4674763a718734aa9bdd01693abe6012bdf43`.
+- Vitest: **68 test files passed**.
+- Playwright: **148 passed**.
+- Dependency audit: **0 vulnerabilities**.
+- Typecheck, lint, build, scope guard, distribution guard, dev-server smoke and Chromium installation: all passed.
+- CI runner is pinned to `ubuntu-24.04`. The earlier `ubuntu-latest` image had moved to an image whose apt repositories did not provide several Playwright font packages; the failure was environmental, not an application test failure.
+- Earlier failures are retained: run `48602778465` had one archived-project locator timeout; run `48604052354` failed during Playwright system-dependency installation on the changing `ubuntu-latest` image. Both causes were corrected and the final run passed.
+
+## Final verification
+
+- Commit: `a5b4674763a718734aa9bdd01693abe6012bdf43`.
+- CI run: `48605011280` — success.
+- Unit tests: 68 files, 918 tests passed.
+- Chromium Playwright: 148/148 passed.
+- Dependency audit: 0 vulnerabilities.
+- Typecheck, lint, build, scope guard, distribution guard and development-server smoke: passed.
+- CI runner pinned to Ubuntu 24.04; checkout/setup actions updated to Node 24-compatible releases. Vite config import uses an explicit `.ts` extension.
+
+## Historical evidence reconciliation
+
+- The original B0.5 recovery report is a historical snapshot (852 unit tests, 136/137 E2E), not the current Batch 0/1 baseline. The final B0.3 baseline is 902 unit tests and 137/137 E2E on PR #7's final head.
+- PR #7 is merged; PR #8 is open and superseded by this branch pending CI.
+- The earlier phase branches were checked against `main`; they contain no unique commits ahead of `main` and do not represent unmerged work.
+- Batch 1's shared `DatasetView` / `ColumnKind` types exist in `src/core/types.ts`; no Excel engine or production Excel parser was added in Batch 1.
+- IndexedDB approval remains bounded to project metadata, dataset references, project activity and original uploaded-file Blobs. OPFS and large dataset/version payload storage are not approved by that decision.
+
+## Known limitations retained intentionally
+
+- Actual browser quota exhaustion, interrupted-write/restart recovery and large-file performance benchmarking remain required before expanding persistence to large dataset/version payloads.
+- Live cross-tab synchronization is not implemented; an older app tab must refresh after a database schema upgrade.
+- The original CSV `NotReadableError` root cause remains unproven; no unsupported root-cause claim is made.
+- The Excel parser/library decision remains conditional on B1.4's distribution-guard output, valid-workbook security probes, fidelity review and supported-browser floor. This branch does not silently approve or add a production Excel parser.
+- No deployment, release, OPFS adoption or changes to owner-controlled product/behavior documents are included.
+
+## Owner progression authorization
+
+On 2026-12-10 the owner explicitly instructed that, after this cross-batch audit and remediation, work should begin on Batch 3 and continue through Batch 5. This authorizes progression but does not let the assistant mark tasks owner-verified. Roadmap statuses remain `[P]` or `[~]` until the owner verifies them.
+
+
+## Follow-up review findings and closure corrections (2026-12-10)
+
+A subsequent review of the final-verification PR identified two additional documentation/UX issues that were not included in the original 918-unit/148-E2E verification:
+
+1. **Quota recovery guidance was ineffective.** The quota error suggested removing a dataset, but `removeDatasetReference` deliberately retains the original source Blob. The repository error now explains that unlinking a dataset does not reclaim its source file and directs the user to permanently delete an unused project from the Projects page. The existing delete flow explicitly confirms that all project files, datasets and activity will be deleted; the message also tells users to export needed work first. A focused unit assertion protects this guidance.
+2. **Batch 3 start conditions were ambiguous.** The roadmap now states a single hard gate: Batch 3 implementation may begin only after the final Batch 2 remediation PR is merged, a fresh cross-batch audit is published against that exact merged commit with no unresolved blocking findings, and fresh CI/security checks pass. Prior owner sequencing authorization allows progression after those gates; it does not close Batch 2, merge a PR or convert `[P]` tasks to owner-verified `[x]`.
+
+The original PRs #9 and #10 both referenced the same head commit `bf609fdb5268d4232f43863902ae44679bb53ce7` and both remained open at the time of this follow-up. They are not independent verification stages. This follow-up is isolated on `batch2-audit-closure` so the changes can receive a new, distinct CI run and review.
+
+**Verification status for this follow-up:** Source and test changes are committed; fresh CI, dependency audit and independent review are pending. The historical 918-unit/148-Playwright/zero-vulnerability result remains attributed only to its original commit and CI run; it is not represented as evidence for this follow-up commit.

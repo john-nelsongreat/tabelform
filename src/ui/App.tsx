@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   BookOpen,
   FileUp,
+  FolderOpen,
   House,
   ListChecks,
   Menu,
@@ -23,6 +24,9 @@ import { Home } from './Home'
 import { ImportPage } from './ImportPage'
 import { ImportSessionProvider } from './import-session'
 import { NotFound } from './NotFound'
+import { ProjectsPage } from './ProjectsPage'
+import { ProjectOverviewPage } from './ProjectOverviewPage'
+import { ProjectStoreProvider } from './projects/ProjectStoreProvider'
 import { RecipesPage } from './RecipesPage'
 import { RecipeStoreProvider } from './recipes/RecipeStoreProvider'
 import { ReplayPage } from './replay/ReplayPage'
@@ -39,10 +43,12 @@ const ROUTE_TITLES: Record<string, string> = {
   '/import': 'Import - Tabelform',
   '/clean': 'Cleaning - Tabelform',
   '/recipes': 'Recipes - Tabelform',
+  '/projects': 'Projects - Tabelform',
 }
 
 function routeTitle(pathname: string): string {
   if (pathname.startsWith('/replay/')) return 'Replay - Tabelform'
+  if (pathname.startsWith('/projects/')) return 'Project - Tabelform'
   return ROUTE_TITLES[pathname] ?? 'Not found - Tabelform'
 }
 
@@ -78,6 +84,7 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[]
   { to: '/import', label: 'Import CSV', icon: FileUp, end: false },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
+  { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
 
 /**
@@ -93,6 +100,8 @@ function RoutedContent() {
         <Route path="/import" element={<ImportPage />} />
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
         <Route path="/replay/:recipeId" element={<ReplayPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -276,13 +285,15 @@ export function App() {
   return (
     <ThemeProvider>
       <RecipeStoreProvider>
-        <ComputeEngineProvider>
+        <ProjectStoreProvider>
+          <ComputeEngineProvider>
           <ImportSessionProvider>
             <CleaningSessionProvider>
               <AppShell />
             </CleaningSessionProvider>
           </ImportSessionProvider>
-        </ComputeEngineProvider>
+          </ComputeEngineProvider>
+        </ProjectStoreProvider>
       </RecipeStoreProvider>
     </ThemeProvider>
   )

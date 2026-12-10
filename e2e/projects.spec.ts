@@ -1,0 +1,525 @@
+import { expect, test } from '@playwright/test'
+import { at } from '../mount-path'
+
+async function openProjects(page: import('@playwright/test').Page) {
+  await page.goto(at('/'))
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click()
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
+}
+
+test.describe('persistent projects', () => {
+  test('creates a project and reopens it after a browser reload', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Quarterly customer review')
+    await page.getByLabel(/Description/).fill('A persistent project workspace')
+    await page.getByRole('button', { name: 'Create project' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Quarterly customer review' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Recent activity' })).toBeVisible()
+    await expect(page.getByText('Project created')).toBeVisible()
+
+    const stored = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const project = await new Promise<unknown>((resolve, reject) => {
+        const request = database.transaction('projects', 'readonly').objectStore('projects').getAll()
+        request.onsuccess = () => resolve(request.result[0])
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return project
+    })
+    expect(stored).toMatchObject({
+      name: 'Quarterly customer review',
+      description: 'A persistent project workspace',
+      schemaVersion: 1,
+      datasetIds: [],
+      sourceFileIds: [],
+    })
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Quarterly customer review' })).toBeVisible()
+    await page.getByRole('link', { name: 'All projects' }).click()
+    await expect(page.getByRole('link', { name: 'Quarterly customer review' })).toBeVisible()
+  })
+
+  test('stores multiple reviewed CSV imports and their original Blobs in one project', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Multi-dataset project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Multi-dataset project' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1]
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\nAda,36\n'),
+    })
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean$/)
+
+    await page.goto(at(`/import?projectId=${projectId}`))
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'orders.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('order,total\nA-001,120\n'),
+    })
+    await expect(page.getByText('A-001')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean$/)
+
+    await page.goto(at(`/projects/${projectId}`))
+    await expect(page.getByText('2 saved')).toBeVisible()
+    await expect(page.getByText('customers.csv')).toBeVisible()
+    await expect(page.getByText('orders.csv')).toBeVisible()
+    await page.getByRole('link', { name: 'Dataset added to project' }).first().click()
+    await expect(page).toHaveURL(/#dataset-/)
+
+    const originals = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const files = await new Promise<Array<{ fileName: string; bytes: Blob }>>((resolve, reject) => {
+        const request = database.transaction('sourceFiles', 'readonly').objectStore('sourceFiles').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const values = await Promise.all(files.map(async (file) => [file.fileName, await file.bytes.text()]))
+      database.close()
+      return values
+    })
+    expect(originals).toEqual(expect.arrayContaining([
+      ['customers.csv', 'name,age\nAda,36\n'],
+      ['orders.csv', 'order,total\nA-001,120\n'],
+    ]))
+
+    const orderedActivity = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const records = await new Promise<Array<{ sequence: number; kind: string; summary: string }>>((resolve, reject) => {
+        const request = database.transaction('activity', 'readonly')
+          .objectStore('activity').index('projectId').getAll(id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records.sort((left, right) => right.sequence - left.sequence)
+    }, projectId)
+    expect(orderedActivity.map((item) => item.sequence)).toEqual([5, 4, 3, 2, 1])
+    expect(orderedActivity.map((item) => item.kind)).toEqual([
+      'dataset-created',
+      'source-imported',
+      'dataset-created',
+      'source-imported',
+      'project-created',
+    ])
+    expect(orderedActivity.every((item) => !/Ada|A-001/.test(item.summary))).toBe(true)
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Remove customers.csv from project' }).click()
+    await expect(page.getByText('1 saved')).toBeVisible()
+    await expect(page.getByText('customers.csv')).not.toBeVisible()
+    await expect(page.getByText('Dataset removed from project')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Dataset removed from project' })).toHaveCount(0)
+
+    const retained = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'sourceFiles', 'datasets'], 'readonly')
+      const [projects, sources, datasets] = await Promise.all([
+        new Promise<Array<{ datasetIds: string[]; sourceFileIds: string[] }>>((resolve, reject) => {
+          const request = transaction.objectStore('projects').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = transaction.objectStore('sourceFiles').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = transaction.objectStore('datasets').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+      ])
+      database.close()
+      const project = projects[0]
+      if (project === undefined) throw new Error('Expected the project record to remain stored')
+      return { project, sourceCount: sources.length, datasetCount: datasets.length }
+    })
+    expect(retained.sourceCount).toBe(2)
+    expect(retained.datasetCount).toBe(1)
+    expect(retained.project.datasetIds).toHaveLength(1)
+    expect(retained.project.sourceFileIds).toHaveLength(2)
+  })
+
+  test('prevents removing a parent dataset while derived child datasets still reference it', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Dataset relationship project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Dataset relationship project' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+    expect(projectId).not.toBe('')
+
+    const seeded = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const project = await new Promise<{
+        id: string
+        datasetIds: string[]
+        updatedAt: string
+      }>((resolve, reject) => {
+        const request = database.transaction('projects', 'readonly').objectStore('projects').get(id)
+        request.onsuccess = () => {
+          if (request.result === undefined) reject(new Error('Expected the project to exist'))
+          else resolve(request.result)
+        }
+        request.onerror = () => reject(request.error)
+      })
+      const timestamp = new Date().toISOString()
+      const transaction = database.transaction(['projects', 'datasets'], 'readwrite')
+      transaction.objectStore('datasets').put({
+        id: 'parent-dataset',
+        projectId: project.id,
+        name: 'Parent dataset',
+        sourceFileId: null,
+        parentDatasetId: null,
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      transaction.objectStore('datasets').put({
+        id: 'child-dataset',
+        projectId: project.id,
+        name: 'Derived child dataset',
+        sourceFileId: null,
+        parentDatasetId: 'parent-dataset',
+        version: 1,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      })
+      transaction.objectStore('projects').put({
+        ...project,
+        datasetIds: ['parent-dataset', 'child-dataset'],
+        updatedAt: timestamp,
+      })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      const datasets = await new Promise<Array<{ id: string; name: string; parentDatasetId: string | null }>>((resolve, reject) => {
+        const request = database.transaction('datasets', 'readonly')
+          .objectStore('datasets').index('projectId').getAll(project.id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return datasets
+    }, projectId)
+
+    expect(seeded.map((dataset) => dataset.name).sort()).toEqual([
+      'Derived child dataset',
+      'Parent dataset',
+    ])
+    expect(seeded.find((dataset) => dataset.id === 'child-dataset')?.parentDatasetId).toBe('parent-dataset')
+
+    await page.reload()
+    const persistedAfterReload = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const records = await new Promise<Array<{ id: string; name: string; parentDatasetId: string | null }>>((resolve, reject) => {
+        const request = database.transaction('datasets', 'readonly')
+          .objectStore('datasets').index('projectId').getAll(id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records
+    }, projectId)
+    expect(persistedAfterReload.map((dataset) => dataset.name).sort()).toEqual([
+      'Derived child dataset',
+      'Parent dataset',
+    ])
+    await expect(page.getByText('2 saved')).toBeVisible()
+    await expect(page.getByText('Parent dataset', { exact: true })).toBeVisible()
+    await expect(page.getByText('Derived child dataset', { exact: true })).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Remove Parent dataset from project' }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Remove derived datasets before removing their parent dataset.',
+    )
+    await expect(page.getByText('Parent dataset', { exact: true })).toBeVisible()
+    await expect(page.getByText('Derived child dataset', { exact: true })).toBeVisible()
+  })
+
+  test('reports malformed stored project records without silently overwriting them', async ({ page }) => {
+    await openProjects(page)
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('projects', 'readwrite')
+      transaction.objectStore('projects').put({ id: 'corrupt-record', schemaVersion: 99, name: 'Corrupt' })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('Stored project data is invalid')
+  })
+
+  test('shows an actionable message when browser storage is unavailable', async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = function () {
+        throw new DOMException('Blocked by browser policy', 'SecurityError')
+      }
+    })
+    await page.goto(at('/projects'))
+    await expect(page.getByRole('alert')).toContainText('Project storage is unavailable')
+  })
+
+  test('aborts all queued project writes when a later activity write fails', async ({ page }) => {
+    await page.addInitScript(() => {
+      const originalAdd = IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
+        if (
+          this.name === 'activity'
+          && typeof value === 'object'
+          && value !== null
+          && 'kind' in value
+          && value.kind === 'project-created'
+        ) {
+          throw new DOMException('Simulated quota exhaustion', 'QuotaExceededError')
+        }
+        return key === undefined ? originalAdd.call(this, value) : originalAdd.call(this, value, key)
+      }
+    })
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Must not partially save')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('alert')).toContainText('Browser storage is full')
+
+    const counts = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'activity'], 'readonly')
+      const [projects, activity] = await Promise.all([
+        new Promise<number>((resolve, reject) => {
+          const request = transaction.objectStore('projects').count()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<number>((resolve, reject) => {
+          const request = transaction.objectStore('activity').count()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+      ])
+      database.close()
+      return { projects, activity }
+    })
+    expect(counts).toEqual({ projects: 0, activity: 0 })
+  })
+
+  test('renames, archives and permanently deletes only after confirmation', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Project lifecycle')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project lifecycle' })).toBeVisible()
+    await page.getByRole('link', { name: 'All projects' }).click()
+
+    await page.getByRole('button', { name: 'Rename' }).click()
+    await page.getByLabel('New project name').fill('Renamed project')
+    await page.getByRole('button', { name: 'Save name' }).click()
+    await expect(page.getByRole('link', { name: 'Renamed project' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Archive' }).click()
+    await expect(page.getByText('No projects yet.')).toBeVisible()
+    await page.getByLabel('Show archived').check()
+    await expect(page.getByRole('link', { name: 'Renamed project' })).toBeVisible()
+    await page.getByRole('link', { name: 'Renamed project' }).click()
+    await expect(page.getByText('This project is archived.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Restore project' }).click()
+    await expect(page.getByText('This project is archived.')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toBeVisible()
+    await expect(page.getByText('Project restored')).toBeVisible()
+
+    await page.getByRole('link', { name: 'All projects' }).click()
+    await expect(page.getByRole('link', { name: 'Renamed project' })).toBeVisible()
+    await page.getByRole('button', { name: 'Archive' }).click()
+    await expect(page.getByText('No projects yet.')).toBeVisible()
+    await page.getByLabel('Show archived').check()
+    const archivedProject = page.getByRole('listitem').filter({ hasText: 'Renamed project' })
+    await expect(archivedProject.getByRole('link', { name: 'Renamed project' })).toBeVisible()
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await archivedProject.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByText('No projects found.')).toBeVisible()
+  })
+
+  test('shows recent projects and keeps datasets and activity isolated by project', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Alpha workspace')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Alpha workspace' })).toBeVisible()
+    const alphaId = page.url().split('/projects/')[1] ?? ''
+    expect(alphaId).not.toBe('')
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'alpha-private.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,secret\nAda,ALPHA-ONLY-VALUE\n'),
+    })
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean$/)
+
+    await page.goto(at('/projects'))
+    await page.getByLabel('Project name').fill('Beta workspace')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Beta workspace' })).toBeVisible()
+    const betaId = page.url().split('/projects/')[1] ?? ''
+    expect(betaId).not.toBe('')
+
+    await page.goto(at(`/projects/${betaId}`))
+    await expect(page.getByText('No datasets in this project yet.')).toBeVisible()
+    await expect(page.getByText('alpha-private.csv')).not.toBeVisible()
+    await expect(page.getByText('Source file added to project')).not.toBeVisible()
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
+
+    await page.goto(at('/'))
+    const recent = page.getByRole('region', { name: 'Recent projects' })
+    await expect(recent.getByRole('link', { name: 'Beta workspace' })).toBeVisible()
+    await expect(recent.getByRole('link', { name: 'Alpha workspace' })).toBeVisible()
+    await recent.getByRole('link', { name: 'Alpha workspace' }).click()
+    await expect(page).toHaveURL(new RegExp(`/projects/${alphaId}$`))
+    await expect(page.getByText('alpha-private.csv')).toBeVisible()
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
+  })
+
+  test('permanent project deletion removes only that project’s stored records', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Project to delete')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project to delete' })).toBeVisible()
+    const deletedId = page.url().split('/projects/')[1] ?? ''
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'delete-with-project.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('id\nDELETE-ME\n'),
+    })
+    await expect(page.getByText('DELETE-ME')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean$/)
+
+    await page.goto(at('/projects'))
+    await page.getByLabel('Project name').fill('Project to preserve')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project to preserve' })).toBeVisible()
+    const retainedId = page.url().split('/projects/')[1] ?? ''
+    expect(retainedId).not.toBe(deletedId)
+
+    await page.goto(at('/projects'))
+    page.once('dialog', (dialog) => dialog.accept())
+    const deleteCard = page.getByRole('listitem').filter({ hasText: 'Project to delete' })
+    await deleteCard.getByRole('button', { name: 'Delete' }).click()
+    await expect(page.getByRole('link', { name: 'Project to delete' })).not.toBeVisible()
+    await expect(page.getByRole('link', { name: 'Project to preserve' })).toBeVisible()
+
+    const records = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'datasets', 'sourceFiles', 'activity'], 'readonly')
+      const stores = ['projects', 'datasets', 'sourceFiles', 'activity'] as const
+      const values = await Promise.all(stores.map((store) => new Promise<unknown[]>((resolve, reject) => {
+        const request = transaction.objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })))
+      database.close()
+      return Object.fromEntries(stores.map((store, index) => [store, values[index]]))
+    }) as {
+      projects: Array<{ id: string }>
+      datasets: Array<{ projectId: string }>
+      sourceFiles: Array<{ projectId: string }>
+      activity: Array<{ projectId: string }>
+    }
+    expect(records.projects.map((project) => project.id)).toEqual([retainedId])
+    expect(records.datasets.every((dataset) => dataset.projectId !== deletedId)).toBe(true)
+    expect(records.sourceFiles.every((source) => source.projectId !== deletedId)).toBe(true)
+    expect(records.activity.every((item) => item.projectId !== deletedId)).toBe(true)
+  })
+
+  test('stale project tabs require refresh after another tab upgrades the database', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Version change project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Version change project' })).toBeVisible()
+    await page.getByRole('link', { name: 'All projects' }).click()
+
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 2)
+        request.onupgradeneeded = () => { /* schema upgrade is simulated without changing stores */ }
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+    })
+
+    await page.getByRole('button', { name: 'Rename' }).click()
+    await page.getByLabel('New project name').fill('Stale tab rename')
+    await page.getByRole('button', { name: 'Save name' }).click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Project storage was upgraded in another Tabelform tab. Refresh this page before continuing.',
+    )
+  })
+
+  test('archiving from the overview refreshes activity and disables imports', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Archive from overview')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Archive from overview' })).toBeVisible()
+    await page.getByRole('button', { name: 'Archive project' }).click()
+
+    await expect(page.getByText('This project is archived.')).toBeVisible()
+    await expect(page.getByText('Project archived')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+  })
+})

@@ -8,9 +8,10 @@ interface FileChooserProps {
   onFile: (file: File) => void
   /** Lets the parent trigger the picker (for example from a recovery button). */
   inputRef?: RefObject<HTMLInputElement | null>
+  disabled?: boolean
 }
 
-export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
+export function FileChooser({ fileName, onFile, inputRef, disabled = false }: FileChooserProps) {
   const ownInput = useRef<HTMLInputElement>(null)
   const fileInput = inputRef ?? ownInput
   const [isDragging, setIsDragging] = useState(false)
@@ -18,18 +19,19 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
   function onFileChange(event: ChangeEvent<HTMLInputElement>): void {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (file !== undefined) onFile(file)
+    if (!disabled && file !== undefined) onFile(file)
   }
 
   function onDrop(event: DragEvent<HTMLElement>): void {
     event.preventDefault()
     setIsDragging(false)
+    if (disabled) return
     const file = event.dataTransfer.files[0]
     if (file !== undefined) onFile(file)
   }
 
   function onDropZoneKeys(event: KeyboardEvent<HTMLElement>): void {
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (!disabled && (event.key === 'Enter' || event.key === ' ')) {
       event.preventDefault()
       fileInput.current?.click()
     }
@@ -41,8 +43,9 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
           name once a file is open. */}
       <div
         role="button"
-        tabIndex={0}
-        onClick={() => fileInput.current?.click()}
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        onClick={() => { if (!disabled) fileInput.current?.click() }}
         onDragOver={(event) => {
           event.preventDefault()
           setIsDragging(true)
@@ -50,7 +53,7 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
         onDragLeave={() => setIsDragging(false)}
         onDrop={onDrop}
         onKeyDown={onDropZoneKeys}
-        className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center ${FOCUS_RING} ${
+        className={`flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center ${FOCUS_RING} ${disabled ? 'cursor-not-allowed opacity-60' : ''} ${
           isDragging ? 'border-control-border bg-surface-muted' : 'border-line-strong'
         }`}
       >
@@ -67,6 +70,7 @@ export function FileChooser({ fileName, onFile, inputRef }: FileChooserProps) {
         type="file"
         accept=".csv,.txt,text/csv"
         onChange={onFileChange}
+        disabled={disabled}
         className={`block min-h-[var(--cs-control-h-compact)] w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-sm file:text-on-brand ${FOCUS_RING}`}
       />
     </>
