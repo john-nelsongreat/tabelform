@@ -58,6 +58,8 @@ export interface ProjectRepository {
   listDatasets(projectId: string): Promise<ProjectDataset[]>
   listDatasetVersions(projectId: string, datasetId: string): Promise<ProjectDatasetVersion[]>
   getDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion | null>
+  restoreDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion>
+  branchDatasetVersion(projectId: string, datasetId: string, versionId: string, name: string): Promise<ProjectDataset>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
   addActivity(input: {
     projectId: string
@@ -235,6 +237,7 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'source-imported': 'Source file added to project',
   'dataset-created': 'Dataset added to project',
   'dataset-removed': 'Dataset removed from project',
+  'dataset-version-restored': 'Dataset version restored',
   'operation-applied': 'Cleaning operation applied',
   'analysis-saved': 'Analysis saved',
   'dashboard-updated': 'Dashboard updated',
@@ -826,6 +829,122 @@ export function createProjectRepository(
         if (value === undefined) return null
         const version = projectDatasetVersionSchema.parse(value)
         return version.projectId === projectId && version.datasetId === datasetId ? version : null
+      })
+    },
+
+    async restoreDatasetVersion(projectId, datasetId, versionId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot restore dataset versions.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const datasetValue: unknown = await requestResult(datasets.get(datasetId))
+        const targetValue: unknown = await requestResult(versions.get(versionId))
+        if (datasetValue === undefined || targetValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset version could not be found.')
+        }
+        const dataset = requireDataset(datasetValue, datasetId)
+        const target = projectDatasetVersionSchema.parse(targetValue)
+        if (dataset.projectId !== projectId || target.projectId !== projectId || target.datasetId !== datasetId) {
+          throw new ProjectRepositoryError('conflict', 'The dataset version does not belong to this project.')
+        }
+        const timestamp = now().toISOString()
+        const nextVersion = dataset.version + 1
+        const restored = projectDatasetVersionSchema.parse({
+          ...target,
+          id: id(),
+          version: nextVersion,
+          parentVersionId: dataset.currentVersionId ?? target.id,
+          restoredFromVersionId: target.id,
+          createdAt: timestamp,
+        })
+        versions.add(restored)
+        datasets.put(projectDatasetSchema.parse({
+          ...dataset,
+          version: nextVersion,
+          currentVersionId: restored.id,
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'dataset-version-restored',
+          summary: ACTIVITY_SUMMARIES['dataset-version-restored'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId,
+        })
+        await done
+        return restored
+      })
+    },
+
+    async branchDatasetVersion(projectId, datasetId, versionId, name) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot create dataset branches.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const sourceDatasetValue: unknown = await requestResult(datasets.get(datasetId))
+        const sourceVersionValue: unknown = await requestResult(versions.get(versionId))
+        if (sourceDatasetValue === undefined || sourceVersionValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset version could not be found.')
+        }
+        const sourceDataset = requireDataset(sourceDatasetValue, datasetId)
+        const sourceVersion = projectDatasetVersionSchema.parse(sourceVersionValue)
+        if (sourceDataset.projectId !== projectId || sourceVersion.projectId !== projectId || sourceVersion.datasetId !== datasetId) {
+          throw new ProjectRepositoryError('conflict', 'The selected version does not belong to this project.')
+        }
+        const timestamp = now().toISOString()
+        const branchId = id()
+        const branchVersionId = id()
+        const branch = projectDatasetSchema.parse({
+          id: branchId,
+          projectId,
+          name,
+          sourceFileId: sourceVersion.sourceFileId,
+          parentDatasetId: datasetId,
+          version: 1,
+          currentVersionId: branchVersionId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        const branchVersion = projectDatasetVersionSchema.parse({
+          ...sourceVersion,
+          id: branchVersionId,
+          datasetId: branchId,
+          version: 1,
+          parentVersionId: sourceVersion.id,
+          restoredFromVersionId: sourceVersion.id,
+          createdAt: timestamp,
+        })
+        datasets.add(branch)
+        versions.add(branchVersion)
+        projects.put(projectSchema.parse({
+          ...project,
+          datasetIds: [...new Set([...project.datasetIds, branch.id])],
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'dataset-created',
+          summary: ACTIVITY_SUMMARIES['dataset-created'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId: branch.id,
+        })
+        await done
+        return branch
       })
     },
 
