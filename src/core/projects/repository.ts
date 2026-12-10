@@ -72,6 +72,13 @@ export function mapProjectStorageError(error: unknown): ProjectRepositoryError {
       { cause: error },
     )
   }
+  if (errorName === 'VersionError') {
+    return new ProjectRepositoryError(
+      'storage-unavailable',
+      'Project storage was upgraded by a newer Tabelform version. Refresh this page to continue.',
+      { cause: error },
+    )
+  }
   if (['SecurityError', 'InvalidStateError'].includes(errorName)) {
     return new ProjectRepositoryError(
       'storage-unavailable',
@@ -228,10 +235,18 @@ export function createProjectRepository(
   const now = options.now ?? (() => new Date())
   const id = options.id ?? makeId
   let databasePromise: Promise<IDBDatabase> | null = null
+  let databaseRequiresReload = false
 
   function getDatabase(): Promise<IDBDatabase> {
+    if (databaseRequiresReload) {
+      throw new ProjectRepositoryError(
+        'storage-unavailable',
+        'Project storage was upgraded in another Tabelform tab. Refresh this page before continuing.',
+      )
+    }
     if (databasePromise === null) {
       const opening = openDatabase(factory, () => {
+        databaseRequiresReload = true
         if (databasePromise === opening) databasePromise = null
       }).catch((error: unknown) => {
         if (databasePromise === opening) databasePromise = null
