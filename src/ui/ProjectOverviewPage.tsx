@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
+import { parseProjectBackup } from '../core/projects/backup'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
 import { useProjectStore } from './projects/project-store-context'
 import { useImportSession } from './import-session-context'
+import { downloadBlob } from './download'
 
 export function ProjectOverviewPage() {
   const { projectId } = useParams<{ projectId: string }>()
@@ -17,6 +19,7 @@ export function ProjectOverviewPage() {
   const [versionsByDataset, setVersionsByDataset] = useState<Record<string, ProjectDatasetVersion[]>>({})
   const [openingDatasetId, setOpeningDatasetId] = useState<string | null>(null)
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null)
+  const [backupBusy, setBackupBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [removingDatasetId, setRemovingDatasetId] = useState<string | null>(null)
@@ -55,6 +58,42 @@ export function ProjectOverviewPage() {
     void load()
     return () => { active = false }
   }, [repository, projectId])
+
+  async function exportBackup() {
+    if (repository === null || project === null) return
+    setBackupBusy(true)
+    setError(null)
+    try {
+      const backup = await repository.createProjectBackup(project.id)
+      const safeName = project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'
+      downloadBlob(backup, `${safeName}.tfbackup`, 'application/vnd.tabelform.project-backup')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The project backup could not be created.')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  async function restoreBackup(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file === undefined || repository === null) return
+    setBackupBusy(true)
+    setError(null)
+    try {
+      const backup = await parseProjectBackup(file)
+      if (!window.confirm(
+        `Restore “${backup.project.name}” as a separate project? Existing projects will not be overwritten.`,
+      )) return
+      const restored = await repository.restoreProjectBackup(backup)
+      await refresh()
+      navigate(`/projects/${restored.id}`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The selected project backup could not be restored.')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
 
   async function openDatasetVersion(dataset: ProjectDataset, version: ProjectDatasetVersion) {
     if (repository === null || project === null || version.sourceFileId === null) {
@@ -192,10 +231,27 @@ export function ProjectOverviewPage() {
     <section className="flex max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/projects" className={LINK}>← All projects</Link>
-        {project !== null && project.archivedAt === null && (
-          <Link to={`/import?projectId=${encodeURIComponent(project.id)}`} className={BTN_SECONDARY}>
-            Import CSV to project
-          </Link>
+        {project !== null && (
+          <div className="flex flex-wrap items-center gap-2">
+            {project.archivedAt === null && (
+              <Link to={`/import?projectId=${encodeURIComponent(project.id)}`} className={BTN_SECONDARY}>
+                Import CSV to project
+              </Link>
+            )}
+            <button type="button" className={BTN_SECONDARY} disabled={backupBusy} onClick={() => void exportBackup()}>
+              {backupBusy ? 'Preparing backup…' : 'Export project backup'}
+            </button>
+            <label className={BTN_SECONDARY}>
+              Restore backup
+              <input
+                type="file"
+                className="sr-only"
+                accept=".tfbackup,application/vnd.tabelform.project-backup"
+                disabled={backupBusy}
+                onChange={(event) => void restoreBackup(event)}
+              />
+            </label>
+          </div>
         )}
       </div>
       {loading ? (
