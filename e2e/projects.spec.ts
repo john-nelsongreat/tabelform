@@ -730,6 +730,90 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('link', { name: 'Copy of Backup recovery' })).toBeVisible()
   })
 
+  test('keeps duplicate source imports as distinct records with matching content hashes', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Duplicate source identity')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+    const file = {
+      name: 'same.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    }
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles(file)
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+    await page.goto(at(`/projects/${projectId}`))
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({ ...file, name: 'same-copy.csv' })
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    const sources = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const values = await new Promise<Array<{ id: string; contentHash?: string; hashAlgorithm?: string }>>((resolve, reject) => {
+        const request = database.transaction('sourceFiles', 'readonly').objectStore('sourceFiles').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return values
+    })
+    expect(sources).toHaveLength(2)
+    expect(sources[0]?.id).not.toBe(sources[1]?.id)
+    expect(sources[0]?.contentHash).toBe(sources[1]?.contentHash)
+    expect(sources.every((source) => source.hashAlgorithm === 'SHA-256')).toBe(true)
+  })
+
+  test('aborts a failed project backup restore without leaving partial records', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Atomic backup')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    const originalProjectId = page.url().split('/projects/')[1] ?? ''
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'atomic.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    })
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+    await page.goto(at(`/projects/${originalProjectId}`))
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export project backup' }).click()
+    const download = await downloadPromise
+    const backupPath = await download.path()
+    expect(backupPath).not.toBeNull()
+
+    await page.evaluate(() => {
+      const originalAdd = IDBObjectStore.prototype.add
+      Object.defineProperty(window, '__originalProjectStoreAdd', { configurable: true, value: originalAdd })
+      Object.defineProperty(IDBObjectStore.prototype, 'add', {
+        configurable: true,
+        value: function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+          if (this.name === 'activity') throw new DOMException('Injected late restore write failure', 'QuotaExceededError')
+          return Reflect.apply(originalAdd, this, args)
+        },
+      })
+    })
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.locator('input[type="file"]').setInputFiles(backupPath as string)
+    await expect(page.getByText('Browser storage is full')).toBeVisible()
+    await expect(page.getByText('permanently delete an unused project')).toBeVisible()
+    await page.evaluate(() => {
+      const originalAdd = (window as unknown as { __originalProjectStoreAdd: IDBObjectStore['add'] }).__originalProjectStoreAdd
+      Object.defineProperty(IDBObjectStore.prototype, 'add', { configurable: true, value: originalAdd })
+    })
+    await page.goto(at('/projects'))
+    await expect(page.getByRole('link', { name: 'Atomic backup', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Copy of Atomic backup', exact: true })).toHaveCount(0)
+  })
+
   test('stale project tabs require refresh after another tab upgrades the database', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Version change project')
