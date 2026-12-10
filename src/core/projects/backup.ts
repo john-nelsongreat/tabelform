@@ -112,6 +112,27 @@ function assertRelationships(manifest: Manifest): void {
   if (manifest.project.datasetIds.some((id) => !datasetIds.has(id)) || manifest.project.sourceFileIds.some((id) => !sourceIds.has(id))) {
     throw new Error('The backup project manifest references missing datasets or source files.')
   }
+  const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
+  const visitingDatasets = new Set<string>()
+  const visitedDatasets = new Set<string>()
+  const visitDataset = (datasetId: string): void => {
+    if (visitingDatasets.has(datasetId)) {
+      throw new Error('The backup contains cyclic dataset ancestry.')
+    }
+    if (visitedDatasets.has(datasetId)) return
+    visitingDatasets.add(datasetId)
+    const dataset = datasetById.get(datasetId)
+    if (dataset?.parentDatasetId !== null && dataset?.parentDatasetId !== undefined) {
+      if (!datasetById.has(dataset.parentDatasetId)) {
+        throw new Error('A dataset in the backup references a missing parent dataset.')
+      }
+      visitDataset(dataset.parentDatasetId)
+    }
+    visitingDatasets.delete(datasetId)
+    visitedDatasets.add(datasetId)
+  }
+  for (const dataset of manifest.datasets) visitDataset(dataset.id)
+
   const payloadById = new Map(manifest.payloads.map((payload) => [payload.entryId, payload]))
   for (const source of manifest.sources) {
     if (source.projectId !== projectId || payloadById.get(`source:${source.id}`)?.kind !== 'source') {
@@ -131,12 +152,16 @@ function assertRelationships(manifest: Manifest): void {
   }
   const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
   for (const version of manifest.versions) {
+    const parentVersion = version.parentVersionId === null ? undefined : versionById.get(version.parentVersionId)
+    const restoredFromVersion = version.restoredFromVersionId === null
+      ? undefined
+      : versionById.get(version.restoredFromVersionId)
     if (
       version.projectId !== projectId
       || !datasetIds.has(version.datasetId)
       || (version.sourceFileId !== null && !sourceIds.has(version.sourceFileId))
-      || (version.parentVersionId !== null && !versionIds.has(version.parentVersionId))
-      || (version.restoredFromVersionId !== null && !versionIds.has(version.restoredFromVersionId))
+      || (version.parentVersionId !== null && (parentVersion === undefined || parentVersion.datasetId !== version.datasetId))
+      || (version.restoredFromVersionId !== null && (restoredFromVersion === undefined || restoredFromVersion.datasetId !== version.datasetId))
     ) {
       throw new Error('A dataset version in the backup has an invalid lineage reference.')
     }
@@ -153,6 +178,23 @@ function assertRelationships(manifest: Manifest): void {
       throw new Error('A snapshot version is missing its binary payload.')
     }
   }
+  const visitingVersions = new Set<string>()
+  const visitedVersions = new Set<string>()
+  const visitVersion = (versionId: string): void => {
+    if (visitingVersions.has(versionId)) {
+      throw new Error('The backup contains cyclic dataset version lineage.')
+    }
+    if (visitedVersions.has(versionId)) return
+    visitingVersions.add(versionId)
+    const version = versionById.get(versionId)
+    if (version?.parentVersionId !== null && version?.parentVersionId !== undefined) {
+      visitVersion(version.parentVersionId)
+    }
+    visitingVersions.delete(versionId)
+    visitedVersions.add(versionId)
+  }
+  for (const version of manifest.versions) visitVersion(version.id)
+
   const expectedPayloadIds = new Set([
     ...manifest.sources.map((source) => `source:${source.id}`),
     ...manifest.versions.filter((version) => version.storageKind === 'snapshot').map((version) => `version:${version.id}`),
