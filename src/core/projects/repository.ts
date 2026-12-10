@@ -1246,7 +1246,7 @@ export function createProjectRepository(
           datasetId: branchId,
           version: 1,
           parentVersionId: sourceVersion.id,
-          restoredFromVersionId: sourceVersion.id,
+          restoredFromVersionId: null,
           createdAt: timestamp,
         })
         datasets.add(branch)
