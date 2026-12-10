@@ -138,7 +138,7 @@ export function ProjectOverviewPage() {
       }
       const bytes = new Uint8Array(await payload.arrayBuffer())
       openFile(fileName, bytes, version.importSettings ?? undefined)
-      navigate(`/import?reopenedDataset=${encodeURIComponent(dataset.id)}&legacySettings=${version.importSettings === null ? '1' : '0'}`)
+      navigate(`/import?projectId=${encodeURIComponent(project.id)}&reopenedDataset=${encodeURIComponent(dataset.id)}&versionId=${encodeURIComponent(version.id)}&legacySettings=${version.importSettings === null ? '1' : '0'}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The saved dataset could not be reopened.')
     } finally {
