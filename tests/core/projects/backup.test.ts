@@ -37,8 +37,8 @@ async function fixture(): Promise<ProjectBackupData> {
     name: 'customers.csv',
     sourceFileId: source.id,
     parentDatasetId: null,
-    version: 1,
-    currentVersionId: 'version-1',
+    version: 2,
+    currentVersionId: 'version-2',
     createdAt: now,
     updatedAt: now,
   }
@@ -322,6 +322,14 @@ describe('project backup archive', () => {
     await expect(createProjectBackup({
       ...input,
       datasets: input.datasets.map((dataset) => ({ ...dataset, version: dataset.version + 1 })),
+    })).rejects.toThrow('invalid relationship')
+  })
+
+  it('rejects a current version pointer when a newer version exists', async () => {
+    const input = await fixture()
+    await expect(createProjectBackup({
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: 1, currentVersionId: 'version-1' })),
     })).rejects.toThrow('invalid relationship')
   })
 
