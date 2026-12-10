@@ -75,8 +75,8 @@ test.describe('persistent projects', () => {
 
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByText('2 saved')).toBeVisible()
-    await expect(page.getByText('customers.csv')).toBeVisible()
-    await expect(page.getByText('orders.csv')).toBeVisible()
+    await expect(page.getByText('customers.csv', { exact: true })).toBeVisible()
+    await expect(page.getByText('orders.csv', { exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Dataset added to project' }).first().click()
     await expect(page).toHaveURL(/#dataset-/)
 
@@ -170,7 +170,7 @@ test.describe('persistent projects', () => {
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Remove customers.csv from project' }).click()
     await expect(page.getByText('1 saved')).toBeVisible()
-    await expect(page.getByText('customers.csv')).not.toBeVisible()
+    await expect(page.getByText('customers.csv', { exact: true })).not.toBeVisible()
     await expect(page.getByText('Dataset removed from project')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Dataset removed from project' })).toHaveCount(0)
 
@@ -462,7 +462,7 @@ test.describe('persistent projects', () => {
 
     await page.goto(at(`/projects/${betaId}`))
     await expect(page.getByText('No datasets in this project yet.')).toBeVisible()
-    await expect(page.getByText('alpha-private.csv')).not.toBeVisible()
+    await expect(page.getByText('alpha-private.csv', { exact: true })).not.toBeVisible()
     await expect(page.getByText('Source file added to project')).not.toBeVisible()
     await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
 
@@ -472,7 +472,7 @@ test.describe('persistent projects', () => {
     await expect(recent.getByRole('link', { name: 'Alpha workspace' })).toBeVisible()
     await recent.getByRole('link', { name: 'Alpha workspace' }).click()
     await expect(page).toHaveURL(new RegExp(`/projects/${alphaId}$`))
-    await expect(page.getByText('alpha-private.csv')).toBeVisible()
+    await expect(page.getByText('alpha-private.csv', { exact: true })).toBeVisible()
     await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
   })
 
@@ -804,6 +804,7 @@ test.describe('persistent projects', () => {
     await page.getByText('Compare metadata with current').click()
     await expect(page.getByText('Content: Different')).toBeVisible()
     await page.getByText('Provenance (2 operations)').click()
+    await expect(page.getByText('Source file: snapshot.csv (source record unavailable)')).toBeVisible()
     await expect(page.getByText('test-transform', { exact: true })).toBeVisible()
     await expect(page.getByText('normalize-headers', { exact: true })).toBeVisible()
     await expect(page.getByText('Software test-fixture · schema 1')).toBeVisible()
