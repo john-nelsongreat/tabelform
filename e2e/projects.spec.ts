@@ -453,4 +453,16 @@ test.describe('persistent projects', () => {
       'Project storage was upgraded in another Tabelform tab. Refresh this page before continuing.',
     )
   })
+
+  test('archiving from the overview refreshes activity and disables imports', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Archive from overview')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Archive from overview' })).toBeVisible()
+    await page.getByRole('button', { name: 'Archive project' }).click()
+
+    await expect(page.getByText('This project is archived.')).toBeVisible()
+    await expect(page.getByText('Project archived')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+  })
 })
