@@ -43,7 +43,9 @@ This approval records the owner-approved progression gate. It does **not** autom
 
 ## Batch 2 boundary
 
-Batch 2 may implement the persistent project foundation and multi-dataset project workspace. Preserve the existing CSV workflow, keep project metadata separate from dataset contents, preserve original source bytes, and do not start Batch 3 until Batch 2 has passed its exit criteria and owner verification.
+Batch 2 may implement the persistent project foundation and multi-dataset project workspace. Preserve the existing CSV workflow, keep project metadata separate from dataset contents, and preserve original source bytes.
+
+**Historical gate clarification:** The final sentence in the original approval ("do not start Batch 3 until Batch 2 has passed its exit criteria and owner verification") described the default gate before the later owner authorization below. It is superseded for this explicitly authorized cross-batch progression by the later instruction and the technical start gate recorded in `docs/DEVELOPMENT-ROADMAP.md` and `docs/BATCH-0-2-AUDIT-REMEDIATION.md`. Batch 3 may proceed only after the Batch 2 remediation is merged, a cross-batch audit is published against the exact merged commit with no unresolved blocking findings, and fresh CI/security checks pass. This sequencing authorization does not change task-level `[P]` statuses to owner-verified `[x]`; those still require explicit owner verification.
 
 
 ## Additional owner authorization — cross-batch audit and progression (2026-12-10)
