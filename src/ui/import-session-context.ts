@@ -42,7 +42,7 @@ export interface ImportSessionValue {
   isReading: boolean
   /** Set when the compute engine itself failed; the import did not produce a result. */
   engineError: string | null
-  openFile: (fileName: string, bytes: Uint8Array) => void
+  openFile: (fileName: string, bytes: Uint8Array, settings?: SessionSettings) => void
   setDelimiter: (delimiter: SessionSettings['delimiter']) => void
   setEncoding: (encoding: Encoding) => void
   setHeaderRecordIndex: (headerRecordIndex: number) => void
