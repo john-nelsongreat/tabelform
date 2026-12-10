@@ -294,6 +294,10 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('No projects yet.')).toBeVisible()
     await page.getByLabel('Show archived').check()
     await expect(page.getByRole('link', { name: 'Renamed project' })).toBeVisible()
+    await page.getByRole('link', { name: 'Renamed project' }).click()
+    await expect(page.getByText('This project is archived.')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+    await page.getByRole('link', { name: 'All projects' }).click()
 
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Delete' }).click()
@@ -348,7 +352,17 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Project to delete' })).toBeVisible()
     const deletedId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'All projects' }).click()
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'delete-with-project.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('id\\nDELETE-ME\\n'),
+    })
+    await expect(page.getByText('DELETE-ME')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(at('/projects'))
     await page.getByLabel('Project name').fill('Project to preserve')
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Project to preserve' })).toBeVisible()
@@ -357,7 +371,8 @@ test.describe('persistent projects', () => {
 
     await page.goto(at('/projects'))
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Delete' }).first().click()
+    const deleteCard = page.getByRole('listitem').filter({ hasText: 'Project to delete' })
+    await deleteCard.getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByRole('link', { name: 'Project to delete' })).not.toBeVisible()
     await expect(page.getByRole('link', { name: 'Project to preserve' })).toBeVisible()
 
