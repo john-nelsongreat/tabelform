@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createProjectRecord,
   projectActivitySchema,
+  projectDatasetSchema,
   projectSchema,
   projectNameSchema,
   validateProject,
@@ -28,6 +29,22 @@ describe('project domain model', () => {
     })
     expect(project).not.toHaveProperty('rows')
     expect(projectSchema.safeParse(project).success).toBe(true)
+  })
+
+  it('accepts source filenames at the documented 255-character limit as dataset names', () => {
+    const timestamp = '2026-12-10T12:00:00.000Z'
+    const base = {
+      id: 'dataset-1',
+      projectId: 'project-1',
+      name: 'x'.repeat(255),
+      sourceFileId: null,
+      parentDatasetId: null,
+      version: 1,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    }
+    expect(projectDatasetSchema.safeParse(base).success).toBe(true)
+    expect(projectDatasetSchema.safeParse({ ...base, name: 'x'.repeat(256) }).success).toBe(false)
   })
 
   it('defaults activity sequence for records written before ordered activity was added', () => {
