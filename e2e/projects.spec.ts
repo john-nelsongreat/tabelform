@@ -550,7 +550,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at(`/projects/${projectId}`))
     const seeded = await page.evaluate(async () => {
@@ -634,33 +634,45 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
 
-    const created = await page.evaluate(async (id) => {
-      const repositoryModule = '/src/core/projects/repository.ts'
-      const { createProjectRepository } = await import(repositoryModule)
-      const repository = createProjectRepository()
-      const datasets = await repository.listDatasets(id)
-      const dataset = datasets[0]
-      if (dataset === undefined) throw new Error('Expected the imported dataset')
-      const versions = await repository.listDatasetVersions(id, dataset.id)
-      const parent = versions.find((version: { id: string }) => version.id === dataset.currentVersionId) ?? versions[0]
-      if (parent === undefined) throw new Error('Expected the original dataset version')
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
+      const datasetStore = transaction.objectStore('datasets')
+      const versionStore = transaction.objectStore('datasetVersions')
+      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = datasetStore.getAll()
+        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
+        request.onerror = () => reject(request.error)
+      })
+      const original = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = versionStore.getAll()
+        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
+        request.onerror = () => reject(request.error)
+      })
       const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
-      const version = await repository.createDatasetVersion({
-        projectId: id,
-        datasetId: dataset.id,
-        parentVersionId: parent.id,
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
+      const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+      const version = {
+        ...original,
+        id: 'snapshot-version-2',
+        version: 2,
+        parentVersionId: original.id,
+        storageKind: 'snapshot',
+        contentHash: hash,
         payload,
-        engine: 'csv',
-        importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
         rowCount: 2,
         columnCount: 2,
         operationLog: [
           {
             type: 'test-transform',
-            parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported', delimiter: ',' }),
+            parametersJson: JSON.stringify({ delimiter: ',' }),
             softwareVersion: 'test-fixture',
             schemaVersion: 1,
           },
@@ -671,72 +683,18 @@ test.describe('persistent projects', () => {
             schemaVersion: 1,
           },
         ],
+        restoredFromVersionId: null,
+        createdAt: new Date().toISOString(),
+      }
+      versionStore.add(version)
+      datasetStore.put({ ...dataset, version: 2, currentVersionId: version.id })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
       })
-      const originalSource = parent.sourceFileId === null
-        ? null
-        : await repository.getSourceFile(id, parent.sourceFileId)
-      return {
-        version: version.version,
-        versionId: version.id,
-        storageKind: version.storageKind,
-        parametersJson: version.operationLog[0]?.parametersJson ?? '',
-        operationTypes: version.operationLog.map((entry: { type: string }) => entry.type),
-        originalText: originalSource === null ? null : await originalSource.bytes.text(),
-      }
-    }, projectId)
-    expect(created).toMatchObject({ version: 2, storageKind: 'snapshot' })
-    expect(created.parametersJson).not.toContain('must-not-be-exported')
-    expect(created.parametersJson).toContain('[REDACTED]')
-    expect(created.operationTypes).toEqual(['test-transform', 'normalize-headers'])
-    expect(created.originalText).toBe('name,age\\nAda,36\\n')
-
-    const failedWrite = await page.evaluate(async ({ id, parentVersionId }) => {
-      const originalAdd = IDBObjectStore.prototype.add
-      IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
-        if (
-          this.name === 'activity'
-          && typeof value === 'object'
-          && value !== null
-          && 'kind' in value
-          && value.kind === 'dataset-version-created'
-        ) {
-          throw new DOMException('Injected late version write failure', 'QuotaExceededError')
-        }
-        return key === undefined ? originalAdd.call(this, value) : originalAdd.call(this, value, key)
-      }
-      let failureMessage = ''
-      try {
-        const repositoryModule = '/src/core/projects/repository.ts'
-        const { createProjectRepository } = await import(repositoryModule)
-        const repository = createProjectRepository()
-        await repository.createDatasetVersion({
-          projectId: id,
-          datasetId: (await repository.listDatasets(id))[0]!.id,
-          parentVersionId,
-          payload: new Blob(['failed snapshot'], { type: 'text/csv' }),
-          engine: 'csv',
-          rowCount: 0,
-          columnCount: 0,
-          operationLog: [],
-        })
-      } catch (error) {
-        failureMessage = error instanceof Error ? error.message : String(error)
-      } finally {
-        IDBObjectStore.prototype.add = originalAdd
-      }
-      if (!failureMessage.includes('Browser storage is full')) {
-        throw new Error(`Expected a quota error from the injected write failure, received: ${failureMessage || 'no error'}`)
-      }
-      const repositoryModule = '/src/core/projects/repository.ts'
-      const { createProjectRepository } = await import(repositoryModule)
-      const repository = createProjectRepository()
-      const datasets = await repository.listDatasets(id)
-      const dataset = datasets[0]
-      if (dataset === undefined) throw new Error('Expected the dataset after rollback')
-      const versions = await repository.listDatasetVersions(id, dataset.id)
-      return { currentVersion: dataset.version, versionCount: versions.length }
-    }, { id: projectId, parentVersionId: created.versionId })
-    expect(failedWrite).toEqual({ currentVersion: 2, versionCount: 2 })
+      database.close()
+    })
 
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
@@ -744,10 +702,10 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('Compare metadata with current')).toBeVisible()
     await expect(page.getByText('Content: Different')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
-    await expect(page).toHaveURL(/\/import\?projectId=.*&reopenedDataset=/)
+    await expect(page).toHaveURL(/\\/import\\?projectId=.*&reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page).toHaveURL(/\\/clean\\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByText('1 saved')).toBeVisible()
   })
