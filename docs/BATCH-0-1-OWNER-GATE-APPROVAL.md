@@ -44,3 +44,14 @@ This approval records the owner-approved progression gate. It does **not** autom
 ## Batch 2 boundary
 
 Batch 2 may implement the persistent project foundation and multi-dataset project workspace. Preserve the existing CSV workflow, keep project metadata separate from dataset contents, preserve original source bytes, and do not start Batch 3 until Batch 2 has passed its exit criteria and owner verification.
+
+
+## Additional owner authorization — cross-batch audit and progression (2026-12-10)
+
+The owner explicitly instructed the assistant to audit all batches completed to date, correct discrepancies and vulnerabilities that can be addressed safely, test every correction, then begin Batch 3 and continue through Batch 5. This authorizes the engineering progression after the audit; it does not mark individual tasks owner-verified and does not permit changing `[P]`/`[~]` to `[x]` without task-specific owner verification.
+
+The authorization does not override these continuing boundaries:
+- The owner-controlled behavior and product brief documents remain untouched.
+- No deployment, release, GitHub account/security-setting changes, or Batch 6+ work.
+- The Excel production dependency remains conditional until B1.4's distribution-guard output, valid-workbook security probes, fidelity review and supported-browser floor are resolved. Batch 5 must not silently adopt `read-excel-file` before that gate is satisfied.
+- OPFS remains unapproved; IndexedDB approval remains limited to the previously stated scope until Batch 3 evidence and owner review.
