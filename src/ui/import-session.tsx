@@ -188,7 +188,7 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
           fileName,
           bytes,
           sizeBytes: bytes.byteLength,
-          settings,
+          ...(settings === undefined ? {} : { settings }),
           revision: nextRevision(),
         }),
       setDelimiter: (delimiter) =>
