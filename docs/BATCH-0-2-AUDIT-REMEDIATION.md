@@ -126,3 +126,12 @@ The original PRs #9 and #10 both referenced the same head commit `bf609fdb5268d4
 ### Batch 3 start decision
 
 The technical Batch 2 merge, cross-batch audit closeout and exact-merge-commit CI/security gates are satisfied. The owner previously authorized progression to Batch 3 after these conditions. This report is the required pre-Batch-3 audit report. Batch 3 may now begin; B2 [P] statuses remain pending owner verification and must not be silently converted to [x].
+
+
+## Post-publication gate reconciliation — 2026-12-10
+
+A final consistency review after publication of this closeout found that the older `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md` still contained a default instruction requiring Batch 2 owner verification before Batch 3. That sentence contradicted the later explicit owner authorization and the technical Batch 3 gate in this roadmap and report. This reconciliation removes the contradiction while preserving the distinction between sequencing authorization and task-level owner verification. The owner has now explicitly authorized clearing remaining progression approvals through Batch 5. Task-level `[P]` statuses remain pending owner verification; no task is being marked `[x]`.
+
+**Batch 3 timing correction:** The original closeout above was published on `main` commit `c0a323623b5ff7bc0485cba080d50b3b95e0d448` before Batch 3 implementation began. After that report was published, draft PR #12 (`batch3-storage-versioning-recovery`) was opened for B3.1 source-file integrity metadata. Its latest head at the time of this addendum is `95722e2727ba553bbf16710bc8b6597af401ce9c`; CI run [48623483889](https://github.com/john-nelsongreat/tabelform/actions/runs/48623483889) passed. PR #12 remains a draft and is not merged. The roadmap now records B3.1 as `[~] IN PROGRESS — DRAFT PR #12`; draft work counts as started but is not complete or merged. The PR remains subject to the same technical gates, review and CI. This addendum does not claim B3.1 is complete; it records that further progression/merge was held until this documentation reconciliation is merged and the final report is published.
+
+**Scope of this addendum:** Documentation consistency only. It does not change application behavior, approve the conditional XLSX parser, approve OPFS, change owner-verification statuses, or authorize deployment/release. The original quota-recovery correction remains present in `src/core/projects/repository.ts` and is covered by `tests/core/projects/repository-errors.test.ts` as recorded above.
