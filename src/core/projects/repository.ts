@@ -275,7 +275,7 @@ function redactOperationParameters(value: unknown, depth = 0): unknown {
   }
   if (Array.isArray(value)) return value.map((item) => redactOperationParameters(item, depth + 1))
   if (typeof value === 'object' && value !== null) {
-    const output: Record<string, unknown> = {}
+    const output = Object.create(null) as Record<string, unknown>
     for (const [key, item] of Object.entries(value)) {
       output[key] = /password|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i.test(key)
         ? '[REDACTED]'
@@ -301,6 +301,9 @@ function normalizeOperationLog(entries: Array<{
     throw new ProjectRepositoryError('invalid-record', 'A dataset version cannot contain more than 100 recorded operations.')
   }
   return entries.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance entries must be objects.')
+    }
     if (typeof entry.parametersJson !== 'string' || entry.parametersJson.length > 65536) {
       throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
     }
