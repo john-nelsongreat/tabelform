@@ -680,7 +680,7 @@ test.describe('persistent projects', () => {
         versionId: version.id,
         storageKind: version.storageKind,
         parametersJson: version.operationLog[0]?.parametersJson ?? '',
-        operationTypes: version.operationLog.map((entry) => entry.type),
+        operationTypes: version.operationLog.map((entry: { type: string }) => entry.type),
         originalText: originalSource === null ? null : await originalSource.bytes.text(),
       }
     }, projectId)
