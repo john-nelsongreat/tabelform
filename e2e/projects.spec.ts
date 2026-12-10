@@ -747,7 +747,7 @@ test.describe('persistent projects', () => {
     await expect(page).toHaveURL(/\/import\?projectId=.*&reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean\\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByText('1 saved')).toBeVisible()
   })
