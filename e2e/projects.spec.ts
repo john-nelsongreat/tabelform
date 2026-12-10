@@ -236,15 +236,15 @@ test.describe('persistent projects', () => {
       'Parent dataset',
     ])
     await expect(page.getByText('2 saved')).toBeVisible()
-    await expect(page.getByText('Parent dataset')).toBeVisible()
-    await expect(page.getByText('Derived child dataset')).toBeVisible()
+    await expect(page.getByText('Parent dataset', { exact: true })).toBeVisible()
+    await expect(page.getByText('Derived child dataset', { exact: true })).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Remove Parent dataset from project' }).click()
     await expect(page.getByRole('alert')).toContainText(
       'Remove derived datasets before removing their parent dataset.',
     )
-    await expect(page.getByText('Parent dataset')).toBeVisible()
-    await expect(page.getByText('Derived child dataset')).toBeVisible()
+    await expect(page.getByText('Parent dataset', { exact: true })).toBeVisible()
+    await expect(page.getByText('Derived child dataset', { exact: true })).toBeVisible()
   })
 
   test('reports malformed stored project records without silently overwriting them', async ({ page }) => {
