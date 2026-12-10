@@ -620,6 +620,82 @@ test.describe('persistent projects', () => {
     expect(seeded.originalVersionId).not.toBe('')
   })
 
+  test('reopens a verified snapshot version instead of silently loading original bytes', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Snapshot recovery')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Snapshot recovery' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'snapshot.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    })
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+    await page.goto(at(`/projects/${projectId}`))
+
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
+      const datasetStore = transaction.objectStore('datasets')
+      const versionStore = transaction.objectStore('datasetVersions')
+      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = datasetStore.getAll()
+        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
+        request.onerror = () => reject(request.error)
+      })
+      const original = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = versionStore.getAll()
+        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
+        request.onerror = () => reject(request.error)
+      })
+      const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
+      const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
+      const version = {
+        ...original,
+        id: 'snapshot-version-2',
+        version: 2,
+        parentVersionId: original.id,
+        storageKind: 'snapshot',
+        contentHash: hash,
+        payload,
+        rowCount: 2,
+        columnCount: 2,
+        operationLog: [{
+          type: 'test-transform',
+          parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported' }),
+          softwareVersion: 'test-fixture',
+          schemaVersion: 1,
+        }],
+        restoredFromVersionId: null,
+        createdAt: new Date().toISOString(),
+      }
+      versionStore.add(version)
+      datasetStore.put({ ...dataset, version: 2, currentVersionId: version.id })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
+
+    await page.reload()
+    await expect(page.getByText('2 version record(s)')).toBeVisible()
+    await page.getByRole('button', { name: 'Open saved dataset' }).click()
+    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page.getByText('Bea')).toBeVisible()
+    await expect(page.getByText('Snapshot recovery')).toHaveCount(0)
+  })
+
   test('lazily migrates Batch 2 source records and warns when old import settings are unavailable', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Legacy source migration')
