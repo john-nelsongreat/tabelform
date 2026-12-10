@@ -20,6 +20,14 @@ describe('project storage error mapping', () => {
     expect(invalid.code).toBe('storage-unavailable')
   })
 
+  it('maps cross-realm DOMException-shaped storage errors by name', () => {
+    const quota = mapProjectStorageError({ name: 'QuotaExceededError', message: 'Quota exceeded' })
+    const version = mapProjectStorageError({ name: 'VersionError', message: 'Database version is newer' })
+    expect(quota.code).toBe('quota-exceeded')
+    expect(version.code).toBe('storage-unavailable')
+    expect(version.message).toContain('newer Tabelform version')
+  })
+
   it('preserves domain errors and wraps unexpected transaction failures', () => {
     const domainError = new ProjectRepositoryError('not-found', 'Missing project')
     expect(mapProjectStorageError(domainError)).toBe(domainError)
