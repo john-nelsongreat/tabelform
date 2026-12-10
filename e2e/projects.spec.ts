@@ -77,6 +77,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('2 saved')).toBeVisible()
     await expect(page.getByText('customers.csv')).toBeVisible()
     await expect(page.getByText('orders.csv')).toBeVisible()
+    await page.getByRole('link', { name: 'Dataset added to project' }).first().click()
+    await expect(page).toHaveURL(/#dataset-/)
 
     const originals = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -137,6 +139,37 @@ test.describe('persistent projects', () => {
     expect(retained.datasetCount).toBe(1)
     expect(retained.project.datasetIds).toHaveLength(1)
     expect(retained.project.sourceFileIds).toHaveLength(2)
+  })
+
+  test('reports malformed stored project records without silently overwriting them', async ({ page }) => {
+    await openProjects(page)
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('projects', 'readwrite')
+      transaction.objectStore('projects').put({ id: 'corrupt-record', schemaVersion: 99, name: 'Corrupt' })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('Stored project data is invalid')
+  })
+
+  test('shows an actionable message when browser storage is unavailable', async ({ page }) => {
+    await page.addInitScript(() => {
+      IDBFactory.prototype.open = function () {
+        throw new DOMException('Blocked by browser policy', 'SecurityError')
+      }
+    })
+    await page.goto(at('/projects'))
+    await expect(page.getByRole('alert')).toContainText('Project storage is unavailable')
   })
 
   test('renames, archives and permanently deletes only after confirmation', async ({ page }) => {

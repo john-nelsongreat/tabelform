@@ -58,7 +58,7 @@ export interface ProjectRepository {
   listActivity(projectId: string, limit?: number): Promise<ProjectActivity[]>
 }
 
-function mapStorageError(error: unknown): ProjectRepositoryError {
+export function mapProjectStorageError(error: unknown): ProjectRepositoryError {
   if (error instanceof ProjectRepositoryError) return error
   if (error instanceof Error && error.name === 'ZodError') {
     return new ProjectRepositoryError('invalid-record', 'Project details are invalid. Check the fields and try again.', { cause: error })
@@ -73,7 +73,7 @@ function mapStorageError(error: unknown): ProjectRepositoryError {
   if (error instanceof DOMException && ['SecurityError', 'InvalidStateError'].includes(error.name)) {
     return new ProjectRepositoryError(
       'storage-unavailable',
-      'Project storage is unavailable in this browser session.',
+      'Project storage is unavailable in this browser session. Check browser storage permissions and try again.',
       { cause: error },
     )
   }
@@ -105,7 +105,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
     try {
       request = factory.open(PROJECT_DATABASE_NAME, PROJECT_DATABASE_VERSION)
     } catch (error) {
-      reject(mapStorageError(error))
+      reject(mapProjectStorageError(error))
       return
     }
     request.onupgradeneeded = () => {
@@ -132,7 +132,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
       database.onversionchange = () => database.close()
       resolve(database)
     }
-    request.onerror = () => reject(mapStorageError(request.error))
+    request.onerror = () => reject(mapProjectStorageError(request.error))
     request.onblocked = () => reject(new ProjectRepositoryError(
       'storage-unavailable',
       'Project storage is open in another tab. Close older Tabelform tabs and try again.',
@@ -143,7 +143,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
 function requireProject(value: unknown, id: string): Project {
   const parsed = projectSchema.safeParse(value)
   if (!parsed.success || parsed.data.id !== id) {
-    throw new ProjectRepositoryError('invalid-record', 'A stored project is invalid and was not changed.')
+    throw new ProjectRepositoryError('invalid-record', 'Stored project data is invalid. No data was overwritten; preserve this browser data before attempting recovery. No data was overwritten; preserve this browser data before attempting recovery.')
   }
   return parsed.data
 }
@@ -197,7 +197,7 @@ export function createProjectRepository(
     try {
       return await work(await databasePromise)
     } catch (error) {
-      throw mapStorageError(error)
+      throw mapProjectStorageError(error)
     }
   }
 

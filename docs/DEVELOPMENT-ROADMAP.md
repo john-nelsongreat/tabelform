@@ -276,7 +276,7 @@ Specify the minimum common interface through which analytics, quality and visual
 
 **Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests delivered in `tests/core/contract.test.ts` (7 tests); contract types added to `src/core/types.ts`; design-only, no application code changed.
 
-**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is a Batch 2 implementation task.
+**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is deferred until the CSV/Excel engine integration batches (B4–B6); it is not part of the project persistence work in Batch 2.
 
 ### B1.3 — Define file detection and import routing
 [~] **IN PROGRESS**
@@ -285,7 +285,7 @@ Specify reliable detection using file signatures/content where possible, with ex
 
 **Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and executable detection tests in `tests/core/import/detect-format.test.ts` (42 tests; final updated-head CI pending); design-only utility, no user-facing import feature added.
 
-**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path tests (oversized, mislabeled through import) deferred to Batch 2 (Excel engine not built).
+**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path XLSX routing tests (oversized and mislabeled files through the Excel import path) are deferred until Batch 5, when the Excel engine/import flow exists.
 
 ### B1.4 — Research Excel libraries and workbook fidelity
 [~] **IN PROGRESS**
@@ -294,7 +294,7 @@ Compare viable browser-compatible XLSX libraries and, if relevant, calculation e
 
 **Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` delivered the Route A vs Route B comparison synthesized from `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`; full data-workbook reassessment delivered identifying fidelity gaps (merged cells, formula text, styles, hidden sheets, tables, charts, validations, comments, names, macros, external links, read/write round-trip); `console.log` findings documented; valid-workbook security probes not yet run; no production dependency added.
 
-**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** comparison and recommendation delivered. **Remaining:** full workbook fidelity investigation, `console.log` resolution, valid-workbook security probes, browser floor and Excel scope decisions — all owner decisions or Batch 2 work.
+**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** comparison and recommendation delivered. **Remaining:** full workbook fidelity investigation, `console.log` resolution, valid-workbook security probes, browser floor and Excel scope decisions. These remain gates before Batch 5/6 Excel implementation; they are not Batch 2 project-foundation tasks.
 
 ### B1.5 — Research persistence and local database options
 [~] **IN PROGRESS**
@@ -303,7 +303,7 @@ Compare IndexedDB and other appropriate browser-local storage approaches for pro
 
 **Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB primary, OPFS optional); no prototype/benchmark evidence gathered; no implementation.
 
-**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. **Remaining:** prototype/benchmark evidence not gathered (no implementation allowed in Batch 1). Owner approval required before committing to IndexedDB.
+**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. **Remaining:** prototype/benchmark evidence not gathered (no implementation allowed in Batch 1). The owner approved IndexedDB for Batch 2 project metadata and original source Blobs; quota/corruption/multi-tab and large-file evidence remains required before expanding storage scope.
 
 ### B1.6 — Research analytics and visualization technologies
 [~] **IN PROGRESS**
@@ -312,7 +312,7 @@ Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and 
 
 **Evidence:** `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md` delivered analytics/visualization research synthesis with benchmark numbers reproduced from local research (`analytics-microbench.mjs`); research source location documented (outside repo at `C:\Users\great\Music\cleanshit\research\2026-11-13/`); recommendation by workload delivered; chart accessibility not yet evaluated; no production dependency added.
 
-**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). No production dependency until owner approval.
+**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). Chart accessibility remains a gate before Batch 10 dashboard finalization; no production chart dependency is approved.
 
 ### B1.7 — Define architecture decision records and implementation boundaries
 [~] **IN PROGRESS**
@@ -321,7 +321,7 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 
 **Evidence:** `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` delivered ADR-0001 through ADR-0007 reconciled after B1.1–B1.6 corrections; each record distinguishes accepted/proposed/conditional/rejected/unresolved; reversibility and implementation consequences documented; no application code changed.
 
-**Required verification:** Decision records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. **Delivered:** consistency checks delivered. **Remaining:** Owner reviews all decisions before Batch 2; ADR-0002 is conditional (not adopted production technology); chart accessibility (ADR-0007) open item.
+**Required verification:** Decision records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. **Delivered:** consistency checks delivered. **Remaining:** The owner approved Batch 2 progression with explicit deferrals (see `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`). ADR-0002 remains conditional and ADR-0007 chart accessibility remains open before Batch 10.
 
 **Batch exit criteria:** Owner-approved architecture and technology decisions; no broad application rewrite.
 

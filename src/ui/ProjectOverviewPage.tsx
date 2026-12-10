@@ -121,7 +121,7 @@ export function ProjectOverviewPage() {
             ) : (
               <ul className="flex flex-col gap-2">
                 {datasets.map((dataset) => (
-                  <li key={dataset.id} className={CARD}>
+                  <li key={dataset.id} id={`dataset-${dataset.id}`} className={CARD}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <p className="font-medium text-ink">{dataset.name}</p>
@@ -151,7 +151,11 @@ export function ProjectOverviewPage() {
               <ol className="flex flex-col gap-2">
                 {activity.map((item) => (
                   <li key={item.id} className={CARD}>
-                    <p className="text-sm text-ink">{item.summary}</p>
+                    {item.datasetId !== null ? (
+                      <Link to={`#dataset-${item.datasetId}`} className={LINK}>{item.summary}</Link>
+                    ) : (
+                      <p className="text-sm text-ink">{item.summary}</p>
+                    )}
                     <time className="text-xs text-ink-muted" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
                   </li>
                 ))}
