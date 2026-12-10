@@ -55,6 +55,16 @@ The version history exposed only the number of recorded operations, making it di
 
 **Correction:** Version history now shows parent version, branch/restore references and expandable operation details, including the redacted parameters and software/schema versions. E2E coverage verifies the visible provenance.
 
+### 7. Untrusted backup provenance could bypass operation-parameter redaction
+
+
+
+The normal version-write path redacts common secret-bearing parameter keys, but the backup manifest schema originally accepted arbitrary JSON strings for operation parameters. A crafted backup could therefore reintroduce values such as API tokens into the version history UI.
+
+
+
+**Correction:** Apply the same bounded JSON parsing, depth limit and key-based redaction when backup manifests are exported and imported. Regression tests verify that secret-bearing keys are redacted in both directions.
+
 ## Existing Batch 3 capabilities retained
 
 - Immutable source Blob storage and SHA-256 checks.
