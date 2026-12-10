@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
+import { readFileBytes } from '../core/import/read-file'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
 import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
@@ -137,6 +138,8 @@ export function ImportPage() {
   } = useImportSession()
 
   const fileInput = useRef<HTMLInputElement>(null)
+  const fileReadRequest = useRef(0)
+  const [fileReadError, setFileReadError] = useState<string | null>(null)
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const navigate = useNavigate()
@@ -152,9 +155,18 @@ export function ImportPage() {
   useEffect(() => releaseDownload, [])
 
   async function readAndOpen(file: File): Promise<void> {
-    // The bytes are retained as they arrived; every later re-import reads them again.
-    const buffer = await file.arrayBuffer()
-    openFile(file.name, new Uint8Array(buffer))
+    const request = ++fileReadRequest.current
+    setFileReadError(null)
+    try {
+      // Reject oversized files from File.size before allocating an ArrayBuffer.
+      // The request token prevents a slower earlier read from replacing a newer selection.
+      const fileBytes = await readFileBytes(file)
+      if (request !== fileReadRequest.current) return
+      openFile(file.name, fileBytes)
+    } catch (cause) {
+      if (request !== fileReadRequest.current) return
+      setFileReadError(cause instanceof Error ? cause.message : 'The selected file could not be read.')
+    }
   }
 
   async function continueToCleaning(): Promise<void> {
