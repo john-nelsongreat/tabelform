@@ -102,6 +102,8 @@ interface CentralDirectoryEntry {
 
 interface EndOfCentralDirectory {
   offset: number
+  diskNumber: number
+  diskWithCentralDirectory: number
   entriesOnThisDisk: number
   totalEntries: number
   centralDirectorySize: number
@@ -231,6 +233,8 @@ function findEndOfCentralDirectory(
     return {
       record: {
         offset,
+        diskNumber,
+        diskWithCentralDirectory,
         entriesOnThisDisk,
         totalEntries,
         centralDirectorySize,
@@ -442,6 +446,9 @@ function validateZipStructure(bytes: Uint8Array): ZipStructure {
   if (end.zip64) return corruptZip('ZIP64 EOCD, locator, or sentinel values are not supported', true)
 
   const record = end.record
+  if (record.diskNumber !== 0 || record.diskWithCentralDirectory !== 0) {
+    return corruptZip('multi-disk ZIP archives are not supported')
+  }
   if (record.entriesOnThisDisk !== record.totalEntries) {
     return corruptZip('EOCD entries-on-disk count does not match total entry count')
   }
