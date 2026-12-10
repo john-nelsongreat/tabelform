@@ -100,11 +100,37 @@ test.describe('persistent projects', () => {
       ['orders.csv', 'order,total\nA-001,120\n'],
     ]))
 
+    const orderedActivity = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const records = await new Promise<Array<{ sequence: number; kind: string; summary: string }>>((resolve, reject) => {
+        const request = database.transaction('activity', 'readonly')
+          .objectStore('activity').index('projectId').getAll(id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records.sort((left, right) => right.sequence - left.sequence)
+    }, projectId)
+    expect(orderedActivity.map((item) => item.sequence)).toEqual([5, 4, 3, 2, 1])
+    expect(orderedActivity.map((item) => item.kind)).toEqual([
+      'dataset-created',
+      'source-imported',
+      'dataset-created',
+      'source-imported',
+      'project-created',
+    ])
+    expect(orderedActivity.every((item) => !/Ada|A-001/.test(item.summary))).toBe(true)
+
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Remove customers.csv from project' }).click()
     await expect(page.getByText('1 saved')).toBeVisible()
     await expect(page.getByText('customers.csv')).not.toBeVisible()
     await expect(page.getByText('Dataset removed from project')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Dataset removed from project' })).toHaveCount(0)
 
     const retained = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
