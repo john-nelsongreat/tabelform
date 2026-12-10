@@ -308,7 +308,7 @@ function normalizeOperationLog(entries: Array<{
       throw new ProjectRepositoryError('invalid-record', 'Operation provenance must contain valid JSON parameters.')
     }
     const safeJson = JSON.stringify(redactOperationParameters(parameters))
-    if (safeJson.length > 65536) {
+    if (safeJson === undefined || safeJson.length > 65536) {
       throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
     }
     return {
