@@ -29,9 +29,45 @@ export const projectDatasetSchema = z.object({
   sourceFileId: idSchema.nullable(),
   parentDatasetId: idSchema.nullable(),
   version: z.number().int().positive(),
+  currentVersionId: idSchema.optional(),
   createdAt: isoDateSchema,
   updatedAt: isoDateSchema,
 }).strict()
+
+export const projectImportSettingsSchema = z.object({
+  delimiter: z.enum([',', ';', '\\t', '|']),
+  encoding: z.enum(['utf-8', 'windows-1252', 'iso-8859-1']),
+  headerRecordIndex: z.number().int().min(1).max(20),
+}).strict()
+
+export const projectDatasetVersionSchema = z.object({
+  id: idSchema,
+  projectId: idSchema,
+  datasetId: idSchema,
+  version: z.number().int().positive(),
+  parentVersionId: idSchema.nullable(),
+  sourceFileId: idSchema.nullable(),
+  engine: z.enum(['csv', 'excel']),
+  storageKind: z.enum(['source-reference', 'snapshot']),
+  contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+  payload: z.custom<Blob>((value) => typeof Blob !== 'undefined' && value instanceof Blob).nullable(),
+  importSettings: projectImportSettingsSchema.nullable(),
+  rowCount: z.number().int().nonnegative(),
+  columnCount: z.number().int().nonnegative(),
+  operationLog: z.array(z.object({
+    type: z.string().trim().min(1).max(80),
+    parametersJson: z.string().max(65536),
+  }).strict()).max(100),
+  restoredFromVersionId: idSchema.nullable(),
+  createdAt: isoDateSchema,
+}).strict().superRefine((value, context) => {
+  if (value.storageKind === 'source-reference' && (value.sourceFileId === null || value.payload !== null)) {
+    context.addIssue({ code: 'custom', message: 'Source-reference versions require a source file and no snapshot payload.' })
+  }
+  if (value.storageKind === 'snapshot' && value.payload === null) {
+    context.addIssue({ code: 'custom', message: 'Snapshot versions require a payload Blob.' })
+  }
+})
 
 export const projectActivityKindSchema = z.enum([
   'project-created',
@@ -73,6 +109,8 @@ export const projectSourceFileSchema = z.object({
 
 export type Project = z.infer<typeof projectSchema>
 export type ProjectDataset = z.infer<typeof projectDatasetSchema>
+export type ProjectDatasetVersion = z.infer<typeof projectDatasetVersionSchema>
+export type ProjectImportSettings = z.infer<typeof projectImportSettingsSchema>
 export type ProjectActivityKind = z.infer<typeof projectActivityKindSchema>
 export type ProjectActivity = z.infer<typeof projectActivitySchema>
 
