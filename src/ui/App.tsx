@@ -291,7 +291,8 @@ export function App() {
               <AppShell />
             </CleaningSessionProvider>
           </ImportSessionProvider>
-        </ComputeEngineProvider>
+          </ComputeEngineProvider>
+        </ProjectStoreProvider>
       </RecipeStoreProvider>
     </ThemeProvider>
   )

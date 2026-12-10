@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
+
+import type { ProjectRepository } from '../../src/core/projects/repository'
+import { ProjectsPage } from '../../src/ui/ProjectsPage'
+import { ProjectStoreProvider } from '../../src/ui/projects/ProjectStoreProvider'
+
+function makeRepository(): ProjectRepository {
+  const projects: Array<{
+    schemaVersion: 1
+    id: string
+    name: string
+    description: string
+    createdAt: string
+    updatedAt: string
+    archivedAt: string | null
+    datasetIds: string[]
+    sourceFileIds: string[]
+  }> = []
+  return {
+    createProject: vi.fn(async ({ name, description = '' }) => {
+      const now = '2026-12-10T12:00:00.000Z'
+      const project = {
+        schemaVersion: 1 as const,
+        id: 'project-1',
+        name: name.trim(),
+        description,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        datasetIds: [],
+        sourceFileIds: [],
+      }
+      projects.push(project)
+      return project
+    }),
+    listProjects: vi.fn(async () => projects),
+    getProject: vi.fn(async (id: string) => projects.find((project) => project.id === id) ?? null),
+    updateProject: vi.fn(async () => { throw new Error('not used') }),
+    archiveProject: vi.fn(async (id: string) => {
+      const project = projects.find((item) => item.id === id)
+      if (project === undefined) throw new Error('not found')
+      project.archivedAt = '2026-12-10T13:00:00.000Z'
+      return project
+    }),
+    deleteProject: vi.fn(async (id: string) => {
+      const index = projects.findIndex((project) => project.id === id)
+      if (index < 0) return false
+      projects.splice(index, 1)
+      return true
+    }),
+    createSourceFile: vi.fn(async () => { throw new Error('not used') }),
+    createDataset: vi.fn(async () => { throw new Error('not used') }),
+    listDatasets: vi.fn(async () => []),
+    removeDatasetReference: vi.fn(async () => false),
+    addActivity: vi.fn(async () => { throw new Error('not used') }),
+    listActivity: vi.fn(async () => []),
+  }
+}
+
+describe('projects page', () => {
+  it('creates a project and displays it in the project list', async () => {
+    const repository = makeRepository()
+    render(
+      <MemoryRouter initialEntries={['/projects']}>
+        <ProjectStoreProvider repository={repository}>
+          <Routes>
+            <Route path="/projects" element={<ProjectsPage />} />
+            <Route path="/projects/:projectId" element={<p>Project overview route</p>} />
+          </Routes>
+        </ProjectStoreProvider>
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText('Project name'), { target: { value: 'Customer review' } })
+    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Quarterly work' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create project' }))
+
+    await waitFor(() => expect(repository.createProject).toHaveBeenCalledWith({
+      name: 'Customer review',
+      description: 'Quarterly work',
+    }))
+    expect(await screen.findByText('Project overview route')).toBeInTheDocument()
+  })
+
+  it('shows an honest empty state when no projects exist', async () => {
+    const repository = makeRepository()
+    render(
+      <MemoryRouter initialEntries={['/projects']}>
+        <ProjectStoreProvider repository={repository}>
+          <ProjectsPage />
+        </ProjectStoreProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByText('No projects yet.')).toBeInTheDocument()
+  })
+})
