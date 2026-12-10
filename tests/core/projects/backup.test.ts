@@ -250,7 +250,7 @@ describe('project backup archive', () => {
 
   it('rejects backup manifests with activity references outside the project', async () => {
     const backup = await createProjectBackup(await fixture())
-    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\\n')
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\n')
     const headerBytes = magic.length + 4
     const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
     const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
