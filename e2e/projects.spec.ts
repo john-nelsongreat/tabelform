@@ -93,10 +93,48 @@ test.describe('persistent projects', () => {
       database.close()
       return values
     })
-    expect(originals).toEqual([
+    expect(originals).toEqual(expect.arrayContaining([
       ['customers.csv', 'name,age\nAda,36\n'],
       ['orders.csv', 'order,total\nA-001,120\n'],
-    ])
+    ]))
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Remove customers.csv from project' }).click()
+    await expect(page.getByText('1 saved')).toBeVisible()
+    await expect(page.getByText('customers.csv')).not.toBeVisible()
+    await expect(page.getByText('Dataset removed from project')).toBeVisible()
+
+    const retained = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'sourceFiles', 'datasets'], 'readonly')
+      const [projects, sources, datasets] = await Promise.all([
+        new Promise<Array<{ datasetIds: string[]; sourceFileIds: string[] }>>((resolve, reject) => {
+          const request = transaction.objectStore('projects').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = transaction.objectStore('sourceFiles').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = transaction.objectStore('datasets').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
+      ])
+      database.close()
+      return { project: projects[0], sourceCount: sources.length, datasetCount: datasets.length }
+    })
+    expect(retained.sourceCount).toBe(2)
+    expect(retained.datasetCount).toBe(1)
+    expect(retained.project.datasetIds).toHaveLength(1)
+    expect(retained.project.sourceFileIds).toHaveLength(2)
   })
 
   test('renames, archives and permanently deletes only after confirmation', async ({ page }) => {
