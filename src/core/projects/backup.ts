@@ -242,7 +242,6 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     throw new Error('This project backup exceeds the 250 MiB safety limit. Export or delete some large project files first.')
   }
   const datasets = input.datasets.map((item) => projectDatasetSchema.parse(item))
-  const datasetIds = new Set(datasets.map((item) => item.id))
   const activity = input.activity.map((item) => projectActivitySchema.parse(item))
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
