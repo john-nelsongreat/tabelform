@@ -92,13 +92,20 @@ export function ProjectOverviewPage() {
       </div>
       {loading ? (
         <p role="status" className="text-sm text-ink-muted">Loading project…</p>
-      ) : error !== null ? (
-        <div role="alert" className="rounded-md border border-danger-border bg-danger-bg p-4 text-sm text-danger">
-          {error}
-          <p className="mt-2"><Link to="/projects" className={LINK}>Return to projects</Link></p>
-        </div>
-      ) : project !== null ? (
+      ) : project === null ? (
+        error !== null ? (
+          <div role="alert" className="rounded-md border border-danger-border bg-danger-bg p-4 text-sm text-danger">
+            {error}
+            <p className="mt-2"><Link to="/projects" className={LINK}>Return to projects</Link></p>
+          </div>
+        ) : null
+      ) : (
         <>
+          {error !== null && (
+            <div role="alert" className="rounded-md border border-danger-border bg-danger-bg p-4 text-sm text-danger">
+              {error}
+            </div>
+          )}
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">{project.name}</h1>
