@@ -48,6 +48,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 function routeTitle(pathname: string): string {
   if (pathname.startsWith('/replay/')) return 'Replay - Tabelform'
+  if (pathname.startsWith('/projects/')) return 'Project - Tabelform'
   return ROUTE_TITLES[pathname] ?? 'Not found - Tabelform'
 }
 

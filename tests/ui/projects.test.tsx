@@ -39,7 +39,13 @@ function makeRepository(): ProjectRepository {
     }),
     listProjects: vi.fn(async () => projects),
     getProject: vi.fn(async (id: string) => projects.find((project) => project.id === id) ?? null),
-    updateProject: vi.fn(async () => { throw new Error('not used') }),
+    updateProject: vi.fn(async (id: string, patch: { name?: string; description?: string }) => {
+      const project = projects.find((item) => item.id === id)
+      if (project === undefined) throw new Error('not found')
+      if (patch.name !== undefined) project.name = patch.name.trim()
+      if (patch.description !== undefined) project.description = patch.description
+      return project
+    }),
     archiveProject: vi.fn(async (id: string) => {
       const project = projects.find((item) => item.id === id)
       if (project === undefined) throw new Error('not found')
@@ -84,6 +90,23 @@ describe('projects page', () => {
       description: 'Quarterly work',
     }))
     expect(await screen.findByText('Project overview route')).toBeInTheDocument()
+  })
+
+  it('renames a project without changing its identity', async () => {
+    const repository = makeRepository()
+    await repository.createProject({ name: 'Original name' })
+    render(
+      <MemoryRouter initialEntries={['/projects']}>
+        <ProjectStoreProvider repository={repository}>
+          <ProjectsPage />
+        </ProjectStoreProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename' }))
+    fireEvent.change(screen.getByLabelText('New project name'), { target: { value: 'Updated name' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
+    expect(await screen.findByText('Updated name')).toBeInTheDocument()
+    expect(repository.updateProject).toHaveBeenCalledWith('project-1', { name: 'Updated name' })
   })
 
   it('shows an honest empty state when no projects exist', async () => {

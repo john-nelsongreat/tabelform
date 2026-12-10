@@ -49,8 +49,24 @@ export function ProjectStoreProvider({ repository: injectedRepository, children 
   }, [repositoryState.repository])
 
   useEffect(() => {
-    void refresh()
-  }, [refresh])
+    const currentRepository = repositoryState.repository
+    if (currentRepository === null) return
+    let active = true
+    void currentRepository.listProjects({ includeArchived: true })
+      .then((records) => {
+        if (!active) return
+        setProjects(records)
+        setError(null)
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        setError(cause instanceof Error ? cause.message : 'Projects could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
+  }, [repositoryState.repository])
 
   const value = useMemo<ProjectStoreValue>(
     () => ({

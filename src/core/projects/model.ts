@@ -56,6 +56,16 @@ export const projectActivitySchema = z.object({
   datasetId: idSchema.nullable(),
 }).strict()
 
+export const projectSourceFileSchema = z.object({
+  id: idSchema,
+  projectId: idSchema,
+  fileName: z.string().trim().min(1).max(255),
+  mediaType: z.string().max(128),
+  sizeBytes: z.number().int().nonnegative(),
+  createdAt: isoDateSchema,
+  bytes: z.custom<Blob>((value) => typeof Blob !== 'undefined' && value instanceof Blob),
+}).strict()
+
 export type Project = z.infer<typeof projectSchema>
 export type ProjectDataset = z.infer<typeof projectDatasetSchema>
 export type ProjectActivityKind = z.infer<typeof projectActivityKindSchema>

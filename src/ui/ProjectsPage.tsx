@@ -13,6 +13,8 @@ export function ProjectsPage() {
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [showArchived, setShowArchived] = useState(false)
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null)
+  const [editingName, setEditingName] = useState('')
 
   const visibleProjects = projects.filter((project) => showArchived || project.archivedAt === null)
 
@@ -31,6 +33,20 @@ export function ProjectsPage() {
       setFormError(cause instanceof ProjectRepositoryError ? cause.message : 'The project could not be created.')
     } finally {
       setCreating(false)
+    }
+  }
+
+  async function renameProject(event: FormEvent<HTMLFormElement>, projectId: string) {
+    event.preventDefault()
+    if (repository === null) return
+    try {
+      await repository.updateProject(projectId, { name: editingName })
+      setEditingProjectId(null)
+      setEditingName('')
+      setFormError(null)
+      await refresh()
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'The project could not be renamed.')
     }
   }
 
@@ -127,14 +143,24 @@ export function ProjectsPage() {
               <li key={project.id} className={CARD}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <Link to={`/projects/${project.id}`} className={`rounded-sm text-base font-semibold text-ink underline underline-offset-2 ${FOCUS_RING}`}>
-                      {project.name}
-                    </Link>
+                    {editingProjectId === project.id ? (
+                      <form onSubmit={(event) => void renameProject(event, project.id)} className="flex flex-wrap items-center gap-2">
+                        <label className="sr-only" htmlFor={`rename-${project.id}`}>New project name</label>
+                        <input id={`rename-${project.id}`} className={FIELD} value={editingName} onChange={(event) => setEditingName(event.target.value)} maxLength={80} required autoFocus />
+                        <button type="submit" className={BTN_PRIMARY}>Save name</button>
+                        <button type="button" className={BTN_SECONDARY} onClick={() => setEditingProjectId(null)}>Cancel</button>
+                      </form>
+                    ) : (
+                      <Link to={`/projects/${project.id}`} className={`rounded-sm text-base font-semibold text-ink underline underline-offset-2 ${FOCUS_RING}`}>
+                        {project.name}
+                      </Link>
+                    )}
                     {project.archivedAt !== null && <span className="ml-2 rounded bg-surface px-2 py-0.5 text-xs text-ink-muted">Archived</span>}
                     <p className="mt-1 text-sm text-ink-muted">{project.description || 'No description'}</p>
                     <p className="mt-2 text-xs text-ink-muted">{project.datasetIds.length} datasets · Updated {new Date(project.updatedAt).toLocaleDateString()}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <button type="button" className={BTN_SECONDARY} onClick={() => { setEditingProjectId(project.id); setEditingName(project.name) }}>Rename</button>
                     {project.archivedAt === null && (
                       <button type="button" className={BTN_SECONDARY} onClick={() => void archiveProject(project.id)}>Archive</button>
                     )}

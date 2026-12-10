@@ -2,6 +2,7 @@ import {
   projectActivitySchema,
   projectDatasetSchema,
   projectSchema,
+  projectSourceFileSchema,
   projectNameSchema,
   type CreateProjectInput,
   type Project,
@@ -51,7 +52,6 @@ export interface ProjectRepository {
   addActivity(input: {
     projectId: string
     kind: ProjectActivityKind
-    summary: string
     datasetId?: string | null
   }): Promise<ProjectActivity>
   listActivity(projectId: string, limit?: number): Promise<ProjectActivity[]>
@@ -59,6 +59,9 @@ export interface ProjectRepository {
 
 function mapStorageError(error: unknown): ProjectRepositoryError {
   if (error instanceof ProjectRepositoryError) return error
+  if (error instanceof Error && error.name === 'ZodError') {
+    return new ProjectRepositoryError('invalid-record', 'Project details are invalid. Check the fields and try again.', { cause: error })
+  }
   if (error instanceof DOMException && error.name === 'QuotaExceededError') {
     return new ProjectRepositoryError(
       'quota-exceeded',
@@ -158,6 +161,20 @@ function requireActivity(value: unknown): ProjectActivity {
     throw new ProjectRepositoryError('invalid-record', 'A stored activity record is invalid.')
   }
   return parsed.data
+}
+
+const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
+  'project-created': 'Project created',
+  'project-renamed': 'Project details updated',
+  'project-archived': 'Project archived',
+  'source-imported': 'Source file added to project',
+  'dataset-created': 'Dataset added to project',
+  'dataset-removed': 'Dataset removed from project',
+  'operation-applied': 'Cleaning operation applied',
+  'analysis-saved': 'Analysis saved',
+  'dashboard-updated': 'Dashboard updated',
+  'report-created': 'Report created',
+  'workflow-run': 'Workflow run recorded',
 }
 
 function makeId(): string {
@@ -347,7 +364,7 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
         }
         const timestamp = input.createdAt ?? now().toISOString()
-        const source: ProjectSourceFile = { ...input, createdAt: timestamp }
+        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp })
         transaction.objectStore(SOURCES).add(source)
         projects.put(projectSchema.parse({
           ...project,
@@ -471,7 +488,7 @@ export function createProjectRepository(
           id: id(),
           projectId: project.id,
           kind: input.kind,
-          summary: input.summary,
+          summary: ACTIVITY_SUMMARIES[input.kind],
           createdAt: now().toISOString(),
           datasetId: input.datasetId ?? null,
         })
