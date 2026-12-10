@@ -208,11 +208,13 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
 ### B0.3 — Establish a clean automated baseline
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
-**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 62 files / 852 tests PASS; Playwright chromium 136 passed / 1 failed (local-only blob `NotReadableError` at `e2e/export.spec.ts:317`; layout green).
+**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 902 tests PASS on final PR #7 head `20c36eb` (CI `48571470264`); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The 42 ZIP detection tests pass on that exact head.
+
+**Root cause unresolved:** The previously reported local `NotReadableError` at `e2e/export.spec.ts:317` could not be reproduced across 5 targeted/full-spec runs. Root cause is not established. B0.3 remains `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; the original failure root cause is unproven, and the owner may decide whether non-reproducibility is sufficient.
 
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
@@ -254,72 +256,88 @@ Map P0-P17, post-P17 R1-R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-prepa
 
 The owner authorized scratch-only temporary installation/evaluation of `read-excel-file` on 2026-12-09. The comparison measured worker/main-thread performance, memory where measurable, minified+compressed bundle contribution, actual `check:dist` compatibility, supported/unsupported workbook features, security/resource limits and architecture fit using E0.1 inputs/budgets where possible; inspected the repository's real browser support configuration; made a GO/NO-GO recommendation and delivered `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`.
 
-**Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made.
+**Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made. PR #5 merged at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green.
 
 ### B1.1 - Define application/module boundaries
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Design the shared application shell and independent modules for project management, CSV, Excel, data quality, transformation, analytics, visualization, workflows, reports and optional AI. Specify ownership boundaries, allowed dependencies and which modules must not import or mutate another engine's internals. Reuse existing code where sound; do not perform a speculative rewrite.
 
-**Evidence:** `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md` delivered module boundary design and dependency rules; no application code changed.
+**Evidence:** `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md` delivered architecture diagram, module responsibility table, dependency rules and coupling review; distinguishes existing vs future modules; no application code changed.
 
-**Required verification:** Architecture diagram plus module responsibility/dependency table. Review for cycles, duplicated ownership and accidental coupling. No application code unless a separately approved architecture spike is necessary.
+**Required verification:** Architecture diagram plus module responsibility/dependency table. Review for cycles, duplicated ownership and accidental coupling. No application code unless a separately approved architecture spike is necessary. **Delivered:** diagram, table, coupling review all delivered in `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md`.
+
+**Remaining:** Executable boundary test beyond existing `check:scope` (0 banned patterns) not created — design task, not implementation.
 
 ### B1.2 — Define the canonical tabular exchange contract
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Specify the minimum common interface through which analytics, quality and visualization can consume data from either engine. Include stable column identifiers, display names, logical types, row access/streaming strategy, null representation, provenance and source references. Ensure the contract does not flatten away Excel workbook/sheet/cell metadata; Excel retains ownership of workbook-specific information and maps changes back through its own engine.
 
-**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); design-only, no application code changed.
+**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests delivered in `tests/core/contract.test.ts` (7 tests); contract types added to `src/core/types.ts`; design-only, no application code changed.
 
-**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. Design delivered; executable contract tests deferred to the Batch 2 implementation phase pending required gates.
+**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is a Batch 2 implementation task.
 
 ### B1.3 — Define file detection and import routing
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered the content-based detection design (text vs ZIP signature), routing rules and the detection decision table; design-only, no application code changed.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and executable detection tests in `tests/core/import/detect-format.test.ts` (42 tests; final updated-head CI pending); design-only utility, no user-facing import feature added.
 
-**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. Design delivered; executable detection tests deferred to the Batch 2 implementation phase pending required gates.
+**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path tests (oversized, mislabeled through import) deferred to Batch 2 (Excel engine not built).
 
 ### B1.4 — Research Excel libraries and workbook fidelity
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Compare viable browser-compatible XLSX libraries and, if relevant, calculation engines. Evaluate active maintenance, license compatibility with this MIT project, security advisories, formula preservation vs recalculation, styles, merged cells, hidden sheets, tables, charts, validations, comments, names, macros, external links, file size, memory use and round-trip fidelity. Do not select based only on popularity or a simple read/write demo.
 
-**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` delivered the Route A vs Route B comparison synthesized from `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`; recommendation: GO for Route B subject to recorded conditions; no production dependency added.
+**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` delivered the Route A vs Route B comparison synthesized from `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`; full data-workbook reassessment delivered identifying fidelity gaps (merged cells, formula text, styles, hidden sheets, tables, charts, validations, comments, names, macros, external links, read/write round-trip); `console.log` findings documented; valid-workbook security probes not yet run; no production dependency added.
 
-**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. No production dependency is added until the owner approves the choice.
+**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** comparison and recommendation delivered. **Remaining:** full workbook fidelity investigation, `console.log` resolution, valid-workbook security probes, browser floor and Excel scope decisions — all owner decisions or Batch 2 work.
 
 ### B1.5 — Research persistence and local database options
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
 
-**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered the persistence options comparison and proposed decision record (IndexedDB for structured artifacts, origin-private storage for binaries, keep small preferences in existing storage); design-only, no application code changed.
+**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB primary, OPFS optional); no prototype/benchmark evidence gathered; no implementation.
 
-**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. Owner approval required before committing to a persistence technology.
+**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. **Remaining:** prototype/benchmark evidence not gathered (no implementation allowed in Batch 1). Owner approval required before committing to IndexedDB.
 
 ### B1.6 — Research analytics and visualization technologies
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and Python/Pyodide where appropriate. Evaluate analytical coverage, statistical correctness, browser compatibility, offline use, worker integration, memory, package size, licensing, maintainability and cost. Separately compare chart/dashboard libraries and export options. Treat Python as an option to prove, not a requirement.
 
-**Evidence:** `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md` delivered the analytics/visualization research synthesis from `research/2026-11-13` (Docs 4/5, `analytics-microbench.mjs`); recommendation by workload delivered; no production dependency added.
+**Evidence:** `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md` delivered analytics/visualization research synthesis with benchmark numbers reproduced from local research (`analytics-microbench.mjs`); research source location documented (outside repo at `C:\Users\great\Music\cleanshit\research\2026-11-13/`); recommendation by workload delivered; chart accessibility not yet evaluated; no production dependency added.
 
-**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. Identify which computations remain deterministic and local. No production dependency until owner approval.
+**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). No production dependency until owner approval.
 
 ### B1.7 — Define architecture decision records and implementation boundaries
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[~] **IN PROGRESS**
 
 Record approved decisions, rejected alternatives, reasons, trade-offs, dependencies and migration implications. Identify which decisions are reversible. Define how new connectors can be added in the future through an import/source adapter contract, but do not implement connector functionality.
 
-**Evidence:** `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` delivered the ADR set (Routes A/B, exchange contract, module boundaries, import routing, persistence, analytics/visualization); no application code changed.
+**Evidence:** `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` delivered ADR-0001 through ADR-0007 reconciled after B1.1–B1.6 corrections; each record distinguishes accepted/proposed/conditional/rejected/unresolved; reversibility and implementation consequences documented; no application code changed.
 
-**Required verification:** Decision records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. Owner reviews decisions before Batch 2.
+**Required verification:** Decision records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. **Delivered:** consistency checks delivered. **Remaining:** Owner reviews all decisions before Batch 2; ADR-0002 is conditional (not adopted production technology); chart accessibility (ADR-0007) open item.
 
 **Batch exit criteria:** Owner-approved architecture and technology decisions; no broad application rewrite.
+
+---
+
+## Documentation reconciliation — roadmap vs legacy guidance
+
+**Conflicts identified between the current roadmap and legacy CSV-only documentation:**
+
+| Location | Statement | Conflict with roadmap | Precedence |
+|---|---|---|---|
+| `CONVENTIONS.md` line 6 | "Browser-only CSV tool." | Roadmap: "Full data-workbook support remains the ambition" (Excel/workbook support beyond CSV) | Roadmap governs future scope; CONVENTIONS.md "CSV tool" describes current state, not a permanent limitation |
+| `docs/BEHAVIOR.md` (throughout) | All behavior sections are CSV-scoped (import, cleaning, recipes, export, compatibility) | Roadmap: Excel engine and workbook support are planned expansion | BEHAVIOR.md defines current CSV behavior; it does not prohibit Excel but does not define Excel behavior |
+| `docs/BEHAVIOR.md` section 136 | "No data-type checks exist because all cells are text." | B1.2 contract introduces logical kinds (`numeric`, `date`, etc.) per column | Roadmap/B1.2 governs future expansion; BEHAVIOR.md section 136 describes current CSV compatibility behavior |
+
+**Resolution:** The roadmap's "full data-workbook support" ambition takes precedence for future scope. CONVENTIONS.md and BEHAVIOR.md describe the current CSV implementation and remain authoritative for CSV behavior. No protected document (`docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`) was edited. CONVENTIONS.md security, testing, privacy and workflow rules are preserved unchanged.
 
 ---
 
@@ -1181,6 +1199,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Run the baseline and produce the Batch 0 recovery report.
 6. Update task statuses/evidence accurately.
-7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized E0.2's scratch-only Route B comparison; complete only that task, report the result, and stop before B1.1–B1.7 or any parser/application implementation.
+7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized the continuous Batch 0 and Batch 1 investigation sequence. Complete B0.1–B0.5, then B1.1–B1.7 in dependency order. This authorization does not approve production parser/application implementation, Batch 2, deployment or release.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**

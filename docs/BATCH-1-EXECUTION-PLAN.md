@@ -2,7 +2,7 @@
 
 **Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Current position (2026-12-09):** E0.1 is complete with **NO-GO for the current Route A design**. E0.2 is also complete with a conditional **GO for Route B**, pending owner review of its documented conditions. Both are Batch 1 feasibility gates, not separate batches. No parser, ZIP reader or application-source implementation has started.
+**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. All tasks are `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` (owner verification only). No parser, ZIP reader, Excel implementation, project implementation, production dependency, deployment or release has been started. Post-merge CI `48526567454` green on `main` at `59e3b3b`.
 
 ## Research to reuse
 
@@ -22,6 +22,7 @@ The original no-install restriction applied to E0.1. A separate, explicit E0.2 s
 - The main-thread diagnostic exceeded the 10k×10 performance budget and produced a 36.41-second main-thread stall on the 100k×10 case.
 - Route B (`read-excel-file`) runtime, worker behavior and bundle impact were not measured under E0.1's no-install rule.
 - Security probes and raw measurements are documented in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`.
+- PR #4 merged at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green.
 
 Do not revive the current Route A design or start its ZIP/XML parser implementation.
 
@@ -31,7 +32,7 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Status:** [P] IMPLEMENTED — AWAITING OWNER VERIFICATION; **RECOMMENDATION: CONDITIONAL GO FOR ROUTE B**.
 
-**Authorization/evidence:** Owner authorized the scratch-only evaluation on 2026-12-09. Implementation/evaluation is complete, documented in `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, committed as `7e3e53a3c8e7d65098dfe6683b7af0630bd3f877` on `batch1-e0.2-route-b`, and submitted in PR #5. CI run `48363934146` succeeded (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke and Playwright smoke). PR #5 remains open pending integration.
+**Authorization/evidence:** Owner authorized the scratch-only evaluation on 2026-12-09. Implementation/evaluation is complete, documented in `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, committed as `7e3e53a3c8e7d65098dfe6683b7af0630bd3f877` on `batch1-e0.2-route-b`, and submitted in PR #5. CI run `48363934146` succeeded (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke and Playwright smoke). PR #5 **merged** at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green. PR #6 (`batch0-1-recovery-architecture`, original Batch 0 + Batch 1 completion) **merged** at `59e3b3b`; post-merge main CI `48526567454` green (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke, Playwright e2e smoke — all green in 2m26s). PR #7 (`batch0-1-corrections`, this review-correction phase) **open**; CI run `48567365873` **SUCCESS** on pre-correction head `34656a9` (887 unit tests). Final correction head `20c36eb` verified by CI run `48571470264` **SUCCESS** (64 Vitest files / 902 tests; 42 ZIP detection tests; 137/137 Playwright; typecheck, lint, build, scope guard, dist guard and dev-server smoke all pass).
 
 **Allowed scope after authorization:**
 1. Create an isolated scratch project outside the repository.
@@ -55,13 +56,11 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Gate outcome:** Feasibility investigation passes sufficiently to continue Batch 1 architecture work; it does **not** authorize a production dependency, parser implementation, ZIP reader or application changes. Those require the remaining Batch 1 decisions and approvals.
 
-**Stop condition:** Finish the report and update the roadmap, then stop for review of any unresolved architectural or product-scope decision. Do not automatically begin a ZIP reader or add a production dependency.
-
 ## Batch 0 task status
 
 - **B0.1 - Read project rules and recover product behavior:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.1-BEHAVIOR-INVENTORY.md`; no application code changed.
 - **B0.2 - Map the implemented application from source:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.2-IMPLEMENTED-APP-MAP.md`; no application code changed.
-- **B0.3 - Establish a clean automated baseline:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.3-BASELINE.md`.
+- **B0.3 - Establish a clean automated baseline:** `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; baseline gates all pass (typecheck/lint/build/check:scope/check:dist/dev:check, Vitest 902/902 on final PR #7 head `20c36eb` (CI `48571470264`); E2E 137/137 including `e2e/export.spec.ts:317`); `NotReadableError` at `e2e/export.spec.ts:317` not reproducible across 5 runs plus full suite; root cause unproven because not reproducible; evidence in `docs/B0.3-BASELINE.md`.
 - **B0.4 - Audit data safety, persistence and performance constraints:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.4-DATA-LIFECYCLE-RISK.md`.
 - **B0.5 - Reconcile legacy roadmap items and publish the baseline report:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.5-RECOVERY-REPORT.md`.
 
@@ -69,13 +68,13 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
 
-1. **B1.1 - Application/module boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md`; no application code changed.
-2. **B1.2 — Canonical tabular exchange contract.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md`; no application code changed.
-3. **B1.3 — File detection and import routing.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md`; no application code changed.
-4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval. — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md`; recommendation: GO for Route B subject to recorded conditions; no production dependency added.
-5. **B1.5 — Persistence/local database options.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md`; no application code changed.
-6. **B1.6 — Analytics and visualization technology research.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md`; no production dependency added.
-7. **B1.7 — Architecture decision records and implementation boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md`; no application code changed.
+1. **B1.1 - Application/module boundaries.** — `[~]` IN PROGRESS; evidence in `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md`; architecture diagram, module table, coupling review delivered; no application code changed.
+2. **B1.2 — Canonical tabular exchange contract.** — `[~]` IN PROGRESS; evidence in `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md`; contract + 7 executable tests in `tests/core/contract.test.ts`; no application code changed.
+3. **B1.3 — File detection and import routing.** — `[~]` IN PROGRESS; evidence in `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md`; detection module `src/core/import/detect-format.ts` + 42 tests in `tests/core/import/detect-format.test.ts` (CI `48571470264` PASS on head `20c36eb`); no user-facing import feature added.
+4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval. — `[~]` IN PROGRESS; evidence in `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md`; full data-workbook reassessment delivered; `console.log` findings unresolved; valid-workbook security probes not run.
+5. **B1.5 — Persistence/local database options.** — `[~]` IN PROGRESS; evidence in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md`; comparison strengthened; no prototype evidence.
+6. **B1.6 — Analytics and visualization technology research.** — `[~]` IN PROGRESS; evidence in `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md`; benchmark numbers reproduced; chart accessibility not evaluated.
+7. **B1.7 — Architecture decision records and implementation boundaries.** — `[~]` IN PROGRESS; evidence in `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md`; ADRs reconciled; none are adopted production technology.
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 

@@ -114,3 +114,41 @@ export interface Recipe {
   createdAt: string
   updatedAt: string
 }
+
+/**
+ * B1.2 — Canonical tabular exchange contract.
+ *
+ * Authoritative type contract shared by the CSV engine and the future independent
+ * Excel engine. Quality, descriptive statistics and visualization services consume
+ * data through `DatasetView` only. Values crossing the boundary are strings; logical
+ * kinds are attached per column and never coerced. Excel workbook-specific metadata
+ * stays owned by the Excel engine and is not flattened into cell values.
+ *
+ * These are type-only definitions: they add no runtime behavior and no dependency.
+ */
+
+export type LogicalKind = 'text' | 'identifier' | 'numeric' | 'date' | 'boolean' | 'categorical'
+
+export type ColumnKindSource = 'user-declared' | 'workbook-format' | 'unspecified'
+
+export interface ColumnKind {
+  columnId: string
+  kind: LogicalKind
+  source: ColumnKindSource
+  /** Values in the column that did not fit the kind; kept as strings, never coerced. */
+  unparsedCount: number
+  sampleUnparsed: ReadonlyArray<{ rowSource: number; value: string }>
+}
+
+export interface DatasetView {
+  id: string
+  columns: readonly string[]
+  rows: readonly (readonly string[])[]
+  kinds: readonly ColumnKind[]
+  rowCount: number
+  provenance: {
+    workspace: 'csv' | 'excel'
+    fileName: string
+    revision: number
+  }
+}
