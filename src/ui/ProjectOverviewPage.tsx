@@ -45,7 +45,9 @@ export function ProjectOverviewPage() {
           [dataset.id, await repository.listDatasetVersions(projectId, dataset.id)] as const
         )))
         const sourceEntries = nextProject === null ? [] : await Promise.all(nextProject.sourceFileIds.map(async (sourceId) => (
-          [sourceId, await repository.getSourceFile(projectId, sourceId)] as const
+          // A damaged source record must not block access to the project's other datasets
+          // or to a self-contained snapshot version that can still be verified and reopened.
+          [sourceId, await repository.getSourceFile(projectId, sourceId).catch(() => null)] as const
         )))
         if (!active) return
         setProject(nextProject)
