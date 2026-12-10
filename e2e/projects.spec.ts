@@ -216,6 +216,26 @@ test.describe('persistent projects', () => {
     expect(seeded.find((dataset) => dataset.id === 'child-dataset')?.parentDatasetId).toBe('parent-dataset')
 
     await page.reload()
+    const persistedAfterReload = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const records = await new Promise<Array<{ id: string; name: string; parentDatasetId: string | null }>>((resolve, reject) => {
+        const request = database.transaction('datasets', 'readonly')
+          .objectStore('datasets').index('projectId').getAll(id)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records
+    }, projectId)
+    expect(persistedAfterReload.map((dataset) => dataset.name).sort()).toEqual([
+      'Derived child dataset',
+      'Parent dataset',
+    ])
+    await expect(page.getByText('2 saved')).toBeVisible()
     await expect(page.getByText('Parent dataset')).toBeVisible()
     await expect(page.getByText('Derived child dataset')).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
