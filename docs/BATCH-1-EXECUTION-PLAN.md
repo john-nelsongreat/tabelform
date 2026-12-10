@@ -2,7 +2,7 @@
 
 **Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. All tasks are `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` (owner verification only). No Excel parser, ZIP reader, Excel implementation, production Excel dependency, deployment or release has been started. Batch 2 project implementation is active in the audit replacement PR; it is not merged. Post-merge Batch 0/1 CI `48574572699` passed on `main` merge commit `305f4d1`.
+**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. Tasks remain `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` because only the owner may verify them. Batch 2 audit replacement PR #9 passed CI run `48605011280` (68 files / 918 unit tests, 148 Playwright tests, npm audit 0 vulnerabilities); merge is pending. PR #8 is superseded. No production Excel parser, ZIP reader, Excel engine, deployment or release has been started. Post-merge Batch 0/1 CI `48574572699` passed on `main` merge commit `305f4d1`.
 
 ## Research to reuse
 
