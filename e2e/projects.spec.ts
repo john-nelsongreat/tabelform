@@ -675,7 +675,7 @@ test.describe('persistent projects', () => {
     expect(created.parametersJson).not.toContain('must-not-be-exported')
     expect(created.parametersJson).toContain('[REDACTED]')
 
-    const failedWrite = await page.evaluate(async (id) => {
+    const failedWrite = await page.evaluate(async (id, parentVersionId) => {
       const originalAdd = IDBObjectStore.prototype.add
       IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
         if (
@@ -689,6 +689,7 @@ test.describe('persistent projects', () => {
         }
         return key === undefined ? originalAdd.call(this, value) : originalAdd.call(this, value, key)
       }
+      let failureMessage = ''
       try {
         const repositoryModule = '/src/core/projects/repository.ts'
         const { createProjectRepository } = await import(repositoryModule)
@@ -696,18 +697,20 @@ test.describe('persistent projects', () => {
         await repository.createDatasetVersion({
           projectId: id,
           datasetId: (await repository.listDatasets(id))[0]!.id,
-          parentVersionId: '${created.versionId}',
+          parentVersionId,
           payload: new Blob(['failed snapshot'], { type: 'text/csv' }),
           engine: 'csv',
           rowCount: 0,
           columnCount: 0,
           operationLog: [],
         })
-        throw new Error('The injected storage failure was not raised')
       } catch (error) {
-        if (!(error instanceof DOMException) && !(error instanceof Error)) throw error
+        failureMessage = error instanceof Error ? error.message : String(error)
       } finally {
         IDBObjectStore.prototype.add = originalAdd
+      }
+      if (!failureMessage.includes('Browser storage is full')) {
+        throw new Error(`Expected a quota error from the injected write failure, received: ${failureMessage || 'no error'}`)
       }
       const repositoryModule = '/src/core/projects/repository.ts'
       const { createProjectRepository } = await import(repositoryModule)
@@ -717,7 +720,7 @@ test.describe('persistent projects', () => {
       if (dataset === undefined) throw new Error('Expected the dataset after rollback')
       const versions = await repository.listDatasetVersions(id, dataset.id)
       return { currentVersion: dataset.version, versionCount: versions.length }
-    }, projectId)
+    }, projectId, created.versionId)
     expect(failedWrite).toEqual({ currentVersion: 2, versionCount: 2 })
 
     await page.reload()
