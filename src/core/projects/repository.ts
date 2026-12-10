@@ -15,6 +15,7 @@ import {
   type ProjectSourceFile,
 } from './model'
 import { sha256Blob } from './hash'
+import { createProjectBackup as buildProjectBackup, type ProjectBackupData } from './backup'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
 export const PROJECT_DATABASE_VERSION = 2
@@ -51,6 +52,8 @@ export interface ProjectRepository {
   archiveProject(id: string): Promise<Project>
   restoreProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
+  createProjectBackup(projectId: string): Promise<Blob>
+  restoreProjectBackup(input: ProjectBackupData): Promise<Project>
   createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm' | 'detectedFormat'> & { createdAt?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<ProjectSourceFile>
   getSourceFile(projectId: string, sourceFileId: string): Promise<ProjectSourceFile | null>
   addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx'; importSettings: ProjectImportSettings; rowCount: number; columnCount: number }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
@@ -234,6 +237,7 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'project-renamed': 'Project details updated',
   'project-archived': 'Project archived',
   'project-restored': 'Project restored',
+  'project-restored-from-backup': 'Project restored from backup',
   'source-imported': 'Source file added to project',
   'dataset-created': 'Dataset added to project',
   'dataset-removed': 'Dataset removed from project',
@@ -509,6 +513,149 @@ export function createProjectRepository(
         projects.delete(projectId)
         await done
         return true
+      })
+    },
+
+    async createProjectBackup(projectId) {
+      const data = await withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readonly')
+        const done = transactionResult(transaction)
+        const projectValue: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
+        if (projectValue === undefined) {
+          await done
+          throw new ProjectRepositoryError('not-found', 'The project to back up no longer exists.')
+        }
+        const project = requireProject(projectValue, projectId)
+        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+          requestResult(transaction.objectStore(DATASETS).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(SOURCES).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(VERSIONS).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId)),
+        ])
+        await done
+        return {
+          project,
+          datasets: datasetRows.map((value) => requireDataset(value, (value as { id: string }).id)),
+          sources: sourceRows.map((value) => requireSourceFile(value, (value as { id: string }).id)),
+          versions: versionRows.map((value) => projectDatasetVersionSchema.parse(value)),
+          activity: activityRows.map((value) => requireActivity(value)),
+        }
+      })
+      return buildProjectBackup(data)
+    },
+
+    async restoreProjectBackup(input) {
+      const sourceProject = projectSchema.parse(input.project)
+      const datasets = input.datasets.map((value) => projectDatasetSchema.parse(value))
+      const sources = input.sources.map((value) => projectSourceFileSchema.parse(value))
+      const versions = input.versions.map((value) => projectDatasetVersionSchema.parse(value))
+      const activity = input.activity.map((value) => projectActivitySchema.parse(value))
+      const sourceProjectId = sourceProject.id
+      const datasetIds = new Set(datasets.map((value) => value.id))
+      const sourceIds = new Set(sources.map((value) => value.id))
+      const versionIds = new Set(versions.map((value) => value.id))
+      if (
+        datasets.some((value) => value.projectId !== sourceProjectId)
+        || sources.some((value) => value.projectId !== sourceProjectId)
+        || versions.some((value) => value.projectId !== sourceProjectId)
+        || activity.some((value) => value.projectId !== sourceProjectId)
+        || sourceProject.datasetIds.some((value) => !datasetIds.has(value))
+        || sourceProject.sourceFileIds.some((value) => !sourceIds.has(value))
+        || datasets.some((value) => (
+          (value.sourceFileId !== null && !sourceIds.has(value.sourceFileId))
+          || (value.parentDatasetId !== null && !datasetIds.has(value.parentDatasetId))
+          || (value.currentVersionId !== undefined && !versionIds.has(value.currentVersionId))
+        ))
+        || versions.some((value) => (
+          !datasetIds.has(value.datasetId)
+          || (value.sourceFileId !== null && !sourceIds.has(value.sourceFileId))
+          || (value.parentVersionId !== null && !versionIds.has(value.parentVersionId))
+          || (value.restoredFromVersionId !== null && !versionIds.has(value.restoredFromVersionId))
+        ))
+      ) {
+        throw new ProjectRepositoryError('invalid-record', 'The backup contains inconsistent project, dataset or version references.')
+      }
+      for (const source of sources) {
+        if (source.contentHash !== undefined && await calculateSourceHash(source.bytes) !== source.contentHash) {
+          throw new ProjectRepositoryError('invalid-record', 'A source file in the backup failed its integrity check.')
+        }
+      }
+      for (const version of versions) {
+        if (version.payload !== null && await calculateSourceHash(version.payload) !== version.contentHash) {
+          throw new ProjectRepositoryError('invalid-record', 'A dataset snapshot in the backup failed its integrity check.')
+        }
+      }
+
+      const timestamp = now().toISOString()
+      const newProjectId = id()
+      const datasetIdMap = new Map(datasets.map((value) => [value.id, id()]))
+      const sourceIdMap = new Map(sources.map((value) => [value.id, id()]))
+      const versionIdMap = new Map(versions.map((value) => [value.id, id()]))
+      const activityIdMap = new Map(activity.map((value) => [value.id, id()]))
+      const restoredSources = sources.map((source) => projectSourceFileSchema.parse({
+        ...source,
+        id: sourceIdMap.get(source.id),
+        projectId: newProjectId,
+      }))
+      const restoredDatasets = datasets.map((dataset) => projectDatasetSchema.parse({
+        ...dataset,
+        id: datasetIdMap.get(dataset.id),
+        projectId: newProjectId,
+        sourceFileId: dataset.sourceFileId === null ? null : sourceIdMap.get(dataset.sourceFileId),
+        parentDatasetId: dataset.parentDatasetId === null ? null : datasetIdMap.get(dataset.parentDatasetId),
+        ...(dataset.currentVersionId === undefined ? {} : { currentVersionId: versionIdMap.get(dataset.currentVersionId) }),
+        updatedAt: timestamp,
+      }))
+      const restoredVersions = versions.map((version) => projectDatasetVersionSchema.parse({
+        ...version,
+        id: versionIdMap.get(version.id),
+        projectId: newProjectId,
+        datasetId: datasetIdMap.get(version.datasetId),
+        sourceFileId: version.sourceFileId === null ? null : sourceIdMap.get(version.sourceFileId),
+        parentVersionId: version.parentVersionId === null ? null : versionIdMap.get(version.parentVersionId),
+        restoredFromVersionId: version.restoredFromVersionId === null ? null : versionIdMap.get(version.restoredFromVersionId),
+      }))
+      const restoredActivity = activity.map((item) => projectActivitySchema.parse({
+        ...item,
+        id: activityIdMap.get(item.id),
+        projectId: newProjectId,
+        datasetId: item.datasetId === null ? null : datasetIdMap.get(item.datasetId) ?? null,
+      }))
+      const restoredProject = projectSchema.parse({
+        ...sourceProject,
+        id: newProjectId,
+        name: `Copy of ${sourceProject.name}`.slice(0, 80),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        archivedAt: null,
+        datasetIds: sourceProject.datasetIds.map((value) => datasetIdMap.get(value)),
+        sourceFileIds: sourceProject.sourceFileIds.map((value) => sourceIdMap.get(value)),
+      })
+
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const datasetStore = transaction.objectStore(DATASETS)
+        const sourceStore = transaction.objectStore(SOURCES)
+        const versionStore = transaction.objectStore(VERSIONS)
+        const activityStore = transaction.objectStore(ACTIVITY)
+        projects.add(restoredProject)
+        for (const source of restoredSources) sourceStore.add(source)
+        for (const dataset of restoredDatasets) datasetStore.add(dataset)
+        for (const version of restoredVersions) versionStore.add(version)
+        for (const item of restoredActivity) activityStore.add(item)
+        activityStore.add({
+          id: id(),
+          projectId: newProjectId,
+          kind: 'project-restored-from-backup',
+          summary: ACTIVITY_SUMMARIES['project-restored-from-backup'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(activityStore, newProjectId),
+          datasetId: null,
+        })
+        await done
+        return restoredProject
       })
     },
 
