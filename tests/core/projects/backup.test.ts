@@ -176,12 +176,39 @@ describe('project backup archive', () => {
     await expect(createProjectBackup(invalid)).rejects.toThrow('cyclic dataset ancestry')
   })
 
-  it('rejects cross-dataset and cyclic version lineage before creating a backup', async () => {
+  it('rejects cyclic version lineage before creating a backup', async () => {
     const input = await fixture()
     const invalid = {
       ...input,
       versions: input.versions.map((version) => ({ ...version, parentVersionId: version.id })),
     }
     await expect(createProjectBackup(invalid)).rejects.toThrow('cyclic dataset version lineage')
+  })
+
+  it('rejects cross-dataset version lineage unless it follows the dataset parent', async () => {
+    const input = await fixture()
+    const parentVersion = input.versions[0]
+    if (parentVersion === undefined) throw new Error('Expected a source version')
+    const unrelatedDataset = {
+      ...input.datasets[0]!,
+      id: 'unrelated-dataset',
+      name: 'unrelated dataset',
+      parentDatasetId: null,
+      currentVersionId: 'unrelated-version',
+    }
+    const unrelatedVersion = {
+      ...parentVersion,
+      id: 'unrelated-version',
+      datasetId: unrelatedDataset.id,
+      version: 1,
+      parentVersionId: parentVersion.id,
+      restoredFromVersionId: null,
+    }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, datasetIds: [...input.project.datasetIds, unrelatedDataset.id] },
+      datasets: [...input.datasets, unrelatedDataset],
+      versions: [...input.versions, unrelatedVersion],
+    })).rejects.toThrow('invalid lineage reference')
   })
 })
