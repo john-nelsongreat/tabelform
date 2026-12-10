@@ -721,16 +721,88 @@ export function createProjectRepository(
     },
 
     async listDatasetVersions(projectId, datasetId) {
-      return withDatabase(async (database) => {
-        const transaction = database.transaction([DATASETS, VERSIONS], 'readonly')
+      const initial = await withDatabase(async (database) => {
+        const transaction = database.transaction([DATASETS, SOURCES, VERSIONS], 'readonly')
         const done = transactionResult(transaction)
         const datasetValue: unknown = await requestResult(transaction.objectStore(DATASETS).get(datasetId))
-        if (datasetValue === undefined) { await done; return [] }
+        if (datasetValue === undefined) { await done; return null }
         const dataset = requireDataset(datasetValue, datasetId)
-        if (dataset.projectId !== projectId) { await done; return [] }
+        if (dataset.projectId !== projectId) { await done; return null }
         const values: unknown[] = await requestResult(transaction.objectStore(VERSIONS).index('projectDataset').getAll([projectId, datasetId]))
+        const sourceValue: unknown = dataset.sourceFileId === null
+          ? undefined
+          : await requestResult(transaction.objectStore(SOURCES).get(dataset.sourceFileId))
         await done
-        return values.map((value) => projectDatasetVersionSchema.parse(value)).sort((left, right) => right.version - left.version)
+        return {
+          dataset,
+          versions: values.map((value) => projectDatasetVersionSchema.parse(value)),
+          source: sourceValue === undefined || dataset.sourceFileId === null
+            ? null
+            : requireSourceFile(sourceValue, dataset.sourceFileId),
+        }
+      })
+      if (initial === null) return []
+      if (initial.versions.length > 0) {
+        return initial.versions.sort((left, right) => right.version - left.version)
+      }
+      if (initial.source === null) return []
+
+      // Batch 2 records predate dataset version rows. Create a source-reference v1 lazily;
+      // import settings and dimensions remain null because they were never persisted.
+      const contentHash = initial.source.contentHash ?? await calculateSourceHash(initial.source.bytes)
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([DATASETS, SOURCES, VERSIONS], 'readwrite')
+        const done = transactionResult(transaction)
+        const datasets = transaction.objectStore(DATASETS)
+        const sources = transaction.objectStore(SOURCES)
+        const versions = transaction.objectStore(VERSIONS)
+        const currentValue: unknown = await requestResult(datasets.get(datasetId))
+        if (currentValue === undefined) { await done; return [] }
+        const current = requireDataset(currentValue, datasetId)
+        if (current.projectId !== projectId) { await done; return [] }
+        const existing: unknown[] = await requestResult(versions.index('projectDataset').getAll([projectId, datasetId]))
+        if (existing.length > 0) {
+          await done
+          return existing.map((value) => projectDatasetVersionSchema.parse(value))
+            .sort((left, right) => right.version - left.version)
+        }
+        if (current.sourceFileId === null) { await done; return [] }
+        const sourceValue: unknown = await requestResult(sources.get(current.sourceFileId))
+        if (sourceValue === undefined) { await done; return [] }
+        const source = requireSourceFile(sourceValue, current.sourceFileId)
+        if (source.contentHash !== undefined && source.contentHash !== contentHash) {
+          throw new ProjectRepositoryError('invalid-record', 'The original source file changed while its version record was being created.')
+        }
+        const detectedFormat = source.detectedFormat ?? 'csv'
+        const migratedSource = {
+          ...source,
+          detectedFormat,
+          hashAlgorithm: 'SHA-256' as const,
+          contentHash,
+        }
+        sources.put(migratedSource)
+        const version = projectDatasetVersionSchema.parse({
+          id: id(),
+          projectId,
+          datasetId,
+          version: current.version,
+          parentVersionId: null,
+          sourceFileId: source.id,
+          engine: detectedFormat === 'xlsx' ? 'excel' : 'csv',
+          storageKind: 'source-reference',
+          contentHash,
+          payload: null,
+          importSettings: null,
+          rowCount: null,
+          columnCount: null,
+          operationLog: [],
+          restoredFromVersionId: null,
+          createdAt: current.createdAt,
+        })
+        versions.add(version)
+        datasets.put({ ...current, currentVersionId: version.id })
+        await done
+        return [version]
       })
     },
 
