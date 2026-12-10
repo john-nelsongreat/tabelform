@@ -635,7 +635,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
 
     await page.evaluate(async () => {
