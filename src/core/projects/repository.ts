@@ -60,17 +60,19 @@ export interface ProjectRepository {
 
 export function mapProjectStorageError(error: unknown): ProjectRepositoryError {
   if (error instanceof ProjectRepositoryError) return error
-  if (error instanceof Error && error.name === 'ZodError') {
+  const errorName = typeof error === 'object' && error !== null && 'name' in error
+    && typeof error.name === 'string' ? error.name : ''
+  if (errorName === 'ZodError') {
     return new ProjectRepositoryError('invalid-record', 'Project details are invalid. Check the fields and try again.', { cause: error })
   }
-  if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+  if (errorName === 'QuotaExceededError') {
     return new ProjectRepositoryError(
       'quota-exceeded',
       'Browser storage is full. Remove an unused project or dataset and try again.',
       { cause: error },
     )
   }
-  if (error instanceof DOMException && ['SecurityError', 'InvalidStateError'].includes(error.name)) {
+  if (['SecurityError', 'InvalidStateError'].includes(errorName)) {
     return new ProjectRepositoryError(
       'storage-unavailable',
       'Project storage is unavailable in this browser session. Check browser storage permissions and try again.',
@@ -92,16 +94,24 @@ function requestResult<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 function transactionResult(transaction: IDBTransaction): Promise<void> {
-  return new Promise((resolve, reject) => {
+  const result = new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve()
     transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted.'))
     transaction.onerror = () => reject(transaction.error ?? new Error('IndexedDB transaction failed.'))
   })
+  // A request/validation failure may exit before the caller awaits transaction completion.
+  // Keep the rejection observed while preserving it for callers that do await the transaction.
+  void result.catch(() => undefined)
+  return result
 }
 
-function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+function openDatabase(
+  factory: IDBFactory,
+  onVersionChange: () => void,
+): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let request: IDBOpenDBRequest
+    let settled = false
     try {
       request = factory.open(PROJECT_DATABASE_NAME, PROJECT_DATABASE_VERSION)
     } catch (error) {
@@ -129,14 +139,32 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
     }
     request.onsuccess = () => {
       const database = request.result
-      database.onversionchange = () => database.close()
+      database.onversionchange = () => {
+        database.close()
+        onVersionChange()
+      }
+      // A blocked open may be rejected for the UI, then complete after the old tab closes.
+      // Do not leak that late connection.
+      if (settled) {
+        database.close()
+        return
+      }
+      settled = true
       resolve(database)
     }
-    request.onerror = () => reject(mapProjectStorageError(request.error))
-    request.onblocked = () => reject(new ProjectRepositoryError(
-      'storage-unavailable',
-      'Project storage is open in another tab. Close older Tabelform tabs and try again.',
-    ))
+    request.onerror = () => {
+      if (settled) return
+      settled = true
+      reject(mapProjectStorageError(request.error))
+    }
+    request.onblocked = () => {
+      if (settled) return
+      settled = true
+      reject(new ProjectRepositoryError(
+        'storage-unavailable',
+        'Project storage is open in another tab. Close older Tabelform tabs and try again.',
+      ))
+    }
   })
 }
 
@@ -152,6 +180,14 @@ function requireDataset(value: unknown, id: string): ProjectDataset {
   const parsed = projectDatasetSchema.safeParse(value)
   if (!parsed.success || parsed.data.id !== id) {
     throw new ProjectRepositoryError('invalid-record', 'A stored dataset reference is invalid.')
+  }
+  return parsed.data
+}
+
+function requireSourceFile(value: unknown, id: string): ProjectSourceFile {
+  const parsed = projectSourceFileSchema.safeParse(value)
+  if (!parsed.success || parsed.data.id !== id) {
+    throw new ProjectRepositoryError('invalid-record', 'A stored source-file record is invalid.')
   }
   return parsed.data
 }
@@ -191,11 +227,24 @@ export function createProjectRepository(
   }
   const now = options.now ?? (() => new Date())
   const id = options.id ?? makeId
-  const databasePromise = openDatabase(factory)
+  let databasePromise: Promise<IDBDatabase> | null = null
+
+  function getDatabase(): Promise<IDBDatabase> {
+    if (databasePromise === null) {
+      const opening = openDatabase(factory, () => {
+        if (databasePromise === opening) databasePromise = null
+      }).catch((error: unknown) => {
+        if (databasePromise === opening) databasePromise = null
+        throw error
+      })
+      databasePromise = opening
+    }
+    return databasePromise
+  }
 
   async function withDatabase<T>(work: (database: IDBDatabase) => Promise<T>): Promise<T> {
     try {
-      return await work(await databasePromise)
+      return await work(await getDatabase())
     } catch (error) {
       throw mapProjectStorageError(error)
     }
@@ -459,13 +508,21 @@ export function createProjectRepository(
         }
         if (input.sourceFileId !== null) {
           const source: unknown = await requestResult(transaction.objectStore(SOURCES).get(input.sourceFileId))
-          if (source === undefined || (source as ProjectSourceFile).projectId !== project.id) {
+          if (source === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The source file does not belong to this project.')
+          }
+          const sourceFile = requireSourceFile(source, input.sourceFileId)
+          if (sourceFile.projectId !== project.id) {
             throw new ProjectRepositoryError('conflict', 'The source file does not belong to this project.')
           }
         }
         if (input.parentDatasetId !== null) {
           const parent: unknown = await requestResult(transaction.objectStore(DATASETS).get(input.parentDatasetId))
-          if (parent === undefined || (parent as ProjectDataset).projectId !== project.id) {
+          if (parent === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The parent dataset does not belong to this project.')
+          }
+          const parentDataset = requireDataset(parent, input.parentDatasetId)
+          if (parentDataset.projectId !== project.id) {
             throw new ProjectRepositoryError('conflict', 'The parent dataset does not belong to this project.')
           }
         }
@@ -513,13 +570,19 @@ export function createProjectRepository(
         const project = await getProjectInTransaction(projects, projectId)
         const datasets = transaction.objectStore(DATASETS)
         const value: unknown = await requestResult(datasets.get(datasetId))
-        if (value === undefined || (value as ProjectDataset).projectId !== projectId) {
+        if (value === undefined) {
+          await done
+          return false
+        }
+        const targetDataset = requireDataset(value, datasetId)
+        if (targetDataset.projectId !== projectId) {
           await done
           return false
         }
         const projectDatasets: unknown[] = await requestResult(datasets.index('projectId').getAll(projectId))
         const hasChildren = projectDatasets.some((candidate) => {
-          const child = candidate as { id?: unknown; parentDatasetId?: unknown }
+          const raw = candidate as { id?: unknown }
+          const child = requireDataset(candidate, typeof raw.id === 'string' ? raw.id : '')
           return child.id !== datasetId && child.parentDatasetId === datasetId
         })
         if (hasChildren) {
@@ -555,7 +618,11 @@ export function createProjectRepository(
         const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), input.projectId)
         if (input.datasetId != null) {
           const dataset: unknown = await requestResult(transaction.objectStore(DATASETS).get(input.datasetId))
-          if (dataset === undefined || (dataset as ProjectDataset).projectId !== project.id) {
+          if (dataset === undefined) {
+            throw new ProjectRepositoryError('conflict', 'The dataset does not belong to this project.')
+          }
+          const projectDataset = requireDataset(dataset, input.datasetId)
+          if (projectDataset.projectId !== project.id) {
             throw new ProjectRepositoryError('conflict', 'The dataset does not belong to this project.')
           }
         }
