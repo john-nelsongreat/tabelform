@@ -534,6 +534,94 @@ test.describe('persistent projects', () => {
     expect(records.activity.every((item) => item.projectId !== deletedId)).toBe(true)
   })
 
+  test('reopens saved datasets, restores versions without erasing history and branches independently', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Version recovery project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Version recovery project' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+    expect(projectId).not.toBe('')
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'versioned.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    })
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(at(`/projects/${projectId}`))
+    const seeded = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
+      const datasetStore = transaction.objectStore('datasets')
+      const versionStore = transaction.objectStore('datasetVersions')
+      const dataset = await new Promise<{ id: string; version: number; currentVersionId?: string }>((resolve, reject) => {
+        const request = datasetStore.getAll()
+        request.onsuccess = () => {
+          if (request.result[0] === undefined) reject(new Error('Expected the imported dataset'))
+          else resolve(request.result[0])
+        }
+        request.onerror = () => reject(request.error)
+      })
+      const original = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = versionStore.getAll()
+        request.onsuccess = () => {
+          if (request.result[0] === undefined) reject(new Error('Expected the imported version'))
+          else resolve(request.result[0])
+        }
+        request.onerror = () => reject(request.error)
+      })
+      const next = {
+        ...original,
+        id: 'seeded-version-2',
+        version: 2,
+        parentVersionId: original.id,
+        restoredFromVersionId: null,
+        createdAt: new Date().toISOString(),
+      }
+      versionStore.add(next)
+      datasetStore.put({ ...dataset, version: 2, currentVersionId: next.id })
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+      return { datasetId: dataset.id, originalVersionId: String(original.id) }
+    })
+    await page.reload()
+    await expect(page.getByText('2 version record(s)')).toBeVisible()
+
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Open saved dataset' }).click()
+    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
+    await expect(page.getByLabel('Delimiter')).toHaveValue(',')
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(at(`/projects/${projectId}`))
+    await page.getByText('Version history').click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Restore as new version' }).first().click()
+    await expect(page.getByText('3 version record(s)')).toBeVisible()
+    await expect(page.getByText('Version 3 · Current')).toBeVisible()
+
+    page.once('dialog', (dialog) => dialog.accept('Customers branch'))
+    await page.getByRole('button', { name: 'Create branch' }).first().click()
+    await expect(page.getByText('Customers branch', { exact: true })).toBeVisible()
+    expect(seeded.datasetId).not.toBe('')
+    expect(seeded.originalVersionId).not.toBe('')
+  })
+
   test('stale project tabs require refresh after another tab upgrades the database', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Version change project')
