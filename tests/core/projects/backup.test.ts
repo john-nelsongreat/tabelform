@@ -393,4 +393,13 @@ describe('project backup archive', () => {
     })
   })
 
+  it('rejects duplicate activity identifiers before restore', async () => {
+    const input = await fixture()
+    const first = input.activity[0]!
+    await expect(createProjectBackup({
+      ...input,
+      activity: [...input.activity, { ...first, sequence: first.sequence + 1 }],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
 })
