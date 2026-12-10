@@ -158,6 +158,7 @@ describe('project backup archive', () => {
       id: 'dataset-branch',
       name: 'customers branch',
       parentDatasetId: parentVersion.datasetId,
+      version: 1,
       currentVersionId: 'branch-version-1',
     }
     const branchVersion = {
@@ -207,6 +208,7 @@ describe('project backup archive', () => {
       id: 'unrelated-dataset',
       name: 'unrelated dataset',
       parentDatasetId: null,
+      version: 1,
       currentVersionId: 'unrelated-version',
     }
     const unrelatedVersion = {
@@ -313,6 +315,7 @@ describe('project backup archive', () => {
     }
     await expect(createProjectBackup({
       ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: 1, currentVersionId: sourceVersion.id })),
       versions: [sourceVersion, { ...snapshotVersion, version: sourceVersion.version }],
     })).rejects.toThrow('duplicate dataset version numbers')
   })
