@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
 import { parseProjectBackup } from '../core/projects/backup'
+import { sha256Blob } from '../core/projects/hash'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
 import { useProjectStore } from './projects/project-store-context'
 import { useImportSession } from './import-session-context'
@@ -96,8 +97,9 @@ export function ProjectOverviewPage() {
   }
 
   async function openDatasetVersion(dataset: ProjectDataset, version: ProjectDatasetVersion) {
-    if (repository === null || project === null || version.sourceFileId === null) {
-      setError('This dataset version has no original source file to reopen.')
+    if (repository === null || project === null) return
+    if (version.engine !== 'csv') {
+      setError('This Excel version is preserved, but the Excel workspace is not available yet.')
       return
     }
     if (activeBytes !== null && !window.confirm(
@@ -106,12 +108,36 @@ export function ProjectOverviewPage() {
     setOpeningDatasetId(dataset.id)
     setError(null)
     try {
-      const source = await repository.getSourceFile(project.id, version.sourceFileId)
-      if (source === null) {
-        throw new Error('The original source file for this dataset version is missing.')
+      let payload: Blob
+      let fileName = dataset.name
+      if (version.storageKind === 'snapshot') {
+        if (version.payload === null) {
+          throw new Error('This saved dataset snapshot is missing its binary payload.')
+        }
+        if (await sha256Blob(version.payload) !== version.contentHash) {
+          throw new Error('This saved dataset snapshot failed its integrity check. It was not opened.')
+        }
+        payload = version.payload
+        if (version.sourceFileId !== null) {
+          const source = await repository.getSourceFile(project.id, version.sourceFileId)
+          if (source !== null) fileName = source.fileName
+        }
+      } else {
+        if (version.sourceFileId === null) {
+          throw new Error('This dataset version has no original source file to reopen.')
+        }
+        const source = await repository.getSourceFile(project.id, version.sourceFileId)
+        if (source === null) {
+          throw new Error('The original source file for this dataset version is missing.')
+        }
+        if (source.contentHash !== undefined && source.contentHash !== version.contentHash) {
+          throw new Error('The saved dataset version does not match its original source file.')
+        }
+        payload = source.bytes
+        fileName = source.fileName
       }
-      const bytes = new Uint8Array(await source.bytes.arrayBuffer())
-      openFile(source.fileName, bytes, version.importSettings ?? undefined)
+      const bytes = new Uint8Array(await payload.arrayBuffer())
+      openFile(fileName, bytes, version.importSettings ?? undefined)
       navigate(`/import?reopenedDataset=${encodeURIComponent(dataset.id)}&legacySettings=${version.importSettings === null ? '1' : '0'}`)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The saved dataset could not be reopened.')
@@ -343,6 +369,18 @@ export function ProjectOverviewPage() {
                                     <p className="text-xs text-ink-muted">
                                       {version.importSettings === null ? 'Original import settings were not recorded' : `Delimiter ${version.importSettings.delimiter === '\t' ? 'Tab' : version.importSettings.delimiter}, ${version.importSettings.encoding}, header row ${version.importSettings.headerRecordIndex}`}
                                     </p>
+                                    {version.id !== dataset.currentVersionId && (
+                                      <details className="mt-2">
+                                        <summary className="cursor-pointer text-xs font-medium text-ink">Compare metadata with current</summary>
+                                        <div className="mt-2 space-y-1 text-xs text-ink-muted">
+                                          <p>Content: {version.contentHash === (versionsByDataset[dataset.id] ?? []).find((item) => item.id === dataset.currentVersionId)?.contentHash ? 'Identical' : 'Different'}</p>
+                                          <p>Rows: {version.rowCount === null ? 'Unknown' : version.rowCount.toLocaleString()} → {(versionsByDataset[dataset.id] ?? []).find((item) => item.id === dataset.currentVersionId)?.rowCount ?? 'Unknown'}</p>
+                                          <p>Columns: {version.columnCount ?? 'Unknown'} → {(versionsByDataset[dataset.id] ?? []).find((item) => item.id === dataset.currentVersionId)?.columnCount ?? 'Unknown'}</p>
+                                          <p>Recorded operations: {version.operationLog.length} → {(versionsByDataset[dataset.id] ?? []).find((item) => item.id === dataset.currentVersionId)?.operationLog.length ?? 0}</p>
+                                          <p>This is a metadata comparison, not a cell-by-cell diff.</p>
+                                        </div>
+                                      </details>
+                                    )}
                                   </div>
                                   <div className="flex flex-wrap gap-2">
                                     <button type="button" className={BTN_SECONDARY} disabled={openingDatasetId !== null} onClick={() => void openDatasetVersion(dataset, version)}>Open</button>
