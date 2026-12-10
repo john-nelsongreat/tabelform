@@ -409,7 +409,7 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
-**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. All B2.1–B2.6 implementations are `[P]` awaiting owner verification. The owner explicitly authorized progression to Batch 3 after the cross-batch audit and successful Batch 2 merge; this sequencing authorization does not mark tasks owner-verified or change their `[P]` status.
+**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. All B2.1–B2.6 implementations remain `[P]` awaiting owner verification until the owner verifies them. The owner's sequencing authorization permits preparation for Batch 3, but does not itself close Batch 2, merge its PR, satisfy the audit gate or mark any task owner-verified.
 
 ---
 
@@ -417,7 +417,7 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies:** Batch 2 implementation merged and cross-batch audit passed. The owner explicitly authorized beginning Batch 3 before task-specific owner verification is complete; B2 statuses remain `[P]` pending owner verification.
+**Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The owner has authorized progression once these conditions are met; individual B2 `[P]` statuses remain awaiting owner verification and must not be changed to `[x]` by automation. Publish the audit-closure report before the first Batch 3 code change.
 
 ### B3.1 — Implement immutable source-file storage
 [ ] **NOT STARTED**
