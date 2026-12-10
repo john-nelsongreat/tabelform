@@ -148,17 +148,29 @@ function assertRelationships(manifest: Manifest): void {
   }
   const versionById = new Map(manifest.versions.map((version) => [version.id, version]))
   for (const dataset of manifest.datasets) {
+    const currentVersion = dataset.currentVersionId === undefined
+      ? undefined
+      : versionById.get(dataset.currentVersionId)
     if (
       dataset.projectId !== projectId
       || (dataset.sourceFileId !== null && !sourceIds.has(dataset.sourceFileId))
       || (dataset.parentDatasetId !== null && !datasetIds.has(dataset.parentDatasetId))
-      || (dataset.currentVersionId !== undefined && versionById.get(dataset.currentVersionId)?.datasetId !== dataset.id)
+      || (dataset.currentVersionId !== undefined && (
+        currentVersion?.datasetId !== dataset.id
+        || currentVersion.version !== dataset.version
+      ))
     ) {
       throw new Error('A dataset in the backup has an invalid relationship.')
     }
   }
   const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
+  const versionNumberKeys = new Set<string>()
   for (const version of manifest.versions) {
+    const versionNumberKey = `${version.datasetId}:${version.version}`
+    if (versionNumberKeys.has(versionNumberKey)) {
+      throw new Error('The backup contains duplicate dataset version numbers.')
+    }
+    versionNumberKeys.add(versionNumberKey)
     const parentVersion = version.parentVersionId === null ? undefined : versionById.get(version.parentVersionId)
     const restoredFromVersion = version.restoredFromVersionId === null
       ? undefined
@@ -173,6 +185,7 @@ function assertRelationships(manifest: Manifest): void {
       version.projectId !== projectId
       || !datasetIds.has(version.datasetId)
       || (version.sourceFileId !== null && !sourceIds.has(version.sourceFileId))
+      || version.sourceFileId !== owningDataset?.sourceFileId
       || (version.parentVersionId !== null && (parentVersion === undefined || !validLineageDataset(parentVersion.datasetId)))
       || (version.restoredFromVersionId !== null && (restoredFromVersion === undefined || !validLineageDataset(restoredFromVersion.datasetId)))
     ) {
