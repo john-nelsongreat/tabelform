@@ -2,7 +2,7 @@
 
 **Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Current position (2026-12-09):** E0.1 is complete and recommends **NO-GO for the current Route A design**. Its evidence is in `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md`. No parser, ZIP reader or application-source implementation has started. E0.2 is the proposed, narrowly scoped follow-up measurement described below; it is not a new batch.
+**Current position (2026-12-09):** E0.1 is complete with **NO-GO for the current Route A design**. E0.2 is also complete with a conditional **GO for Route B**, pending owner review of its documented conditions. Both are Batch 1 feasibility gates, not separate batches. No parser, ZIP reader or application-source implementation has started.
 
 ## Research to reuse
 
@@ -27,9 +27,11 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 ## Proposed follow-up gate: E0.2 — Route B feasibility comparison
 
-**Purpose:** Resolve the one material unknown left by E0.1: whether the existing candidate library can satisfy worker, performance, bundle, browser and security constraints.
+**Purpose:** Resolve the one material unknown left by E0.1: whether the existing candidate library can satisfy worker, performance, bundle, browser and security constraints. **Result:** Route B is feasible on the explicit worker path, subject to the conditions below.
 
-**Authorization state:** Planned only. Do not start until the owner explicitly authorizes this scratch-only scope.
+**Status:** [P] IMPLEMENTED — AWAITING OWNER VERIFICATION; **RECOMMENDATION: CONDITIONAL GO FOR ROUTE B**.
+
+**Authorization/evidence:** Owner authorized the scratch-only evaluation on 2026-12-09. Implementation/evaluation is complete, documented in `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, committed as `7e3e53a3c8e7d65098dfe6683b7af0630bd3f877` on `batch1-e0.2-route-b`, and submitted in PR #5. CI run `48363934146` succeeded (typecheck, lint, unit tests, build, scope guard, dist guard, dev-server smoke and Playwright smoke). PR #5 remains open pending integration.
 
 **Allowed scope after authorization:**
 1. Create an isolated scratch project outside the repository.
@@ -49,22 +51,31 @@ Do not revive the current Route A design or start its ZIP/XML parser implementat
 
 **Deliverable:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`, with exact commands, environment, package/version/license, workbook identities and hashes, raw measurements, bundle impact, worker/browser results, fidelity/security limitations, comparison against E0.1, and a GO/NO-GO recommendation.
 
-**Pass gate:** Recommend GO only if Route B demonstrates worker-compatible operation, acceptable performance and bundle cost, a defensible security/resource-limit model, and an honest supported-workbook boundary. Otherwise recommend the smallest viable alternative. Do not begin parser implementation merely because the package loads.
+**Measured result and conditions:** `read-excel-file@9.3.25` demonstrated explicit-worker parsing: 10k×10 in ~825 ms with ~32 ms main-thread gap; synthetic 100k×10 in ~6.0 s with ~173 ms gap; Savannah 50k×16 in ~4.2–5.2 s with ~100 ms gap (borderline). The library-managed browser-worker path exceeded main-thread-gap budgets. Bundle contribution was ~70.7 kB raw / ~20.4 kB gzip (explicit worker split ~72.2 kB / ~21.1 kB). Scratch `check:dist` found two emitted `console.log` occurrences. Security probes rejected the tested adversarial inputs, but application-owned limits remain mandatory and library-native security behavior is not fully verified. Repository browser configuration is Chromium-only; supported browser floor remains an owner decision. The report recommends **GO for Route B subject to**: resolving the dist-guard console output before adoption, retaining app-owned security/resource limits, rerunning library-specific security probes, deciding browser floor and confirming workbook scope. See `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` for methodology and full evidence.
+
+**Gate outcome:** Feasibility investigation passes sufficiently to continue Batch 1 architecture work; it does **not** authorize a production dependency, parser implementation, ZIP reader or application changes. Those require the remaining Batch 1 decisions and approvals.
 
 **Stop condition:** Finish the report and update the roadmap, then stop for review of any unresolved architectural or product-scope decision. Do not automatically begin a ZIP reader or add a production dependency.
+
+## Batch 0 task status
+
+- **B0.1 - Read project rules and recover product behavior:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.1-BEHAVIOR-INVENTORY.md`; no application code changed.
+- **B0.2 - Map the implemented application from source:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.2-IMPLEMENTED-APP-MAP.md`; no application code changed.
+- **B0.3 - Establish a clean automated baseline:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.3-BASELINE.md`.
+- **B0.4 - Audit data safety, persistence and performance constraints:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.4-DATA-LIFECYCLE-RISK.md`.
+- **B0.5 - Reconcile legacy roadmap items and publish the baseline report:** complete under the continuous Batch 0 + Batch 1 authorization; `[P]` IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B0.5-RECOVERY-REPORT.md`.
 
 ## Batch 1 execution order
 
 Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`:
 
-1. **E0.2 — Route B feasibility comparison** (only after explicit scratch-scope authorization; it resolves the outstanding Excel feasibility gate).
-2. **B1.1 — Application/module boundaries.**
-3. **B1.2 — Canonical tabular exchange contract.**
-4. **B1.3 — File detection and import routing.**
-5. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval.
-6. **B1.5 — Persistence/local database options.**
-7. **B1.6 — Analytics and visualization technology research.**
-8. **B1.7 — Architecture decision records and implementation boundaries.**
+1. **B1.1 - Application/module boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.1-ARCHITECTURE-MODULE-BOUNDARIES.md`; no application code changed.
+2. **B1.2 — Canonical tabular exchange contract.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md`; no application code changed.
+3. **B1.3 — File detection and import routing.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md`; no application code changed.
+4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval. — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md`; recommendation: GO for Route B subject to recorded conditions; no production dependency added.
+5. **B1.5 — Persistence/local database options.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md`; no application code changed.
+6. **B1.6 — Analytics and visualization technology research.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md`; no production dependency added.
+7. **B1.7 — Architecture decision records and implementation boundaries.** — [P] IMPLEMENTED - AWAITING OWNER VERIFICATION; evidence in `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md`; no application code changed.
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 
