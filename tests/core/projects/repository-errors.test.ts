@@ -11,6 +11,9 @@ describe('project storage error mapping', () => {
     expect(error).toBeInstanceOf(ProjectRepositoryError)
     expect(error.code).toBe('quota-exceeded')
     expect(error.message).toContain('Browser storage is full')
+    expect(error.message).toContain('Removing a dataset reference does not delete its original file')
+    expect(error.message).toContain('permanently delete an unused project')
+    expect(error.message).toContain('Export anything you need first')
   })
 
   it('maps denied or invalid browser storage to storage-unavailable', () => {
