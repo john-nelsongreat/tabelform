@@ -299,4 +299,92 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText('No projects found.')).toBeVisible()
   })
+
+  test('shows recent projects and keeps datasets and activity isolated by project', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Alpha workspace')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Alpha workspace' })).toBeVisible()
+    const alphaId = page.url().split('/projects/')[1] ?? ''
+    expect(alphaId).not.toBe('')
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'alpha-private.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,secret\\nAda,ALPHA-ONLY-VALUE\\n'),
+    })
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(at('/projects'))
+    await page.getByLabel('Project name').fill('Beta workspace')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Beta workspace' })).toBeVisible()
+    const betaId = page.url().split('/projects/')[1] ?? ''
+    expect(betaId).not.toBe('')
+
+    await page.goto(at(`/projects/${betaId}`))
+    await expect(page.getByText('No datasets in this project yet.')).toBeVisible()
+    await expect(page.getByText('alpha-private.csv')).not.toBeVisible()
+    await expect(page.getByText('Source file added to project')).not.toBeVisible()
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
+
+    await page.goto(at('/'))
+    const recent = page.getByRole('region', { name: 'Recent projects' })
+    await expect(recent.getByRole('link', { name: 'Beta workspace' })).toBeVisible()
+    await expect(recent.getByRole('link', { name: 'Alpha workspace' })).toBeVisible()
+    await recent.getByRole('link', { name: 'Alpha workspace' }).click()
+    await expect(page).toHaveURL(new RegExp(`/projects/${alphaId}$`))
+    await expect(page.getByText('alpha-private.csv')).toBeVisible()
+    await expect(page.getByText('ALPHA-ONLY-VALUE')).not.toBeVisible()
+  })
+
+  test('permanent project deletion removes only that project’s stored records', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Project to delete')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project to delete' })).toBeVisible()
+    const deletedId = page.url().split('/projects/')[1] ?? ''
+
+    await page.getByRole('link', { name: 'All projects' }).click()
+    await page.getByLabel('Project name').fill('Project to preserve')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project to preserve' })).toBeVisible()
+    const retainedId = page.url().split('/projects/')[1] ?? ''
+    expect(retainedId).not.toBe(deletedId)
+
+    await page.goto(at('/projects'))
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.getByRole('button', { name: 'Delete' }).first().click()
+    await expect(page.getByRole('link', { name: 'Project to delete' })).not.toBeVisible()
+    await expect(page.getByRole('link', { name: 'Project to preserve' })).toBeVisible()
+
+    const records = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['projects', 'datasets', 'sourceFiles', 'activity'], 'readonly')
+      const stores = ['projects', 'datasets', 'sourceFiles', 'activity'] as const
+      const values = await Promise.all(stores.map((store) => new Promise<unknown[]>((resolve, reject) => {
+        const request = transaction.objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })))
+      database.close()
+      return Object.fromEntries(stores.map((store, index) => [store, values[index]]))
+    }) as {
+      projects: Array<{ id: string }>
+      datasets: Array<{ projectId: string }>
+      sourceFiles: Array<{ projectId: string }>
+      activity: Array<{ projectId: string }>
+    }
+    expect(records.projects.map((project) => project.id)).toEqual([retainedId])
+    expect(records.datasets.every((dataset) => dataset.projectId !== deletedId)).toBe(true)
+    expect(records.sourceFiles.every((source) => source.projectId !== deletedId)).toBe(true)
+    expect(records.activity.every((item) => item.projectId !== deletedId)).toBe(true)
+  })
 })
