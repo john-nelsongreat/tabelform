@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { at } from '../mount-path'
 
 async function openProjects(page: import('@playwright/test').Page) {
-  await page.goto('/')
+  await page.goto(at('/'))
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click()
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
 }
@@ -62,7 +63,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean$/)
 
-    await page.goto(`/import?projectId=${projectId}`)
+    await page.goto(at(`/import?projectId=${projectId}`))
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'orders.csv',
       mimeType: 'text/csv',
@@ -72,7 +73,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean$/)
 
-    await page.goto(`/projects/${projectId}`)
+    await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByText('2 saved')).toBeVisible()
     await expect(page.getByText('customers.csv')).toBeVisible()
     await expect(page.getByText('orders.csv')).toBeVisible()
