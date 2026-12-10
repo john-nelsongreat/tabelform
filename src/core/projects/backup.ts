@@ -99,17 +99,24 @@ function assertRelationships(manifest: Manifest): void {
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
 
+  const projectDatasetIds = new Set(manifest.project.datasetIds)
+  const projectSourceIds = new Set(manifest.project.sourceFileIds)
   if (
     datasetIds.size !== manifest.datasets.length
     || sourceIds.size !== manifest.sources.length
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
-    || datasetIds.size !== manifest.project.datasetIds.length
-    || sourceIds.size !== manifest.project.sourceFileIds.length
+    || projectDatasetIds.size !== manifest.project.datasetIds.length
+    || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
     throw new Error('The backup contains duplicate record identifiers.')
   }
-  if (manifest.project.datasetIds.some((id) => !datasetIds.has(id)) || manifest.project.sourceFileIds.some((id) => !sourceIds.has(id))) {
+  if (
+    projectDatasetIds.size !== datasetIds.size
+    || [...datasetIds].some((id) => !projectDatasetIds.has(id))
+    || projectSourceIds.size !== sourceIds.size
+    || [...sourceIds].some((id) => !projectSourceIds.has(id))
+  ) {
     throw new Error('The backup project manifest references missing datasets or source files.')
   }
   const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
@@ -196,6 +203,9 @@ function assertRelationships(manifest: Manifest): void {
     if (version?.parentVersionId !== null && version?.parentVersionId !== undefined) {
       visitVersion(version.parentVersionId)
     }
+    if (version?.restoredFromVersionId !== null && version?.restoredFromVersionId !== undefined) {
+      visitVersion(version.restoredFromVersionId)
+    }
     visitingVersions.delete(versionId)
     visitedVersions.add(versionId)
   }
@@ -208,7 +218,10 @@ function assertRelationships(manifest: Manifest): void {
   if (expectedPayloadIds.size !== payloadIds.size || [...payloadIds].some((id) => !expectedPayloadIds.has(id))) {
     throw new Error('The backup contains unreferenced binary payloads.')
   }
-  if (manifest.activity.some((item) => item.projectId !== projectId)) {
+  if (manifest.activity.some((item) => (
+    item.projectId !== projectId
+    || (item.datasetId !== null && !datasetIds.has(item.datasetId))
+  ))) {
     throw new Error('The backup activity contains an invalid project or dataset reference.')
   }
 }
@@ -230,12 +243,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   }
   const datasets = input.datasets.map((item) => projectDatasetSchema.parse(item))
   const datasetIds = new Set(datasets.map((item) => item.id))
-  const activity = input.activity.map((item) => {
-    const parsed = projectActivitySchema.parse(item)
-    return parsed.datasetId !== null && !datasetIds.has(parsed.datasetId)
-      ? { ...parsed, datasetId: null }
-      : parsed
-  })
+  const activity = input.activity.map((item) => projectActivitySchema.parse(item))
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
