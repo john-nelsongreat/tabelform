@@ -49,3 +49,28 @@ export function downloadBytes(bytes: Uint8Array, fileName: string, mimeType: str
     revokeUrlTimer = null
   }, URL_REVOKE_DELAY_MS)
 }
+
+export function downloadBlob(blob: Blob, fileName: string, mimeType = blob.type): void {
+  releaseDownload()
+  const downloadBlob = mimeType === '' || blob.type === mimeType
+    ? blob
+    : new Blob([blob], { type: mimeType })
+  const url = URL.createObjectURL(downloadBlob)
+  activeUrl = url
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = fileName
+  activeAnchor = anchor
+  document.body.append(anchor)
+  anchor.click()
+  removeAnchorTimer = window.setTimeout(() => {
+    anchor.remove()
+    if (activeAnchor === anchor) activeAnchor = null
+    removeAnchorTimer = null
+  }, ANCHOR_REMOVE_DELAY_MS)
+  revokeUrlTimer = window.setTimeout(() => {
+    URL.revokeObjectURL(url)
+    if (activeUrl === url) activeUrl = null
+    revokeUrlTimer = null
+  }, URL_REVOKE_DELAY_MS)
+}

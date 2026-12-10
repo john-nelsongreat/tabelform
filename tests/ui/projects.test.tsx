@@ -58,6 +58,8 @@ function makeRepository(): ProjectRepository {
       project.archivedAt = null
       return project
     }),
+    createProjectBackup: vi.fn(async () => new Blob([])),
+    restoreProjectBackup: vi.fn(async () => { throw new Error('not used') }),
     deleteProject: vi.fn(async (id: string) => {
       const index = projects.findIndex((project) => project.id === id)
       if (index < 0) return false
@@ -68,6 +70,12 @@ function makeRepository(): ProjectRepository {
     addImportedDataset: vi.fn(async () => { throw new Error('not used') }),
     createDataset: vi.fn(async () => { throw new Error('not used') }),
     listDatasets: vi.fn(async () => []),
+    getSourceFile: vi.fn(async () => null),
+    listDatasetVersions: vi.fn(async () => []),
+    getDatasetVersion: vi.fn(async () => null),
+    createDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
+    restoreDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
+    branchDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
     removeDatasetReference: vi.fn(async () => false),
     addActivity: vi.fn(async () => { throw new Error('not used') }),
     listActivity: vi.fn(async () => []),

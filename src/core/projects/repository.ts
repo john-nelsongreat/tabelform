@@ -3,21 +3,27 @@ import {
   projectDatasetSchema,
   projectSchema,
   projectSourceFileSchema,
+  projectDatasetVersionSchema,
   projectNameSchema,
   type CreateProjectInput,
   type Project,
   type ProjectActivity,
   type ProjectActivityKind,
   type ProjectDataset,
+  type ProjectDatasetVersion,
+  type ProjectImportSettings,
   type ProjectSourceFile,
 } from './model'
+import { sha256Blob } from './hash'
+import { createProjectBackup as buildProjectBackup, type ProjectBackupData } from './backup'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
-export const PROJECT_DATABASE_VERSION = 1
+export const PROJECT_DATABASE_VERSION = 2
 
 const PROJECTS = 'projects'
 const DATASETS = 'datasets'
 const SOURCES = 'sourceFiles'
+const VERSIONS = 'datasetVersions'
 const ACTIVITY = 'activity'
 
 export type ProjectRepositoryErrorCode =
@@ -46,10 +52,33 @@ export interface ProjectRepository {
   archiveProject(id: string): Promise<Project>
   restoreProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
-  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt'> & { createdAt?: string }): Promise<ProjectSourceFile>
-  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
+  createProjectBackup(projectId: string): Promise<Blob>
+  restoreProjectBackup(input: ProjectBackupData): Promise<Project>
+  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm' | 'detectedFormat'> & { createdAt?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<ProjectSourceFile>
+  getSourceFile(projectId: string, sourceFileId: string): Promise<ProjectSourceFile | null>
+  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx'; importSettings: ProjectImportSettings; rowCount: number; columnCount: number }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
   createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
   listDatasets(projectId: string): Promise<ProjectDataset[]>
+  listDatasetVersions(projectId: string, datasetId: string): Promise<ProjectDatasetVersion[]>
+  getDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion | null>
+  createDatasetVersion(input: {
+    projectId: string
+    datasetId: string
+    parentVersionId: string
+    payload: Blob
+    engine: 'csv' | 'excel'
+    importSettings?: ProjectImportSettings | null
+    rowCount: number | null
+    columnCount: number | null
+    operationLog: Array<{
+      type: string
+      parametersJson: string
+      softwareVersion: string
+      schemaVersion: number
+    }>
+  }): Promise<ProjectDatasetVersion>
+  restoreDatasetVersion(projectId: string, datasetId: string, versionId: string): Promise<ProjectDatasetVersion>
+  branchDatasetVersion(projectId: string, datasetId: string, versionId: string, name: string): Promise<ProjectDataset>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
   addActivity(input: {
     projectId: string
@@ -139,6 +168,12 @@ function openDatabase(
         const store = database.createObjectStore(SOURCES, { keyPath: 'id' })
         store.createIndex('projectId', 'projectId', { unique: false })
       }
+      if (!database.objectStoreNames.contains(VERSIONS)) {
+        const store = database.createObjectStore(VERSIONS, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+        store.createIndex('datasetId', 'datasetId', { unique: false })
+        store.createIndex('projectDataset', ['projectId', 'datasetId'], { unique: false })
+      }
       if (!database.objectStoreNames.contains(ACTIVITY)) {
         const store = database.createObjectStore(ACTIVITY, { keyPath: 'id' })
         store.createIndex('projectId', 'projectId', { unique: false })
@@ -218,9 +253,12 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'project-renamed': 'Project details updated',
   'project-archived': 'Project archived',
   'project-restored': 'Project restored',
+  'project-restored-from-backup': 'Project restored from backup',
   'source-imported': 'Source file added to project',
   'dataset-created': 'Dataset added to project',
+  'dataset-version-created': 'Dataset version saved',
   'dataset-removed': 'Dataset removed from project',
+  'dataset-version-restored': 'Dataset version restored',
   'operation-applied': 'Cleaning operation applied',
   'analysis-saved': 'Analysis saved',
   'dashboard-updated': 'Dashboard updated',
@@ -230,6 +268,75 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
 
 function makeId(): string {
   return globalThis.crypto.randomUUID()
+}
+
+function redactOperationParameters(value: unknown, depth = 0): unknown {
+  if (depth > 20) {
+    throw new ProjectRepositoryError('invalid-record', 'Operation provenance is nested too deeply to store safely.')
+  }
+  if (Array.isArray(value)) return value.map((item) => redactOperationParameters(item, depth + 1))
+  if (typeof value === 'object' && value !== null) {
+    const output = Object.create(null) as Record<string, unknown>
+    for (const [key, item] of Object.entries(value)) {
+      output[key] = /password|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i.test(key)
+        ? '[REDACTED]'
+        : redactOperationParameters(item, depth + 1)
+    }
+    return output
+  }
+  return value
+}
+
+export function normalizeOperationLog(entries: Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}>): Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}> {
+  if (!Array.isArray(entries) || entries.length > 100) {
+    throw new ProjectRepositoryError('invalid-record', 'A dataset version cannot contain more than 100 recorded operations.')
+  }
+  return entries.map((entry) => {
+    if (typeof entry !== 'object' || entry === null) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance entries must be objects.')
+    }
+    if (typeof entry.parametersJson !== 'string' || entry.parametersJson.length > 65536) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
+    }
+    let parameters: unknown
+    try {
+      parameters = JSON.parse(entry.parametersJson) as unknown
+    } catch {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance must contain valid JSON parameters.')
+    }
+    const safeJson = JSON.stringify(redactOperationParameters(parameters))
+    if (safeJson === undefined || safeJson.length > 65536) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
+    }
+    return {
+      type: entry.type,
+      parametersJson: safeJson,
+      softwareVersion: entry.softwareVersion,
+      schemaVersion: entry.schemaVersion,
+    }
+  })
+}
+
+async function calculateSourceHash(bytes: Blob): Promise<string> {
+  try {
+    return await sha256Blob(bytes)
+  } catch (error) {
+    throw new ProjectRepositoryError(
+      'storage-unavailable',
+      error instanceof Error ? error.message : 'The source file could not be verified and was not saved.',
+      { cause: error },
+    )
+  }
 }
 
 export function createProjectRepository(
@@ -454,7 +561,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -466,13 +573,16 @@ export function createProjectRepository(
         const datasets = transaction.objectStore(DATASETS)
         const sources = transaction.objectStore(SOURCES)
         const activity = transaction.objectStore(ACTIVITY)
-        const [datasetRows, sourceRows, activityRows] = await Promise.all([
+        const versions = transaction.objectStore(VERSIONS)
+        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
           requestResult(datasets.index('projectId').getAllKeys(projectId)),
           requestResult(sources.index('projectId').getAllKeys(projectId)),
+          requestResult(versions.index('projectId').getAllKeys(projectId)),
           requestResult(activity.index('projectId').getAllKeys(projectId)),
         ])
         for (const key of datasetRows) datasets.delete(key)
         for (const key of sourceRows) sources.delete(key)
+        for (const key of versionRows) versions.delete(key)
         for (const key of activityRows) activity.delete(key)
         projects.delete(projectId)
         await done
@@ -480,7 +590,166 @@ export function createProjectRepository(
       })
     },
 
+    async createProjectBackup(projectId) {
+      const data = await withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readonly')
+        const done = transactionResult(transaction)
+        const projectValue: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
+        if (projectValue === undefined) {
+          await done
+          throw new ProjectRepositoryError('not-found', 'The project to back up no longer exists.')
+        }
+        const project = requireProject(projectValue, projectId)
+        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+          requestResult(transaction.objectStore(DATASETS).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(SOURCES).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(VERSIONS).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId)),
+        ])
+        await done
+        return {
+          project,
+          datasets: datasetRows.map((value) => requireDataset(value, (value as { id: string }).id)),
+          sources: sourceRows.map((value) => requireSourceFile(value, (value as { id: string }).id)),
+          versions: versionRows.map((value) => projectDatasetVersionSchema.parse(value)),
+          activity: activityRows.map((value) => requireActivity(value)),
+        }
+      })
+      return buildProjectBackup(data)
+    },
+
+    async restoreProjectBackup(input) {
+      const sourceProject = projectSchema.parse(input.project)
+      const datasets = input.datasets.map((value) => projectDatasetSchema.parse(value))
+      const sources = input.sources.map((value) => projectSourceFileSchema.parse(value))
+      const versions = input.versions.map((value) => projectDatasetVersionSchema.parse(value))
+      const activity = input.activity.map((value) => projectActivitySchema.parse(value))
+      const sourceProjectId = sourceProject.id
+      const datasetIds = new Set(datasets.map((value) => value.id))
+      const sourceIds = new Set(sources.map((value) => value.id))
+      const versionIds = new Set(versions.map((value) => value.id))
+      if (
+        datasets.some((value) => value.projectId !== sourceProjectId)
+        || sources.some((value) => value.projectId !== sourceProjectId)
+        || versions.some((value) => value.projectId !== sourceProjectId)
+        || activity.some((value) => value.projectId !== sourceProjectId)
+        || sourceProject.datasetIds.some((value) => !datasetIds.has(value))
+        || sourceProject.sourceFileIds.some((value) => !sourceIds.has(value))
+        || datasets.some((value) => (
+          (value.sourceFileId !== null && !sourceIds.has(value.sourceFileId))
+          || (value.parentDatasetId !== null && !datasetIds.has(value.parentDatasetId))
+          || (value.currentVersionId !== undefined && !versionIds.has(value.currentVersionId))
+        ))
+        || versions.some((value) => (
+          !datasetIds.has(value.datasetId)
+          || (value.sourceFileId !== null && !sourceIds.has(value.sourceFileId))
+          || (value.parentVersionId !== null && !versionIds.has(value.parentVersionId))
+          || (value.restoredFromVersionId !== null && !versionIds.has(value.restoredFromVersionId))
+        ))
+      ) {
+        throw new ProjectRepositoryError('invalid-record', 'The backup contains inconsistent project, dataset or version references.')
+      }
+      const sourcesById = new Map(sources.map((source) => [source.id, source]))
+      for (const source of sources) {
+        if (
+          source.hashAlgorithm !== 'SHA-256'
+          || source.contentHash === undefined
+          || source.bytes.size !== source.sizeBytes
+          || await calculateSourceHash(source.bytes) !== source.contentHash
+        ) {
+          throw new ProjectRepositoryError('invalid-record', 'A source file in the backup failed its integrity check.')
+        }
+      }
+      for (const version of versions) {
+        if (version.storageKind === 'source-reference') {
+          const source = version.sourceFileId === null ? undefined : sourcesById.get(version.sourceFileId)
+          if (source === undefined || source.contentHash !== version.contentHash) {
+            throw new ProjectRepositoryError('invalid-record', 'A dataset version references a missing or mismatched original source file.')
+          }
+        }
+        if (version.payload !== null && await calculateSourceHash(version.payload) !== version.contentHash) {
+          throw new ProjectRepositoryError('invalid-record', 'A dataset snapshot in the backup failed its integrity check.')
+        }
+      }
+
+      const timestamp = now().toISOString()
+      const newProjectId = id()
+      const datasetIdMap = new Map(datasets.map((value) => [value.id, id()]))
+      const sourceIdMap = new Map(sources.map((value) => [value.id, id()]))
+      const versionIdMap = new Map(versions.map((value) => [value.id, id()]))
+      const activityIdMap = new Map(activity.map((value) => [value.id, id()]))
+      const restoredSources = sources.map((source) => projectSourceFileSchema.parse({
+        ...source,
+        id: sourceIdMap.get(source.id),
+        projectId: newProjectId,
+      }))
+      const restoredDatasets = datasets.map((dataset) => projectDatasetSchema.parse({
+        ...dataset,
+        id: datasetIdMap.get(dataset.id),
+        projectId: newProjectId,
+        sourceFileId: dataset.sourceFileId === null ? null : sourceIdMap.get(dataset.sourceFileId),
+        parentDatasetId: dataset.parentDatasetId === null ? null : datasetIdMap.get(dataset.parentDatasetId),
+        ...(dataset.currentVersionId === undefined ? {} : { currentVersionId: versionIdMap.get(dataset.currentVersionId) }),
+        updatedAt: timestamp,
+      }))
+      const restoredVersions = versions.map((version) => projectDatasetVersionSchema.parse({
+        ...version,
+        id: versionIdMap.get(version.id),
+        projectId: newProjectId,
+        datasetId: datasetIdMap.get(version.datasetId),
+        sourceFileId: version.sourceFileId === null ? null : sourceIdMap.get(version.sourceFileId),
+        parentVersionId: version.parentVersionId === null ? null : versionIdMap.get(version.parentVersionId),
+        restoredFromVersionId: version.restoredFromVersionId === null ? null : versionIdMap.get(version.restoredFromVersionId),
+      }))
+      const restoredActivity = activity.map((item) => projectActivitySchema.parse({
+        ...item,
+        id: activityIdMap.get(item.id),
+        projectId: newProjectId,
+        datasetId: item.datasetId === null ? null : datasetIdMap.get(item.datasetId) ?? null,
+      }))
+      const restoredProject = projectSchema.parse({
+        ...sourceProject,
+        id: newProjectId,
+        name: `Copy of ${sourceProject.name}`.slice(0, 80),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        archivedAt: null,
+        datasetIds: sourceProject.datasetIds.map((value) => datasetIdMap.get(value)),
+        sourceFileIds: sourceProject.sourceFileIds.map((value) => sourceIdMap.get(value)),
+      })
+
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const datasetStore = transaction.objectStore(DATASETS)
+        const sourceStore = transaction.objectStore(SOURCES)
+        const versionStore = transaction.objectStore(VERSIONS)
+        const activityStore = transaction.objectStore(ACTIVITY)
+        projects.add(restoredProject)
+        for (const source of restoredSources) sourceStore.add(source)
+        for (const dataset of restoredDatasets) datasetStore.add(dataset)
+        for (const version of restoredVersions) versionStore.add(version)
+        for (const item of restoredActivity) activityStore.add(item)
+        activityStore.add({
+          id: id(),
+          projectId: newProjectId,
+          kind: 'project-restored-from-backup',
+          summary: ACTIVITY_SUMMARIES['project-restored-from-backup'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(activityStore, newProjectId),
+          datasetId: null,
+        })
+        await done
+        return restoredProject
+      })
+    },
+
     async createSourceFile(input) {
+      if (!(input.bytes instanceof Blob) || input.bytes.size !== input.sizeBytes) {
+        throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
+      }
+      const contentHash = await calculateSourceHash(input.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, SOURCES, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
@@ -493,7 +762,7 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
         }
         const timestamp = input.createdAt ?? now().toISOString()
-        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp })
+        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp, hashAlgorithm: 'SHA-256', contentHash })
         transaction.objectStore(SOURCES).add(source)
         projects.put(projectSchema.parse({
           ...project,
@@ -516,8 +785,12 @@ export function createProjectRepository(
 
 
     async addImportedDataset(input) {
+      if (!(input.bytes instanceof Blob)) {
+        throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
+      }
+      const contentHash = await calculateSourceHash(input.bytes)
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, input.projectId)
@@ -528,13 +801,18 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
         }
         const timestamp = now().toISOString()
+        const sourceFileId = id()
+        const versionId = id()
         const sourceFile = projectSourceFileSchema.parse({
-          id: id(),
+          id: sourceFileId,
           projectId: project.id,
           fileName: input.fileName,
           mediaType: input.mediaType ?? 'text/csv',
           sizeBytes: input.bytes.size,
           createdAt: timestamp,
+          detectedFormat: input.detectedFormat,
+          hashAlgorithm: 'SHA-256',
+          contentHash,
           bytes: input.bytes,
         })
         const dataset = projectDatasetSchema.parse({
@@ -544,6 +822,7 @@ export function createProjectRepository(
           sourceFileId: sourceFile.id,
           parentDatasetId: null,
           version: 1,
+          currentVersionId: versionId,
           createdAt: timestamp,
           updatedAt: timestamp,
         })
@@ -555,6 +834,25 @@ export function createProjectRepository(
           datasetIds: [...new Set([...project.datasetIds, dataset.id])],
           updatedAt: timestamp,
         }))
+        const version = projectDatasetVersionSchema.parse({
+          id: versionId,
+          projectId: project.id,
+          datasetId: dataset.id,
+          version: 1,
+          parentVersionId: null,
+          sourceFileId: sourceFile.id,
+          engine: input.detectedFormat === 'xlsx' ? 'excel' : 'csv',
+          storageKind: 'source-reference',
+          contentHash,
+          payload: null,
+          importSettings: input.importSettings,
+          rowCount: input.rowCount,
+          columnCount: input.columnCount,
+          operationLog: [],
+          restoredFromVersionId: null,
+          createdAt: timestamp,
+        })
+        transaction.objectStore(VERSIONS).add(version)
         const activity = transaction.objectStore(ACTIVITY)
         const firstSequence = await nextActivitySequence(activity, project.id)
         activity.add({
@@ -578,6 +876,29 @@ export function createProjectRepository(
         await done
         return { sourceFile, dataset }
       })
+    },
+
+    async getSourceFile(projectId, sourceFileId) {
+      const source = await withDatabase(async (database) => {
+        const transaction = database.transaction(SOURCES, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(SOURCES).get(sourceFileId))
+        await done
+        if (value === undefined) return null
+        const record = requireSourceFile(value, sourceFileId)
+        return record.projectId === projectId ? record : null
+      })
+      if (source === null) return null
+      if (source.contentHash !== undefined) {
+        const actualHash = await calculateSourceHash(source.bytes)
+        if (actualHash !== source.contentHash) {
+          throw new ProjectRepositoryError(
+            'invalid-record',
+            'The stored original file failed its integrity check. It was not opened or changed.',
+          )
+        }
+      }
+      return source
     },
 
     async createDataset(input) {
@@ -646,9 +967,312 @@ export function createProjectRepository(
       })
     },
 
+    async listDatasetVersions(projectId, datasetId) {
+      const initial = await withDatabase(async (database) => {
+        const transaction = database.transaction([DATASETS, SOURCES, VERSIONS], 'readonly')
+        const done = transactionResult(transaction)
+        const datasetValue: unknown = await requestResult(transaction.objectStore(DATASETS).get(datasetId))
+        if (datasetValue === undefined) { await done; return null }
+        const dataset = requireDataset(datasetValue, datasetId)
+        if (dataset.projectId !== projectId) { await done; return null }
+        const values: unknown[] = await requestResult(transaction.objectStore(VERSIONS).index('projectDataset').getAll([projectId, datasetId]))
+        const sourceValue: unknown = dataset.sourceFileId === null
+          ? undefined
+          : await requestResult(transaction.objectStore(SOURCES).get(dataset.sourceFileId))
+        await done
+        return {
+          dataset,
+          versions: values.map((value) => projectDatasetVersionSchema.parse(value)),
+          source: sourceValue === undefined || dataset.sourceFileId === null
+            ? null
+            : requireSourceFile(sourceValue, dataset.sourceFileId),
+        }
+      })
+      if (initial === null) return []
+      if (initial.versions.length > 0) {
+        return initial.versions.sort((left, right) => right.version - left.version)
+      }
+      if (initial.source === null) return []
+
+      // Batch 2 records predate dataset version rows. Create a source-reference v1 lazily;
+      // import settings and dimensions remain null because they were never persisted.
+      if (initial.source.bytes.size !== initial.source.sizeBytes) {
+        throw new ProjectRepositoryError(
+          'invalid-record',
+          'The legacy source file size does not match its stored metadata. It cannot be safely migrated or reopened.',
+        )
+      }
+      const contentHash = initial.source.contentHash ?? await calculateSourceHash(initial.source.bytes)
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([DATASETS, SOURCES, VERSIONS], 'readwrite')
+        const done = transactionResult(transaction)
+        const datasets = transaction.objectStore(DATASETS)
+        const sources = transaction.objectStore(SOURCES)
+        const versions = transaction.objectStore(VERSIONS)
+        const currentValue: unknown = await requestResult(datasets.get(datasetId))
+        if (currentValue === undefined) { await done; return [] }
+        const current = requireDataset(currentValue, datasetId)
+        if (current.projectId !== projectId) { await done; return [] }
+        const existing: unknown[] = await requestResult(versions.index('projectDataset').getAll([projectId, datasetId]))
+        if (existing.length > 0) {
+          await done
+          return existing.map((value) => projectDatasetVersionSchema.parse(value))
+            .sort((left, right) => right.version - left.version)
+        }
+        if (current.sourceFileId === null) { await done; return [] }
+        const sourceValue: unknown = await requestResult(sources.get(current.sourceFileId))
+        if (sourceValue === undefined) { await done; return [] }
+        const source = requireSourceFile(sourceValue, current.sourceFileId)
+        if (source.bytes.size !== source.sizeBytes) {
+          throw new ProjectRepositoryError(
+            'invalid-record',
+            'The legacy source file size changed during migration. No version record was created.',
+          )
+        }
+        if (source.contentHash !== undefined && source.contentHash !== contentHash) {
+          throw new ProjectRepositoryError('invalid-record', 'The original source file changed while its version record was being created.')
+        }
+        const detectedFormat = source.detectedFormat ?? 'csv'
+        const migratedSource = {
+          ...source,
+          detectedFormat,
+          hashAlgorithm: 'SHA-256' as const,
+          contentHash,
+        }
+        sources.put(migratedSource)
+        const version = projectDatasetVersionSchema.parse({
+          id: id(),
+          projectId,
+          datasetId,
+          version: current.version,
+          parentVersionId: null,
+          sourceFileId: source.id,
+          engine: detectedFormat === 'xlsx' ? 'excel' : 'csv',
+          storageKind: 'source-reference',
+          contentHash,
+          payload: null,
+          importSettings: null,
+          rowCount: null,
+          columnCount: null,
+          operationLog: [],
+          restoredFromVersionId: null,
+          createdAt: current.createdAt,
+        })
+        versions.add(version)
+        datasets.put({ ...current, currentVersionId: version.id })
+        await done
+        return [version]
+      })
+    },
+
+    async getDatasetVersion(projectId, datasetId, versionId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(VERSIONS, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(VERSIONS).get(versionId))
+        await done
+        if (value === undefined) return null
+        const version = projectDatasetVersionSchema.parse(value)
+        return version.projectId === projectId && version.datasetId === datasetId ? version : null
+      })
+    },
+
+    async createDatasetVersion(input) {
+      if (!(input.payload instanceof Blob)) {
+        throw new ProjectRepositoryError('invalid-record', 'A dataset version requires an immutable Blob snapshot.')
+      }
+      const contentHash = await calculateSourceHash(input.payload)
+      const operationLog = normalizeOperationLog(input.operationLog)
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new dataset versions.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const datasetValue: unknown = await requestResult(datasets.get(input.datasetId))
+        const parentValue: unknown = await requestResult(versions.get(input.parentVersionId))
+        if (datasetValue === undefined || parentValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset or parent version could not be found.')
+        }
+        const dataset = requireDataset(datasetValue, input.datasetId)
+        const parent = projectDatasetVersionSchema.parse(parentValue)
+        if (
+          dataset.projectId !== input.projectId
+          || parent.projectId !== input.projectId
+          || parent.datasetId !== input.datasetId
+        ) {
+          throw new ProjectRepositoryError('conflict', 'The parent version does not belong to this project and dataset.')
+        }
+        if (dataset.currentVersionId !== parent.id) {
+          throw new ProjectRepositoryError('conflict', 'The dataset changed since this operation began. Reopen the latest version before saving.')
+        }
+        if (parent.engine !== input.engine) {
+          throw new ProjectRepositoryError('conflict', 'A dataset version cannot change its engine type.')
+        }
+        const timestamp = now().toISOString()
+        const nextVersion = dataset.version + 1
+        const version = projectDatasetVersionSchema.parse({
+          id: id(),
+          projectId: input.projectId,
+          datasetId: input.datasetId,
+          version: nextVersion,
+          parentVersionId: parent.id,
+          sourceFileId: parent.sourceFileId,
+          engine: input.engine,
+          storageKind: 'snapshot',
+          contentHash,
+          payload: input.payload,
+          importSettings: input.importSettings === undefined ? parent.importSettings : input.importSettings,
+          rowCount: input.rowCount,
+          columnCount: input.columnCount,
+          operationLog,
+          restoredFromVersionId: null,
+          createdAt: timestamp,
+        })
+        versions.add(version)
+        datasets.put(projectDatasetSchema.parse({
+          ...dataset,
+          version: nextVersion,
+          currentVersionId: version.id,
+          updatedAt: timestamp,
+        }))
+        const activity = transaction.objectStore(ACTIVITY)
+        activity.add({
+          id: id(),
+          projectId: input.projectId,
+          kind: 'dataset-version-created',
+          summary: ACTIVITY_SUMMARIES['dataset-version-created'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(activity, input.projectId),
+          datasetId: input.datasetId,
+        })
+        await done
+        return version
+      })
+    },
+
+    async restoreDatasetVersion(projectId, datasetId, versionId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot restore dataset versions.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const datasetValue: unknown = await requestResult(datasets.get(datasetId))
+        const targetValue: unknown = await requestResult(versions.get(versionId))
+        if (datasetValue === undefined || targetValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset version could not be found.')
+        }
+        const dataset = requireDataset(datasetValue, datasetId)
+        const target = projectDatasetVersionSchema.parse(targetValue)
+        if (dataset.projectId !== projectId || target.projectId !== projectId || target.datasetId !== datasetId) {
+          throw new ProjectRepositoryError('conflict', 'The dataset version does not belong to this project.')
+        }
+        const timestamp = now().toISOString()
+        const nextVersion = dataset.version + 1
+        const restored = projectDatasetVersionSchema.parse({
+          ...target,
+          id: id(),
+          version: nextVersion,
+          parentVersionId: dataset.currentVersionId ?? target.id,
+          restoredFromVersionId: target.id,
+          createdAt: timestamp,
+        })
+        versions.add(restored)
+        datasets.put(projectDatasetSchema.parse({
+          ...dataset,
+          version: nextVersion,
+          currentVersionId: restored.id,
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'dataset-version-restored',
+          summary: ACTIVITY_SUMMARIES['dataset-version-restored'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId,
+        })
+        await done
+        return restored
+      })
+    },
+
+    async branchDatasetVersion(projectId, datasetId, versionId, name) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot create dataset branches.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const sourceDatasetValue: unknown = await requestResult(datasets.get(datasetId))
+        const sourceVersionValue: unknown = await requestResult(versions.get(versionId))
+        if (sourceDatasetValue === undefined || sourceVersionValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset version could not be found.')
+        }
+        const sourceDataset = requireDataset(sourceDatasetValue, datasetId)
+        const sourceVersion = projectDatasetVersionSchema.parse(sourceVersionValue)
+        if (sourceDataset.projectId !== projectId || sourceVersion.projectId !== projectId || sourceVersion.datasetId !== datasetId) {
+          throw new ProjectRepositoryError('conflict', 'The selected version does not belong to this project.')
+        }
+        const timestamp = now().toISOString()
+        const branchId = id()
+        const branchVersionId = id()
+        const branch = projectDatasetSchema.parse({
+          id: branchId,
+          projectId,
+          name,
+          sourceFileId: sourceVersion.sourceFileId,
+          parentDatasetId: datasetId,
+          version: 1,
+          currentVersionId: branchVersionId,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        const branchVersion = projectDatasetVersionSchema.parse({
+          ...sourceVersion,
+          id: branchVersionId,
+          datasetId: branchId,
+          version: 1,
+          parentVersionId: sourceVersion.id,
+          restoredFromVersionId: sourceVersion.id,
+          createdAt: timestamp,
+        })
+        datasets.add(branch)
+        versions.add(branchVersion)
+        projects.put(projectSchema.parse({
+          ...project,
+          datasetIds: [...new Set([...project.datasetIds, branch.id])],
+          updatedAt: timestamp,
+        }))
+        transaction.objectStore(ACTIVITY).add({
+          id: id(),
+          projectId,
+          kind: 'dataset-created',
+          summary: ACTIVITY_SUMMARIES['dataset-created'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(transaction.objectStore(ACTIVITY), projectId),
+          datasetId: branch.id,
+        })
+        await done
+        return branch
+      })
+    },
+
     async removeDatasetReference(projectId, datasetId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, projectId)
@@ -676,6 +1300,9 @@ export function createProjectRepository(
           )
         }
         datasets.delete(datasetId)
+        const versions = transaction.objectStore(VERSIONS)
+        const versionKeys = await requestResult(versions.index('projectDataset').getAllKeys([projectId, datasetId]))
+        for (const key of versionKeys) versions.delete(key)
         const timestamp = now().toISOString()
         projects.put(projectSchema.parse({
           ...project,

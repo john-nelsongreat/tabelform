@@ -175,7 +175,13 @@ export function ImportPage() {
 
   async function continueToCleaning(): Promise<void> {
     if (readingFile || isReading || fileReadError !== null) return
-    if (projectId !== null) {
+    // Read the live URL at click time so a just-completed in-app reopen cannot
+    // accidentally use stale search-parameter state from the previous render.
+    const currentParams = new URLSearchParams(window.location.search)
+    const reopenedDatasetId = currentParams.get('reopenedDataset')
+    const reopenedVersionId = currentParams.get('versionId')
+    const isReopenedProjectDataset = projectId !== null && reopenedDatasetId !== null
+    if (projectId !== null && !isReopenedProjectDataset) {
       if (repository === null || bytes === null || ok === null) {
         setProjectSaveError('Project storage is unavailable or the import is not ready.')
         return
@@ -187,6 +193,10 @@ export function ImportPage() {
           projectId,
           fileName,
           mediaType: 'text/csv',
+          detectedFormat: 'csv',
+          importSettings: ok.settingsUsed,
+          rowCount: ok.dataset.rows.length,
+          columnCount: ok.dataset.columns.length,
           bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
         })
         await projectStore?.refresh()
@@ -197,7 +207,10 @@ export function ImportPage() {
       }
       setSavingToProject(false)
     }
-    navigate('/clean')
+    const cleanPath = isReopenedProjectDataset
+      ? `/clean?projectId=${encodeURIComponent(projectId)}&datasetId=${encodeURIComponent(reopenedDatasetId)}&versionId=${encodeURIComponent(reopenedVersionId ?? '')}`
+      : '/clean'
+    navigate(cleanPath)
   }
 
   function focusControl(control: HTMLElement | null): void {
@@ -217,10 +230,25 @@ export function ImportPage() {
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
         Import a CSV
       </h1>
+      {searchParams.get('reopenedDataset') !== null && (
+        <section className={CARD} aria-label="Reopened project dataset">
+          <p className="font-medium text-ink">Saved project dataset reopened</p>
+          <p className={PROSE_SMALL}>
+            Review the import preview before continuing to cleaning. The original project source file remains unchanged.
+          </p>
+          {searchParams.get('legacySettings') === '1' && (
+            <p role="status" className={PROSE_SMALL}>
+              This dataset predates saved import settings. Tabelform used the default settings; check the preview and adjust them if needed.
+            </p>
+          )}
+        </section>
+      )}
       {projectId !== null && (
         <section className={CARD} aria-label="Project import destination">
           <p className="text-sm text-ink">
-            This import will be saved to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong> when you continue.
+            {searchParams.get('reopenedDataset') !== null
+              ? <>This saved dataset belongs to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong>. Continuing will reopen this version without adding a duplicate dataset.</>
+              : <>This import will be saved to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong> when you continue.</>}
           </p>
           {projectSaveError !== null && <p role="alert" className="mt-2 text-sm text-danger">{projectSaveError}</p>}
         </section>

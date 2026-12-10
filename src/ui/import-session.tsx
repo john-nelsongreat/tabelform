@@ -44,6 +44,7 @@ type Action =
       fileName: string
       bytes: Uint8Array
       sizeBytes: number
+      settings?: SessionSettings
       revision: number
     }
   | { type: 'set-delimiter'; delimiter: SessionSettings['delimiter']; revision: number }
@@ -84,7 +85,7 @@ function reducer(state: State, action: Action): State {
           fileName: action.fileName,
           bytes: action.bytes,
           sizeBytes: action.sizeBytes,
-          settings: DEFAULT_SETTINGS,
+          settings: action.settings ?? DEFAULT_SETTINGS,
         },
         true,
         action.revision,
@@ -181,12 +182,13 @@ export function ImportSessionProvider({ children }: { children: ReactNode }) {
       importRevision: state.requestId,
       isReading: state.isReading,
       engineError: state.engineError,
-      openFile: (fileName, bytes) =>
+      openFile: (fileName, bytes, settings) =>
         dispatch({
           type: 'open-file',
           fileName,
           bytes,
           sizeBytes: bytes.byteLength,
+          ...(settings === undefined ? {} : { settings }),
           revision: nextRevision(),
         }),
       setDelimiter: (delimiter) =>
