@@ -105,7 +105,11 @@ export const projectSourceFileSchema = z.object({
   hashAlgorithm: z.literal('SHA-256').optional(),
   contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
   bytes: z.custom<Blob>((value) => typeof Blob !== 'undefined' && value instanceof Blob),
-}).strict()
+}).strict().superRefine((value, context) => {
+  if ((value.hashAlgorithm === undefined) !== (value.contentHash === undefined)) {
+    context.addIssue({ code: 'custom', message: 'Source hash algorithm and digest must be stored together.' })
+  }
+})
 
 export type Project = z.infer<typeof projectSchema>
 export type ProjectDataset = z.infer<typeof projectDatasetSchema>
