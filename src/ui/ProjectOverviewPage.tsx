@@ -62,6 +62,22 @@ export function ProjectOverviewPage() {
     }
   }
 
+  async function restore() {
+    if (repository === null || project === null) return
+    try {
+      await repository.restoreProject(project.id)
+      const [nextProject, nextActivity] = await Promise.all([
+        repository.getProject(project.id),
+        repository.listActivity(project.id, 20),
+      ])
+      setProject(nextProject)
+      setActivity(nextActivity)
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The project could not be restored.')
+    }
+  }
+
   async function removeDataset(dataset: ProjectDataset) {
     if (repository === null || project === null) return
     const confirmed = window.confirm(
@@ -121,7 +137,11 @@ export function ProjectOverviewPage() {
               <p className="text-sm text-ink-muted">{project.description || 'No project description.'}</p>
               {project.archivedAt !== null && <p className="text-sm font-medium text-warning">This project is archived.</p>}
             </div>
-            {project.archivedAt === null && <button type="button" className={BTN_SECONDARY} onClick={() => void archive()}>Archive project</button>}
+            {project.archivedAt === null ? (
+              <button type="button" className={BTN_SECONDARY} onClick={() => void archive()}>Archive project</button>
+            ) : (
+              <button type="button" className={BTN_SECONDARY} onClick={() => void restore()}>Restore project</button>
+            )}
           </header>
 
           <section className="flex flex-col gap-3" aria-labelledby="datasets-heading">
