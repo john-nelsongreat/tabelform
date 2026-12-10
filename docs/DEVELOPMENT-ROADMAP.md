@@ -208,11 +208,11 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
 ### B0.3 — Establish a clean automated baseline
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
-**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 902 tests PASS on final PR #7 head `20c36eb` (CI `48571470264`); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The 42 ZIP detection tests pass on that exact head.
+**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 902 tests PASS on final PR #7 head `640326e` (CI `48572390540`; post-merge CI `48574572699` also passed); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The 42 ZIP detection tests pass on that exact head.
 
 **Root cause unresolved:** The previously reported local `NotReadableError` at `e2e/export.spec.ts:317` could not be reproduced across 5 targeted/full-spec runs. Root cause is not established. B0.3 remains `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; the original failure root cause is unproven, and the owner may decide whether non-reproducibility is sufficient.
 
@@ -232,7 +232,7 @@ Trace where original file bytes, parsed data, working data, recipes and preferen
 
 Map P0-P17, post-P17 R1-R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
 
-**Evidence:** `docs/B0.5-RECOVERY-REPORT.md` delivered current-state report, feature matrix, risk register, baseline and recommended batch order; B0.1–B0.4 outputs referenced.
+**Evidence:** `docs/B0.5-RECOVERY-REPORT.md` delivered the initial recovery report, feature matrix, risk register, baseline and recommended batch order. It is a historical snapshot; the final Batch 0/1 baseline is in `docs/B0.3-BASELINE.md`.
 
 **Required verification:** Deliver a concise current-state report, feature matrix, risk register, test baseline and recommended batch order. The owner must be able to distinguish verified facts from documentation claims and assumptions.
 
@@ -270,22 +270,22 @@ Design the shared application shell and independent modules for project manageme
 **Remaining:** Executable boundary test beyond existing `check:scope` (0 banned patterns) not created — design task, not implementation.
 
 ### B1.2 — Define the canonical tabular exchange contract
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Specify the minimum common interface through which analytics, quality and visualization can consume data from either engine. Include stable column identifiers, display names, logical types, row access/streaming strategy, null representation, provenance and source references. Ensure the contract does not flatten away Excel workbook/sheet/cell metadata; Excel retains ownership of workbook-specific information and maps changes back through its own engine.
 
-**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests delivered in `tests/core/contract.test.ts` (7 tests); contract types added to `src/core/types.ts`; design-only, no application code changed.
+**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests delivered in `tests/core/contract.test.ts` (7 tests); contract types added to `src/core/types.ts`; engine-level conformance remains deferred until CSV/Excel engine integration in Batches 4 and 5.
 
 **Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is deferred until the CSV/Excel engine integration batches (B4–B6); it is not part of the project persistence work in Batch 2.
 
 ### B1.3 — Define file detection and import routing
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and 42 executable detection tests in `tests/core/import/detect-format.test.ts` (CI run `48571470264` passed on code head `20c36eb`; final PR-head CI `48572390540` passed); design-only utility, no user-facing import feature added.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and 42 executable detection tests in `tests/core/import/detect-format.test.ts` (CI run `48572390540` passed on final PR #7 head `640326e`; post-merge CI `48574572699` passed); design-only utility, no user-facing import feature added.
 
-**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path XLSX routing tests (oversized and mislabeled files through the Excel import path) are deferred until Batch 5, when the Excel engine/import flow exists.
+**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 42 executable tests delivered. Full-path XLSX routing tests (oversized and mislabeled files through the Excel import path) are deferred until Batch 5, when the Excel engine/import flow exists.
 
 ### B1.4 — Research Excel libraries and workbook fidelity
 [~] **IN PROGRESS**
@@ -297,13 +297,13 @@ Compare viable browser-compatible XLSX libraries and, if relevant, calculation e
 **Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** comparison and recommendation delivered. **Remaining:** full workbook fidelity investigation, `console.log` resolution, valid-workbook security probes, browser floor and Excel scope decisions. These remain gates before Batch 5/6 Excel implementation; they are not Batch 2 project-foundation tasks.
 
 ### B1.5 — Research persistence and local database options
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
 
-**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB primary, OPFS optional); no prototype/benchmark evidence gathered; no implementation.
+**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB approved for bounded Batch 2 scope); project/source-Blob prototype is implemented in Batch 2. Large-file benchmarks, actual quota exhaustion and recovery evidence remain open before storage expansion.
 
-**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. **Remaining:** prototype/benchmark evidence not gathered (no implementation allowed in Batch 1). The owner approved IndexedDB for Batch 2 project metadata and original source Blobs; quota/corruption/multi-tab and large-file evidence remains required before expanding storage scope.
+**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. The owner approved IndexedDB for Batch 2 project metadata, dataset references, activity and original source Blobs. Batch 2 now implements that bounded scope. Actual quota exhaustion, interrupted-write recovery and large-file benchmarks remain required before expanding storage scope.
 
 ### B1.6 — Research analytics and visualization technologies
 [~] **IN PROGRESS**
@@ -326,6 +326,8 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 **Batch exit criteria:** Owner-approved architecture and technology decisions; no broad application rewrite.
 
 **Owner progression disposition (2026-12-10):** The owner approved proceeding to Batch 2 with the explicit deferrals recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. This authorizes the Batch 2 project foundation; it does not mark unfinished Batch 0/1 subtasks as `[x]`, approve the conditional Excel parser, or waive the later Excel/analytics gates.
+
+**Further owner authorization (2026-12-10):** After the cross-batch audit, the owner explicitly authorized progression through Batches 3–5. Batch 3 may begin after Batch 2's audit PR is merged; owner-verification labels remain `[P]` until reviewed by the owner. This does not approve deployment/release or the conditional Excel parser.
 
 ---
 
@@ -363,7 +365,7 @@ Define project identity, name, description, creation/update timestamps, archive/
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
-**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection and unavailable-storage handling. Unit tests cover quota, security, invalid-state and transaction error mapping. PR #8, commit `2b494b6`; CI run `48582809053` passed (67 files / 912 tests; 142 Playwright tests).
+**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection and unavailable-storage handling. Unit tests cover quota, security, invalid-state and transaction error mapping. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed (68 files / 918 unit tests; 148/148 Playwright tests; npm audit reported 0 vulnerabilities).
 
 **Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name. E2E covers stale-tab version upgrades. **Remaining:** Actual quota exhaustion, interrupted-write/restart recovery and large-file performance should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
 
@@ -374,7 +376,7 @@ Implement the owner-approved local database adapter and repository operations fo
 
 Create a project home/list screen that supports creating, opening, renaming, archiving and safely deleting projects. Explain destructive actions and require confirmation. Include empty, loading, error and populated states. Follow the existing design tokens, responsive behavior and accessibility conventions.
 
-**Evidence:** `src/ui/ProjectsPage.tsx` and project routes support create, open, rename, archive and confirmation-gated permanent deletion. Playwright covers lifecycle and reload persistence; UI tests cover create/rename/empty state. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+**Evidence:** `src/ui/ProjectsPage.tsx` and project routes support create, open, rename, archive and confirmation-gated permanent deletion. Playwright covers lifecycle and reload persistence; UI tests cover create/rename/empty state. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed.
 
 **Required verification:** Component tests and Playwright coverage for the full project lifecycle, keyboard access, responsive layouts and persistence after reload. Owner should complete keyboard/responsive review.
 
@@ -383,7 +385,7 @@ Create a project home/list screen that supports creating, opening, renaming, arc
 
 Create a project overview showing its datasets, recent activity, saved analyses, dashboards, reports and workflows. Empty states should guide the next useful action without implying nonexistent features. Do not display fabricated metrics or sample content as user data.
 
-**Evidence:** `src/ui/ProjectOverviewPage.tsx` shows project datasets, recent activity and honest empty states for analyses, dashboards, reports and workflows. Playwright covers populated overview and activity after import. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+**Evidence:** `src/ui/ProjectOverviewPage.tsx` shows project datasets, recent activity and honest empty states for analyses, dashboards, reports and workflows. Playwright covers populated overview and activity after import. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed.
 
 **Required verification:** UI tests for empty/populated/error states, correct project scoping and navigation. Accessibility checks for headings, landmarks and controls.
 
@@ -392,7 +394,7 @@ Create a project overview showing its datasets, recent activity, saved analyses,
 
 Allow one project to contain multiple source files and multiple datasets derived from them. Define explicit relationships and stable references. Prevent one dataset's changes from silently replacing another dataset. Support removing a project reference without accidentally deleting shared/original content unless the user explicitly chooses permanent deletion.
 
-**Evidence:** `ProjectRepository.addImportedDataset` stores multiple reviewed CSV imports as separate project datasets with original source Blobs and stable references. Dataset unlinking preserves original source bytes; parent datasets with derived children cannot be removed. Playwright covers two imports and source retention. PR #8, commit `7b8978e`; CI run `48580727115` passed.
+**Evidence:** `ProjectRepository.addImportedDataset` stores multiple reviewed CSV imports as separate project datasets with original source Blobs and stable references. Dataset unlinking preserves original source bytes; parent datasets with derived children cannot be removed. Playwright covers two imports and source retention. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed.
 
 **Required verification:** Domain/repository tests for multiple datasets, relationships, deletion semantics, orphan prevention and project isolation. Add explicit derived-child orphan-prevention tests.
 
@@ -401,13 +403,13 @@ Allow one project to contain multiple source files and multiple datasets derived
 
 Record meaningful project events (import, derived dataset created, operation applied, analysis saved, dashboard changed) with timestamps and references. Avoid storing sensitive cell values in activity text. Provide recent projects/items navigation.
 
-**Evidence:** Activity records cover project creation/update/archive, source imports, dataset creation and dataset removal. Each project receives a monotonically increasing event sequence; summaries are fixed and do not include cell values. The project overview orders events, avoids links to removed datasets, and the home screen links to the three most recently updated active projects. Archive updates activity immediately. Playwright covers event order, privacy-safe summaries, project isolation, deletion cascade and recent-project navigation.
+**Evidence:** Activity records cover project creation/update/archive, source imports, dataset creation and dataset removal. Each project receives a monotonically increasing event sequence; summaries are fixed and do not include cell values. The project overview orders events, avoids links to removed datasets, and the home screen links to the three most recently updated active projects. Archive updates activity immediately. Playwright covers event order, privacy-safe summaries, project isolation, deletion cascade, recent-project navigation and atomic rollback after a late IndexedDB write failure. Batch 2 audit PR #9, CI `48605011280` (918 unit / 148 E2E) passed.
 
 **Remaining:** Operation-applied, analysis-saved and dashboard events will be emitted by later batches when those features exist; no placeholder events are created for features that do not exist yet.
 
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
-**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. Batch 2 remains in progress until B2.2 and B2.6 are completed and all required tasks receive owner verification.
+**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. All B2.1–B2.6 implementations are `[P]` awaiting owner verification. The owner explicitly authorized progression to Batch 3 after the cross-batch audit and successful Batch 2 merge; this sequencing authorization does not mark tasks owner-verified or change their `[P]` status.
 
 ---
 
@@ -415,7 +417,7 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies:** Batch 2 owner verified.
+**Dependencies:** Batch 2 implementation merged and cross-batch audit passed. The owner explicitly authorized beginning Batch 3 before task-specific owner verification is complete; B2 statuses remain `[P]` pending owner verification.
 
 ### B3.1 — Implement immutable source-file storage
 [ ] **NOT STARTED**
