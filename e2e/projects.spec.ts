@@ -4,7 +4,7 @@ import { at } from '../mount-path'
 async function openProjects(page: import('@playwright/test').Page) {
   await page.goto(at('/'))
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Projects' }).click()
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
 }
 
 test.describe('persistent projects', () => {
