@@ -1058,6 +1058,83 @@ export function createProjectRepository(
       })
     },
 
+    async createDatasetVersion(input) {
+      if (!(input.payload instanceof Blob)) {
+        throw new ProjectRepositoryError('invalid-record', 'A dataset version requires an immutable Blob snapshot.')
+      }
+      const contentHash = await calculateSourceHash(input.payload)
+      const operationLog = normalizeOperationLog(input.operationLog)
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new dataset versions.')
+        }
+        const datasets = transaction.objectStore(DATASETS)
+        const versions = transaction.objectStore(VERSIONS)
+        const datasetValue: unknown = await requestResult(datasets.get(input.datasetId))
+        const parentValue: unknown = await requestResult(versions.get(input.parentVersionId))
+        if (datasetValue === undefined || parentValue === undefined) {
+          throw new ProjectRepositoryError('not-found', 'The dataset or parent version could not be found.')
+        }
+        const dataset = requireDataset(datasetValue, input.datasetId)
+        const parent = projectDatasetVersionSchema.parse(parentValue)
+        if (
+          dataset.projectId !== input.projectId
+          || parent.projectId !== input.projectId
+          || parent.datasetId !== input.datasetId
+        ) {
+          throw new ProjectRepositoryError('conflict', 'The parent version does not belong to this project and dataset.')
+        }
+        if (dataset.currentVersionId !== parent.id) {
+          throw new ProjectRepositoryError('conflict', 'The dataset changed since this operation began. Reopen the latest version before saving.')
+        }
+        if (parent.engine !== input.engine) {
+          throw new ProjectRepositoryError('conflict', 'A dataset version cannot change its engine type.')
+        }
+        const timestamp = now().toISOString()
+        const nextVersion = dataset.version + 1
+        const version = projectDatasetVersionSchema.parse({
+          id: id(),
+          projectId: input.projectId,
+          datasetId: input.datasetId,
+          version: nextVersion,
+          parentVersionId: parent.id,
+          sourceFileId: parent.sourceFileId,
+          engine: input.engine,
+          storageKind: 'snapshot',
+          contentHash,
+          payload: input.payload,
+          importSettings: input.importSettings === undefined ? parent.importSettings : input.importSettings,
+          rowCount: input.rowCount,
+          columnCount: input.columnCount,
+          operationLog,
+          restoredFromVersionId: null,
+          createdAt: timestamp,
+        })
+        versions.add(version)
+        datasets.put(projectDatasetSchema.parse({
+          ...dataset,
+          version: nextVersion,
+          currentVersionId: version.id,
+          updatedAt: timestamp,
+        }))
+        const activity = transaction.objectStore(ACTIVITY)
+        activity.add({
+          id: id(),
+          projectId: input.projectId,
+          kind: 'operation-applied',
+          summary: ACTIVITY_SUMMARIES['operation-applied'],
+          createdAt: timestamp,
+          sequence: await nextActivitySequence(activity, input.projectId),
+          datasetId: input.datasetId,
+        })
+        await done
+        return version
+      })
+    },
+
     async restoreDatasetVersion(projectId, datasetId, versionId) {
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
