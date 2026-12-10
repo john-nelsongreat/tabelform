@@ -808,7 +808,7 @@ test.describe('persistent projects', () => {
     page.once('dialog', (dialog) => dialog.accept())
     await page.locator('input[type="file"]').setInputFiles(backupPath as string)
     await expect(page.getByText('Browser storage is full')).toBeVisible()
-    await expect(page.getByText('permanently delete an unused project')).toBeVisible()
+    await expect(page.getByText(/permanently delete an unused project/i)).toBeVisible()
     await page.evaluate(() => {
       const originalAdd = (window as unknown as { __originalProjectStoreAdd: IDBObjectStore['add'] }).__originalProjectStoreAdd
       Object.defineProperty(IDBObjectStore.prototype, 'add', { configurable: true, value: originalAdd })
