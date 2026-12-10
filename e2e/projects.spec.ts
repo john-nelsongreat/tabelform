@@ -683,7 +683,7 @@ test.describe('persistent projects', () => {
           && typeof value === 'object'
           && value !== null
           && 'kind' in value
-          && value.kind === 'operation-applied'
+          && value.kind === 'dataset-version-created'
         ) {
           throw new DOMException('Injected late version write failure', 'QuotaExceededError')
         }
