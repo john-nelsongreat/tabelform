@@ -35,7 +35,7 @@ export const projectDatasetSchema = z.object({
 }).strict()
 
 export const projectImportSettingsSchema = z.object({
-  delimiter: z.enum([',', ';', '\\t', '|']),
+  delimiter: z.enum([',', ';', '\t', '|']),
   encoding: z.enum(['utf-8', 'windows-1252', 'iso-8859-1']),
   headerRecordIndex: z.number().int().min(1).max(20),
 }).strict()
