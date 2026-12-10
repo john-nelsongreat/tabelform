@@ -254,6 +254,9 @@ export function ImportPage() {
           onFile={(file) => void readAndOpen(file)}
           inputRef={fileInput}
         />
+        {fileReadError !== null && (
+          <p role="alert" className="text-sm text-danger">{fileReadError}</p>
+        )}
       </section>
 
       {bytes === null && <SampleDataBlock />}
