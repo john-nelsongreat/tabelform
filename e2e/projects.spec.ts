@@ -324,10 +324,14 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('This project is archived.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
     await page.getByRole('link', { name: 'All projects' }).click()
-    await page.getByLabel('Show archived').check()
+    const archivedFilter = page.getByLabel('Show archived')
+    await archivedFilter.uncheck()
+    await archivedFilter.check()
+    const archivedProject = page.getByRole('listitem').filter({ hasText: 'Renamed project' })
+    await expect(archivedProject.getByRole('link', { name: 'Renamed project' })).toBeVisible()
 
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Delete' }).click()
+    await archivedProject.getByRole('button', { name: 'Delete' }).click()
     await expect(page.getByText('No projects found.')).toBeVisible()
   })
 
