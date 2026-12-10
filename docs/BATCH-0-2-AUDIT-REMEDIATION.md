@@ -84,3 +84,45 @@ A subsequent review of the final-verification PR identified two additional docum
 The original PRs #9 and #10 both referenced the same head commit `bf609fdb5268d4232f43863902ae44679bb53ce7` and both remained open at the time of this follow-up. They are not independent verification stages. This follow-up is isolated on `batch2-audit-closure` so the changes can receive a new, distinct CI run and review.
 
 **Verification status for this follow-up:** Source and test changes are committed; fresh CI, dependency audit and independent review are pending. The historical 918-unit/148-Playwright/zero-vulnerability result remains attributed only to its original commit and CI run; it is not represented as evidence for this follow-up commit.
+
+
+## Final Batch 2 audit closure — 2026-12-10
+
+**Disposition:** The two findings raised by the final PR review are resolved, the remediation is merged, and fresh CI passed on the exact merge commit. No Batch 3/4/5 implementation has started.
+
+### Finding closure
+
+| Finding | Resolution | Verification |
+|---|---|---|
+| Quota recovery advice suggested removing a dataset even though the source Blob remains stored. | The quota error now explains that unlinking a dataset does not free its source file and directs users to permanently delete an unused project from the Projects page. The existing destructive confirmation states that all files, datasets and activity are deleted. The message instructs users to export anything they need first. | tests/core/projects/repository-errors.test.ts asserts the recovery explanation, project-deletion action and export warning. The full unit and E2E suites pass. |
+| Batch 2 / Batch 3 sequencing language was ambiguous. | docs/DEVELOPMENT-ROADMAP.md now defines one hard start gate: Batch 2 remediation merged, cross-batch audit published against that commit, and fresh CI/security checks passed. Prior sequencing authorization does not itself close Batch 2 or owner-verify [P] tasks. | Roadmap text reviewed against the merged main branch and this closeout report. |
+
+### Integration and final verification
+
+- PR #11, Batch 2 — close final audit findings, merged to main.
+- Exact merge commit: 7a6ea8948001e4009df76189d5715f23ce4c80b6.
+- PR-head CI: https://github.com/john-nelsongreat/tabelform/actions/runs/48613486481 — success on 33d6d0b431e5601d5376ecb18b9119fcc38e6f3e.
+- Post-merge CI: https://github.com/john-nelsongreat/tabelform/actions/runs/48614038966 — success on the exact merge commit 7a6ea8948001e4009df76189d5715f23ce4c80b6.
+- Unit tests: 68 files / 920 tests passed.
+- Playwright: 148/148 passed.
+- Dependency audit: 0 vulnerabilities (both npm install audit and explicit npm audit --audit-level=low).
+- Typecheck, lint, production build, scope guard, distribution guard, dev-server smoke, Chromium installation and E2E smoke: passed.
+- Distribution guard: zero findings.
+
+### Superseded pull requests
+
+- PR #8 (initial Batch 2 implementation), PR #9 (audit remediation) and PR #10 (duplicate final-verification PR) are closed as superseded.
+- PR #11 is the integrated, audited Batch 2 implementation and follow-up correction. Its merge is the canonical Batch 2 integration point.
+
+### Cross-batch audit disposition and remaining limitations
+
+- Batch 0/1 code and documentation remain in the merged main history. Their owner-verification labels are not changed by CI.
+- Batch 2 implementation B2.1–B2.6 is present. The roadmap keeps [P] items awaiting owner verification; no [x] status is claimed.
+- Actual browser quota-exhaustion/recovery behavior, interrupted-write/restart recovery and large-file performance benchmarking remain unmeasured. The current quota guidance gives users an effective existing action (permanent project deletion) but does not claim that browser quota exhaustion itself has been simulated end-to-end.
+- The original CSV NotReadableError root cause remains unproven.
+- No production XLSX parser, Excel engine, OPFS, cloud service, external connector, deployment or release was added.
+- The separate Codex review automation remained in a running state without producing findings or a completed review receipt. This closeout relies on the exact-commit CI evidence and direct source/roadmap inspection; it does not represent that pending bot review as completed.
+
+### Batch 3 start decision
+
+The technical Batch 2 merge, cross-batch audit closeout and exact-merge-commit CI/security gates are satisfied. The owner previously authorized progression to Batch 3 after these conditions. This report is the required pre-Batch-3 audit report. Batch 3 may now begin; B2 [P] statuses remain pending owner verification and must not be silently converted to [x].
