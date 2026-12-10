@@ -188,6 +188,9 @@ export function ImportPage() {
           fileName,
           mediaType: 'text/csv',
           detectedFormat: 'csv',
+          importSettings: ok.settingsUsed,
+          rowCount: ok.dataset.rows.length,
+          columnCount: ok.dataset.columns.length,
           bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
         })
         await projectStore?.refresh()
