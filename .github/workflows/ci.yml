@@ -18,7 +18,8 @@ concurrency:
 jobs:
   verify:
     name: verify (chromium)
-    runs-on: ubuntu-latest
+    # Pin the supported image so Playwright's apt dependencies do not drift with ubuntu-latest.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:
