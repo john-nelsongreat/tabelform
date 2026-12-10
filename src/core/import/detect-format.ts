@@ -49,9 +49,15 @@ const ZIP_EOCD_SIG = 0x06054b50
 const ZIP_DATA_DESCRIPTOR_SIG = 0x08074b50
 /** ZIP64 extra field header ID. */
 const ZIP64_EXTRA_FIELD_ID = 0x0001
+/** ZIP64 end-of-central-directory signature. */
+const ZIP64_EOCD_SIG = 0x06064b50
+/** ZIP64 locator signature. */
+const ZIP64_EOCD_LOCATOR_SIG = 0x07064b50
 
 /** ZIP general purpose bit flag: bit 0 (0x0001) = encrypted. */
 const ZIP_FLAG_ENCRYPTED = 0x0001
+/** ZIP general purpose bit flag: bit 6 (0x0040) = strong encryption. */
+const ZIP_FLAG_STRONG_ENCRYPTION = 0x0040
 /** ZIP general purpose bit flag: bit 3 (0x0008) = data descriptor follows data. */
 const ZIP_FLAG_DATA_DESCRIPTOR = 0x0008
 
@@ -78,13 +84,8 @@ const DOCX_PART = 'word/document.xml'
 const PPTX_PART = 'ppt/presentation.xml'
 
 interface CentralDirectoryEntry {
-  signature: number
-  versionMadeBy: number
-  versionNeeded: number
   flags: number
   method: number
-  modTime: number
-  modDate: number
   crc32: number
   compressedSize: number
   uncompressedSize: number
@@ -92,28 +93,23 @@ interface CentralDirectoryEntry {
   extraFieldLength: number
   commentLength: number
   diskStart: number
-  internalAttr: number
-  externalAttr: number
   localHeaderOffset: number
   filename: string
-  zip64: boolean
+  filenameBytes: Uint8Array
   encrypted: boolean
+  dataDescriptor: boolean
 }
 
 interface EndOfCentralDirectory {
-  signature: number
-  diskNumber: number
-  diskWithCentralDirectory: number
+  offset: number
   entriesOnThisDisk: number
   totalEntries: number
   centralDirectorySize: number
   centralDirectoryOffset: number
-  commentLength: number
 }
 
 interface LocalFileHeader {
-  signature: number
-  versionNeeded: number
+  offset: number
   flags: number
   method: number
   crc32: number
@@ -122,15 +118,16 @@ interface LocalFileHeader {
   filenameLength: number
   extraFieldLength: number
   filename: string
-  zip64: boolean
+  filenameBytes: Uint8Array
+  dataStart: number
+  dataEnd: number
+  recordEnd: number
   encrypted: boolean
   dataDescriptor: boolean
 }
 
 interface ZipStructure {
   centralDirectoryEntries: CentralDirectoryEntry[]
-  endOfCentralDirectory: EndOfCentralDirectory | null
-  localHeaders: LocalFileHeader[]
   zip64: boolean
   encrypted: boolean
   corrupt: boolean
@@ -139,10 +136,10 @@ interface ZipStructure {
 
 function readUint32LE(bytes: Uint8Array, offset: number): number {
   return (
-    bytes[offset]! |
-    (bytes[offset + 1]! << 8) |
-    (bytes[offset + 2]! << 16) |
-    (bytes[offset + 3]! << 24)
+    (bytes[offset]! |
+      (bytes[offset + 1]! << 8) |
+      (bytes[offset + 2]! << 16) |
+      (bytes[offset + 3]! << 24)) >>> 0
   )
 }
 
@@ -150,93 +147,113 @@ function readUint16LE(bytes: Uint8Array, offset: number): number {
   return bytes[offset]! | (bytes[offset + 1]! << 8)
 }
 
-/**
- * Scan forward from `start` for the next ZIP structural signature at a 4-byte
- * aligned offset. Returns the offset of the signature, or null if none is found
- * before `limit`. Used to locate entry boundaries when compressed size is not
- * available from the local header (data-descriptor case).
- */
-function findNextZipSignature(
-  bytes: Uint8Array,
-  start: number,
-  limit: number,
-): number | null {
-  for (let offset = start; offset + 4 <= limit; offset += 1) {
-    const sig = readUint32LE(bytes, offset)
-    if (
-      sig === ZIP_LOCAL_HEADER_SIG ||
-      sig === ZIP_CENTRAL_DIRECTORY_SIG ||
-      sig === ZIP_EOCD_SIG ||
-      sig === ZIP_DATA_DESCRIPTOR_SIG
-    ) {
-      return offset
-    }
+function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false
   }
-  return null
+  return true
 }
 
-/**
- * Find the End of Central Directory (EOCD) record by scanning backwards from
- * the end of the file. The EOCD is the final structure in a non-ZIP64 ZIP, but
- * may be followed by a comment of up to 65535 bytes, and may be preceded by a
- * ZIP64 EOCD locator.
- */
+function hasZip64ExtraField(
+  bytes: Uint8Array,
+  offset: number,
+  length: number,
+): { valid: boolean; zip64: boolean } {
+  const end = offset + length
+  if (!Number.isSafeInteger(end) || end > bytes.length) {
+    return { valid: false, zip64: false }
+  }
+
+  let cursor = offset
+  let zip64 = false
+  while (cursor < end) {
+    if (cursor + 4 > end) return { valid: false, zip64 }
+    const id = readUint16LE(bytes, cursor)
+    const size = readUint16LE(bytes, cursor + 2)
+    cursor += 4
+    if (cursor + size > end) return { valid: false, zip64 }
+    if (id === ZIP64_EXTRA_FIELD_ID) zip64 = true
+    cursor += size
+  }
+  return { valid: cursor === end, zip64 }
+}
+
+function corruptZip(reason: string, zip64 = false, encrypted = false): ZipStructure {
+  return {
+    centralDirectoryEntries: [],
+    zip64,
+    encrypted,
+    corrupt: true,
+    corruptReason: reason,
+  }
+}
+
 function findEndOfCentralDirectory(
   bytes: Uint8Array,
-): { offset: number; record: EndOfCentralDirectory } | null {
-  const searchStart = Math.max(0, bytes.length - EOCD_FIXED_SIZE - 65535)
+): { record: EndOfCentralDirectory; zip64: boolean } | null {
+  const min = Math.max(0, bytes.length - EOCD_FIXED_SIZE - 65535)
+  for (let offset = bytes.length - EOCD_FIXED_SIZE; offset >= min; offset -= 1) {
+    if (readUint32LE(bytes, offset) !== ZIP_EOCD_SIG) continue
+    const commentLength = readUint16LE(bytes, offset + 20)
+    if (offset + EOCD_FIXED_SIZE + commentLength !== bytes.length) continue
 
-  for (let i = bytes.length - 4; i >= searchStart; i -= 1) {
-    if (readUint32LE(bytes, i) !== ZIP_EOCD_SIG) continue
+    const entriesOnThisDisk = readUint16LE(bytes, offset + 8)
+    const totalEntries = readUint16LE(bytes, offset + 10)
+    const centralDirectorySize = readUint32LE(bytes, offset + 12)
+    const centralDirectoryOffset = readUint32LE(bytes, offset + 16)
+    const diskNumber = readUint16LE(bytes, offset + 4)
+    const diskWithCentralDirectory = readUint16LE(bytes, offset + 6)
 
-    // The comment length field is at offset + 20 and + 21.
-    if (i + EOCD_FIXED_SIZE > bytes.length) continue
-    const commentLength = readUint16LE(bytes, i + 20)
+    const hasZip64Sentinel =
+      entriesOnThisDisk === 0xffff ||
+      totalEntries === 0xffff ||
+      centralDirectorySize === 0xffffffff ||
+      centralDirectoryOffset === 0xffffffff ||
+      diskNumber === 0xffff ||
+      diskWithCentralDirectory === 0xffff
 
-    // EOCD + comment must exactly reach end of file.
-    if (i + EOCD_FIXED_SIZE + commentLength !== bytes.length) continue
-
-    const diskNumber = readUint16LE(bytes, i + 4)
-    const diskWithCentralDirectory = readUint16LE(bytes, i + 6)
-    const entriesOnThisDisk = readUint16LE(bytes, i + 8)
-    const totalEntries = readUint16LE(bytes, i + 10)
-    const centralDirectorySize = readUint32LE(bytes, i + 12)
-    const centralDirectoryOffset = readUint32LE(bytes, i + 16)
-
-    // Validate: disk numbers must be 0 for single-disk archives.
-    if (diskNumber !== 0 || diskWithCentralDirectory !== 0) continue
+    // A ZIP64 locator is exactly 20 bytes and immediately precedes the classic EOCD.
+    const locatorOffset = offset - 20
+    const hasLocator =
+      locatorOffset >= 0 &&
+      readUint32LE(bytes, locatorOffset) === ZIP64_EOCD_LOCATOR_SIG
+    let locatorPointsToZip64Eocd = false
+    if (hasLocator) {
+      const zip64EocdOffset = readUint32LE(bytes, locatorOffset + 8)
+      const zip64EocdHigh = readUint32LE(bytes, locatorOffset + 12)
+      locatorPointsToZip64Eocd =
+        zip64EocdHigh === 0 &&
+        zip64EocdOffset + 4 <= bytes.length &&
+        readUint32LE(bytes, zip64EocdOffset) === ZIP64_EOCD_SIG
+    }
 
     return {
-      offset: i,
       record: {
-        signature: ZIP_EOCD_SIG,
-        diskNumber,
-        diskWithCentralDirectory,
+        offset,
         entriesOnThisDisk,
         totalEntries,
         centralDirectorySize,
         centralDirectoryOffset,
-        commentLength,
       },
+      zip64: hasZip64Sentinel || hasLocator || locatorPointsToZip64Eocd,
     }
   }
-
   return null
 }
 
-/**
- * Parse a central directory file header at the given offset. Returns null if
- * the signature is wrong or the structure is truncated.
- */
 function parseCentralDirectoryEntry(
   bytes: Uint8Array,
   offset: number,
-): CentralDirectoryEntry | null {
-  if (offset + CENTRAL_DIRECTORY_HEADER_FIXED_SIZE > bytes.length) return null
-  if (readUint32LE(bytes, offset) !== ZIP_CENTRAL_DIRECTORY_SIG) return null
+  cdEnd: number,
+): { entry: CentralDirectoryEntry | null; zip64: boolean; encrypted: boolean } {
+  if (offset + CENTRAL_DIRECTORY_HEADER_FIXED_SIZE > cdEnd) {
+    return { entry: null, zip64: false, encrypted: false }
+  }
+  if (readUint32LE(bytes, offset) !== ZIP_CENTRAL_DIRECTORY_SIG) {
+    return { entry: null, zip64: false, encrypted: false }
+  }
 
-  const versionMadeBy = readUint16LE(bytes, offset + 4)
-  const versionNeeded = readUint16LE(bytes, offset + 6)
   const flags = readUint16LE(bytes, offset + 8)
   const method = readUint16LE(bytes, offset + 10)
   const crc32 = readUint32LE(bytes, offset + 16)
@@ -245,68 +262,70 @@ function parseCentralDirectoryEntry(
   const filenameLength = readUint16LE(bytes, offset + 28)
   const extraFieldLength = readUint16LE(bytes, offset + 30)
   const commentLength = readUint16LE(bytes, offset + 32)
+  const diskStart = readUint16LE(bytes, offset + 34)
   const localHeaderOffset = readUint32LE(bytes, offset + 42)
 
   const filenameStart = offset + CENTRAL_DIRECTORY_HEADER_FIXED_SIZE
   const extraStart = filenameStart + filenameLength
   const commentStart = extraStart + extraFieldLength
   const entryEnd = commentStart + commentLength
-
-  if (entryEnd > bytes.length) return null
-
-  const zip64 = versionNeeded >= ZIP64_VERSION_NEEDED
-  const encrypted = (flags & ZIP_FLAG_ENCRYPTED) !== 0
-
-  let filename = ''
-  if (filenameStart + filenameLength <= bytes.length) {
-    filename = new TextDecoder().decode(
-      bytes.subarray(filenameStart, filenameStart + filenameLength),
-    )
+  if (
+    !Number.isSafeInteger(entryEnd) ||
+    entryEnd > cdEnd ||
+    entryEnd > bytes.length
+  ) {
+    return { entry: null, zip64: false, encrypted: (flags & (ZIP_FLAG_ENCRYPTED | ZIP_FLAG_STRONG_ENCRYPTION)) !== 0 }
   }
 
-  // Check for ZIP64 extra field in central directory extra field.
-  if (!zip64 && extraFieldLength >= 4) {
-    for (let x = extraStart; x + 4 <= extraStart + extraFieldLength; x += 1) {
-      if (readUint16LE(bytes, x) === ZIP64_EXTRA_FIELD_ID) {
-        return { ...null as unknown as CentralDirectoryEntry, zip64: true } as never
-      }
-    }
+  const extra = hasZip64ExtraField(bytes, extraStart, extraFieldLength)
+  const zip64 =
+    extra.zip64 ||
+    readUint16LE(bytes, offset + 6) >= ZIP64_VERSION_NEEDED ||
+    compressedSize === 0xffffffff ||
+    uncompressedSize === 0xffffffff ||
+    localHeaderOffset === 0xffffffff ||
+    diskStart === 0xffff
+  const encrypted = (flags & (ZIP_FLAG_ENCRYPTED | ZIP_FLAG_STRONG_ENCRYPTION)) !== 0
+  if (!extra.valid) {
+    return { entry: null, zip64, encrypted }
   }
 
+  const filenameBytes = bytes.slice(filenameStart, extraStart)
   return {
-    signature: ZIP_CENTRAL_DIRECTORY_SIG,
-    versionMadeBy,
-    versionNeeded,
-    flags,
-    method,
-    modTime: readUint16LE(bytes, offset + 12),
-    modDate: readUint16LE(bytes, offset + 14),
-    crc32,
-    compressedSize,
-    uncompressedSize,
-    filenameLength,
-    extraFieldLength,
-    commentLength,
-    diskStart: readUint16LE(bytes, offset + 34),
-    internalAttr: readUint16LE(bytes, offset + 36),
-    externalAttr: readUint32LE(bytes, offset + 38),
-    localHeaderOffset,
-    filename,
+    entry: {
+      flags,
+      method,
+      crc32,
+      compressedSize,
+      uncompressedSize,
+      filenameLength,
+      extraFieldLength,
+      commentLength,
+      diskStart,
+      localHeaderOffset,
+      filename: new TextDecoder().decode(filenameBytes),
+      filenameBytes,
+      encrypted,
+      dataDescriptor: (flags & ZIP_FLAG_DATA_DESCRIPTOR) !== 0,
+    },
     zip64,
     encrypted,
   }
 }
 
-/**
- * Parse a local file header at the given offset. Returns null if the signature
- * is wrong or the structure is truncated.
- */
 function parseLocalFileHeader(
   bytes: Uint8Array,
   offset: number,
-): LocalFileHeader | null {
-  if (offset + LOCAL_FILE_HEADER_FIXED_SIZE > bytes.length) return null
-  if (readUint32LE(bytes, offset) !== ZIP_LOCAL_HEADER_SIG) return null
+  entry: CentralDirectoryEntry,
+  centralDirectoryOffset: number,
+): { header: LocalFileHeader | null; zip64: boolean; encrypted: boolean; reason: string | null } {
+  if (
+    offset < 0 ||
+    offset + LOCAL_FILE_HEADER_FIXED_SIZE > centralDirectoryOffset ||
+    readUint32LE(bytes, offset) !== ZIP_LOCAL_HEADER_SIG
+  ) {
+    return { header: null, zip64: false, encrypted: false, reason: 'invalid local file header offset or signature' }
+  }
 
   const versionNeeded = readUint16LE(bytes, offset + 4)
   const flags = readUint16LE(bytes, offset + 6)
@@ -318,331 +337,197 @@ function parseLocalFileHeader(
   const extraFieldLength = readUint16LE(bytes, offset + 28)
 
   const filenameStart = offset + LOCAL_FILE_HEADER_FIXED_SIZE
-  const filenameEnd = filenameStart + filenameLength
-  if (filenameEnd > bytes.length) return null
-
-  const zip64 = versionNeeded >= ZIP64_VERSION_NEEDED
-  const encrypted = (flags & ZIP_FLAG_ENCRYPTED) !== 0
-  const dataDescriptor = (flags & ZIP_FLAG_DATA_DESCRIPTOR) !== 0
-
-  let filename = ''
-  if (filenameStart + filenameLength <= bytes.length) {
-    filename = new TextDecoder().decode(bytes.subarray(filenameStart, filenameEnd))
+  const extraStart = filenameStart + filenameLength
+  const dataStart = extraStart + extraFieldLength
+  if (
+    !Number.isSafeInteger(dataStart) ||
+    dataStart > centralDirectoryOffset ||
+    dataStart > bytes.length
+  ) {
+    return { header: null, zip64: false, encrypted: (flags & (ZIP_FLAG_ENCRYPTED | ZIP_FLAG_STRONG_ENCRYPTION)) !== 0, reason: 'truncated local filename or extra field' }
   }
 
-  // Check for ZIP64 extra field in local header extra field.
-  if (!zip64 && extraFieldLength >= 4) {
-    for (let x = filenameEnd; x + 4 <= filenameEnd + extraFieldLength; x += 1) {
-      if (readUint16LE(bytes, x) === ZIP64_EXTRA_FIELD_ID) {
-        return { ...null as unknown as LocalFileHeader, zip64: true } as never
-      }
+  const extra = hasZip64ExtraField(bytes, extraStart, extraFieldLength)
+  const zip64 =
+    extra.zip64 ||
+    versionNeeded >= ZIP64_VERSION_NEEDED ||
+    compressedSize === 0xffffffff ||
+    uncompressedSize === 0xffffffff
+  const encrypted = (flags & 0x0041) !== 0
+  if (!extra.valid) {
+    return { header: null, zip64, encrypted, reason: 'malformed local extra field' }
+  }
+
+  const filenameBytes = bytes.slice(filenameStart, extraStart)
+  if (!bytesEqual(filenameBytes, entry.filenameBytes)) {
+    return { header: null, zip64, encrypted, reason: 'central/local filename mismatch' }
+  }
+  if (flags !== entry.flags || method !== entry.method) {
+    return { header: null, zip64, encrypted, reason: 'central/local flags or compression method mismatch' }
+  }
+
+  const dataEnd = dataStart + entry.compressedSize
+  if (
+    !Number.isSafeInteger(dataEnd) ||
+    dataEnd > centralDirectoryOffset ||
+    dataEnd > bytes.length
+  ) {
+    return { header: null, zip64, encrypted, reason: 'compressed data extends beyond local-file area' }
+  }
+
+  const dataDescriptor = (flags & ZIP_FLAG_DATA_DESCRIPTOR) !== 0
+  if (!dataDescriptor) {
+    if (
+      crc32 !== entry.crc32 ||
+      compressedSize !== entry.compressedSize ||
+      uncompressedSize !== entry.uncompressedSize
+    ) {
+      return { header: null, zip64, encrypted, reason: 'central/local CRC or size mismatch' }
     }
+  } else if (
+    (crc32 !== 0 && crc32 !== entry.crc32) ||
+    (compressedSize !== 0 && compressedSize !== entry.compressedSize) ||
+    (uncompressedSize !== 0 && uncompressedSize !== entry.uncompressedSize)
+  ) {
+    return { header: null, zip64, encrypted, reason: 'data-descriptor local placeholders disagree with central directory' }
+  }
+
+  let recordEnd = dataEnd
+  if (dataDescriptor) {
+    const hasSignature =
+      dataEnd + 4 <= centralDirectoryOffset &&
+      readUint32LE(bytes, dataEnd) === ZIP_DATA_DESCRIPTOR_SIG
+    const descriptorStart = hasSignature ? dataEnd + 4 : dataEnd
+    const descriptorSize = hasSignature ? DATA_DESCRIPTOR_WITH_SIG_SIZE : DATA_DESCRIPTOR_WITHOUT_SIG_SIZE
+    if (descriptorStart + 12 > centralDirectoryOffset) {
+      return { header: null, zip64, encrypted, reason: 'truncated data descriptor' }
+    }
+    if (
+      readUint32LE(bytes, descriptorStart) !== entry.crc32 ||
+      readUint32LE(bytes, descriptorStart + 4) !== entry.compressedSize ||
+      readUint32LE(bytes, descriptorStart + 8) !== entry.uncompressedSize
+    ) {
+      return { header: null, zip64, encrypted, reason: 'data descriptor does not match central directory' }
+    }
+    recordEnd = dataEnd + descriptorSize
   }
 
   return {
-    signature: ZIP_LOCAL_HEADER_SIG,
-    versionNeeded,
-    flags,
-    method,
-    crc32,
-    compressedSize,
-    uncompressedSize,
-    filenameLength,
-    extraFieldLength,
-    filename,
+    header: {
+      offset,
+      flags,
+      method,
+      crc32,
+      compressedSize,
+      uncompressedSize,
+      filenameLength,
+      extraFieldLength,
+      filename: new TextDecoder().decode(filenameBytes),
+      filenameBytes,
+      dataStart,
+      dataEnd,
+      recordEnd,
+      encrypted,
+      dataDescriptor,
+    },
     zip64,
     encrypted,
-    dataDescriptor,
+    reason: null,
   }
 }
 
-/**
- * Validate a ZIP archive structurally without inflating contents. Walks the
- * end of central directory, central directory, and local file headers
- * independently, then reconciles them. Returns a structure describing valid
- * entries, or a corrupt flag with a reason if the structure is invalid.
- */
 function validateZipStructure(bytes: Uint8Array): ZipStructure {
-  const centralDirectoryEntries: CentralDirectoryEntry[] = []
-  const localHeaders: LocalFileHeader[] = []
-  let zip64 = false
-  let encrypted = false
-  let corrupt = false
-  let corruptReason: string | null = null
+  const end = findEndOfCentralDirectory(bytes)
+  if (end === null) return corruptZip('missing or invalid end of central directory record')
+  if (end.zip64) return corruptZip('ZIP64 EOCD, locator, or sentinel values are not supported', true)
 
-  // Step 1: Find and parse the EOCD.
-  const eocd = findEndOfCentralDirectory(bytes)
-  if (eocd === null) {
-    return {
-      centralDirectoryEntries: [],
-      endOfCentralDirectory: null,
-      localHeaders: [],
-      zip64: false,
-      encrypted: false,
-      corrupt: true,
-      corruptReason: 'missing or invalid end of central directory record',
-    }
-  }
-
-  const { record } = eocd
-
-  // Validate EOCD: entries on this disk must equal total entries.
+  const record = end.record
   if (record.entriesOnThisDisk !== record.totalEntries) {
-    return {
-      centralDirectoryEntries: [],
-      endOfCentralDirectory: record,
-      localHeaders: [],
-      zip64: false,
-      encrypted: false,
-      corrupt: true,
-      corruptReason: 'EOCD entries on this disk does not match total entries',
-    }
+    return corruptZip('EOCD entries-on-disk count does not match total entry count')
   }
-
-  // Validate EOCD fields against archive boundaries.
   if (
-    record.centralDirectoryOffset + record.centralDirectorySize > bytes.length
+    record.centralDirectoryOffset + record.centralDirectorySize !== record.offset ||
+    record.centralDirectoryOffset > record.offset
   ) {
-    return {
-      centralDirectoryEntries: [],
-      endOfCentralDirectory: record,
-      localHeaders: [],
-      zip64: false,
-      encrypted: false,
-      corrupt: true,
-      corruptReason:
-        'central directory offset or size extends beyond end of file',
-    }
+    return corruptZip('central directory size/offset does not end exactly at EOCD')
   }
 
-  // Step 2: Parse central directory entries.
-  let cdOffset = record.centralDirectoryOffset
-  const cdEnd = cdOffset + record.centralDirectorySize
+  const cdStart = record.centralDirectoryOffset
+  const cdEnd = record.offset
+  const entries: CentralDirectoryEntry[] = []
+  let cursor = cdStart
+  let encrypted = false
+  let zip64 = false
 
   for (let i = 0; i < record.totalEntries; i += 1) {
-    if (cdOffset + CENTRAL_DIRECTORY_HEADER_FIXED_SIZE > cdEnd) {
-      corrupt = true
-      corruptReason = 'truncated central directory entry'
-      break
+    const parsed = parseCentralDirectoryEntry(bytes, cursor, cdEnd)
+    encrypted ||= parsed.encrypted
+    zip64 ||= parsed.zip64
+    if (parsed.entry === null) {
+      return corruptZip('invalid or truncated central-directory entry', zip64, encrypted)
     }
-
-    const entry = parseCentralDirectoryEntry(bytes, cdOffset)
-    if (entry === null) {
-      corrupt = true
-      corruptReason = 'invalid central directory file header'
-      break
+    if (parsed.entry.diskStart !== 0) {
+      return corruptZip('multi-disk ZIP entries are not supported', zip64, encrypted)
     }
-
-    if (entry.zip64) {
-      zip64 = true
-    }
-    if (entry.encrypted) {
-      encrypted = true
-    }
-
-    // Validate the entry fits within the central directory.
-    const entryEnd =
-      cdOffset +
+    entries.push(parsed.entry)
+    cursor +=
       CENTRAL_DIRECTORY_HEADER_FIXED_SIZE +
-      entry.filenameLength +
-      entry.extraFieldLength +
-      entry.commentLength
-    if (entryEnd > cdEnd) {
-      corrupt = true
-      corruptReason = 'central directory entry extends beyond central directory'
-      break
-    }
-
-    centralDirectoryEntries.push(entry)
-    cdOffset = entryEnd
+      parsed.entry.filenameLength +
+      parsed.entry.extraFieldLength +
+      parsed.entry.commentLength
   }
-
-  if (corrupt) {
-    return {
-      centralDirectoryEntries,
-      endOfCentralDirectory: record,
-      localHeaders: [],
-      zip64,
-      encrypted,
-      corrupt: true,
-      corruptReason,
-    }
+  if (cursor !== cdEnd) {
+    return corruptZip('central-directory entry count or byte length does not match EOCD', zip64, encrypted)
   }
+  if (zip64) return corruptZip('ZIP64 version or extra field is not supported', true, encrypted)
 
-  // Step 3: Walk local file headers independently from offset 0.
-  let localOffset = 0
-  while (localOffset + 4 <= bytes.length) {
-    const sig = readUint32LE(bytes, localOffset)
-    if (sig === ZIP_CENTRAL_DIRECTORY_SIG || sig === ZIP_EOCD_SIG) break
-    if (sig !== ZIP_LOCAL_HEADER_SIG) break
-
-    const localHeader = parseLocalFileHeader(bytes, localOffset)
-    if (localHeader === null) {
-      corrupt = true
-      corruptReason = 'invalid local file header'
-      break
+  const offsets = new Set<number>()
+  const spans: Array<{ start: number; end: number }> = []
+  for (const entry of entries) {
+    if (offsets.has(entry.localHeaderOffset)) {
+      return corruptZip('duplicate local-header offset in central directory', false, encrypted)
     }
+    offsets.add(entry.localHeaderOffset)
 
-    if (localHeader.zip64) {
-      zip64 = true
+    const parsed = parseLocalFileHeader(bytes, entry.localHeaderOffset, entry, cdStart)
+    encrypted ||= parsed.encrypted
+    zip64 ||= parsed.zip64
+    if (parsed.header === null) {
+      return corruptZip(parsed.reason ?? 'invalid local file header', zip64, encrypted)
     }
-    if (localHeader.encrypted) {
-      encrypted = true
-    }
-
-    localHeaders.push(localHeader)
-
-    // Advance past this local header's fixed portion, filename, and extra field.
-    const headerEnd =
-      localOffset +
-      LOCAL_FILE_HEADER_FIXED_SIZE +
-      localHeader.filenameLength +
-      localHeader.extraFieldLength
-    const dataStart = headerEnd
-
-    if (localHeader.dataDescriptor) {
-      // Compressed size in the local header is unreliable (zero) when a data
-      // descriptor is used. Use the matching CD entry's compressed size if
-      // available; otherwise scan for the next structural signature.
-      const cdEntry = centralDirectoryEntries.find(
-        (e) => e.filename === localHeader.filename,
-      )
-      if (cdEntry) {
-        const dataEnd = dataStart + cdEntry.compressedSize
-        if (dataEnd > bytes.length) {
-          corrupt = true
-          corruptReason = 'compressed data extends beyond end of file'
-          break
-        }
-        const descStart = dataEnd
-        const nextSig =
-          descStart + 4 <= bytes.length
-            ? readUint32LE(bytes, descStart)
-            : 0
-        if (nextSig === ZIP_DATA_DESCRIPTOR_SIG) {
-          localOffset = descStart + DATA_DESCRIPTOR_WITH_SIG_SIZE
-        } else {
-          localOffset = descStart + DATA_DESCRIPTOR_WITHOUT_SIG_SIZE
-        }
-      } else {
-        const next = findNextZipSignature(bytes, dataStart, bytes.length)
-        if (next === null) {
-          corrupt = true
-          corruptReason = 'data-descriptor entry has no terminating signature'
-          break
-        }
-        const nextSig = readUint32LE(bytes, next)
-        if (nextSig === ZIP_DATA_DESCRIPTOR_SIG) {
-          localOffset = next + DATA_DESCRIPTOR_WITH_SIG_SIZE
-        } else {
-          localOffset = next
-        }
-        continue
-      }
-    } else {
-      const dataEnd = dataStart + localHeader.compressedSize
-      if (dataEnd > bytes.length) {
-        corrupt = true
-        corruptReason = 'compressed data extends beyond end of file'
-        break
-      }
-      localOffset = dataEnd
-    }
+    spans.push({ start: parsed.header.offset, end: parsed.header.recordEnd })
   }
+  if (zip64) return corruptZip('ZIP64 version or extra field is not supported', true, encrypted)
 
-  if (corrupt) {
-    return {
-      centralDirectoryEntries,
-      endOfCentralDirectory: record,
-      localHeaders,
-      zip64,
-      encrypted,
-      corrupt: true,
-      corruptReason,
-    }
-  }
-
-  // Step 4: Reconcile entry counts between CD and local headers.
-  if (centralDirectoryEntries.length !== localHeaders.length) {
-    return {
-      centralDirectoryEntries,
-      endOfCentralDirectory: record,
-      localHeaders,
-      zip64,
-      encrypted,
-      corrupt: true,
-      corruptReason:
-        'central directory entry count does not match local file header count',
-    }
-  }
-
-  // Step 5: Reconcile filenames and flags between CD and local headers.
-  for (let i = 0; i < centralDirectoryEntries.length; i += 1) {
-    const cdEntry = centralDirectoryEntries[i]
-    const localHeader = localHeaders[i]
-    if (!cdEntry || !localHeader) {
-      return {
-        centralDirectoryEntries,
-        endOfCentralDirectory: record,
-        localHeaders,
-        zip64,
-        encrypted,
-        corrupt: true,
-        corruptReason:
-          'central directory and local file header counts are inconsistent',
-      }
-    }
-    if (cdEntry.filename !== localHeader.filename) {
-      return {
-        centralDirectoryEntries,
-        endOfCentralDirectory: record,
-        localHeaders,
-        zip64,
-        encrypted,
-        corrupt: true,
-        corruptReason:
-          'central directory filename does not match local file header filename',
-      }
-    }
-    if (cdEntry.encrypted !== localHeader.encrypted) {
-      return {
-        centralDirectoryEntries,
-        endOfCentralDirectory: record,
-        localHeaders,
-        zip64,
-        encrypted,
-        corrupt: true,
-        corruptReason:
-          'encryption flag mismatch between central directory and local file header',
-      }
+  spans.sort((a, b) => a.start - b.start)
+  for (let i = 1; i < spans.length; i += 1) {
+    const previous = spans[i - 1]!
+    const current = spans[i]!
+    if (current.start < previous.end) {
+      return corruptZip('overlapping local-file records or data descriptors', false, encrypted)
     }
   }
 
   return {
-    centralDirectoryEntries,
-    endOfCentralDirectory: record,
-    localHeaders,
-    zip64,
+    centralDirectoryEntries: entries,
+    zip64: false,
     encrypted,
     corrupt: false,
     corruptReason: null,
   }
 }
 
-/**
- * Detect whether a ZIP contains XLSX-specific parts (entry names only — no inflation).
- */
 function isXlsxPackage(entries: CentralDirectoryEntry[]): boolean {
-  const names = new Set(entries.map((e) => e.filename))
+  const names = new Set(entries.map((entry) => entry.filename))
   return XLSX_REQUIRED_PARTS.every((part) => names.has(part))
 }
 
 function isDocxPackage(entries: CentralDirectoryEntry[]): boolean {
-  return entries.some((e) => e.filename === DOCX_PART)
+  return entries.some((entry) => entry.filename === DOCX_PART)
 }
 
 function isPptxPackage(entries: CentralDirectoryEntry[]): boolean {
-  return entries.some((e) => e.filename === PPTX_PART)
+  return entries.some((entry) => entry.filename === PPTX_PART)
 }
 
 /**
