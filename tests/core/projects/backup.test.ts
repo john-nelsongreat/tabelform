@@ -137,6 +137,36 @@ describe('project backup archive', () => {
     await expect(createProjectBackup(invalid)).rejects.toThrow()
   })
 
+  it('preserves a valid branch version reference to its parent dataset', async () => {
+    const input = await fixture()
+    const parentVersion = input.versions[0]
+    if (parentVersion === undefined) throw new Error('Expected a source version')
+    const branchDataset = {
+      ...input.datasets[0]!,
+      id: 'dataset-branch',
+      name: 'customers branch',
+      parentDatasetId: parentVersion.datasetId,
+      currentVersionId: 'branch-version-1',
+    }
+    const branchVersion = {
+      ...parentVersion,
+      id: 'branch-version-1',
+      datasetId: branchDataset.id,
+      version: 1,
+      parentVersionId: parentVersion.id,
+      restoredFromVersionId: parentVersion.id,
+    }
+    const backup = await createProjectBackup({
+      ...input,
+      project: { ...input.project, datasetIds: [...input.project.datasetIds, branchDataset.id] },
+      datasets: [...input.datasets, branchDataset],
+      versions: [...input.versions, branchVersion],
+    })
+    const restored = await parseProjectBackup(backup)
+    expect(restored.datasets.find((item) => item.id === branchDataset.id)?.parentDatasetId).toBe(parentVersion.datasetId)
+    expect(restored.versions.find((item) => item.id === branchVersion.id)?.parentVersionId).toBe(parentVersion.id)
+  })
+
   it('rejects cyclic dataset ancestry before creating a backup', async () => {
     const input = await fixture()
     const invalid = {
