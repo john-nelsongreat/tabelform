@@ -243,7 +243,13 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   }
   const datasets = input.datasets.map((item) => projectDatasetSchema.parse(item))
   const datasetIds = new Set(datasets.map((item) => item.id))
-  const activity = input.activity.map((item) => projectActivitySchema.parse(item))
+  const activity = input.activity.map((item) => {
+    const parsed = projectActivitySchema.parse(item)
+    // Historical events may outlive the dataset they refer to; keep the event and clear only the stale link.
+    return parsed.datasetId !== null && !datasetIds.has(parsed.datasetId)
+      ? { ...parsed, datasetId: null }
+      : parsed
+  })
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
