@@ -175,8 +175,11 @@ export function ImportPage() {
 
   async function continueToCleaning(): Promise<void> {
     if (readingFile || isReading || fileReadError !== null) return
-    const reopenedDatasetId = searchParams.get('reopenedDataset')
-    const reopenedVersionId = searchParams.get('versionId')
+    // Read the live URL at click time so a just-completed in-app reopen cannot
+    // accidentally use stale search-parameter state from the previous render.
+    const currentParams = new URLSearchParams(window.location.search)
+    const reopenedDatasetId = currentParams.get('reopenedDataset')
+    const reopenedVersionId = currentParams.get('versionId')
     const isReopenedProjectDataset = projectId !== null && reopenedDatasetId !== null
     if (projectId !== null && !isReopenedProjectDataset) {
       if (repository === null || bytes === null || ok === null) {
