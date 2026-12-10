@@ -11,6 +11,6 @@ export async function sha256Blob(blob: Blob): Promise<string> {
   const digest = await subtle.digest('SHA-256', await blob.arrayBuffer())
   const bytes = new Uint8Array(digest)
   let output = ''
-  for (const byte of bytes) output += HEX[byte >>> 4] + HEX[byte & 0x0f]
+  for (const byte of bytes) output += HEX.charAt(byte >>> 4) + HEX.charAt(byte & 0x0f)
   return `sha256:${output}`
 }
