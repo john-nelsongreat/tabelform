@@ -622,6 +622,71 @@ test.describe('persistent projects', () => {
     expect(seeded.originalVersionId).not.toBe('')
   })
 
+  test('lazily migrates Batch 2 source records and warns when old import settings are unavailable', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Legacy source migration')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Legacy source migration' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'legacy.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    })
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await page.goto(at(`/projects/${projectId}`))
+
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction(['datasets', 'sourceFiles', 'datasetVersions'], 'readwrite')
+      const datasetStore = transaction.objectStore('datasets')
+      const sourceStore = transaction.objectStore('sourceFiles')
+      const versionStore = transaction.objectStore('datasetVersions')
+      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = datasetStore.getAll()
+        request.onsuccess = () => resolve(request.result[0])
+        request.onerror = () => reject(request.error)
+      })
+      const source = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const request = sourceStore.getAll()
+        request.onsuccess = () => resolve(request.result[0])
+        request.onerror = () => reject(request.error)
+      })
+      const versions = await new Promise<Array<{ id: string }>>((resolve, reject) => {
+        const request = versionStore.getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      for (const version of versions) versionStore.delete(version.id)
+      delete dataset.currentVersionId
+      datasetStore.put(dataset)
+      delete source.detectedFormat
+      delete source.hashAlgorithm
+      delete source.contentHash
+      sourceStore.put(source)
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
+
+    await page.reload()
+    await expect(page.getByText('1 version record(s)')).toBeVisible()
+    await expect(page.getByText('Legacy row count unknown')).toBeVisible()
+    await page.getByRole('button', { name: 'Open saved dataset' }).click()
+    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=.*legacySettings=1/)
+    await expect(page.getByText('This dataset predates saved import settings.')).toBeVisible()
+    await expect(page.getByText('Ada')).toBeVisible()
+  })
+
   test('exports and restores a project backup as a separate isolated project', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Backup recovery')
