@@ -46,6 +46,7 @@ export interface ProjectRepository {
   archiveProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
   createSourceFile(input: Omit<ProjectSourceFile, 'createdAt'> & { createdAt?: string }): Promise<ProjectSourceFile>
+  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
   createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
   listDatasets(projectId: string): Promise<ProjectDataset[]>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
@@ -381,6 +382,69 @@ export function createProjectRepository(
         })
         await done
         return source
+      })
+    },
+
+
+    async addImportedDataset(input) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new files.')
+        }
+        if (!(input.bytes instanceof Blob)) {
+          throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
+        }
+        const timestamp = now().toISOString()
+        const sourceFile = projectSourceFileSchema.parse({
+          id: id(),
+          projectId: project.id,
+          fileName: input.fileName,
+          mediaType: input.mediaType ?? 'text/csv',
+          sizeBytes: input.bytes.size,
+          createdAt: timestamp,
+          bytes: input.bytes,
+        })
+        const dataset = projectDatasetSchema.parse({
+          id: id(),
+          projectId: project.id,
+          name: input.fileName,
+          sourceFileId: sourceFile.id,
+          parentDatasetId: null,
+          version: 1,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        transaction.objectStore(SOURCES).add(sourceFile)
+        transaction.objectStore(DATASETS).add(dataset)
+        projects.put(projectSchema.parse({
+          ...project,
+          sourceFileIds: [...new Set([...project.sourceFileIds, sourceFile.id])],
+          datasetIds: [...new Set([...project.datasetIds, dataset.id])],
+          updatedAt: timestamp,
+        }))
+        const activity = transaction.objectStore(ACTIVITY)
+        activity.add({
+          id: id(),
+          projectId: project.id,
+          kind: 'source-imported',
+          summary: ACTIVITY_SUMMARIES['source-imported'],
+          createdAt: timestamp,
+          datasetId: dataset.id,
+        })
+        activity.add({
+          id: id(),
+          projectId: project.id,
+          kind: 'dataset-created',
+          summary: ACTIVITY_SUMMARIES['dataset-created'],
+          createdAt: timestamp,
+          datasetId: dataset.id,
+        })
+        await done
+        return { sourceFile, dataset }
       })
     },
 

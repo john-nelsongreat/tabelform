@@ -1,12 +1,13 @@
 import { ArrowRight, FileUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../core/types'
 import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
+import { useProjectStore } from './projects/project-store-context'
 import { PreviewTable } from './PreviewTable'
 import { SampleDataBlock } from './sample-data'
 import {
@@ -139,7 +140,12 @@ export function ImportPage() {
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const projectId = searchParams.get('projectId')
+  const { repository, projects, refresh } = useProjectStore()
   const [ignoredOpen, setIgnoredOpen] = useState(false)
+  const [savingToProject, setSavingToProject] = useState(false)
+  const [projectSaveError, setProjectSaveError] = useState<string | null>(null)
 
   useEffect(() => releaseDownload, [])
 
@@ -147,6 +153,29 @@ export function ImportPage() {
     // The bytes are retained as they arrived; every later re-import reads them again.
     const buffer = await file.arrayBuffer()
     openFile(file.name, new Uint8Array(buffer))
+  }
+
+  async function continueToCleaning(): Promise<void> {
+    if (projectId !== null) {
+      if (repository === null || bytes === null || ok === null) return
+      setSavingToProject(true)
+      setProjectSaveError(null)
+      try {
+        await repository.addImportedDataset({
+          projectId,
+          fileName,
+          mediaType: 'text/csv',
+          bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
+        })
+        await refresh()
+      } catch (cause) {
+        setProjectSaveError(cause instanceof Error ? cause.message : 'The imported file could not be saved to this project.')
+        setSavingToProject(false)
+        return
+      }
+      setSavingToProject(false)
+    }
+    navigate('/clean')
   }
 
   function focusControl(control: HTMLElement | null): void {
@@ -166,6 +195,14 @@ export function ImportPage() {
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
         Import a CSV
       </h1>
+      {projectId !== null && (
+        <section className={CARD} aria-label="Project import destination">
+          <p className="text-sm text-ink">
+            This import will be saved to <strong>{projects.find((project) => project.id === projectId)?.name ?? 'the selected project'}</strong> when you continue.
+          </p>
+          {projectSaveError !== null && <p role="alert" className="mt-2 text-sm text-danger">{projectSaveError}</p>}
+        </section>
+      )}
 
       <section
         aria-labelledby="about-tabelform-heading"
@@ -437,8 +474,8 @@ export function ImportPage() {
         <p>
           {/* A button rather than a link: the import page must render no anchors at all,
               so markup-shaped cell text can never become a link. */}
-          <button type="button" onClick={() => navigate('/clean')} className={BTN_PRIMARY}>
-            Continue to cleaning
+          <button type="button" onClick={() => void continueToCleaning()} className={BTN_PRIMARY} disabled={savingToProject}>
+            {savingToProject ? 'Saving to project…' : 'Continue to cleaning'}
             <ArrowRight aria-hidden className="h-4 w-4 shrink-0" />
           </button>
         </p>
