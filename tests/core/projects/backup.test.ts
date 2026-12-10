@@ -154,7 +154,7 @@ describe('project backup archive', () => {
       datasetId: branchDataset.id,
       version: 1,
       parentVersionId: parentVersion.id,
-      restoredFromVersionId: parentVersion.id,
+      restoredFromVersionId: null,
     }
     const backup = await createProjectBackup({
       ...input,
@@ -165,6 +165,7 @@ describe('project backup archive', () => {
     const restored = await parseProjectBackup(backup)
     expect(restored.datasets.find((item) => item.id === branchDataset.id)?.parentDatasetId).toBe(parentVersion.datasetId)
     expect(restored.versions.find((item) => item.id === branchVersion.id)?.parentVersionId).toBe(parentVersion.id)
+    expect(restored.versions.find((item) => item.id === branchVersion.id)?.restoredFromVersionId).toBeNull()
   })
 
   it('rejects cyclic dataset ancestry before creating a backup', async () => {
