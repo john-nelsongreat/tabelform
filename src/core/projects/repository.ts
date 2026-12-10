@@ -143,7 +143,7 @@ function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
 function requireProject(value: unknown, id: string): Project {
   const parsed = projectSchema.safeParse(value)
   if (!parsed.success || parsed.data.id !== id) {
-    throw new ProjectRepositoryError('invalid-record', 'Stored project data is invalid. No data was overwritten; preserve this browser data before attempting recovery. No data was overwritten; preserve this browser data before attempting recovery.')
+    throw new ProjectRepositoryError('invalid-record', 'Stored project data is invalid. No data was overwritten; preserve this browser data before attempting recovery.')
   }
   return parsed.data
 }
