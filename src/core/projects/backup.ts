@@ -141,6 +141,7 @@ function assertRelationships(manifest: Manifest): void {
   const sourceIds = new Set(manifest.sources.map((item) => item.id))
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
+  const activityIds = new Set(manifest.activity.map((item) => item.id))
 
   const projectDatasetIds = new Set(manifest.project.datasetIds)
   const projectSourceIds = new Set(manifest.project.sourceFileIds)
@@ -149,6 +150,7 @@ function assertRelationships(manifest: Manifest): void {
     || sourceIds.size !== manifest.sources.length
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
+    || activityIds.size !== manifest.activity.length
     || projectDatasetIds.size !== manifest.project.datasetIds.length
     || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
