@@ -262,8 +262,14 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
 }
 
 export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData> {
-  if (!(file instanceof Blob) || file.size < HEADER_BYTES || file.size > MAX_PROJECT_BACKUP_BYTES) {
-    throw new Error('The selected backup is empty or exceeds the 250 MiB safety limit.')
+  if (!(file instanceof Blob) || file.size === 0) {
+    throw new Error('The selected project backup is empty.')
+  }
+  if (file.size > MAX_PROJECT_BACKUP_BYTES) {
+    throw new Error('The selected backup exceeds the 250 MiB safety limit.')
+  }
+  if (file.size < HEADER_BYTES) {
+    throw new Error('This file is not a Tabelform project backup.')
   }
   const magic = new Uint8Array(await file.slice(0, MAGIC.length).arrayBuffer())
   if (magic.length !== MAGIC.length || magic.some((byte, index) => byte !== MAGIC[index])) {
