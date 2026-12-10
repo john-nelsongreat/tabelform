@@ -554,7 +554,7 @@ export function createProjectRepository(
       }
       const contentHash = await calculateSourceHash(input.bytes)
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, input.projectId)
@@ -565,8 +565,10 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
         }
         const timestamp = now().toISOString()
+        const sourceFileId = id()
+        const versionId = id()
         const sourceFile = projectSourceFileSchema.parse({
-          id: id(),
+          id: sourceFileId,
           projectId: project.id,
           fileName: input.fileName,
           mediaType: input.mediaType ?? 'text/csv',
@@ -584,7 +586,7 @@ export function createProjectRepository(
           sourceFileId: sourceFile.id,
           parentDatasetId: null,
           version: 1,
-          currentVersionId: version.id,
+          currentVersionId: versionId,
           createdAt: timestamp,
           updatedAt: timestamp,
         })
@@ -597,7 +599,7 @@ export function createProjectRepository(
           updatedAt: timestamp,
         }))
         const version = projectDatasetVersionSchema.parse({
-          id: id(),
+          id: versionId,
           projectId: project.id,
           datasetId: dataset.id,
           version: 1,
@@ -730,7 +732,7 @@ export function createProjectRepository(
         await done
         return values.map((value) => {
           const raw = value as { id?: unknown }
-          return projectDatasetVersionSchema.parse(value, { path: typeof raw.id === 'string' ? [raw.id] : [] })
+          return projectDatasetVersionSchema.parse(value)
         }).sort((left, right) => right.version - left.version)
       })
     },
