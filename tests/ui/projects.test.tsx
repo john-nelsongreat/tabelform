@@ -52,6 +52,12 @@ function makeRepository(): ProjectRepository {
       project.archivedAt = '2026-12-10T13:00:00.000Z'
       return project
     }),
+    restoreProject: vi.fn(async (id: string) => {
+      const project = projects.find((item) => item.id === id)
+      if (project === undefined) throw new Error('not found')
+      project.archivedAt = null
+      return project
+    }),
     deleteProject: vi.fn(async (id: string) => {
       const index = projects.findIndex((project) => project.id === id)
       if (index < 0) return false
@@ -108,6 +114,25 @@ describe('projects page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save name' }))
     expect(await screen.findByText('Updated name')).toBeInTheDocument()
     expect(repository.updateProject).toHaveBeenCalledWith('project-1', { name: 'Updated name' })
+  })
+
+  it('restores an archived project to the active list', async () => {
+    const repository = makeRepository()
+    await repository.createProject({ name: 'Archived workspace' })
+    await repository.archiveProject('project-1')
+    render(
+      <MemoryRouter initialEntries={['/projects']}>
+        <ProjectStoreProvider repository={repository}>
+          <ProjectsPage />
+        </ProjectStoreProvider>
+      </MemoryRouter>,
+    )
+    fireEvent.click(await screen.findByLabelText('Show archived'))
+    expect(await screen.findByRole('link', { name: 'Archived workspace' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }))
+    await waitFor(() => expect(repository.restoreProject).toHaveBeenCalledWith('project-1'))
+    expect(await screen.findByText('No projects yet.')).toBeInTheDocument()
+    expect(repository.listProjects).toHaveBeenLastCalledWith({ includeArchived: true })
   })
 
   it('shows an honest empty state when no projects exist', async () => {
