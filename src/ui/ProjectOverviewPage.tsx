@@ -162,7 +162,7 @@ export function ProjectOverviewPage() {
               <ol className="flex flex-col gap-2">
                 {activity.map((item) => (
                   <li key={item.id} className={CARD}>
-                    {item.datasetId !== null ? (
+                    {item.datasetId !== null && datasets.some((dataset) => dataset.id === item.datasetId) ? (
                       <Link to={`#dataset-${item.datasetId}`} className={LINK}>{item.summary}</Link>
                     ) : (
                       <p className="text-sm text-ink">{item.summary}</p>
