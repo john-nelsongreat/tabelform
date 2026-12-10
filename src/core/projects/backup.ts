@@ -44,7 +44,7 @@ const versionMetadataSchema = z.object({
   storageKind: z.enum(['source-reference', 'snapshot']),
   contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
   importSettings: z.object({
-    delimiter: z.enum([',', ';', '\\t', '|']),
+    delimiter: z.enum([',', ';', '\t', '|']),
     encoding: z.enum(['utf-8', 'windows-1252', 'iso-8859-1']),
     headerRecordIndex: z.number().int().min(1).max(20),
   }).strict().nullable(),
