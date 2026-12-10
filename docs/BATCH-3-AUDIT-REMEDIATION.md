@@ -47,7 +47,7 @@ A branch already records its source through `parentVersionId` and its parent dat
 
 A backup could point a version at a different source file within the same project, even if the duplicate source had identical bytes. It could also contain duplicate version numbers for one dataset or a dataset whose current-version pointer referenced a version number different from the dataset's recorded version.
 
-**Correction:** Require every version's source reference to match its owning dataset's source, reject duplicate per-dataset version numbers, and require the current-version pointer and dataset version number to agree. Regression tests cover all three cases.
+**Correction:** Require every version's source reference to match its owning dataset's source, reject duplicate per-dataset version numbers, and require the current-version pointer and dataset version number to agree with the highest recorded version. Regression tests cover all three cases.
 
 ### 6. Version provenance was stored but not sufficiently visible
 
