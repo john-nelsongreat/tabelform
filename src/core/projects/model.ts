@@ -83,9 +83,9 @@ export interface ProjectSourceFile {
   mediaType: string
   sizeBytes: number
   createdAt: string
-  detectedFormat?: 'csv' | 'xlsx'
-  hashAlgorithm?: 'SHA-256'
-  contentHash?: string
+  detectedFormat?: 'csv' | 'xlsx' | undefined
+  hashAlgorithm?: 'SHA-256' | undefined
+  contentHash?: string | undefined
   bytes: Blob
 }
 
