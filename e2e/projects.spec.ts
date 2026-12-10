@@ -108,6 +108,40 @@ test.describe('persistent projects', () => {
     ]))
     for (const file of originals) expect(file.contentHash).toBe(file.computedHash)
 
+    const initialVersions = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const records = await new Promise<Array<{
+        version: number
+        engine: string
+        storageKind: string
+        importSettings: { delimiter: string; encoding: string; headerRecordIndex: number } | null
+        rowCount: number
+        columnCount: number
+        operationLog: unknown[]
+      }>>((resolve, reject) => {
+        const request = database.transaction('datasetVersions', 'readonly').objectStore('datasetVersions').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records
+    })
+    expect(initialVersions).toHaveLength(2)
+    expect(initialVersions.every((version) => (
+      version.version === 1
+      && version.engine === 'csv'
+      && version.storageKind === 'source-reference'
+      && version.importSettings?.encoding === 'utf-8'
+      && version.importSettings?.headerRecordIndex === 1
+      && version.rowCount === 1
+      && version.columnCount === 2
+      && version.operationLog.length === 0
+    ))).toBe(true)
+
     const orderedActivity = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('tabelform:projects')
@@ -146,8 +180,8 @@ test.describe('persistent projects', () => {
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-      const transaction = database.transaction(['projects', 'sourceFiles', 'datasets'], 'readonly')
-      const [projects, sources, datasets] = await Promise.all([
+      const transaction = database.transaction(['projects', 'sourceFiles', 'datasets', 'datasetVersions'], 'readonly')
+      const [projects, sources, datasets, versions] = await Promise.all([
         new Promise<Array<{ datasetIds: string[]; sourceFileIds: string[] }>>((resolve, reject) => {
           const request = transaction.objectStore('projects').getAll()
           request.onsuccess = () => resolve(request.result)
@@ -163,14 +197,20 @@ test.describe('persistent projects', () => {
           request.onsuccess = () => resolve(request.result)
           request.onerror = () => reject(request.error)
         }),
+        new Promise<unknown[]>((resolve, reject) => {
+          const request = transaction.objectStore('datasetVersions').getAll()
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        }),
       ])
       database.close()
       const project = projects[0]
       if (project === undefined) throw new Error('Expected the project record to remain stored')
-      return { project, sourceCount: sources.length, datasetCount: datasets.length }
+      return { project, sourceCount: sources.length, datasetCount: datasets.length, versionCount: versions.length }
     })
     expect(retained.sourceCount).toBe(2)
     expect(retained.datasetCount).toBe(1)
+    expect(retained.versionCount).toBe(1)
     expect(retained.project.datasetIds).toHaveLength(1)
     expect(retained.project.sourceFileIds).toHaveLength(2)
   })
