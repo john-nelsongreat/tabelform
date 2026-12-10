@@ -70,6 +70,12 @@ async function fixture(): Promise<ProjectBackupData> {
     storageKind: 'snapshot' as const,
     contentHash: snapshotHash,
     payload: snapshot,
+    operationLog: [{
+      type: 'trim-whitespace',
+      parametersJson: JSON.stringify({ column: 'name' }),
+      softwareVersion: '0.0.0',
+      schemaVersion: 1,
+    }],
     restoredFromVersionId: null,
   }
   return {
@@ -102,6 +108,12 @@ describe('project backup archive', () => {
     expect(restored.versions).toHaveLength(2)
     expect(restored.versions[0]?.storageKind).toBe('source-reference')
     expect(await restored.versions[1]?.payload?.text()).toBe('derived snapshot')
+    expect(restored.versions[1]?.operationLog).toEqual([{
+      type: 'trim-whitespace',
+      parametersJson: JSON.stringify({ column: 'name' }),
+      softwareVersion: '0.0.0',
+      schemaVersion: 1,
+    }])
   })
 
   it('rejects files without the Tabelform backup signature', async () => {
