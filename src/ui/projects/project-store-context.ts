@@ -13,8 +13,12 @@ export interface ProjectStoreValue {
 
 export const ProjectStoreContext = createContext<ProjectStoreValue | null>(null)
 
+export function useOptionalProjectStore(): ProjectStoreValue | null {
+  return useContext(ProjectStoreContext)
+}
+
 export function useProjectStore(): ProjectStoreValue {
-  const value = useContext(ProjectStoreContext)
+  const value = useOptionalProjectStore()
   if (value === null) {
     throw new Error('useProjectStore must be used inside a ProjectStoreProvider')
   }

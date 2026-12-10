@@ -45,6 +45,59 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('link', { name: 'Quarterly customer review' })).toBeVisible()
   })
 
+  test('stores multiple reviewed CSV imports and their original Blobs in one project', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Multi-dataset project')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Multi-dataset project' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1]
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'customers.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('name,age\\nAda,36\\n'),
+    })
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(`/import?projectId=${projectId}`)
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'orders.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('order,total\\nA-001,120\\n'),
+    })
+    await expect(page.getByText('A-001')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
+
+    await page.goto(`/projects/${projectId}`)
+    await expect(page.getByText('2 saved')).toBeVisible()
+    await expect(page.getByText('customers.csv')).toBeVisible()
+    await expect(page.getByText('orders.csv')).toBeVisible()
+
+    const originals = await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects', 1)
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const files = await new Promise<Array<{ fileName: string; bytes: Blob }>>((resolve, reject) => {
+        const request = database.transaction('sourceFiles', 'readonly').objectStore('sourceFiles').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const values = await Promise.all(files.map(async (file) => [file.fileName, await file.bytes.text()]))
+      database.close()
+      return values
+    })
+    expect(originals).toEqual([
+      ['customers.csv', 'name,age\\nAda,36\\n'],
+      ['orders.csv', 'order,total\\nA-001,120\\n'],
+    ])
+  })
+
   test('renames, archives and permanently deletes only after confirmation', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Project lifecycle')

@@ -7,7 +7,7 @@ import type { Delimiter, Encoding, ImportWarning, ImportWarningCode } from '../c
 import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
-import { useProjectStore } from './projects/project-store-context'
+import { useOptionalProjectStore } from './projects/project-store-context'
 import { PreviewTable } from './PreviewTable'
 import { SampleDataBlock } from './sample-data'
 import {
@@ -142,7 +142,9 @@ export function ImportPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const projectId = searchParams.get('projectId')
-  const { repository, projects, refresh } = useProjectStore()
+  const projectStore = useOptionalProjectStore()
+  const repository = projectStore?.repository ?? null
+  const projects = projectStore?.projects ?? []
   const [ignoredOpen, setIgnoredOpen] = useState(false)
   const [savingToProject, setSavingToProject] = useState(false)
   const [projectSaveError, setProjectSaveError] = useState<string | null>(null)
@@ -157,7 +159,10 @@ export function ImportPage() {
 
   async function continueToCleaning(): Promise<void> {
     if (projectId !== null) {
-      if (repository === null || bytes === null || ok === null) return
+      if (repository === null || bytes === null || ok === null) {
+        setProjectSaveError('Project storage is unavailable or the import is not ready.')
+        return
+      }
       setSavingToProject(true)
       setProjectSaveError(null)
       try {
@@ -167,7 +172,7 @@ export function ImportPage() {
           mediaType: 'text/csv',
           bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
         })
-        await refresh()
+        await projectStore?.refresh()
       } catch (cause) {
         setProjectSaveError(cause instanceof Error ? cause.message : 'The imported file could not be saved to this project.')
         setSavingToProject(false)
