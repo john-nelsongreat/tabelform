@@ -147,6 +147,13 @@ function assertRelationships(manifest: Manifest): void {
     }
   }
   const versionById = new Map(manifest.versions.map((version) => [version.id, version]))
+  const highestVersionByDataset = new Map<string, number>()
+  for (const version of manifest.versions) {
+    highestVersionByDataset.set(
+      version.datasetId,
+      Math.max(highestVersionByDataset.get(version.datasetId) ?? 0, version.version),
+    )
+  }
   for (const dataset of manifest.datasets) {
     const currentVersion = dataset.currentVersionId === undefined
       ? undefined
@@ -158,6 +165,7 @@ function assertRelationships(manifest: Manifest): void {
       || (dataset.currentVersionId !== undefined && (
         currentVersion?.datasetId !== dataset.id
         || currentVersion.version !== dataset.version
+        || highestVersionByDataset.get(dataset.id) !== dataset.version
       ))
     ) {
       throw new Error('A dataset in the backup has an invalid relationship.')
