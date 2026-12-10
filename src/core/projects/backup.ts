@@ -156,12 +156,18 @@ function assertRelationships(manifest: Manifest): void {
     const restoredFromVersion = version.restoredFromVersionId === null
       ? undefined
       : versionById.get(version.restoredFromVersionId)
+    const owningDataset = datasetById.get(version.datasetId)
+    const validLineageDataset = (relatedDatasetId: string | undefined): boolean => (
+      relatedDatasetId === undefined
+      || relatedDatasetId === version.datasetId
+      || relatedDatasetId === owningDataset?.parentDatasetId
+    )
     if (
       version.projectId !== projectId
       || !datasetIds.has(version.datasetId)
       || (version.sourceFileId !== null && !sourceIds.has(version.sourceFileId))
-      || (version.parentVersionId !== null && (parentVersion === undefined || parentVersion.datasetId !== version.datasetId))
-      || (version.restoredFromVersionId !== null && (restoredFromVersion === undefined || restoredFromVersion.datasetId !== version.datasetId))
+      || (version.parentVersionId !== null && (parentVersion === undefined || !validLineageDataset(parentVersion.datasetId)))
+      || (version.restoredFromVersionId !== null && (restoredFromVersion === undefined || !validLineageDataset(restoredFromVersion.datasetId)))
     ) {
       throw new Error('A dataset version in the backup has an invalid lineage reference.')
     }
