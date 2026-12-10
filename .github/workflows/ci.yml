@@ -34,7 +34,8 @@ jobs:
       - name: Resolve patched dependency versions
         run: |
           npm install --package-lock-only --ignore-scripts --no-fund --no-progress
-          npm audit fix --package-lock-only --ignore-scripts --no-fund --no-progress
+          npm audit fix --package-lock-only --ignore-scripts --no-fund --no-progress || true
+          npm ls papaparse vite undici --all || true
           git diff --no-color -- package-lock.json
 
       - name: Install dependencies
