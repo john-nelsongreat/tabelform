@@ -5,6 +5,7 @@ import {
   projectActivitySchema,
   projectDatasetSchema,
   projectSchema,
+  projectSourceFileSchema,
   projectNameSchema,
   validateProject,
 } from '../../../src/core/projects/model'
@@ -93,5 +94,36 @@ describe('project domain model', () => {
       rows: [['must not be stored here']],
     })
     expect(result.success).toBe(false)
+  })
+})
+
+
+describe('immutable source-file metadata', () => {
+  const base = {
+    id: 'source-1',
+    projectId: 'project-1',
+    fileName: 'customers.csv',
+    mediaType: 'text/csv',
+    sizeBytes: 4,
+    createdAt: '2026-12-10T12:00:00.000Z',
+    bytes: new Blob(['name']),
+  }
+
+  it('accepts verified SHA-256 metadata for new source files', () => {
+    expect(projectSourceFileSchema.safeParse({
+      ...base,
+      detectedFormat: 'csv',
+      hashAlgorithm: 'SHA-256',
+      contentHash: `sha256:${'a'.repeat(64)}`,
+    }).success).toBe(true)
+  })
+
+  it('continues to read legacy source records without integrity metadata', () => {
+    expect(projectSourceFileSchema.safeParse(base).success).toBe(true)
+  })
+
+  it('rejects malformed hashes and unsupported formats', () => {
+    expect(projectSourceFileSchema.safeParse({ ...base, contentHash: 'sha256:not-a-digest' }).success).toBe(false)
+    expect(projectSourceFileSchema.safeParse({ ...base, detectedFormat: 'xls' }).success).toBe(false)
   })
 })
