@@ -31,8 +31,17 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Resolve patched dependency versions
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-fund --no-progress
+          npm audit fix --package-lock-only --ignore-scripts --no-fund --no-progress
+          git diff --no-color -- package-lock.json
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Dependency security audit
+        run: npm audit --audit-level=low
 
       - name: Typecheck
         run: npm run typecheck
