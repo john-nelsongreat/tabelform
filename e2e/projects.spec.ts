@@ -610,12 +610,11 @@ test.describe('persistent projects', () => {
 
     await page.goto(at(`/projects/${projectId}`))
     await page.getByText('Version history').click()
-    page.once('dialog', (dialog) => dialog.accept())
+    page.on('dialog', (dialog) => dialog.accept(dialog.type === 'prompt' ? 'Customers branch' : undefined))
     await page.getByRole('button', { name: 'Restore as new version' }).last().click()
     await expect(page.getByText('3 version record(s)')).toBeVisible()
     await expect(page.getByText('Version 3 · Current')).toBeVisible()
 
-    page.once('dialog', (dialog) => dialog.accept('Customers branch'))
     await page.getByRole('button', { name: 'Create branch' }).first().click()
     await expect(page.getByText('Customers branch', { exact: true })).toBeVisible()
     expect(seeded.datasetId).not.toBe('')
@@ -636,6 +635,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
 
     await page.evaluate(async () => {
@@ -726,7 +726,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('Ada')).toBeVisible()
 
     await page.goto(at('/projects'))
-    await expect(page.getByRole('link', { name: 'Backup recovery' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Backup recovery', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Copy of Backup recovery' })).toBeVisible()
   })
 
