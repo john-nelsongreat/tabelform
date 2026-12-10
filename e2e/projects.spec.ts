@@ -681,6 +681,7 @@ test.describe('persistent projects', () => {
     await page.reload()
     await expect(page.getByText('1 version record(s)')).toBeVisible()
     await expect(page.getByText('Legacy row count unknown')).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\\/import\\?reopenedDataset=.*legacySettings=1/)
     await expect(page.getByText('This dataset predates saved import settings.')).toBeVisible()
