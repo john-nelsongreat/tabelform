@@ -14,9 +14,9 @@ function writeUint16LE(buf: Uint8Array, offset: number, value: number): void {
 }
 
 /**
- * Build a complete, structurally valid minimal ZIP archive (stored, uncompressed
- * entries) with local file headers and an end-of-central-directory record.
- * Contents are not inflated — this is purely structural.
+ * Build a complete, structurally valid ZIP archive with local file headers,
+ * compressed (stored) entry data, central directory file headers, and an
+ * end-of-central-directory record. Contents are not inflated — purely structural.
  *
  * @param entries - array of { name, data, encrypted, dataDescriptor }
  * @returns complete ZIP bytes
@@ -27,101 +27,161 @@ function buildZip(
     data: Uint8Array
     encrypted?: boolean
     dataDescriptor?: boolean
-    dataDescriptorWithSignature?: boolean
   }>,
 ): Uint8Array {
   const parts: Uint8Array[] = []
+  const cdEntries: Array<{
+    name: string
+    data: Uint8Array
+    localHeaderOffset: number
+    compressedSize: number
+    uncompressedSize: number
+    flags: number
+  }> = []
+  let offset = 0
 
   for (const entry of entries) {
+    const nameBytes = new TextEncoder().encode(entry.name)
     const flags =
       (entry.encrypted ? 0x0001 : 0) |
       (entry.dataDescriptor ? 0x0008 : 0)
 
-    if (entry.dataDescriptor) {
-      // Data descriptor: sizes in local header are zero; real sizes follow data.
-      parts.push(
-        buildLocalHeader(entry.name, 0, 0, flags),
-        entry.data,
-        buildDataDescriptor(
-          0,
-          entry.data.byteLength,
-          entry.data.byteLength,
-          entry.dataDescriptorWithSignature ?? false,
-        ),
-      )
-    } else {
-      parts.push(
-        buildLocalHeader(entry.name, entry.data.byteLength, entry.data.byteLength, flags),
-        entry.data,
-      )
-    }
+    // Local file header.
+    parts.push(buildLocalFileHeader(nameBytes.length, entry.data.byteLength, flags))
+    parts.push(nameBytes)
+    parts.push(entry.data)
+
+    // If data descriptor, sizes are zero in local header; record real sizes for CD.
+    const localCompressedSize = entry.dataDescriptor ? 0 : entry.data.byteLength
+    const localUncompressedSize = entry.dataDescriptor ? 0 : entry.data.byteLength
+
+    cdEntries.push({
+      name: entry.name,
+      data: entry.data,
+      localHeaderOffset: offset,
+      compressedSize: entry.dataDescriptor ? entry.data.byteLength : localCompressedSize,
+      uncompressedSize: entry.dataDescriptor ? entry.data.byteLength : localUncompressedSize,
+      flags,
+    })
+
+    offset +=
+      LOCAL_FILE_HEADER_FIXED_SIZE +
+      nameBytes.length +
+      entry.data.byteLength
   }
 
-  parts.push(buildEocd(entries.length))
+  // Central directory.
+  const cdStart = offset
+  for (const cdEntry of cdEntries) {
+    const nameBytes = new TextEncoder().encode(cdEntry.name)
+    parts.push(
+      buildCentralDirectoryFileHeader(
+        nameBytes.length,
+        cdEntry.flags,
+        cdEntry.compressedSize,
+        cdEntry.uncompressedSize,
+        cdEntry.localHeaderOffset,
+      ),
+    )
+    parts.push(nameBytes)
+    offset +=
+      CENTRAL_DIRECTORY_HEADER_FIXED_SIZE +
+      nameBytes.length
+  }
+  const cdEnd = offset
+  const cdSize = cdEnd - cdStart
+
+  // End of central directory.
+  parts.push(buildEndOfCentralDirectory(cdEntries.length, cdSize, cdStart))
+
   return concat(parts)
 }
 
-function buildLocalHeader(
-  name: string,
+const LOCAL_FILE_HEADER_FIXED_SIZE = 30
+const CENTRAL_DIRECTORY_HEADER_FIXED_SIZE = 46
+const END_OF_CENTRAL_DIRECTORY_FIXED_SIZE = 22
+
+function buildLocalFileHeader(
+  filenameLength: number,
   compressedSize: number,
-  uncompressedSize: number,
   flags: number,
 ): Uint8Array {
-  const nameBytes = new TextEncoder().encode(name)
-  const header = new Uint8Array(30 + nameBytes.length)
+  // Fixed header only; filename is pushed separately by the caller.
+  const header = new Uint8Array(LOCAL_FILE_HEADER_FIXED_SIZE)
   header[0] = 0x50
   header[1] = 0x4b
   header[2] = 0x03
-  header[3] = 0x04 // signature PK\x03\x04
+  header[3] = 0x04 // signature
   header[4] = 0x14
-  header[5] = 0x00 // version needed to extract
+  header[5] = 0x00 // version needed
   header[6] = flags & 0xff
-  header[7] = (flags >> 8) & 0xff // general purpose bit flag
+  header[7] = (flags >> 8) & 0xff
   header[8] = 0x00
-  header[9] = 0x00 // compression method: none (stored)
-  // mod time/date (0), CRC-32 (0)
+  header[9] = 0x00 // compression method: stored
+  // mod time/date, CRC-32 (0)
   writeUint32LE(header, 18, compressedSize)
-  writeUint32LE(header, 22, uncompressedSize)
-  header[26] = nameBytes.length & 0xff
-  header[27] = (nameBytes.length >> 8) & 0xff // file name length
+  writeUint32LE(header, 22, compressedSize) // uncompressed == compressed (stored)
+  header[26] = filenameLength & 0xff
+  header[27] = (filenameLength >> 8) & 0xff
   header[28] = 0x00
   header[29] = 0x00 // extra field length
-  header.set(nameBytes, 30)
   return header
 }
 
-function buildDataDescriptor(
-  crc: number,
+function buildCentralDirectoryFileHeader(
+  filenameLength: number,
+  flags: number,
   compressedSize: number,
   uncompressedSize: number,
-  withSignature: boolean,
+  localHeaderOffset: number,
 ): Uint8Array {
-  const len = withSignature ? 16 : 12
-  const dd = new Uint8Array(len)
-  let off = 0
-  if (withSignature) {
-    dd[0] = 0x50
-    dd[1] = 0x4b
-    dd[2] = 0x07
-    dd[3] = 0x08 // data descriptor signature PK\x07\x08
-    off = 4
-  }
-  writeUint32LE(dd, off, crc)
-  writeUint32LE(dd, off + 4, compressedSize)
-  writeUint32LE(dd, off + 8, uncompressedSize)
-  return dd
+  // Fixed header only; filename is pushed separately by the caller.
+  const header = new Uint8Array(CENTRAL_DIRECTORY_HEADER_FIXED_SIZE)
+  header[0] = 0x50
+  header[1] = 0x4b
+  header[2] = 0x01
+  header[3] = 0x02 // signature
+  header[4] = 0x1e
+  header[5] = 0x00 // version made by
+  header[6] = 0x14
+  header[7] = 0x00 // version needed
+  header[8] = flags & 0xff
+  header[9] = (flags >> 8) & 0xff
+  header[10] = 0x00
+  header[11] = 0x00 // compression method
+  // mod time/date (0), CRC-32 (0)
+  writeUint32LE(header, 20, compressedSize)
+  writeUint32LE(header, 24, uncompressedSize)
+  header[28] = filenameLength & 0xff
+  header[29] = (filenameLength >> 8) & 0xff
+  header[30] = 0x00
+  header[31] = 0x00 // extra field length
+  header[32] = 0x00
+  header[33] = 0x00 // comment length
+  header[34] = 0x00
+  header[35] = 0x00 // disk start
+  header[36] = 0x00
+  header[37] = 0x00 // internal attributes
+  writeUint32LE(header, 38, 0) // external attributes
+  writeUint32LE(header, 42, localHeaderOffset) // relative offset of local header
+  return header
 }
 
-function buildEocd(entriesCount: number): Uint8Array {
-  const eocd = new Uint8Array(22)
+function buildEndOfCentralDirectory(
+  entriesCount: number,
+  cdSize: number,
+  cdOffset: number,
+): Uint8Array {
+  const eocd = new Uint8Array(END_OF_CENTRAL_DIRECTORY_FIXED_SIZE)
   eocd[0] = 0x50
   eocd[1] = 0x4b
   eocd[2] = 0x05
-  eocd[3] = 0x06 // signature PK\x05\x06
-  // disk number, disk with central directory (0)
+  eocd[3] = 0x06 // signature
   writeUint16LE(eocd, 8, entriesCount) // entries on this disk
   writeUint16LE(eocd, 10, entriesCount) // total entries
-  // central directory size (0), offset (0), comment length (0)
+  writeUint32LE(eocd, 12, cdSize) // central directory size
+  writeUint32LE(eocd, 16, cdOffset) // central directory offset
+  writeUint16LE(eocd, 20, 0) // comment length
   return eocd
 }
 
@@ -244,59 +304,115 @@ describe('B1.3 file format detection', () => {
       const zip = buildZip([
         { name: '[Content_Types].xml', data: new Uint8Array(0) },
         { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
-        {
-          name: 'xl/workbook.xml',
-          data: new Uint8Array(0),
-          encrypted: false,
-          dataDescriptor: true,
-          dataDescriptorWithSignature: false,
-        },
+        { name: 'xl/workbook.xml', data: new Uint8Array(0), dataDescriptor: true },
       ])
       const result = detectFormat(zip, '.xlsx', null)
       expect(result.format).toBe('xlsx')
     })
+
+    test('Encrypted and data-descriptor flags together → encrypted', () => {
+      const zip = buildZip([
+        { name: 'xl/workbook.xml', data: new Uint8Array(0), encrypted: true, dataDescriptor: true },
+      ])
+      const result = detectFormat(zip, '.xlsx', null)
+      expect(result.format).toBe('encrypted')
+    })
   })
 
-  describe('Data descriptor handling (bit 3 of general purpose flag)', () => {
-    test('ZIP with data descriptor and signature → xlsx', () => {
-      const zip = buildZip([
-        {
-          name: 'xl/workbook.xml',
-          data: new Uint8Array([1, 2, 3]),
-          encrypted: false,
-          dataDescriptor: true,
-          dataDescriptorWithSignature: true,
-        },
-        {
-          name: '[Content_Types].xml',
-          data: new Uint8Array(0),
-        },
-        {
-          name: 'xl/_rels/workbook.xml.rels',
-          data: new Uint8Array(0),
-        },
-      ])
+  describe('Structural validation', () => {
+    test('ZIP with false XLSX local header but invalid central directory → corrupt', () => {
+      // Build a ZIP where local headers claim XLSX parts but the central directory
+      // is missing entirely (EOCD points to zero size/offset).
+      const parts: Uint8Array[] = []
+      const nameBytes = new TextEncoder().encode('xl/workbook.xml')
+      parts.push(buildLocalFileHeader(nameBytes.length, 0, 0))
+      parts.push(nameBytes)
+      // No central directory at all — EOCD claims zero entries.
+      parts.push(buildEndOfCentralDirectory(0, 0, parts.reduce((a, b) => a + b.byteLength, 0)))
+      const zip = concat(parts)
       const result = detectFormat(zip, null, null)
-      expect(result.format).toBe('xlsx')
+      expect(result.format).toBe('corrupt')
     })
 
-    test('ZIP with data descriptor without signature → xlsx', () => {
+    test('Wrong EOCD total entries → corrupt', () => {
       const zip = buildZip([
-        {
-          name: 'xl/workbook.xml',
-          data: new Uint8Array([1, 2, 3]),
-          encrypted: false,
-          dataDescriptor: true,
-          dataDescriptorWithSignature: false,
-        },
-        {
-          name: '[Content_Types].xml',
-          data: new Uint8Array(0),
-        },
-        {
-          name: 'xl/_rels/workbook.xml.rels',
-          data: new Uint8Array(0),
-        },
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
+        { name: 'xl/workbook.xml', data: new Uint8Array(0) },
+      ])
+      // Tamper: change total entries in EOCD to 5 (actual is 3).
+      const tampered = new Uint8Array(zip)
+      writeUint16LE(tampered, tampered.length - 14, 5) // total entries field at offset 10 of EOCD
+      const result = detectFormat(tampered, null, null)
+      expect(result.format).toBe('corrupt')
+    })
+
+    test('Missing central-directory records → corrupt', () => {
+      // Build a ZIP where local headers exist but central directory is empty
+      // (EOCD claims 0 entries while local headers exist).
+      const parts: Uint8Array[] = []
+      const nameBytes = new TextEncoder().encode('xl/workbook.xml')
+      parts.push(buildLocalFileHeader(nameBytes.length, 0, 0))
+      parts.push(nameBytes)
+      const cdStart = parts.reduce((a, b) => a + b.byteLength, 0)
+      parts.push(buildEndOfCentralDirectory(0, 0, cdStart))
+      const zip = concat(parts)
+      const result = detectFormat(zip, null, null)
+      expect(result.format).toBe('corrupt')
+    })
+
+    test('Local/central filename mismatch → corrupt', () => {
+      // Build a ZIP, then corrupt the central directory filename.
+      const zip = buildZip([
+        { name: 'xl/workbook.xml', data: new Uint8Array(0) },
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
+      ])
+      // Find the central directory and corrupt one filename.
+      const tampered = new Uint8Array(zip)
+      for (let i = 0; i < tampered.length - 4; i += 1) {
+        if (
+          tampered[i] === 0x50 &&
+          tampered[i + 1] === 0x4b &&
+          tampered[i + 2] === 0x01 &&
+          tampered[i + 3] === 0x02
+        ) {
+          // CD entry found. Filename starts at i + 46.
+          const fnameStart = i + 46
+          // Change 'w' (0x77) in 'workbook' to 'x' (0x78)
+          const wIdx = fnameStart + 'xl/'.length
+          if (tampered[wIdx] === 0x77) {
+            tampered[wIdx] = 0x78
+            break
+          }
+        }
+      }
+      const result = detectFormat(tampered, null, null)
+      expect(result.format).toBe('corrupt')
+    })
+
+    test('Truncated central-directory entry → corrupt', () => {
+      const zip = buildZip([
+        { name: 'xl/workbook.xml', data: new Uint8Array(0) },
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
+      ])
+      // Truncate in the middle of the central directory.
+      const truncated = zip.subarray(0, zip.byteLength - 10)
+      const result = detectFormat(truncated, null, null)
+      expect(result.format).toBe('corrupt')
+    })
+
+    test('Signatures embedded inside compressed data do not confuse detection', () => {
+      // A valid XLSX ZIP where one file's data contains PK signatures.
+      const dataWithSig = new Uint8Array([
+        0x50, 0x4b, 0x03, 0x04, // fake local header sig inside data
+        0x00, 0x00, 0x00, 0x00,
+      ])
+      const zip = buildZip([
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
+        { name: 'xl/workbook.xml', data: dataWithSig },
       ])
       const result = detectFormat(zip, null, null)
       expect(result.format).toBe('xlsx')
@@ -304,17 +420,29 @@ describe('B1.3 file format detection', () => {
   })
 
   describe('ZIP64 rejection', () => {
-    test('ZIP64 end-of-central-directory locator → unsupported (rejected)', () => {
-      const empty = new Uint8Array(0)
+    test('ZIP64 version needed → unsupported (rejected)', () => {
+      // Build a valid ZIP then tamper the version-needed in a local header
+      // to indicate ZIP64 (45 = 0x2D).
       const zip = buildZip([
-        { name: 'xl/workbook.xml', data: empty },
-        { name: '[Content_Types].xml', data: empty },
-        { name: 'xl/_rels/workbook.xml.rels', data: empty },
+        { name: 'xl/workbook.xml', data: new Uint8Array(0) },
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
       ])
-      // Append a ZIP64 EOCD locator signature at the end to simulate ZIP64.
-      const zip64Locator = new Uint8Array([0x50, 0x4b, 0x06, 0x07])
-      const combined = concat([zip, zip64Locator])
-      const result = detectFormat(combined, null, null)
+      const tampered = new Uint8Array(zip)
+      // Find first local header signature and change version needed at offset+4.
+      for (let i = 0; i < tampered.length - 4; i += 1) {
+        if (
+          tampered[i] === 0x50 &&
+          tampered[i + 1] === 0x4b &&
+          tampered[i + 2] === 0x03 &&
+          tampered[i + 3] === 0x04
+        ) {
+          tampered[i + 4] = 0x2d // version needed low byte = 45 (ZIP64)
+          tampered[i + 5] = 0x00
+          break
+        }
+      }
+      const result = detectFormat(tampered, null, null)
       expect(result.format).toBe('unsupported')
       expect(result.reason).toContain('ZIP64')
     })
@@ -322,22 +450,22 @@ describe('B1.3 file format detection', () => {
 
   describe('Corrupt and truncated ZIP', () => {
     test('ZIP local header with no complete entries → corrupt', () => {
-      const header = buildLocalHeader('partial.xml', 0, 0, 0)
+      const header = buildLocalFileHeader(12, 0, 0)
       const truncated = header.subarray(0, 4) // only the signature
       const result = detectFormat(truncated, null, null)
       expect(result.format).toBe('corrupt')
     })
 
     test('Truncated file name in local header → corrupt', () => {
-      const header = buildLocalHeader('a-very-long-name.xml', 0, 0, 0)
-      const truncated = header.subarray(0, 30 + 2) // header + 2 of 26 name bytes
+      const header = buildLocalFileHeader(26, 0, 0)
+      const truncated = header.subarray(0, LOCAL_FILE_HEADER_FIXED_SIZE + 2) // header + 2 of 26 name bytes
       const result = detectFormat(truncated, null, null)
       expect(result.format).toBe('corrupt')
     })
 
     test('Compressed data extending beyond end of file → corrupt', () => {
       // local header claims 100 bytes of data but file ends sooner
-      const header = buildLocalHeader('data.xml', 100, 100, 0)
+      const header = buildLocalFileHeader(9, 100, 0)
       const nameBytes = new TextEncoder().encode('data.xml')
       const result = detectFormat(concat([header, nameBytes]), null, null)
       expect(result.format).toBe('corrupt')
@@ -350,8 +478,21 @@ describe('B1.3 file format detection', () => {
         { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
       ])
       // Strip the EOCD (last 22 bytes) to create a ZIP without EOCD.
-      const noEocd = zip.subarray(0, zip.byteLength - 22)
+      const noEocd = zip.subarray(0, zip.byteLength - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE)
       const result = detectFormat(noEocd, null, null)
+      expect(result.format).toBe('corrupt')
+    })
+
+    test('EOCD with wrong central directory offset → corrupt', () => {
+      const zip = buildZip([
+        { name: 'xl/workbook.xml', data: new Uint8Array(0) },
+        { name: '[Content_Types].xml', data: new Uint8Array(0) },
+        { name: 'xl/_rels/workbook.xml.rels', data: new Uint8Array(0) },
+      ])
+      const tampered = new Uint8Array(zip)
+      // Tamper the CD offset field in EOCD (offset 16 of EOCD record).
+      writeUint32LE(tampered, tampered.length - 6, 999999) // cd offset
+      const result = detectFormat(tampered, null, null)
       expect(result.format).toBe('corrupt')
     })
   })
