@@ -53,6 +53,7 @@ export const projectActivitySchema = z.object({
   kind: projectActivityKindSchema,
   summary: z.string().trim().min(1).max(160),
   createdAt: isoDateSchema,
+  sequence: z.number().int().nonnegative().default(0),
   datasetId: idSchema.nullable(),
 }).strict()
 
