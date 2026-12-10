@@ -599,7 +599,7 @@ test.describe('persistent projects', () => {
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
 
-    page.once('dialog', (dialog) => dialog.accept())
+    page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? 'Customers branch' : undefined))
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
@@ -610,7 +610,6 @@ test.describe('persistent projects', () => {
 
     await page.goto(at(`/projects/${projectId}`))
     await page.getByText('Version history').click()
-    page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? 'Customers branch' : undefined))
     await page.getByRole('button', { name: 'Restore as new version' }).last().click()
     await expect(page.getByText('3 version record(s)')).toBeVisible()
     await expect(page.getByText('Version 3 · Current')).toBeVisible()
@@ -680,6 +679,7 @@ test.describe('persistent projects', () => {
 
     await page.reload()
     await expect(page.getByText('1 version record(s)')).toBeVisible()
+    await page.getByText('Version history').click()
     await expect(page.getByText('Legacy row count unknown')).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
