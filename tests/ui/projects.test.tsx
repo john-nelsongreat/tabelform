@@ -59,6 +59,7 @@ function makeRepository(): ProjectRepository {
       return true
     }),
     createSourceFile: vi.fn(async () => { throw new Error('not used') }),
+    addImportedDataset: vi.fn(async () => { throw new Error('not used') }),
     createDataset: vi.fn(async () => { throw new Error('not used') }),
     listDatasets: vi.fn(async () => []),
     removeDatasetReference: vi.fn(async () => false),
