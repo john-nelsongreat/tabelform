@@ -43,7 +43,13 @@ A branch already records its source through `parentVersionId` and its parent dat
 
 **Correction:** Branch creation now leaves `restoredFromVersionId` null. Restore-as-new-version continues to populate that field. E2E and backup tests assert the distinction.
 
-### 5. Version provenance was stored but not sufficiently visible
+### 5. Version/source relationships and current-version metadata were not fully constrained
+
+A backup could point a version at a different source file within the same project, even if the duplicate source had identical bytes. It could also contain duplicate version numbers for one dataset or a dataset whose current-version pointer referenced a version number different from the dataset's recorded version.
+
+**Correction:** Require every version's source reference to match its owning dataset's source, reject duplicate per-dataset version numbers, and require the current-version pointer and dataset version number to agree. Regression tests cover all three cases.
+
+### 6. Version provenance was stored but not sufficiently visible
 
 The version history exposed only the number of recorded operations, making it difficult to inspect lineage and operation metadata.
 
@@ -64,6 +70,8 @@ The version history exposed only the number of recorded operations, making it di
 - B4.3 remains responsible for connecting approved CSV cleaning results to `createDatasetVersion()`. The API foundation does not mean that ordinary cleaning sessions are already persisted.
 - Excel source bytes and engine/source references are preserved. No production Excel parser, sheet-level workbook model or Excel workspace is added in Batch 3.
 - Version comparison is metadata-level, not a cell-by-cell diff.
+- Version retention is explicit: versions remain while the dataset exists; removing a dataset removes its versions but keeps the original source Blob in the project; deleting the project removes all project sources. There is no automatic version pruning.
+- Provenance redaction is key-name based, not a general PII detector. Callers must store operation settings only, never raw row values or secrets under innocuous keys; the Batch 4.3 integration must preserve that rule.
 - No new dependencies, OPFS, cloud sync, deployment or release are included.
 
 ## Owner verification
