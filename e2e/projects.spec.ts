@@ -610,7 +610,7 @@ test.describe('persistent projects', () => {
 
     await page.goto(at(`/projects/${projectId}`))
     await page.getByText('Version history').click()
-    page.on('dialog', (dialog) => dialog.accept(dialog.type === 'prompt' ? 'Customers branch' : undefined))
+    page.on('dialog', (dialog) => dialog.accept(dialog.type() === 'prompt' ? 'Customers branch' : undefined))
     await page.getByRole('button', { name: 'Restore as new version' }).last().click()
     await expect(page.getByText('3 version record(s)')).toBeVisible()
     await expect(page.getByText('Version 3 · Current')).toBeVisible()
