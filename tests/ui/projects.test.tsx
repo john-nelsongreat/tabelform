@@ -58,6 +58,8 @@ function makeRepository(): ProjectRepository {
       project.archivedAt = null
       return project
     }),
+    createProjectBackup: vi.fn(async () => new Blob([])),
+    restoreProjectBackup: vi.fn(async () => { throw new Error('not used') }),
     deleteProject: vi.fn(async (id: string) => {
       const index = projects.findIndex((project) => project.id === id)
       if (index < 0) return false
