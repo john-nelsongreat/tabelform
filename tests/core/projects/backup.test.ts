@@ -293,4 +293,36 @@ describe('project backup archive', () => {
     })).rejects.toThrow('cyclic dataset version lineage')
   })
 
+  it('rejects version source references that differ from the dataset source', async () => {
+    const input = await fixture()
+    const secondSource = { ...input.sources[0]!, id: 'source-2', fileName: 'duplicate.csv' }
+    const firstVersion = { ...input.versions[0]!, sourceFileId: secondSource.id }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, sourceFileIds: [...input.project.sourceFileIds, secondSource.id] },
+      sources: [...input.sources, secondSource],
+      versions: [firstVersion, input.versions[1]!],
+    })).rejects.toThrow('invalid lineage reference')
+  })
+
+  it('rejects duplicate version numbers within one dataset', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    await expect(createProjectBackup({
+      ...input,
+      versions: [sourceVersion, { ...snapshotVersion, version: sourceVersion.version }],
+    })).rejects.toThrow('duplicate dataset version numbers')
+  })
+
+  it('requires the dataset current-version pointer and number to agree', async () => {
+    const input = await fixture()
+    await expect(createProjectBackup({
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: dataset.version + 1 })),
+    })).rejects.toThrow('invalid relationship')
+  })
+
 })
