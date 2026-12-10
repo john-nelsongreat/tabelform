@@ -129,7 +129,9 @@ test.describe('persistent projects', () => {
         }),
       ])
       database.close()
-      return { project: projects[0], sourceCount: sources.length, datasetCount: datasets.length }
+      const project = projects[0]
+      if (project === undefined) throw new Error('Expected the project record to remain stored')
+      return { project, sourceCount: sources.length, datasetCount: datasets.length }
     })
     expect(retained.sourceCount).toBe(2)
     expect(retained.datasetCount).toBe(1)
