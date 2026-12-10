@@ -4,7 +4,7 @@
 **Product:** Tabelform
 **Repository:** https://github.com/john-nelsongreat/tabelform
 **Audience:** General users, from beginners to experienced data practitioners.
-**Last product decision update:** 2026-12-09
+**Last product decision update:** 2026-12-10
 
 > **Product purpose:** Make data cleaning, preparation, analysis and communication easier. Tabelform is not intended to be another general-purpose spreadsheet editor or an Excel clone. It is a guided data-preparation and analysis workspace.
 
@@ -57,9 +57,9 @@ Guidance should make the next useful action understandable, but users must remai
 
 ## 2. Current repository baseline — verify before relying on it
 
-The repository's current README describes a browser-only CSV application with import, cleaning, export, recipe and replay functionality. It documents milestones P0–P17. It also states that the application currently has no persistent projects, no XLSX support, no backend/cloud synchronization, no analytics or dashboards, and that the imported file and working dataset are page-memory state.
+The README's P0–P17 narrative and test census describe the pre-expansion CSV application and must be read as a historical baseline, not a complete description of later batches. Batch 2 now adds persistent local projects, project-scoped dataset references, original source-file Blob storage, activity history and recent-project navigation. It does not add XLSX parsing, analytics, dashboards, cloud synchronization or a backend. The project foundation is implemented on the Batch 2 audit branch and verified by CI run 48605011280; the GitHub Pages deployment has not been updated.
 
-The README's test census and historical CI notes are useful evidence, but they are not a substitute for checking the current branch and running the current commands. In particular, a test collection count is not proof that all tests pass. OpenCode must independently establish a fresh baseline in Batch 0.
+The README's historical test census and CI notes are not a substitute for checking the current branch and running current commands. The Batch 0/1 baseline and the Batch 2 audit result are recorded separately with exact commit/run evidence.
 
 The old README roadmap mentions F1, A1/F2, F3, F4 and E0. This approved roadmap supersedes the *future direction* of that old list, but does not mean those items were implemented or should be deleted without review. Batch 0 must map each relevant old item into this roadmap, identify still-useful work and report any conflicts. Do not implement the old F1 export changes unless their behavior is reconciled with the approved product requirements and existing behavior documentation.
 
@@ -365,9 +365,9 @@ Define project identity, name, description, creation/update timestamps, archive/
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
-**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection and unavailable-storage handling. Unit tests cover quota, security, invalid-state and transaction error mapping. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed (68 files / 918 unit tests; 148/148 Playwright tests; npm audit reported 0 vulnerabilities).
+**Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection, unavailable-storage handling, stale-tab version changes and rollback after a late repository write failure. Unit tests cover quota, security, invalid-state and transaction error mapping. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed (68 files / 918 unit tests; 148/148 Playwright tests; npm audit reported 0 vulnerabilities).
 
-**Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name. E2E covers stale-tab version upgrades. **Remaining:** Actual quota exhaustion, interrupted-write/restart recovery and large-file performance should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
+**Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name; any repository-level failure aborts the active transaction so queued writes cannot partially commit. File selection is disabled while project save is in progress, and a failed/replacement file read cannot leave the previous import actionable. E2E covers stale-tab version upgrades and transactional rollback. **Remaining:** Actual browser quota exhaustion, interrupted-write/restart recovery and large-file performance should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
 
 **Required verification:** Repository tests against the real browser storage implementation or a faithful test adapter; transaction, quota/error, reload-persistence and corruption tests.
 
