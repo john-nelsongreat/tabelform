@@ -175,7 +175,10 @@ export function ImportPage() {
 
   async function continueToCleaning(): Promise<void> {
     if (readingFile || isReading || fileReadError !== null) return
-    if (projectId !== null) {
+    const reopenedDatasetId = searchParams.get('reopenedDataset')
+    const reopenedVersionId = searchParams.get('versionId')
+    const isReopenedProjectDataset = projectId !== null && reopenedDatasetId !== null
+    if (projectId !== null && !isReopenedProjectDataset) {
       if (repository === null || bytes === null || ok === null) {
         setProjectSaveError('Project storage is unavailable or the import is not ready.')
         return
@@ -201,7 +204,10 @@ export function ImportPage() {
       }
       setSavingToProject(false)
     }
-    navigate('/clean')
+    const cleanPath = isReopenedProjectDataset
+      ? `/clean?projectId=${encodeURIComponent(projectId)}&datasetId=${encodeURIComponent(reopenedDatasetId)}&versionId=${encodeURIComponent(reopenedVersionId ?? '')}`
+      : '/clean'
+    navigate(cleanPath)
   }
 
   function focusControl(control: HTMLElement | null): void {
