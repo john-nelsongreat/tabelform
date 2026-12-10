@@ -56,21 +56,21 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'customers.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(`/import?projectId=${projectId}`)
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'orders.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('order,total\\nA-001,120\\n'),
+      buffer: Buffer.from('order,total\nA-001,120\n'),
     })
     await expect(page.getByText('A-001')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(`/projects/${projectId}`)
     await expect(page.getByText('2 saved')).toBeVisible()
@@ -93,8 +93,8 @@ test.describe('persistent projects', () => {
       return values
     })
     expect(originals).toEqual([
-      ['customers.csv', 'name,age\\nAda,36\\n'],
-      ['orders.csv', 'order,total\\nA-001,120\\n'],
+      ['customers.csv', 'name,age\nAda,36\n'],
+      ['orders.csv', 'order,total\nA-001,120\n'],
     ])
   })
 
