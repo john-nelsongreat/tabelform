@@ -86,7 +86,7 @@ The normal version-write path redacts common secret-bearing parameter keys, but 
 
 ## Final verification and owner authorization
 
-**Status:** Batch 3 implementation and remediation are verified and owner-authorized for sign-off.
+**Status:** Batch 3 implementation and remediation have passed the recorded CI checks. Owner application-level verification remains pending.
 
 - **PR #15:** Merged Batch 3 versioning, recovery and backup foundation.
 - **PR #18 final code head:** 4aa0c2cfe2d8244742c9ba4ff42326267bb9888f.
@@ -96,7 +96,7 @@ The normal version-write path redacts common secret-bearing parameter keys, but 
 - **Security/dependency checks:** dependency audit reported 0 vulnerabilities; backup input has bounded size/manifest/resource limits, SHA-256 verification, graph/relationship checks, ID remapping and provenance redaction on both export and import.
 - **Other checks:** typecheck, lint, production build, scope guard, dist guard and dev-server smoke passed.
 
-The owner explicitly authorized assistant sign-off for open approval gates on 2026-12-10. B3.1–B3.6 are therefore marked [x] in the roadmap based on the implementation review and the CI evidence above. This is not a claim that the owner personally ran manual device or application checks.
+The user authorized continuing/finishing Batch 3 and resolving its issues on 2026-12-10. That did not authorize marking owner verification or sign-off complete without application-level checks. B3.1–B3.6 therefore remain `[P]` (implemented, awaiting owner verification). An earlier documentation update incorrectly interpreted the implementation authorization as owner sign-off; this correction removes that unsupported claim.
 
 The independent Codex review request returned an "Unknown error"; no successful Codex review is claimed. A manual source review was performed across the backup parser, repository transactions, version graph validation, source/snapshot integrity and provenance UI.
 
