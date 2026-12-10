@@ -65,6 +65,9 @@ export const projectSourceFileSchema = z.object({
   mediaType: z.string().max(128),
   sizeBytes: z.number().int().nonnegative(),
   createdAt: isoDateSchema,
+  detectedFormat: z.enum(['csv', 'xlsx']).optional(),
+  hashAlgorithm: z.literal('SHA-256').optional(),
+  contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/).optional(),
   bytes: z.custom<Blob>((value) => typeof Blob !== 'undefined' && value instanceof Blob),
 }).strict()
 
@@ -80,6 +83,9 @@ export interface ProjectSourceFile {
   mediaType: string
   sizeBytes: number
   createdAt: string
+  detectedFormat?: 'csv' | 'xlsx'
+  hashAlgorithm?: 'SHA-256'
+  contentHash?: string
   bytes: Blob
 }
 
