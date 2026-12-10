@@ -11,6 +11,7 @@ import {
   type ProjectDataset,
   type ProjectSourceFile,
 } from './model'
+import { sha256Blob } from './hash'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
 export const PROJECT_DATABASE_VERSION = 1
@@ -46,8 +47,8 @@ export interface ProjectRepository {
   archiveProject(id: string): Promise<Project>
   restoreProject(id: string): Promise<Project>
   deleteProject(id: string): Promise<boolean>
-  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt'> & { createdAt?: string }): Promise<ProjectSourceFile>
-  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
+  createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm'> & { createdAt?: string }): Promise<ProjectSourceFile>
+  addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
   createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
   listDatasets(projectId: string): Promise<ProjectDataset[]>
   removeDatasetReference(projectId: string, datasetId: string): Promise<boolean>
@@ -481,6 +482,7 @@ export function createProjectRepository(
     },
 
     async createSourceFile(input) {
+      const contentHash = await sha256Blob(input.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, SOURCES, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
@@ -493,7 +495,7 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
         }
         const timestamp = input.createdAt ?? now().toISOString()
-        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp })
+        const source = projectSourceFileSchema.parse({ ...input, createdAt: timestamp, hashAlgorithm: 'SHA-256', contentHash })
         transaction.objectStore(SOURCES).add(source)
         projects.put(projectSchema.parse({
           ...project,
@@ -516,6 +518,7 @@ export function createProjectRepository(
 
 
     async addImportedDataset(input) {
+      const contentHash = await sha256Blob(input.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
@@ -535,6 +538,9 @@ export function createProjectRepository(
           mediaType: input.mediaType ?? 'text/csv',
           sizeBytes: input.bytes.size,
           createdAt: timestamp,
+          detectedFormat: input.detectedFormat,
+          hashAlgorithm: 'SHA-256',
+          contentHash,
           bytes: input.bytes,
         })
         const dataset = projectDatasetSchema.parse({
