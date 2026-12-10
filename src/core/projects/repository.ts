@@ -297,10 +297,13 @@ function normalizeOperationLog(entries: Array<{
   softwareVersion: string
   schemaVersion: number
 }> {
-  if (entries.length > 100) {
+  if (!Array.isArray(entries) || entries.length > 100) {
     throw new ProjectRepositoryError('invalid-record', 'A dataset version cannot contain more than 100 recorded operations.')
   }
   return entries.map((entry) => {
+    if (typeof entry.parametersJson !== 'string' || entry.parametersJson.length > 65536) {
+      throw new ProjectRepositoryError('invalid-record', 'Operation provenance parameters exceed the 64 KiB limit.')
+    }
     let parameters: unknown
     try {
       parameters = JSON.parse(entry.parametersJson) as unknown
