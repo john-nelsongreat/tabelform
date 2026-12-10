@@ -367,6 +367,39 @@ export function ProjectOverviewPage() {
                                     <p className="text-xs text-ink-muted">
                                       {version.importSettings === null ? 'Original import settings were not recorded' : `Delimiter ${version.importSettings.delimiter === '\t' ? 'Tab' : version.importSettings.delimiter}, ${version.importSettings.encoding}, header row ${version.importSettings.headerRecordIndex}`}
                                     </p>
+                                    <p className="text-xs text-ink-muted">
+                                      Source file reference: {version.sourceFileId ?? 'Not recorded'}
+                                    </p>
+                                    <p className="text-xs text-ink-muted">
+                                      Parent version: {version.parentVersionId ?? 'Original source import'}
+                                    </p>
+                                    <p className="text-xs text-ink-muted">
+                                      Source file: {dataset.name}
+                                    </p>
+                                    {dataset.parentDatasetId !== null && (
+                                      <p className="text-xs text-ink-muted">
+                                        Branch of: {datasets.find((item) => item.id === dataset.parentDatasetId)?.name ?? dataset.parentDatasetId}
+                                      </p>
+                                    )}
+                                    {version.restoredFromVersionId !== null && (
+                                      <p className="text-xs text-ink-muted">Restored from version: {version.restoredFromVersionId}</p>
+                                    )}
+                                    {version.operationLog.length > 0 && (
+                                      <details className="mt-2">
+                                        <summary className="cursor-pointer text-xs font-medium text-ink">
+                                          Provenance ({version.operationLog.length} operations)
+                                        </summary>
+                                        <ol className="mt-2 flex flex-col gap-2">
+                                          {version.operationLog.map((operation, index) => (
+                                            <li key={`${version.id}-operation-${index}`} className="rounded-md bg-surface-muted p-2 text-xs">
+                                              <p className="font-medium text-ink">{operation.type}</p>
+                                              <p className="text-ink-muted">Software {operation.softwareVersion} · schema {operation.schemaVersion}</p>
+                                              <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words text-ink-muted">{operation.parametersJson}</pre>
+                                            </li>
+                                          ))}
+                                        </ol>
+                                      </details>
+                                    )}
                                     {version.id !== dataset.currentVersionId && (
                                       <details className="mt-2">
                                         <summary className="cursor-pointer text-xs font-medium text-ink">Compare metadata with current</summary>

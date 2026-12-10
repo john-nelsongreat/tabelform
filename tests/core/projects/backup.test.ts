@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createProjectBackup, parseProjectBackup } from '../../../src/core/projects/backup'
+import { createProjectBackup, MAX_PROJECT_BACKUP_BYTES, parseProjectBackup } from '../../../src/core/projects/backup'
 import { sha256Blob } from '../../../src/core/projects/hash'
 import type { ProjectBackupData } from '../../../src/core/projects/backup'
 
@@ -37,8 +37,8 @@ async function fixture(): Promise<ProjectBackupData> {
     name: 'customers.csv',
     sourceFileId: source.id,
     parentDatasetId: null,
-    version: 1,
-    currentVersionId: 'version-1',
+    version: 2,
+    currentVersionId: 'version-2',
     createdAt: now,
     updatedAt: now,
   }
@@ -96,6 +96,18 @@ async function fixture(): Promise<ProjectBackupData> {
 }
 
 describe('project backup archive', () => {
+  it('rejects oversized payload totals before reading or hashing their Blobs', async () => {
+    const input = await fixture()
+    const oversized = new Blob([])
+    Object.defineProperty(oversized, 'size', { value: MAX_PROJECT_BACKUP_BYTES })
+    const source = { ...input.sources[0]!, bytes: oversized, sizeBytes: MAX_PROJECT_BACKUP_BYTES }
+
+    await expect(createProjectBackup({
+      ...input,
+      sources: [source],
+    })).rejects.toThrow('250 MiB safety limit')
+  })
+
   it('round-trips project metadata, original bytes, version lineage and snapshot payloads', async () => {
     const input = await fixture()
     const backup = await createProjectBackup(input)
@@ -146,6 +158,7 @@ describe('project backup archive', () => {
       id: 'dataset-branch',
       name: 'customers branch',
       parentDatasetId: parentVersion.datasetId,
+      version: 1,
       currentVersionId: 'branch-version-1',
     }
     const branchVersion = {
@@ -154,7 +167,7 @@ describe('project backup archive', () => {
       datasetId: branchDataset.id,
       version: 1,
       parentVersionId: parentVersion.id,
-      restoredFromVersionId: parentVersion.id,
+      restoredFromVersionId: null,
     }
     const backup = await createProjectBackup({
       ...input,
@@ -165,6 +178,7 @@ describe('project backup archive', () => {
     const restored = await parseProjectBackup(backup)
     expect(restored.datasets.find((item) => item.id === branchDataset.id)?.parentDatasetId).toBe(parentVersion.datasetId)
     expect(restored.versions.find((item) => item.id === branchVersion.id)?.parentVersionId).toBe(parentVersion.id)
+    expect(restored.versions.find((item) => item.id === branchVersion.id)?.restoredFromVersionId).toBeNull()
   })
 
   it('rejects cyclic dataset ancestry before creating a backup', async () => {
@@ -194,6 +208,7 @@ describe('project backup archive', () => {
       id: 'unrelated-dataset',
       name: 'unrelated dataset',
       parentDatasetId: null,
+      version: 1,
       currentVersionId: 'unrelated-version',
     }
     const unrelatedVersion = {
@@ -211,4 +226,180 @@ describe('project backup archive', () => {
       versions: [...input.versions, unrelatedVersion],
     })).rejects.toThrow('invalid lineage reference')
   })
+  it('rejects duplicated project dataset indexes that omit a real dataset', async () => {
+    const input = await fixture()
+    const secondDataset = {
+      ...input.datasets[0]!,
+      id: 'dataset-2',
+      name: 'other.csv',
+      sourceFileId: null,
+      currentVersionId: undefined,
+    }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, datasetIds: ['dataset-1', 'dataset-1'] },
+      datasets: [...input.datasets, secondDataset],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
+  it('rejects duplicated project source indexes that omit a real source', async () => {
+    const input = await fixture()
+    const secondSource = { ...input.sources[0]!, id: 'source-2' }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, sourceFileIds: ['source-1', 'source-1'] },
+      sources: [...input.sources, secondSource],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
+  it('keeps historical activity when its dataset has been removed', async () => {
+    const input = await fixture()
+    const backup = await createProjectBackup({
+      ...input,
+      activity: input.activity.map((item) => ({ ...item, datasetId: 'removed-dataset' })),
+    })
+    const restored = await parseProjectBackup(backup)
+    expect(restored.activity[0]?.datasetId).toBeNull()
+  })
+
+  it('rejects backup manifests with activity references outside the project', async () => {
+    const backup = await createProjectBackup(await fixture())
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as {
+      activity: Array<{ datasetId: string | null }>
+    }
+    manifest.activity[0]!.datasetId = 'foreign-dataset'
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const payloads = backup.slice(headerBytes + manifestLength)
+    const malformed = new Blob([magic, nextLength, manifestBytes, payloads], { type: backup.type })
+    await expect(parseProjectBackup(malformed)).rejects.toThrow('invalid project or dataset reference')
+  })
+
+  it('rejects cycles that pass through restored-from version references', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    await expect(createProjectBackup({
+      ...input,
+      versions: [
+        { ...sourceVersion, restoredFromVersionId: snapshotVersion.id },
+        snapshotVersion,
+      ],
+    })).rejects.toThrow('cyclic dataset version lineage')
+  })
+
+  it('rejects version source references that differ from the dataset source', async () => {
+    const input = await fixture()
+    const secondSource = { ...input.sources[0]!, id: 'source-2', fileName: 'duplicate.csv' }
+    const firstVersion = { ...input.versions[0]!, sourceFileId: secondSource.id }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, sourceFileIds: [...input.project.sourceFileIds, secondSource.id] },
+      sources: [...input.sources, secondSource],
+      versions: [firstVersion, input.versions[1]!],
+    })).rejects.toThrow('invalid lineage reference')
+  })
+
+  it('rejects duplicate version numbers within one dataset', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    await expect(createProjectBackup({
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: 1, currentVersionId: sourceVersion.id })),
+      versions: [sourceVersion, { ...snapshotVersion, version: sourceVersion.version }],
+    })).rejects.toThrow('duplicate dataset version numbers')
+  })
+
+  it('requires the dataset current-version pointer and number to agree', async () => {
+    const input = await fixture()
+    await expect(createProjectBackup({
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: dataset.version + 1 })),
+    })).rejects.toThrow('invalid relationship')
+  })
+
+  it('rejects a current version pointer when a newer version exists', async () => {
+    const input = await fixture()
+    await expect(createProjectBackup({
+      ...input,
+      datasets: input.datasets.map((dataset) => ({ ...dataset, version: 1, currentVersionId: 'version-1' })),
+    })).rejects.toThrow('invalid relationship')
+  })
+
+  it('redacts secret-bearing operation parameters on export and untrusted import', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    const unsafeVersion = {
+      ...snapshotVersion,
+      operationLog: [{
+        type: 'test-transform',
+        parametersJson: JSON.stringify({
+          column: 'name',
+          apiToken: 'must-not-be-exported',
+          nested: { password: 'also-secret' },
+        }),
+        softwareVersion: 'test-fixture',
+        schemaVersion: 1,
+      }],
+    }
+    const safeExport = await createProjectBackup({
+      ...input,
+      versions: [sourceVersion, unsafeVersion],
+    })
+    expect(await safeExport.text()).not.toContain('must-not-be-exported')
+    const safeRoundTrip = await parseProjectBackup(safeExport)
+    expect(JSON.parse(safeRoundTrip.versions[1]!.operationLog[0]!.parametersJson)).toEqual({
+      column: 'name',
+      apiToken: '[REDACTED]',
+      nested: { password: '[REDACTED]' },
+    })
+
+    const ordinaryBackup = await createProjectBackup(input)
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await ordinaryBackup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await ordinaryBackup.slice(headerBytes, headerBytes + manifestLength).text()) as {
+      versions: Array<{ id: string; operationLog: Array<{ type: string; parametersJson: string; softwareVersion: string; schemaVersion: number }> }>
+    }
+    manifest.versions.find((version) => version.id === snapshotVersion.id)!.operationLog = [{
+      type: 'imported-transform',
+      parametersJson: JSON.stringify({ accessToken: 'untrusted-secret', column: 'name' }),
+      softwareVersion: 'untrusted-fixture',
+      schemaVersion: 1,
+    }]
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const payloads = ordinaryBackup.slice(headerBytes + manifestLength)
+    const untrustedBackup = new Blob([magic, nextLength, manifestBytes, payloads], { type: ordinaryBackup.type })
+    const imported = await parseProjectBackup(untrustedBackup)
+    expect(JSON.parse(imported.versions[1]!.operationLog[0]!.parametersJson)).toEqual({
+      accessToken: '[REDACTED]',
+      column: 'name',
+    })
+  })
+
+  it('rejects duplicate activity identifiers before restore', async () => {
+    const input = await fixture()
+    const first = input.activity[0]!
+    await expect(createProjectBackup({
+      ...input,
+      activity: [...input.activity, { ...first, sequence: first.sequence + 1 }],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
 })

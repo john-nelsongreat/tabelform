@@ -33,6 +33,49 @@ const sourceMetadataSchema = z.object({
   contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
 }).strict()
 
+function redactBackupOperationParameters(value: unknown, depth = 0): unknown {
+  if (depth > 20) {
+    throw new Error('Operation provenance is nested too deeply to store safely.')
+  }
+  if (Array.isArray(value)) return value.map((item) => redactBackupOperationParameters(item, depth + 1))
+  if (typeof value === 'object' && value !== null) {
+    const output = Object.create(null) as Record<string, unknown>
+    for (const [key, item] of Object.entries(value)) {
+      output[key] = /password|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i.test(key)
+        ? '[REDACTED]'
+        : redactBackupOperationParameters(item, depth + 1)
+    }
+    return output
+  }
+  return value
+}
+
+function normalizeBackupOperationLog(entries: Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}>): Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}> {
+  return entries.map((entry) => {
+    let parameters: unknown
+    try {
+      parameters = JSON.parse(entry.parametersJson) as unknown
+    } catch {
+      throw new Error('Operation provenance must contain valid JSON parameters.')
+    }
+    const safeJson = JSON.stringify(redactBackupOperationParameters(parameters))
+    if (safeJson === undefined || safeJson.length > 65536) {
+      throw new Error('Operation provenance parameters exceed the 64 KiB limit.')
+    }
+    return { ...entry, parametersJson: safeJson }
+  })
+}
+
 const versionMetadataSchema = z.object({
   id: z.string().min(1).max(128),
   projectId: z.string().min(1).max(128),
@@ -55,7 +98,7 @@ const versionMetadataSchema = z.object({
     parametersJson: z.string().max(65536),
     softwareVersion: z.string().trim().min(1).max(64),
     schemaVersion: z.number().int().positive(),
-  }).strict()).max(100),
+  }).strict()).max(100).transform(normalizeBackupOperationLog),
   restoredFromVersionId: z.string().min(1).max(128).nullable(),
   createdAt: z.string().datetime({ offset: true }),
   payloadEntryId: z.string().min(1).max(160).nullable(),
@@ -98,18 +141,27 @@ function assertRelationships(manifest: Manifest): void {
   const sourceIds = new Set(manifest.sources.map((item) => item.id))
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
+  const activityIds = new Set(manifest.activity.map((item) => item.id))
 
+  const projectDatasetIds = new Set(manifest.project.datasetIds)
+  const projectSourceIds = new Set(manifest.project.sourceFileIds)
   if (
     datasetIds.size !== manifest.datasets.length
     || sourceIds.size !== manifest.sources.length
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
-    || datasetIds.size !== manifest.project.datasetIds.length
-    || sourceIds.size !== manifest.project.sourceFileIds.length
+    || activityIds.size !== manifest.activity.length
+    || projectDatasetIds.size !== manifest.project.datasetIds.length
+    || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
     throw new Error('The backup contains duplicate record identifiers.')
   }
-  if (manifest.project.datasetIds.some((id) => !datasetIds.has(id)) || manifest.project.sourceFileIds.some((id) => !sourceIds.has(id))) {
+  if (
+    projectDatasetIds.size !== datasetIds.size
+    || [...datasetIds].some((id) => !projectDatasetIds.has(id))
+    || projectSourceIds.size !== sourceIds.size
+    || [...sourceIds].some((id) => !projectSourceIds.has(id))
+  ) {
     throw new Error('The backup project manifest references missing datasets or source files.')
   }
   const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
@@ -140,18 +192,38 @@ function assertRelationships(manifest: Manifest): void {
     }
   }
   const versionById = new Map(manifest.versions.map((version) => [version.id, version]))
+  const highestVersionByDataset = new Map<string, number>()
+  for (const version of manifest.versions) {
+    highestVersionByDataset.set(
+      version.datasetId,
+      Math.max(highestVersionByDataset.get(version.datasetId) ?? 0, version.version),
+    )
+  }
   for (const dataset of manifest.datasets) {
+    const currentVersion = dataset.currentVersionId === undefined
+      ? undefined
+      : versionById.get(dataset.currentVersionId)
     if (
       dataset.projectId !== projectId
       || (dataset.sourceFileId !== null && !sourceIds.has(dataset.sourceFileId))
       || (dataset.parentDatasetId !== null && !datasetIds.has(dataset.parentDatasetId))
-      || (dataset.currentVersionId !== undefined && versionById.get(dataset.currentVersionId)?.datasetId !== dataset.id)
+      || (dataset.currentVersionId !== undefined && (
+        currentVersion?.datasetId !== dataset.id
+        || currentVersion.version !== dataset.version
+        || highestVersionByDataset.get(dataset.id) !== dataset.version
+      ))
     ) {
       throw new Error('A dataset in the backup has an invalid relationship.')
     }
   }
   const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
+  const versionNumberKeys = new Set<string>()
   for (const version of manifest.versions) {
+    const versionNumberKey = `${version.datasetId}:${version.version}`
+    if (versionNumberKeys.has(versionNumberKey)) {
+      throw new Error('The backup contains duplicate dataset version numbers.')
+    }
+    versionNumberKeys.add(versionNumberKey)
     const parentVersion = version.parentVersionId === null ? undefined : versionById.get(version.parentVersionId)
     const restoredFromVersion = version.restoredFromVersionId === null
       ? undefined
@@ -166,6 +238,7 @@ function assertRelationships(manifest: Manifest): void {
       version.projectId !== projectId
       || !datasetIds.has(version.datasetId)
       || (version.sourceFileId !== null && !sourceIds.has(version.sourceFileId))
+      || version.sourceFileId !== owningDataset?.sourceFileId
       || (version.parentVersionId !== null && (parentVersion === undefined || !validLineageDataset(parentVersion.datasetId)))
       || (version.restoredFromVersionId !== null && (restoredFromVersion === undefined || !validLineageDataset(restoredFromVersion.datasetId)))
     ) {
@@ -196,6 +269,9 @@ function assertRelationships(manifest: Manifest): void {
     if (version?.parentVersionId !== null && version?.parentVersionId !== undefined) {
       visitVersion(version.parentVersionId)
     }
+    if (version?.restoredFromVersionId !== null && version?.restoredFromVersionId !== undefined) {
+      visitVersion(version.restoredFromVersionId)
+    }
     visitingVersions.delete(versionId)
     visitedVersions.add(versionId)
   }
@@ -208,7 +284,10 @@ function assertRelationships(manifest: Manifest): void {
   if (expectedPayloadIds.size !== payloadIds.size || [...payloadIds].some((id) => !expectedPayloadIds.has(id))) {
     throw new Error('The backup contains unreferenced binary payloads.')
   }
-  if (manifest.activity.some((item) => item.projectId !== projectId)) {
+  if (manifest.activity.some((item) => (
+    item.projectId !== projectId
+    || (item.datasetId !== null && !datasetIds.has(item.datasetId))
+  ))) {
     throw new Error('The backup activity contains an invalid project or dataset reference.')
   }
 }
@@ -232,6 +311,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   const datasetIds = new Set(datasets.map((item) => item.id))
   const activity = input.activity.map((item) => {
     const parsed = projectActivitySchema.parse(item)
+    // Historical events may outlive the dataset they refer to; keep the event and clear only the stale link.
     return parsed.datasetId !== null && !datasetIds.has(parsed.datasetId)
       ? { ...parsed, datasetId: null }
       : parsed
