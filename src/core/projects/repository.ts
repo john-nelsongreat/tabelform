@@ -256,6 +256,7 @@ const ACTIVITY_SUMMARIES: Record<ProjectActivityKind, string> = {
   'project-restored-from-backup': 'Project restored from backup',
   'source-imported': 'Source file added to project',
   'dataset-created': 'Dataset added to project',
+  'dataset-version-created': 'Dataset version saved',
   'dataset-removed': 'Dataset removed from project',
   'dataset-version-restored': 'Dataset version restored',
   'operation-applied': 'Cleaning operation applied',
@@ -1130,8 +1131,8 @@ export function createProjectRepository(
         activity.add({
           id: id(),
           projectId: input.projectId,
-          kind: 'operation-applied',
-          summary: ACTIVITY_SUMMARIES['operation-applied'],
+          kind: 'dataset-version-created',
+          summary: ACTIVITY_SUMMARIES['dataset-version-created'],
           createdAt: timestamp,
           sequence: await nextActivitySequence(activity, input.projectId),
           datasetId: input.datasetId,
