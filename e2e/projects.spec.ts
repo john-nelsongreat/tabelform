@@ -550,7 +550,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(at(`/projects/${projectId}`))
     const seeded = await page.evaluate(async () => {
@@ -638,6 +638,9 @@ test.describe('persistent projects', () => {
     await page.goto(at(`/projects/${projectId}`))
 
     const snapshotSeed = await page.evaluate(async () => {
+      const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
+      const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
@@ -647,52 +650,59 @@ test.describe('persistent projects', () => {
       const datasetStore = transaction.objectStore('datasets')
       const sourceStore = transaction.objectStore('sourceFiles')
       const versionStore = transaction.objectStore('datasetVersions')
-      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = datasetStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      const original = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = versionStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      const source = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = sourceStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
-      const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
-      const version = {
-        ...original,
-        id: 'snapshot-version-2',
-        version: 2,
-        parentVersionId: original.id,
-        storageKind: 'snapshot',
-        contentHash: hash,
-        payload,
-        rowCount: 2,
-        columnCount: 2,
-        operationLog: [
-          { type: 'test-transform', parametersJson: JSON.stringify({ delimiter: ',' }), softwareVersion: 'test-fixture', schemaVersion: 1 },
-          { type: 'normalize-headers', parametersJson: JSON.stringify({ case: 'lower' }), softwareVersion: 'test-fixture', schemaVersion: 1 },
-        ],
-        restoredFromVersionId: null,
-        createdAt: new Date().toISOString(),
-      }
-      versionStore.add(version)
-      datasetStore.put({ ...dataset, version: 2, currentVersionId: version.id })
-      await new Promise<void>((resolve, reject) => {
+      let sourceBytes: Blob | null = null
+      const seedResult = await new Promise<void>((resolve, reject) => {
+        let dataset: Record<string, unknown> | null = null
+        let original: Record<string, unknown> | null = null
+        let source: Record<string, unknown> | null = null
+        let ready = 0
         transaction.oncomplete = () => resolve()
         transaction.onerror = () => reject(transaction.error)
         transaction.onabort = () => reject(transaction.error)
+        const maybeWrite = () => {
+          ready += 1
+          if (ready !== 3 || dataset === null || original === null || source === null) return
+          sourceBytes = source.bytes as Blob
+          const version = {
+            ...original,
+            id: 'snapshot-version-2',
+            version: 2,
+            parentVersionId: original.id,
+            storageKind: 'snapshot',
+            contentHash: hash,
+            payload,
+            rowCount: 2,
+            columnCount: 2,
+            operationLog: [
+              { type: 'test-transform', parametersJson: JSON.stringify({ delimiter: ',' }), softwareVersion: 'test-fixture', schemaVersion: 1 },
+              { type: 'normalize-headers', parametersJson: JSON.stringify({ case: 'lower' }), softwareVersion: 'test-fixture', schemaVersion: 1 },
+            ],
+            restoredFromVersionId: null,
+            createdAt: new Date().toISOString(),
+          }
+          versionStore.add(version)
+          datasetStore.put({ ...dataset, version: 2, currentVersionId: version.id })
+        }
+        const datasetRequest = datasetStore.getAll()
+        const versionRequest = versionStore.getAll()
+        const sourceRequest = sourceStore.getAll()
+        datasetRequest.onsuccess = () => {
+          dataset = datasetRequest.result[0] as Record<string, unknown>
+          maybeWrite()
+        }
+        versionRequest.onsuccess = () => {
+          original = versionRequest.result[0] as Record<string, unknown>
+          maybeWrite()
+        }
+        sourceRequest.onsuccess = () => {
+          source = sourceRequest.result[0] as Record<string, unknown>
+          maybeWrite()
+        }
       })
       database.close()
       return {
-        originalText: await (source.bytes as Blob).text(),
-        operationTypes: (version.operationLog as Array<{ type: string }>).map((entry) => entry.type),
+        originalText: sourceBytes === null ? null : await sourceBytes.text(),
+        operationTypes: ['test-transform', 'normalize-headers'],
       }
     })
     expect(snapshotSeed.originalText).toBe('name,age\\nAda,36\\n')
@@ -707,37 +717,45 @@ test.describe('persistent projects', () => {
       const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
       const datasetStore = transaction.objectStore('datasets')
       const versionStore = transaction.objectStore('datasetVersions')
-      const dataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = datasetStore.getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
+      const rollbackResult = await new Promise<void>((resolve, reject) => {
+        let dataset: Record<string, unknown> | null = null
+        let current: Record<string, unknown> | null = null
+        let ready = 0
+        transaction.onabort = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        const maybeAbort = () => {
+          ready += 1
+          if (ready !== 2 || dataset === null || current === null) return
+          datasetStore.put({ ...dataset, version: 3, currentVersionId: 'aborted-version-3' })
+          versionStore.add({ ...current, id: 'aborted-version-3', version: 3, parentVersionId: current.id })
+          transaction.abort()
+        }
+        const datasetRequest = datasetStore.getAll()
+        const versionRequest = versionStore.get('snapshot-version-2')
+        datasetRequest.onsuccess = () => {
+          dataset = datasetRequest.result[0] as Record<string, unknown>
+          maybeAbort()
+        }
+        versionRequest.onsuccess = () => {
+          current = versionRequest.result as Record<string, unknown>
+          maybeAbort()
+        }
       })
-      const current = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = versionStore.get('snapshot-version-2')
-        request.onsuccess = () => resolve(request.result as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      datasetStore.put({ ...dataset, version: 3, currentVersionId: 'aborted-version-3' })
-      versionStore.add({ ...current, id: 'aborted-version-3', version: 3, parentVersionId: current.id })
-      transaction.abort()
-      await new Promise<void>((resolve) => { transaction.onabort = () => resolve() })
       const read = database.transaction(['datasets', 'datasetVersions'], 'readonly')
-      const savedDataset = await new Promise<Record<string, unknown>>((resolve, reject) => {
-        const request = read.objectStore('datasets').getAll()
-        request.onsuccess = () => resolve(request.result[0] as Record<string, unknown>)
-        request.onerror = () => reject(request.error)
-      })
-      const versions = await new Promise<unknown[]>((resolve, reject) => {
-        const request = read.objectStore('datasetVersions').getAll()
-        request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error)
-      })
-      await new Promise<void>((resolve, reject) => {
-        read.oncomplete = () => resolve()
-        read.onerror = () => reject(read.error)
-      })
+      const datasetRequest = read.objectStore('datasets').getAll()
+      const versionsRequest = read.objectStore('datasetVersions').getAll()
+      const [savedDatasets, versions] = await Promise.all([
+        new Promise<Record<string, unknown>[]>((resolve, reject) => {
+          datasetRequest.onsuccess = () => resolve(datasetRequest.result as Record<string, unknown>[])
+          datasetRequest.onerror = () => reject(datasetRequest.error)
+        }),
+        new Promise<unknown[]>((resolve, reject) => {
+          versionsRequest.onsuccess = () => resolve(versionsRequest.result)
+          versionsRequest.onerror = () => reject(versionsRequest.error)
+        }),
+      ])
       database.close()
-      return { currentVersion: savedDataset.version, versionCount: versions.length }
+      return { currentVersion: savedDatasets[0]?.version, versionCount: versions.length }
     })
     expect(rollback).toEqual({ currentVersion: 2, versionCount: 2 })
 
