@@ -72,3 +72,15 @@ The remediation updated the committed lockfile, including ESLint/TypeScript-ESLi
 ## Owner progression authorization
 
 On 2026-12-10 the owner explicitly instructed that, after this cross-batch audit and remediation, work should begin on Batch 3 and continue through Batch 5. This authorizes progression but does not let the assistant mark tasks owner-verified. Roadmap statuses remain `[P]` or `[~]` until the owner verifies them.
+
+
+## Follow-up review findings and closure corrections (2026-12-10)
+
+A subsequent review of the final-verification PR identified two additional documentation/UX issues that were not included in the original 918-unit/148-E2E verification:
+
+1. **Quota recovery guidance was ineffective.** The quota error suggested removing a dataset, but `removeDatasetReference` deliberately retains the original source Blob. The repository error now explains that unlinking a dataset does not reclaim its source file and directs the user to permanently delete an unused project from the Projects page. The existing delete flow explicitly confirms that all project files, datasets and activity will be deleted; the message also tells users to export needed work first. A focused unit assertion protects this guidance.
+2. **Batch 3 start conditions were ambiguous.** The roadmap now states a single hard gate: Batch 3 implementation may begin only after the final Batch 2 remediation PR is merged, a fresh cross-batch audit is published against that exact merged commit with no unresolved blocking findings, and fresh CI/security checks pass. Prior owner sequencing authorization allows progression after those gates; it does not close Batch 2, merge a PR or convert `[P]` tasks to owner-verified `[x]`.
+
+The original PRs #9 and #10 both referenced the same head commit `bf609fdb5268d4232f43863902ae44679bb53ce7` and both remained open at the time of this follow-up. They are not independent verification stages. This follow-up is isolated on `batch2-audit-closure` so the changes can receive a new, distinct CI run and review.
+
+**Verification status for this follow-up:** Source and test changes are committed; fresh CI, dependency audit and independent review are pending. The historical 918-unit/148-Playwright/zero-vulnerability result remains attributed only to its original commit and CI run; it is not represented as evidence for this follow-up commit.
