@@ -33,6 +33,49 @@ const sourceMetadataSchema = z.object({
   contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
 }).strict()
 
+function redactBackupOperationParameters(value: unknown, depth = 0): unknown {
+  if (depth > 20) {
+    throw new Error('Operation provenance is nested too deeply to store safely.')
+  }
+  if (Array.isArray(value)) return value.map((item) => redactBackupOperationParameters(item, depth + 1))
+  if (typeof value === 'object' && value !== null) {
+    const output = Object.create(null) as Record<string, unknown>
+    for (const [key, item] of Object.entries(value)) {
+      output[key] = /password|secret|token|api[-_]?key|authorization|credential|private[-_]?key/i.test(key)
+        ? '[REDACTED]'
+        : redactBackupOperationParameters(item, depth + 1)
+    }
+    return output
+  }
+  return value
+}
+
+function normalizeBackupOperationLog(entries: Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}>): Array<{
+  type: string
+  parametersJson: string
+  softwareVersion: string
+  schemaVersion: number
+}> {
+  return entries.map((entry) => {
+    let parameters: unknown
+    try {
+      parameters = JSON.parse(entry.parametersJson) as unknown
+    } catch {
+      throw new Error('Operation provenance must contain valid JSON parameters.')
+    }
+    const safeJson = JSON.stringify(redactBackupOperationParameters(parameters))
+    if (safeJson === undefined || safeJson.length > 65536) {
+      throw new Error('Operation provenance parameters exceed the 64 KiB limit.')
+    }
+    return { ...entry, parametersJson: safeJson }
+  })
+}
+
 const versionMetadataSchema = z.object({
   id: z.string().min(1).max(128),
   projectId: z.string().min(1).max(128),
@@ -55,7 +98,7 @@ const versionMetadataSchema = z.object({
     parametersJson: z.string().max(65536),
     softwareVersion: z.string().trim().min(1).max(64),
     schemaVersion: z.number().int().positive(),
-  }).strict()).max(100),
+  }).strict()).max(100).transform(normalizeBackupOperationLog),
   restoredFromVersionId: z.string().min(1).max(128).nullable(),
   createdAt: z.string().datetime({ offset: true }),
   payloadEntryId: z.string().min(1).max(160).nullable(),
