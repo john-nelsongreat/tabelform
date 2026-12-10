@@ -16,7 +16,7 @@
 
 1. Accept the Batch 0/1 work as the progression gate for Batch 2.
 2. Merge PR #7 and start Batch 2.
-3. Use IndexedDB for Batch 2 project metadata, source-file references, project activity and original source-file Blob storage.
+3. Use IndexedDB for Batch 2 project metadata, source-file references, project activity and original source-file Blob storage. The owner explicitly reconfirmed this technology choice on 2026-12-10 after reviewing the bounded scope. OPFS remains excluded.
 4. Carry the remaining research conditions forward to the batches that depend on them instead of blocking the project foundation.
 
 This is a bounded progression approval. It is not blanket approval for future feature batches, production Excel parsing, new Excel dependencies, cloud services, connectors, deployment or release.
