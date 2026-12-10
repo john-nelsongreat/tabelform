@@ -211,4 +211,53 @@ describe('project backup archive', () => {
       versions: [...input.versions, unrelatedVersion],
     })).rejects.toThrow('invalid lineage reference')
   })
+  it('rejects duplicated project dataset indexes that omit a real dataset', async () => {
+    const input = await fixture()
+    const secondDataset = {
+      ...input.datasets[0]!,
+      id: 'dataset-2',
+      name: 'other.csv',
+      sourceFileId: null,
+      currentVersionId: undefined,
+    }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, datasetIds: ['dataset-1', 'dataset-1'] },
+      datasets: [...input.datasets, secondDataset],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
+  it('rejects duplicated project source indexes that omit a real source', async () => {
+    const input = await fixture()
+    const secondSource = { ...input.sources[0]!, id: 'source-2' }
+    await expect(createProjectBackup({
+      ...input,
+      project: { ...input.project, sourceFileIds: ['source-1', 'source-1'] },
+      sources: [...input.sources, secondSource],
+    })).rejects.toThrow('duplicate record identifiers')
+  })
+
+  it('rejects activity records that reference datasets outside the backup', async () => {
+    const input = await fixture()
+    await expect(createProjectBackup({
+      ...input,
+      activity: input.activity.map((item) => ({ ...item, datasetId: 'missing-dataset' })),
+    })).rejects.toThrow('invalid project or dataset reference')
+  })
+
+  it('rejects cycles that pass through restored-from version references', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    await expect(createProjectBackup({
+      ...input,
+      versions: [
+        { ...sourceVersion, restoredFromVersionId: snapshotVersion.id },
+        snapshotVersion,
+      ],
+    })).rejects.toThrow('cyclic dataset version lineage')
+  })
+
 })
