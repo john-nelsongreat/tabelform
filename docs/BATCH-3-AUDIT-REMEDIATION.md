@@ -1,0 +1,71 @@
+# Batch 3 audit and remediation record
+
+**Date:** 2026-12-11  
+**Repository:** `john-nelsongreat/tabelform`  
+**Disposition:** Batch 3 implementation merged in PR #15; follow-up audit hardening is under PR #18.
+
+## Baseline and verification
+
+PR #15 merged as commit `5d87a4ae56ea8e880e5039c8fccc932613ccf85c`. The merged tree is the tested implementation from PR head `e24840258177ed67cf118e4b8a3ef838f8b471af`.
+
+GitHub Actions run [48668253394](https://github.com/john-nelsongreat/tabelform/actions/runs/48668253394) passed on that exact PR head:
+- 940 unit tests across 71 test files.
+- 154 Playwright tests.
+- Dependency security audit: zero reported vulnerabilities.
+- Typecheck, lint, production build, scope guard, distribution guard and development-server smoke test.
+- Chromium E2E job completed successfully.
+
+These results verify the merged baseline, not the later PR #18 changes. PR #18 requires fresh CI and independent code/security review on its final head.
+
+## Additional findings and corrections in PR #18
+
+### 1. Project resource indexes could duplicate one ID and omit another
+
+The backup validator compared index-array lengths to resource counts but did not prove set equality or uniqueness within the project's `datasetIds` and `sourceFileIds`. A manifest could repeat one valid ID and omit another while preserving the same length.
+
+**Correction:** Validate uniqueness and exact set equality for both project indexes. Regression tests cover duplicate-and-omit cases.
+
+### 2. Activity could retain an invalid dataset reference in an untrusted backup
+
+The backup parser validated the activity's project ID but did not validate a non-null activity dataset ID against the datasets in the backup.
+
+**Correction:** Reject imported manifests with foreign or missing activity dataset references. During export, preserve historical activity whose dataset has since been removed, but normalize only that stale dataset link to null. Tests cover both behaviors.
+
+### 3. Restore-reference cycles were not included in version-cycle validation
+
+Cycle detection followed `parentVersionId` but not `restoredFromVersionId`.
+
+**Correction:** Validate both reference edges during graph traversal. Added a regression case that creates a cycle through a restored-from reference.
+
+### 4. Branching was recorded as a restore
+
+A branch already records its source through `parentVersionId` and its parent dataset. Setting `restoredFromVersionId` as well incorrectly represented branching as a restore.
+
+**Correction:** Branch creation now leaves `restoredFromVersionId` null. Restore-as-new-version continues to populate that field. E2E and backup tests assert the distinction.
+
+### 5. Version provenance was stored but not sufficiently visible
+
+The version history exposed only the number of recorded operations, making it difficult to inspect lineage and operation metadata.
+
+**Correction:** Version history now shows parent version, branch/restore references and expandable operation details, including the redacted parameters and software/schema versions. E2E coverage verifies the visible provenance.
+
+## Existing Batch 3 capabilities retained
+
+- Immutable source Blob storage and SHA-256 checks.
+- Legacy source migration with recorded-size validation.
+- Snapshot-backed dataset versions and stale-parent conflict detection.
+- Ordered, bounded provenance with secret-key redaction.
+- Snapshot reopen independent of the original source Blob.
+- Restore-as-new-version and independent dataset branching.
+- Bounded local project backup/restore with manifest validation, payload integrity checks and ID remapping.
+
+## Explicit boundaries and deferred work
+
+- B4.3 remains responsible for connecting approved CSV cleaning results to `createDatasetVersion()`. The API foundation does not mean that ordinary cleaning sessions are already persisted.
+- Excel source bytes and engine/source references are preserved. No production Excel parser, sheet-level workbook model or Excel workspace is added in Batch 3.
+- Version comparison is metadata-level, not a cell-by-cell diff.
+- No new dependencies, OPFS, cloud sync, deployment or release are included.
+
+## Owner verification
+
+B3.1–B3.6 are recorded as **implemented, awaiting owner verification** (`[P]`). They must not be changed to owner-verified (`[x]`) by automation. Final acceptance requires PR #18 CI and independent review to pass, followed by the owner's application-level verification.
