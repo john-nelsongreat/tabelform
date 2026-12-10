@@ -146,8 +146,8 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Project name').fill('Dataset relationship project')
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Dataset relationship project' })).toBeVisible()
-    const projectId = page.url().split('/projects/')[1]
-    expect(projectId).toBeTruthy()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+    expect(projectId).not.toBe('')
 
     const seeded = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
