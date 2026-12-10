@@ -169,7 +169,7 @@ pkill -f "vite.*5173"
 
 ```bash
 npm run test        # Vitest unit/component tests (Node by default; DOM suites opt into jsdom)
-npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe and replay screens, the sample-data journey, plus axe accessibility checks
+npm run test:e2e    # Playwright specs (chromium only) against a fresh production build: app shell, import, cleaning, export, recipe, replay and project screens, project persistence/lifecycle, the sample-data journey, plus axe accessibility checks
 npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 npm run verify      # typecheck, lint, test, build, check:scope, check:dist, dev:check
