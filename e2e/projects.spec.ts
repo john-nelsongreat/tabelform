@@ -657,23 +657,38 @@ test.describe('persistent projects', () => {
         importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
         rowCount: 2,
         columnCount: 2,
-        operationLog: [{
-          type: 'test-transform',
-          parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported', delimiter: ',' }),
-          softwareVersion: 'test-fixture',
-          schemaVersion: 1,
-        }],
+        operationLog: [
+          {
+            type: 'test-transform',
+            parametersJson: JSON.stringify({ apiToken: 'must-not-be-exported', delimiter: ',' }),
+            softwareVersion: 'test-fixture',
+            schemaVersion: 1,
+          },
+          {
+            type: 'normalize-headers',
+            parametersJson: JSON.stringify({ case: 'lower' }),
+            softwareVersion: 'test-fixture',
+            schemaVersion: 1,
+          },
+        ],
       })
+      const originalSource = parent.sourceFileId === null
+        ? null
+        : await repository.getSourceFile(id, parent.sourceFileId)
       return {
         version: version.version,
         versionId: version.id,
         storageKind: version.storageKind,
         parametersJson: version.operationLog[0]?.parametersJson ?? '',
+        operationTypes: version.operationLog.map((entry) => entry.type),
+        originalText: originalSource === null ? null : await originalSource.bytes.text(),
       }
     }, projectId)
     expect(created).toMatchObject({ version: 2, storageKind: 'snapshot' })
     expect(created.parametersJson).not.toContain('must-not-be-exported')
     expect(created.parametersJson).toContain('[REDACTED]')
+    expect(created.operationTypes).toEqual(['test-transform', 'normalize-headers'])
+    expect(created.originalText).toBe('name,age\\nAda,36\\n')
 
     const failedWrite = await page.evaluate(async ({ id, parentVersionId }) => {
       const originalAdd = IDBObjectStore.prototype.add
@@ -725,6 +740,9 @@ test.describe('persistent projects', () => {
 
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
+    await page.getByText('Version history').click()
+    await expect(page.getByText('Compare metadata with current')).toBeVisible()
+    await expect(page.getByText('Content: Different')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
