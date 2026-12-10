@@ -336,4 +336,61 @@ describe('project backup archive', () => {
     })).rejects.toThrow('invalid relationship')
   })
 
+  it('redacts secret-bearing operation parameters on export and untrusted import', async () => {
+    const input = await fixture()
+    const [sourceVersion, snapshotVersion] = input.versions
+    if (sourceVersion === undefined || snapshotVersion === undefined) {
+      throw new Error('Expected source and snapshot versions')
+    }
+    const unsafeVersion = {
+      ...snapshotVersion,
+      operationLog: [{
+        type: 'test-transform',
+        parametersJson: JSON.stringify({
+          column: 'name',
+          apiToken: 'must-not-be-exported',
+          nested: { password: 'also-secret' },
+        }),
+        softwareVersion: 'test-fixture',
+        schemaVersion: 1,
+      }],
+    }
+    const safeExport = await createProjectBackup({
+      ...input,
+      versions: [sourceVersion, unsafeVersion],
+    })
+    expect(await safeExport.text()).not.toContain('must-not-be-exported')
+    const safeRoundTrip = await parseProjectBackup(safeExport)
+    expect(JSON.parse(safeRoundTrip.versions[1]!.operationLog[0]!.parametersJson)).toEqual({
+      column: 'name',
+      apiToken: '[REDACTED]',
+      nested: { password: '[REDACTED]' },
+    })
+
+    const ordinaryBackup = await createProjectBackup(input)
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await ordinaryBackup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await ordinaryBackup.slice(headerBytes, headerBytes + manifestLength).text()) as {
+      versions: Array<{ id: string; operationLog: Array<{ type: string; parametersJson: string; softwareVersion: string; schemaVersion: number }> }>
+    }
+    manifest.versions.find((version) => version.id === snapshotVersion.id)!.operationLog = [{
+      type: 'imported-transform',
+      parametersJson: JSON.stringify({ accessToken: 'untrusted-secret', column: 'name' }),
+      softwareVersion: 'untrusted-fixture',
+      schemaVersion: 1,
+    }]
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const payloads = ordinaryBackup.slice(headerBytes + manifestLength)
+    const untrustedBackup = new Blob([magic, nextLength, manifestBytes, payloads], { type: ordinaryBackup.type })
+    const imported = await parseProjectBackup(untrustedBackup)
+    expect(JSON.parse(imported.versions[1]!.operationLog[0]!.parametersJson)).toEqual({
+      accessToken: '[REDACTED]',
+      column: 'name',
+    })
+  })
+
 })
