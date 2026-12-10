@@ -263,9 +263,35 @@ export function createProjectRepository(
   }
 
   async function withDatabase<T>(work: (database: IDBDatabase) => Promise<T>): Promise<T> {
+    let activeTransaction: IDBTransaction | null = null
     try {
-      return await work(await getDatabase())
+      const database = await getDatabase()
+      // Track the operation's transaction so application-level validation failures also abort
+      // queued writes. IndexedDB aborts on request errors, but not on exceptions thrown by our
+      // async repository code after an earlier write request has already been queued.
+      const trackedDatabase = new Proxy(database, {
+        get(target, property) {
+          if (property === 'transaction') {
+            return (
+              storeNames: string | string[],
+              mode?: IDBTransactionMode,
+              options?: IDBTransactionOptions,
+            ) => {
+              activeTransaction = target.transaction(storeNames, mode, options)
+              return activeTransaction
+            }
+          }
+          const value: unknown = Reflect.get(target, property, target)
+          return typeof value === 'function' ? value.bind(target) : value
+        },
+      })
+      return await work(trackedDatabase)
     } catch (error) {
+      try {
+        activeTransaction?.abort()
+      } catch {
+        // A transaction that already completed or aborted cannot be aborted again.
+      }
       throw mapProjectStorageError(error)
     }
   }
