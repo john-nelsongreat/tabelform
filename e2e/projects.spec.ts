@@ -651,7 +651,7 @@ test.describe('persistent projects', () => {
       const sourceStore = transaction.objectStore('sourceFiles')
       const versionStore = transaction.objectStore('datasetVersions')
       let sourceBytes: Blob | null = null
-      const seedResult = await new Promise<void>((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         let dataset: Record<string, unknown> | null = null
         let original: Record<string, unknown> | null = null
         let source: Record<string, unknown> | null = null
@@ -717,7 +717,7 @@ test.describe('persistent projects', () => {
       const transaction = database.transaction(['datasets', 'datasetVersions'], 'readwrite')
       const datasetStore = transaction.objectStore('datasets')
       const versionStore = transaction.objectStore('datasetVersions')
-      const rollbackResult = await new Promise<void>((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         let dataset: Record<string, unknown> | null = null
         let current: Record<string, unknown> | null = null
         let ready = 0
