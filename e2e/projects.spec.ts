@@ -666,6 +666,7 @@ test.describe('persistent projects', () => {
       })
       return {
         version: version.version,
+        versionId: version.id,
         storageKind: version.storageKind,
         parametersJson: version.operationLog[0]?.parametersJson ?? '',
       }
@@ -673,6 +674,51 @@ test.describe('persistent projects', () => {
     expect(created).toMatchObject({ version: 2, storageKind: 'snapshot' })
     expect(created.parametersJson).not.toContain('must-not-be-exported')
     expect(created.parametersJson).toContain('[REDACTED]')
+
+    const failedWrite = await page.evaluate(async (id) => {
+      const originalAdd = IDBObjectStore.prototype.add
+      IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
+        if (
+          this.name === 'activity'
+          && typeof value === 'object'
+          && value !== null
+          && 'kind' in value
+          && value.kind === 'operation-applied'
+        ) {
+          throw new DOMException('Injected late version write failure', 'QuotaExceededError')
+        }
+        return key === undefined ? originalAdd.call(this, value) : originalAdd.call(this, value, key)
+      }
+      try {
+        const repositoryModule = '/src/core/projects/repository.ts'
+        const { createProjectRepository } = await import(repositoryModule)
+        const repository = createProjectRepository()
+        await repository.createDatasetVersion({
+          projectId: id,
+          datasetId: (await repository.listDatasets(id))[0]!.id,
+          parentVersionId: '${created.versionId}',
+          payload: new Blob(['failed snapshot'], { type: 'text/csv' }),
+          engine: 'csv',
+          rowCount: 0,
+          columnCount: 0,
+          operationLog: [],
+        })
+        throw new Error('The injected storage failure was not raised')
+      } catch (error) {
+        if (!(error instanceof DOMException) && !(error instanceof Error)) throw error
+      } finally {
+        IDBObjectStore.prototype.add = originalAdd
+      }
+      const repositoryModule = '/src/core/projects/repository.ts'
+      const { createProjectRepository } = await import(repositoryModule)
+      const repository = createProjectRepository()
+      const datasets = await repository.listDatasets(id)
+      const dataset = datasets[0]
+      if (dataset === undefined) throw new Error('Expected the dataset after rollback')
+      const versions = await repository.listDatasetVersions(id, dataset.id)
+      return { currentVersion: dataset.version, versionCount: versions.length }
+    }, projectId)
+    expect(failedWrite).toEqual({ currentVersion: 2, versionCount: 2 })
 
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
