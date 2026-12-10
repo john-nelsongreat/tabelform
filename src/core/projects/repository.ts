@@ -233,6 +233,18 @@ function makeId(): string {
   return globalThis.crypto.randomUUID()
 }
 
+async function calculateSourceHash(bytes: Blob): Promise<string> {
+  try {
+    return await sha256Blob(bytes)
+  } catch (error) {
+    throw new ProjectRepositoryError(
+      'storage-unavailable',
+      error instanceof Error ? error.message : 'The source file could not be verified and was not saved.',
+      { cause: error },
+    )
+  }
+}
+
 export function createProjectRepository(
   factory: IDBFactory = globalThis.indexedDB,
   options: { now?: () => Date; id?: () => string } = {},
@@ -482,7 +494,10 @@ export function createProjectRepository(
     },
 
     async createSourceFile(input) {
-      const contentHash = await sha256Blob(input.bytes)
+      if (!(input.bytes instanceof Blob) || input.bytes.size !== input.sizeBytes) {
+        throw new ProjectRepositoryError('invalid-record', 'The original file bytes do not match the recorded size.')
+      }
+      const contentHash = await calculateSourceHash(input.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, SOURCES, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
@@ -518,7 +533,10 @@ export function createProjectRepository(
 
 
     async addImportedDataset(input) {
-      const contentHash = await sha256Blob(input.bytes)
+      if (!(input.bytes instanceof Blob)) {
+        throw new ProjectRepositoryError('invalid-record', 'The original file bytes are not a valid Blob.')
+      }
+      const contentHash = await calculateSourceHash(input.bytes)
       return withDatabase(async (database) => {
         const transaction = database.transaction([PROJECTS, SOURCES, DATASETS, ACTIVITY], 'readwrite')
         const done = transactionResult(transaction)
