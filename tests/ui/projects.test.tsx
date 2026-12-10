@@ -73,6 +73,7 @@ function makeRepository(): ProjectRepository {
     getSourceFile: vi.fn(async () => null),
     listDatasetVersions: vi.fn(async () => []),
     getDatasetVersion: vi.fn(async () => null),
+    createDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
     restoreDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
     branchDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
     removeDatasetReference: vi.fn(async () => false),
