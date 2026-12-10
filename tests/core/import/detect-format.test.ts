@@ -26,8 +26,11 @@ function buildZip(
     name: string
     data: Uint8Array
     encrypted?: boolean
+    strongEncryption?: boolean
     dataDescriptor?: boolean
+    dataDescriptorSignature?: boolean
   }>,
+  reverseCentralDirectory = false,
 ): Uint8Array {
   const parts: Uint8Array[] = []
   const cdEntries: Array<{
@@ -44,35 +47,40 @@ function buildZip(
     const nameBytes = new TextEncoder().encode(entry.name)
     const flags =
       (entry.encrypted ? 0x0001 : 0) |
+      (entry.strongEncryption ? 0x0040 : 0) |
       (entry.dataDescriptor ? 0x0008 : 0)
 
-    // Local file header.
-    parts.push(buildLocalFileHeader(nameBytes.length, entry.data.byteLength, flags))
+    // Data-descriptor entries use zero placeholders in the local header.
+    const localSize = entry.dataDescriptor ? 0 : entry.data.byteLength
+    parts.push(buildLocalFileHeader(nameBytes.length, localSize, flags))
     parts.push(nameBytes)
     parts.push(entry.data)
+    if (entry.dataDescriptor) {
+      parts.push(buildDataDescriptor(entry.data.byteLength, entry.dataDescriptorSignature !== false))
+    }
 
-    // If data descriptor, sizes are zero in local header; record real sizes for CD.
-    const localCompressedSize = entry.dataDescriptor ? 0 : entry.data.byteLength
-    const localUncompressedSize = entry.dataDescriptor ? 0 : entry.data.byteLength
+    // The central directory carries authoritative sizes for descriptor entries.
 
     cdEntries.push({
       name: entry.name,
       data: entry.data,
       localHeaderOffset: offset,
-      compressedSize: entry.dataDescriptor ? entry.data.byteLength : localCompressedSize,
-      uncompressedSize: entry.dataDescriptor ? entry.data.byteLength : localUncompressedSize,
+      compressedSize: entry.data.byteLength,
+      uncompressedSize: entry.data.byteLength,
       flags,
     })
 
     offset +=
       LOCAL_FILE_HEADER_FIXED_SIZE +
       nameBytes.length +
-      entry.data.byteLength
+      entry.data.byteLength +
+      (entry.dataDescriptor ? (entry.dataDescriptorSignature === false ? 12 : 16) : 0)
   }
 
-  // Central directory.
+  // Central directory. ZIP permits directory order to differ from local-record order.
   const cdStart = offset
-  for (const cdEntry of cdEntries) {
+  const orderedCdEntries = reverseCentralDirectory ? [...cdEntries].reverse() : cdEntries
+  for (const cdEntry of orderedCdEntries) {
     const nameBytes = new TextEncoder().encode(cdEntry.name)
     parts.push(
       buildCentralDirectoryFileHeader(
@@ -183,6 +191,29 @@ function buildEndOfCentralDirectory(
   writeUint32LE(eocd, 16, cdOffset) // central directory offset
   writeUint16LE(eocd, 20, 0) // comment length
   return eocd
+}
+
+
+function buildDataDescriptor(size: number, withSignature: boolean): Uint8Array {
+  const descriptor = new Uint8Array(withSignature ? 16 : 12)
+  const base = withSignature ? 4 : 0
+  if (withSignature) writeUint32LE(descriptor, 0, 0x08074b50)
+  writeUint32LE(descriptor, base, 0) // CRC-32 fixture value
+  writeUint32LE(descriptor, base + 4, size)
+  writeUint32LE(descriptor, base + 8, size)
+  return descriptor
+}
+
+function findSignature(bytes: Uint8Array, signature: number): number {
+  for (let i = 0; i <= bytes.length - 4; i += 1) {
+    if (
+      bytes[i] === (signature & 0xff) &&
+      bytes[i + 1] === ((signature >>> 8) & 0xff) &&
+      bytes[i + 2] === ((signature >>> 16) & 0xff) &&
+      bytes[i + 3] === ((signature >>> 24) & 0xff)
+    ) return i
+  }
+  throw new Error('Signature not found: ' + signature.toString(16))
 }
 
 function concat(parts: Uint8Array[]): Uint8Array {
@@ -416,6 +447,115 @@ describe('B1.3 file format detection', () => {
       ])
       const result = detectFormat(zip, null, null)
       expect(result.format).toBe('xlsx')
+    })
+  })
+
+
+  describe('central/local structural reconciliation', () => {
+    test('central directory local-header offset must identify the matching local header', () => {
+      const zip = buildZip(xlsxParts())
+      const tampered = new Uint8Array(zip)
+      const cd = findSignature(tampered, 0x02014b50)
+      writeUint32LE(tampered, cd + 42, 1)
+      expect(detectFormat(tampered).format).toBe('corrupt')
+    })
+
+    test('central/local compression methods must agree', () => {
+      const zip = buildZip(xlsxParts())
+      const tampered = new Uint8Array(zip)
+      const local = findSignature(tampered, 0x04034b50)
+      writeUint16LE(tampered, local + 8, 8)
+      expect(detectFormat(tampered).format).toBe('corrupt')
+    })
+
+    test('central/local CRC and sizes must agree when no descriptor is present', () => {
+      const zip = buildZip(xlsxParts())
+      const tampered = new Uint8Array(zip)
+      const cd = findSignature(tampered, 0x02014b50)
+      writeUint32LE(tampered, cd + 16, 1)
+      expect(detectFormat(tampered).format).toBe('corrupt')
+    })
+
+    test('truncated local extra fields are rejected', () => {
+      const zip = buildZip(xlsxParts())
+      const tampered = new Uint8Array(zip)
+      const local = findSignature(tampered, 0x04034b50)
+      writeUint16LE(tampered, local + 28, 4)
+      expect(detectFormat(tampered).format).toBe('corrupt')
+    })
+
+    test('central directory ordering may differ from local-record ordering', () => {
+      const result = detectFormat(buildZip(xlsxParts(), true))
+      expect(result.format).toBe('xlsx')
+    })
+
+    test('strong-encryption flag is refused even without the ordinary encryption bit', () => {
+      const result = detectFormat(buildZip([
+        { name: 'xl/workbook.xml', data: new Uint8Array(0), strongEncryption: true },
+      ]))
+      expect(result.format).toBe('encrypted')
+    })
+  })
+
+  describe('data descriptor validation', () => {
+    test('valid descriptor with signature is accepted', () => {
+      const result = detectFormat(buildZip([
+        ...xlsxParts(),
+        { name: 'xl/worksheets/sheet1.xml', data: new Uint8Array([1, 2, 3]), dataDescriptor: true },
+      ]))
+      expect(result.format).toBe('xlsx')
+    })
+
+    test('valid descriptor without signature is accepted', () => {
+      const result = detectFormat(buildZip([
+        ...xlsxParts(),
+        { name: 'xl/worksheets/sheet1.xml', data: new Uint8Array([1, 2, 3]), dataDescriptor: true, dataDescriptorSignature: false },
+      ]))
+      expect(result.format).toBe('xlsx')
+    })
+
+    test('descriptor values must match central-directory CRC and sizes', () => {
+      const zip = buildZip([
+        ...xlsxParts(),
+        { name: 'xl/worksheets/sheet1.xml', data: new Uint8Array([1, 2, 3]), dataDescriptor: true },
+      ])
+      const tampered = new Uint8Array(zip)
+      const descriptor = findSignature(tampered, 0x08074b50)
+      writeUint32LE(tampered, descriptor + 4, 99)
+      expect(detectFormat(tampered).format).toBe('corrupt')
+    })
+  })
+
+  describe('ZIP64 structures', () => {
+    test('ZIP64 EOCD record and locator are recognized as unsupported', () => {
+      const ordinary = buildZip(xlsxParts())
+      const classicEocdOffset = ordinary.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      const zip64Eocd = new Uint8Array(56)
+      writeUint32LE(zip64Eocd, 0, 0x06064b50)
+      writeUint32LE(zip64Eocd, 4, 44)
+      writeUint16LE(zip64Eocd, 12, 45)
+      writeUint16LE(zip64Eocd, 14, 45)
+      const locator = new Uint8Array(20)
+      writeUint32LE(locator, 0, 0x07064b50)
+      writeUint32LE(locator, 4, 0)
+      writeUint32LE(locator, 8, classicEocdOffset)
+      writeUint32LE(locator, 12, 0)
+      writeUint32LE(locator, 16, 1)
+      const classicEocd = ordinary.slice(classicEocdOffset)
+      const zip = concat([
+        ordinary.slice(0, classicEocdOffset),
+        zip64Eocd,
+        locator,
+        classicEocd,
+      ])
+      expect(detectFormat(zip).format).toBe('unsupported')
+    })
+
+    test('ZIP64 sentinel values in classic EOCD are unsupported', () => {
+      const zip = new Uint8Array(buildZip(xlsxParts()))
+      const eocd = zip.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      writeUint16LE(zip, eocd + 10, 0xffff)
+      expect(detectFormat(zip).format).toBe('unsupported')
     })
   })
 
