@@ -757,7 +757,7 @@ test.describe('persistent projects', () => {
     await page.reload()
     await expect(page.getByText('2 version record(s)')).toBeVisible()
     await page.getByText('Version history').click()
-    await expect(page.getByText('Compare metadata with current')).toBeVisible()
+    await page.getByText('Compare metadata with current').click()
     await expect(page.getByText('Content: Different')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?projectId=.*&reopenedDataset=/)
