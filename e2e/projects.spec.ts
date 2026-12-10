@@ -550,7 +550,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at(`/projects/${projectId}`))
     const seeded = await page.evaluate(async () => {
