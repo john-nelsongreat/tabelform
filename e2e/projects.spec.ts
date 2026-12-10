@@ -695,9 +695,22 @@ test.describe('persistent projects', () => {
         write.onerror = () => reject(write.error)
         write.onabort = () => reject(write.error)
       })
+      const originalText = await (source.bytes as Blob).text()
+      const corruptSource = database.transaction(['sourceFiles'], 'readwrite')
+      const sourceStore = corruptSource.objectStore('sourceFiles')
+      const sourceRequest = sourceStore.getAll()
+      sourceRequest.onsuccess = () => {
+        const originalSource = sourceRequest.result[0] as Record<string, unknown>
+        sourceStore.put({ ...originalSource, bytes: new Blob(['corrupt original source'], { type: 'text/csv' }) })
+      }
+      await new Promise<void>((resolve, reject) => {
+        corruptSource.oncomplete = () => resolve()
+        corruptSource.onerror = () => reject(corruptSource.error)
+        corruptSource.onabort = () => reject(corruptSource.error)
+      })
       database.close()
       return {
-        originalText: await (source.bytes as Blob).text(),
+        originalText,
         operationTypes: (version.operationLog as Array<{ type: string }>).map((entry) => entry.type),
       }
     })
