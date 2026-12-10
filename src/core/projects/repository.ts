@@ -69,7 +69,7 @@ export function mapProjectStorageError(error: unknown): ProjectRepositoryError {
   if (errorName === 'QuotaExceededError') {
     return new ProjectRepositoryError(
       'quota-exceeded',
-      'Browser storage is full. Remove an unused project or dataset and try again.',
+      'Browser storage is full. Removing a dataset reference does not delete its original file. To free space now, permanently delete an unused project from Projects; this removes that project's datasets, original source files and activity. Export anything you need first.',
       { cause: error },
     )
   }
