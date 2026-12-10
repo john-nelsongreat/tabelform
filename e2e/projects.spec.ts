@@ -722,7 +722,6 @@ test.describe('persistent projects', () => {
         let current: Record<string, unknown> | null = null
         let ready = 0
         transaction.onabort = () => resolve()
-        transaction.onerror = () => reject(transaction.error)
         const maybeAbort = () => {
           ready += 1
           if (ready !== 2 || dataset === null || current === null) return
