@@ -1,7 +1,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
+import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion, ProjectSourceFile } from '../core/projects/model'
 import { parseProjectBackup } from '../core/projects/backup'
 import { sha256Blob } from '../core/projects/hash'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
@@ -18,6 +18,7 @@ export function ProjectOverviewPage() {
   const [datasets, setDatasets] = useState<ProjectDataset[]>([])
   const [activity, setActivity] = useState<ProjectActivity[]>([])
   const [versionsByDataset, setVersionsByDataset] = useState<Record<string, ProjectDatasetVersion[]>>({})
+  const [sourcesById, setSourcesById] = useState<Record<string, ProjectSourceFile>>({})
   const [openingDatasetId, setOpeningDatasetId] = useState<string | null>(null)
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null)
   const [backupBusy, setBackupBusy] = useState(false)
@@ -43,11 +44,15 @@ export function ProjectOverviewPage() {
         const versionEntries = await Promise.all(nextDatasets.map(async (dataset) => (
           [dataset.id, await repository.listDatasetVersions(projectId, dataset.id)] as const
         )))
+        const sourceEntries = nextProject === null ? [] : await Promise.all(nextProject.sourceFileIds.map(async (sourceId) => (
+          [sourceId, await repository.getSourceFile(projectId, sourceId)] as const
+        )))
         if (!active) return
         setProject(nextProject)
         setDatasets(nextDatasets)
         setActivity(nextActivity)
         setVersionsByDataset(Object.fromEntries(versionEntries))
+        setSourcesById(Object.fromEntries(sourceEntries.filter((entry): entry is readonly [string, ProjectSourceFile] => entry[1] !== null)))
         setError(nextProject === null ? 'This project could not be found.' : null)
       } catch (cause) {
         if (!active) return
@@ -367,6 +372,27 @@ export function ProjectOverviewPage() {
                                     <p className="text-xs text-ink-muted">
                                       {version.importSettings === null ? 'Original import settings were not recorded' : `Delimiter ${version.importSettings.delimiter === '\t' ? 'Tab' : version.importSettings.delimiter}, ${version.importSettings.encoding}, header row ${version.importSettings.headerRecordIndex}`}
                                     </p>
+                                    <details className="mt-2">
+                                      <summary className="cursor-pointer text-xs font-medium text-ink">Lineage and operations</summary>
+                                      <div className="mt-2 space-y-2 text-xs text-ink-muted">
+                                        <p>Source file: {version.sourceFileId === null ? 'Not recorded' : sourcesById[version.sourceFileId]?.fileName ?? `Missing source (${version.sourceFileId})`}</p>
+                                        <p>Parent: {version.parentVersionId === null ? 'Original import' : `Version ${Object.values(versionsByDataset).flat().find((item) => item.id === version.parentVersionId)?.version ?? 'unknown'} · ${version.parentVersionId}`}</p>
+                                        {version.restoredFromVersionId !== null && <p>Restored from version: {version.restoredFromVersionId}</p>}
+                                        {version.operationLog.length === 0 ? (
+                                          <p>No transformation operations were recorded for this version.</p>
+                                        ) : (
+                                          <ol className="list-decimal space-y-1 pl-5">
+                                            {version.operationLog.map((operation, index) => (
+                                              <li key={`${version.id}-${index}`}>
+                                                <p className="font-medium text-ink">{operation.type}</p>
+                                                <p>Parameters: {operation.parametersJson}</p>
+                                                <p>Software {operation.softwareVersion} · schema {operation.schemaVersion}</p>
+                                              </li>
+                                            ))}
+                                          </ol>
+                                        )}
+                                      </div>
+                                    </details>
                                     {version.id !== dataset.currentVersionId && (
                                       <details className="mt-2">
                                         <summary className="cursor-pointer text-xs font-medium text-ink">Compare metadata with current</summary>
