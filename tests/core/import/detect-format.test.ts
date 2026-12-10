@@ -204,6 +204,15 @@ function buildDataDescriptor(size: number, withSignature: boolean): Uint8Array {
   return descriptor
 }
 
+function readUint32LE(bytes: Uint8Array, offset: number): number {
+  return (
+    bytes[offset]! |
+    (bytes[offset + 1]! << 8) |
+    (bytes[offset + 2]! << 16) |
+    (bytes[offset + 3]! << 24)
+  ) >>> 0
+}
+
 function findSignature(bytes: Uint8Array, signature: number): number {
   for (let i = 0; i <= bytes.length - 4; i += 1) {
     if (
@@ -557,6 +566,51 @@ describe('B1.3 file format detection', () => {
       writeUint16LE(zip, eocd + 10, 0xffff)
       expect(detectFormat(zip).format).toBe('unsupported')
     })
+  })
+
+  describe('ZIP64 and descriptor edge cases', () => {
+
+    test('ZIP64 extra field in central directory is unsupported', () => {
+      const ordinary = buildZip([{ name: 'ordinary.txt', data: new Uint8Array(0) }])
+      const cd = findSignature(ordinary, 0x02014b50)
+      const filenameLength = ordinary[cd + 28]! | (ordinary[cd + 29]! << 8)
+      const extraStart = cd + CENTRAL_DIRECTORY_HEADER_FIXED_SIZE + filenameLength
+      const expanded = new Uint8Array(ordinary.length + 4)
+      expanded.set(ordinary.slice(0, extraStart), 0)
+      writeUint16LE(expanded, extraStart, 0x0001)
+      writeUint16LE(expanded, extraStart + 2, 0)
+      expanded.set(ordinary.slice(extraStart), extraStart + 4)
+      writeUint16LE(expanded, cd + 30, 4)
+      const eocd = expanded.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      const oldEocd = ordinary.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      writeUint32LE(expanded, eocd + 12, readUint32LE(ordinary, oldEocd + 12) + 4)
+      expect(detectFormat(expanded).format).toBe('unsupported')
+    })
+
+    test('truncated data descriptor is rejected', () => {
+      const ordinary = buildZip([
+        ...xlsxParts(),
+        { name: 'xl/worksheets/sheet1.xml', data: new Uint8Array([1, 2, 3]), dataDescriptor: true },
+      ])
+      const descriptor = findSignature(ordinary, 0x08074b50)
+      const truncated = concat([ordinary.slice(0, descriptor), ordinary.slice(descriptor + 16)])
+      const newEocd = truncated.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      const oldEocd = ordinary.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      writeUint32LE(
+        truncated,
+        newEocd + 16,
+        readUint32LE(ordinary, oldEocd + 16) - 16,
+      )
+      expect(detectFormat(truncated).format).toBe('corrupt')
+    })
+
+    test('multi-disk EOCD is rejected', () => {
+      const ordinary = new Uint8Array(buildZip(xlsxParts()))
+      const eocd = ordinary.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      writeUint16LE(ordinary, eocd + 4, 1)
+      expect(detectFormat(ordinary).format).toBe('corrupt')
+    })
+
   })
 
   describe('ZIP64 rejection', () => {
