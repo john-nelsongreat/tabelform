@@ -52,8 +52,8 @@ export const projectDatasetVersionSchema = z.object({
   contentHash: z.string().regex(/^sha256:[a-f0-9]{64}$/),
   payload: z.custom<Blob>((value) => typeof Blob !== 'undefined' && value instanceof Blob).nullable(),
   importSettings: projectImportSettingsSchema.nullable(),
-  rowCount: z.number().int().nonnegative(),
-  columnCount: z.number().int().nonnegative(),
+  rowCount: z.number().int().nonnegative().nullable(),
+  columnCount: z.number().int().nonnegative().nullable(),
   operationLog: z.array(z.object({
     type: z.string().trim().min(1).max(80),
     parametersJson: z.string().max(65536),
