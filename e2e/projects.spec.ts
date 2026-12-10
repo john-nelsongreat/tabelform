@@ -645,7 +645,7 @@ test.describe('persistent projects', () => {
       const dataset = datasets[0]
       if (dataset === undefined) throw new Error('Expected the imported dataset')
       const versions = await repository.listDatasetVersions(id, dataset.id)
-      const parent = versions.find((version) => version.id === dataset.currentVersionId) ?? versions[0]
+      const parent = versions.find((version: { id: string }) => version.id === dataset.currentVersionId) ?? versions[0]
       if (parent === undefined) throw new Error('Expected the original dataset version')
       const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
       const version = await repository.createDatasetVersion({
@@ -654,7 +654,7 @@ test.describe('persistent projects', () => {
         parentVersionId: parent.id,
         payload,
         engine: 'csv',
-        importSettings: parent.importSettings,
+        importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
         rowCount: 2,
         columnCount: 2,
         operationLog: [{
