@@ -550,7 +550,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(at(`/projects/${projectId}`))
     const seeded = await page.evaluate(async () => {
@@ -601,12 +601,12 @@ test.describe('persistent projects', () => {
 
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
-    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
     await expect(page.getByLabel('Delimiter')).toHaveValue(',')
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     await page.goto(at(`/projects/${projectId}`))
     await page.getByText('Version history').click()
@@ -683,7 +683,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('Legacy row count unknown')).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
-    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=.*legacySettings=1/)
+    await expect(page).toHaveURL(/\/import\?reopenedDataset=.*legacySettings=1/)
     await expect(page.getByText('This dataset predates saved import settings.')).toBeVisible()
     await expect(page.getByText('Ada')).toBeVisible()
   })
@@ -702,7 +702,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,score\\nAda,99\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${originalProjectId}`))
 
     const downloadPromise = page.waitForEvent('download')
@@ -722,7 +722,7 @@ test.describe('persistent projects', () => {
 
     page.once('dialog', (dialog) => dialog.accept())
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
-    await expect(page).toHaveURL(/\\/import\\?reopenedDataset=/)
+    await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByText('Ada')).toBeVisible()
 
     await page.goto(at('/projects'))
