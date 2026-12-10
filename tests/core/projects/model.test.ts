@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   createProjectRecord,
+  projectActivitySchema,
   projectSchema,
   projectNameSchema,
   validateProject,
@@ -27,6 +28,18 @@ describe('project domain model', () => {
     })
     expect(project).not.toHaveProperty('rows')
     expect(projectSchema.safeParse(project).success).toBe(true)
+  })
+
+  it('defaults activity sequence for records written before ordered activity was added', () => {
+    const activity = projectActivitySchema.parse({
+      id: 'activity-1',
+      projectId: 'project-1',
+      kind: 'project-created',
+      summary: 'Project created',
+      createdAt: '2026-12-10T12:00:00.000Z',
+      datasetId: null,
+    })
+    expect(activity.sequence).toBe(0)
   })
 
   it('rejects empty and overlong project names', () => {
