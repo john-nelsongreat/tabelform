@@ -60,6 +60,17 @@ export function ProjectsPage() {
     }
   }
 
+
+  async function restoreProject(projectId: string) {
+    if (repository === null) return
+    try {
+      await repository.restoreProject(projectId)
+      await refresh()
+    } catch (cause) {
+      setFormError(cause instanceof Error ? cause.message : 'The project could not be restored.')
+    }
+  }
+
   async function deleteProject(projectId: string, projectName: string) {
     if (repository === null) return
     const confirmed = window.confirm(
@@ -161,8 +172,10 @@ export function ProjectsPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className={BTN_SECONDARY} onClick={() => { setEditingProjectId(project.id); setEditingName(project.name) }}>Rename</button>
-                    {project.archivedAt === null && (
+                    {project.archivedAt === null ? (
                       <button type="button" className={BTN_SECONDARY} onClick={() => void archiveProject(project.id)}>Archive</button>
+                    ) : (
+                      <button type="button" className={BTN_SECONDARY} onClick={() => void restoreProject(project.id)}>Restore</button>
                     )}
                     <button type="button" className={BTN_DANGER} onClick={() => void deleteProject(project.id, project.name)}>Delete</button>
                   </div>
