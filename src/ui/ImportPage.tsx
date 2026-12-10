@@ -221,6 +221,19 @@ export function ImportPage() {
       <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
         Import a CSV
       </h1>
+      {searchParams.get('reopenedDataset') !== null && (
+        <section className={CARD} aria-label="Reopened project dataset">
+          <p className="font-medium text-ink">Saved project dataset reopened</p>
+          <p className={PROSE_SMALL}>
+            Review the import preview before continuing to cleaning. The original project source file remains unchanged.
+          </p>
+          {searchParams.get('legacySettings') === '1' && (
+            <p role="status" className={PROSE_SMALL}>
+              This dataset predates saved import settings. Tabelform used the default settings; check the preview and adjust them if needed.
+            </p>
+          )}
+        </section>
+      )}
       {projectId !== null && (
         <section className={CARD} aria-label="Project import destination">
           <p className="text-sm text-ink">
