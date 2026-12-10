@@ -420,7 +420,7 @@ Record meaningful project events (import, derived dataset created, operation app
 **Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The owner has authorized progression once these conditions are met; individual B2 `[P]` statuses remain awaiting owner verification and must not be changed to `[x]` by automation. Publish the audit-closure report before the first Batch 3 code change.
 
 ### B3.1 — Implement immutable source-file storage
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — DRAFT PR #12**
 
 Store original imported bytes separately from project metadata and derived datasets. Record filename, detected format, size, import timestamp, content hash and project relationship. Treat originals as read-only. Handle duplicate imports deliberately without confusing identity and content equality.
 
@@ -1219,6 +1219,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Preserve the existing CSV workflow and local-first behavior. Keep source bytes separate from project metadata and dataset references.
 6. Update task statuses/evidence accurately. Use `[P]` for implemented work awaiting owner verification; use `[~]` where acceptance criteria remain incomplete.
-7. Do not begin Batch 3 until Batch 2 is owner verified. The Batch 0/1 approval does not approve Excel parser adoption, deployment or release.
+7. Batch 3 may proceed only after the Batch 2 remediation is merged, the cross-batch audit is published against that exact merged commit with no unresolved blocking findings, and fresh CI/security checks pass. The owner has explicitly authorized progression without converting Batch 2 `[P]` tasks to `[x]`; those remain pending task-specific owner verification. The Batch 0/1 approval does not approve Excel parser adoption, deployment or release.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**
