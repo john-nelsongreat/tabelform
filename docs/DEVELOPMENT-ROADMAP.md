@@ -283,7 +283,7 @@ Specify the minimum common interface through which analytics, quality and visual
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and executable detection tests in `tests/core/import/detect-format.test.ts` (27 tests); design-only utility, no user-facing import feature added.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and executable detection tests in `tests/core/import/detect-format.test.ts` (42 tests; final updated-head CI pending); design-only utility, no user-facing import feature added.
 
 **Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 15 executable tests delivered. Full-path tests (oversized, mislabeled through import) deferred to Batch 2 (Excel engine not built).
 
