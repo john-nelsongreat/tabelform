@@ -187,6 +187,7 @@ export function ImportPage() {
           projectId,
           fileName,
           mediaType: 'text/csv',
+          detectedFormat: 'csv',
           bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
         })
         await projectStore?.refresh()
