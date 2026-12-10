@@ -453,6 +453,17 @@ export function createProjectRepository(
           await done
           return false
         }
+        const projectDatasets: unknown[] = await requestResult(datasets.index('projectId').getAll(projectId))
+        const hasChildren = projectDatasets.some((candidate) => {
+          const child = candidate as { id?: unknown; parentDatasetId?: unknown }
+          return child.id !== datasetId && child.parentDatasetId === datasetId
+        })
+        if (hasChildren) {
+          throw new ProjectRepositoryError(
+            'conflict',
+            'Remove derived datasets before removing their parent dataset.',
+          )
+        }
         datasets.delete(datasetId)
         const timestamp = now().toISOString()
         projects.put(projectSchema.parse({
