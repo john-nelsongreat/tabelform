@@ -743,12 +743,12 @@ test.describe('persistent projects', () => {
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles(file)
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${projectId}`))
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({ ...file, name: 'same-copy.csv' })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
 
     const sources = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -782,7 +782,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await page.goto(at(`/projects/${originalProjectId}`))
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Export project backup' }).click()
