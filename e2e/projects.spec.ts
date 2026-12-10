@@ -746,7 +746,10 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page).toHaveURL(/\/import\?reopenedDataset=/)
     await expect(page.getByText('Bea')).toBeVisible()
-    await expect(page.getByText('Snapshot recovery')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\\/clean\\?projectId=.*&datasetId=.*&versionId=/)
+    await page.goto(at(`/projects/${projectId}`))
+    await expect(page.getByText('1 saved')).toBeVisible()
   })
 
   test('lazily migrates Batch 2 source records and warns when old import settings are unavailable', async ({ page }) => {
