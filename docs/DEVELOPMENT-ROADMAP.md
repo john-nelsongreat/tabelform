@@ -212,7 +212,7 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
-**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 887 tests PASS on PR #7 pre-correction head `34656a9` (CI `48567365873`); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The current review correction adds 15 ZIP detection tests (42 detection tests total; expected suite count 902); final updated-head CI is pending.
+**Evidence:** `docs/B0.3-BASELINE.md` recorded the fresh baseline: typecheck/lint/build/check:scope/check:dist/dev:check PASS; Vitest 64 files / 902 tests PASS on final PR #7 head `20c36eb` (CI `48571470264`); Playwright 137/137 PASS including `e2e/export.spec.ts:317`. The 42 ZIP detection tests pass on that exact head.
 
 **Root cause unresolved:** The previously reported local `NotReadableError` at `e2e/export.spec.ts:317` could not be reproduced across 5 targeted/full-spec runs. Root cause is not established. B0.3 remains `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; the original failure root cause is unproven, and the owner may decide whether non-reproducibility is sufficient.
 
@@ -1199,6 +1199,6 @@ When starting work from this roadmap:
 4. Inspect the current working tree and branch; do not overwrite uncommitted user work.
 5. Run the baseline and produce the Batch 0 recovery report.
 6. Update task statuses/evidence accurately.
-7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized E0.2's scratch-only Route B comparison; complete only that task, report the result, and stop before B1.1–B1.7 or any parser/application implementation.
+7. Follow the current owner-authorized workflow and explicit task gates. R6c/R6d are integrated and E0.1 is complete. The owner has authorized the continuous Batch 0 and Batch 1 investigation sequence. Complete B0.1–B0.5, then B1.1–B1.7 in dependency order. This authorization does not approve production parser/application implementation, Batch 2, deployment or release.
 
 **The roadmap is a controlled plan, not blanket permission to implement every listed feature. The owner's authorization to update this plan is not authorization to merge, release, deploy, change GitHub settings or implement owner-controlled behavior changes. Owner verification and explicit batch authorization govern progression.**
