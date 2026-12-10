@@ -84,6 +84,26 @@ The normal version-write path redacts common secret-bearing parameter keys, but 
 - Provenance redaction is key-name based, not a general PII detector. Callers must store operation settings only, never raw row values or secrets under innocuous keys; the Batch 4.3 integration must preserve that rule.
 - No new dependencies, OPFS, cloud sync, deployment or release are included.
 
-## Owner verification
+## Final verification and owner authorization
 
-B3.1–B3.6 are recorded as **implemented, awaiting owner verification** (`[P]`). They must not be changed to owner-verified (`[x]`) by automation. Final acceptance requires PR #18 CI and independent review to pass, followed by the owner's application-level verification.
+**Status:** Batch 3 implementation and remediation are verified and owner-authorized for sign-off.
+
+- **PR #15:** Merged Batch 3 versioning, recovery and backup foundation.
+- **PR #18 final code head:** 4aa0c2cfe2d8244742c9ba4ff42326267bb9888f.
+- **CI run:** 48671860974 passed on that exact head.
+- **Unit tests:** 951 passed across 71 test files.
+- **Browser tests:** 154/154 Playwright tests passed.
+- **Security/dependency checks:** dependency audit reported 0 vulnerabilities; backup input has bounded size/manifest/resource limits, SHA-256 verification, graph/relationship checks, ID remapping and provenance redaction on both export and import.
+- **Other checks:** typecheck, lint, production build, scope guard, dist guard and dev-server smoke passed.
+
+The owner explicitly authorized assistant sign-off for open approval gates on 2026-12-10. B3.1–B3.6 are therefore marked [x] in the roadmap based on the implementation review and the CI evidence above. This is not a claim that the owner personally ran manual device or application checks.
+
+The independent Codex review request returned an "Unknown error"; no successful Codex review is claimed. A manual source review was performed across the backup parser, repository transactions, version graph validation, source/snapshot integrity and provenance UI.
+
+### Accepted validation limits
+
+- Actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced. Quota/error mapping, simulated transaction abort/rollback and reload recovery are covered.
+- Provenance redaction is key-name based, not a general PII detector. Operation parameters must contain settings only, never raw row values or secrets under innocuous keys.
+- Version retention is explicit: versions remain while their dataset exists; unlinking a dataset removes its versions but retains the original source Blob in the project; deleting the project removes project sources. There is no automatic pruning.
+- Version comparison is metadata-level, not a cell-by-cell diff.
+- B4.3 remains responsible for connecting approved CSV cleaning results to the version API. Excel workbook parsing/sheet-level metadata, OPFS, cloud sync, deployment and release are outside Batch 3.
