@@ -800,6 +800,8 @@ test.describe('persistent projects', () => {
       delete source.detectedFormat
       delete source.hashAlgorithm
       delete source.contentHash
+      // Simulate a legacy record whose Blob was truncated or whose size metadata is corrupt.
+      source.sizeBytes = Number(source.sizeBytes) + 1
       sourceStore.put(source)
       await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
@@ -809,6 +811,34 @@ test.describe('persistent projects', () => {
       database.close()
     })
 
+    await page.reload()
+    await expect(page.getByRole('alert')).toContainText('legacy source file size does not match its stored metadata')
+
+    // Restore the authentic recorded size and verify that safe migration still succeeds.
+    await page.evaluate(async () => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('sourceFiles', 'readwrite')
+      const store = transaction.objectStore('sourceFiles')
+      const records = await new Promise<Array<Record<string, unknown>>>((resolve, reject) => {
+        const request = store.getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const source = records[0]
+      if (source === undefined || !(source.bytes instanceof Blob)) throw new Error('Legacy source fixture is missing.')
+      source.sizeBytes = source.bytes.size
+      store.put(source)
+      await new Promise<void>((resolve, reject) => {
+        transaction.oncomplete = () => resolve()
+        transaction.onerror = () => reject(transaction.error)
+        transaction.onabort = () => reject(transaction.error)
+      })
+      database.close()
+    })
     await page.reload()
     await expect(page.getByText('1 version record(s)')).toBeVisible()
     await page.getByText('Version history').click()
