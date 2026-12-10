@@ -643,15 +643,26 @@ export function createProjectRepository(
     },
 
     async getSourceFile(projectId, sourceFileId) {
-      return withDatabase(async (database) => {
+      const source = await withDatabase(async (database) => {
         const transaction = database.transaction(SOURCES, 'readonly')
         const done = transactionResult(transaction)
         const value: unknown = await requestResult(transaction.objectStore(SOURCES).get(sourceFileId))
         await done
         if (value === undefined) return null
-        const source = requireSourceFile(value, sourceFileId)
-        return source.projectId === projectId ? source : null
+        const record = requireSourceFile(value, sourceFileId)
+        return record.projectId === projectId ? record : null
       })
+      if (source === null) return null
+      if (source.contentHash !== undefined) {
+        const actualHash = await calculateSourceHash(source.bytes)
+        if (actualHash !== source.contentHash) {
+          throw new ProjectRepositoryError(
+            'invalid-record',
+            'The stored original file failed its integrity check. It was not opened or changed.',
+          )
+        }
+      }
+      return source
     },
 
     async createDataset(input) {
