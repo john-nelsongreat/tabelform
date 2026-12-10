@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import type { Project, ProjectActivity, ProjectDataset } from '../core/projects/model'
+import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
 import { useProjectStore } from './projects/project-store-context'
+import { useImportSession } from './import-session-context'
 
 export function ProjectOverviewPage() {
   const { projectId } = useParams<{ projectId: string }>()
   const { repository, refresh } = useProjectStore()
+  const navigate = useNavigate()
+  const { bytes: activeBytes, openFile } = useImportSession()
   const [project, setProject] = useState<Project | null>(null)
   const [datasets, setDatasets] = useState<ProjectDataset[]>([])
   const [activity, setActivity] = useState<ProjectActivity[]>([])
+  const [versionsByDataset, setVersionsByDataset] = useState<Record<string, ProjectDatasetVersion[]>>({})
+  const [openingDatasetId, setOpeningDatasetId] = useState<string | null>(null)
+  const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [removingDatasetId, setRemovingDatasetId] = useState<string | null>(null)
@@ -30,10 +36,14 @@ export function ProjectOverviewPage() {
           repository.listDatasets(projectId),
           repository.listActivity(projectId, 20),
         ])
+        const versionEntries = await Promise.all(nextDatasets.map(async (dataset) => (
+          [dataset.id, await repository.listDatasetVersions(projectId, dataset.id)] as const
+        )))
         if (!active) return
         setProject(nextProject)
         setDatasets(nextDatasets)
         setActivity(nextActivity)
+        setVersionsByDataset(Object.fromEntries(versionEntries))
         setError(nextProject === null ? 'This project could not be found.' : null)
       } catch (cause) {
         if (!active) return
@@ -45,6 +55,79 @@ export function ProjectOverviewPage() {
     void load()
     return () => { active = false }
   }, [repository, projectId])
+
+  async function openDatasetVersion(dataset: ProjectDataset, version: ProjectDatasetVersion) {
+    if (repository === null || project === null || version.sourceFileId === null) {
+      setError('This dataset version has no original source file to reopen.')
+      return
+    }
+    if (activeBytes !== null && !window.confirm(
+      'Opening this saved dataset will replace the current import and cleaning workspace. Continue?',
+    )) return
+    setOpeningDatasetId(dataset.id)
+    setError(null)
+    try {
+      const source = await repository.getSourceFile(project.id, version.sourceFileId)
+      if (source === null) {
+        throw new Error('The original source file for this dataset version is missing.')
+      }
+      const bytes = new Uint8Array(await source.bytes.arrayBuffer())
+      openFile(source.fileName, bytes, version.importSettings ?? undefined)
+      navigate(`/import?reopenedDataset=${encodeURIComponent(dataset.id)}&legacySettings=${version.importSettings === null ? '1' : '0'}`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The saved dataset could not be reopened.')
+    } finally {
+      setOpeningDatasetId(null)
+    }
+  }
+
+  async function restoreVersion(dataset: ProjectDataset, version: ProjectDatasetVersion) {
+    if (repository === null || project === null) return
+    if (!window.confirm(
+      `Restore version ${version.version} as a new version? Newer versions will remain available.`,
+    )) return
+    setRestoringVersionId(version.id)
+    setError(null)
+    try {
+      const restored = await repository.restoreDatasetVersion(project.id, dataset.id, version.id)
+      const [nextDatasets, nextVersions, nextActivity] = await Promise.all([
+        repository.listDatasets(project.id),
+        repository.listDatasetVersions(project.id, dataset.id),
+        repository.listActivity(project.id, 20),
+      ])
+      setDatasets(nextDatasets)
+      setVersionsByDataset((current) => ({ ...current, [dataset.id]: nextVersions }))
+      setActivity(nextActivity)
+      setError(null)
+      await refresh()
+      if (restored.version !== dataset.version + 1) {
+        setError('The restored version was saved, but its version number needs review.')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The dataset version could not be restored.')
+    } finally {
+      setRestoringVersionId(null)
+    }
+  }
+
+  async function branchVersion(dataset: ProjectDataset, version: ProjectDatasetVersion) {
+    if (repository === null || project === null) return
+    const suggested = `${dataset.name} (branch)`
+    const name = window.prompt('Name the new dataset branch', suggested)?.trim()
+    if (name === undefined || name.length === 0) return
+    try {
+      await repository.branchDatasetVersion(project.id, dataset.id, version.id, name)
+      const nextDatasets = await repository.listDatasets(project.id)
+      const versionEntries = await Promise.all(nextDatasets.map(async (item) => (
+        [item.id, await repository.listDatasetVersions(project.id, item.id)] as const
+      )))
+      setDatasets(nextDatasets)
+      setVersionsByDataset(Object.fromEntries(versionEntries))
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The dataset branch could not be created.')
+    }
+  }
 
   async function archive() {
     if (repository === null || project === null) return
@@ -159,19 +242,65 @@ export function ProjectOverviewPage() {
                 {datasets.map((dataset) => (
                   <li key={dataset.id} id={`dataset-${dataset.id}`} className={CARD}>
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium text-ink">{dataset.name}</p>
                         <p className="text-xs text-ink-muted">Version {dataset.version} · Added {new Date(dataset.createdAt).toLocaleDateString()}</p>
+                        <p className="text-xs text-ink-muted">{(versionsByDataset[dataset.id] ?? []).length} version record(s) · original file retained</p>
                       </div>
-                      <button
-                        type="button"
-                        className={BTN_DANGER}
-                        disabled={removingDatasetId !== null || project.archivedAt !== null}
-                        aria-label={`Remove ${dataset.name} from project`}
-                        onClick={() => void removeDataset(dataset)}
-                      >
-                        {removingDatasetId === dataset.id ? 'Removing…' : 'Remove from project'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          className={BTN_SECONDARY}
+                          disabled={openingDatasetId !== null || project.archivedAt !== null || (versionsByDataset[dataset.id] ?? []).length === 0}
+                          onClick={() => {
+                            const versions = versionsByDataset[dataset.id] ?? []
+                            const current = versions.find((version) => version.id === dataset.currentVersionId) ?? versions[0]
+                            if (current !== undefined) void openDatasetVersion(dataset, current)
+                          }}
+                        >
+                          {openingDatasetId === dataset.id ? 'Opening…' : 'Open saved dataset'}
+                        </button>
+                        <button
+                          type="button"
+                          className={BTN_DANGER}
+                          disabled={removingDatasetId !== null || project.archivedAt !== null}
+                          aria-label={`Remove ${dataset.name} from project`}
+                          onClick={() => void removeDataset(dataset)}
+                        >
+                          {removingDatasetId === dataset.id ? 'Removing…' : 'Remove from project'}
+                        </button>
+                      </div>
+                      <details className="mt-3 w-full">
+                        <summary className="cursor-pointer text-sm font-medium text-ink">Version history</summary>
+                        {(versionsByDataset[dataset.id] ?? []).length === 0 ? (
+                          <p className="mt-2 text-sm text-ink-muted">No version records are available for this dataset.</p>
+                        ) : (
+                          <ol className="mt-2 flex flex-col gap-2">
+                            {(versionsByDataset[dataset.id] ?? []).map((version) => (
+                              <li key={version.id} className="rounded-md border border-subtle p-3 text-sm">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div>
+                                    <p className="font-medium text-ink">Version {version.version}{version.id === dataset.currentVersionId ? ' · Current' : ''}</p>
+                                    <p className="text-xs text-ink-muted">
+                                      {version.engine.toUpperCase()} · {version.rowCount === null ? 'Legacy row count unknown' : `${version.rowCount.toLocaleString()} rows`} · {version.columnCount === null ? 'column count unknown' : `${version.columnCount} columns`}
+                                    </p>
+                                    <p className="text-xs text-ink-muted">
+                                      {version.importSettings === null ? 'Original import settings were not recorded' : `Delimiter ${version.importSettings.delimiter === '\t' ? 'Tab' : version.importSettings.delimiter}, ${version.importSettings.encoding}, header row ${version.importSettings.headerRecordIndex}`}
+                                    </p>
+                                  </div>
+                                  <div className="flex flex-wrap gap-2">
+                                    <button type="button" className={BTN_SECONDARY} disabled={openingDatasetId !== null} onClick={() => void openDatasetVersion(dataset, version)}>Open</button>
+                                    <button type="button" className={BTN_SECONDARY} disabled={restoringVersionId !== null || version.id === dataset.currentVersionId || project.archivedAt !== null} onClick={() => void restoreVersion(dataset, version)}>
+                                      {restoringVersionId === version.id ? 'Restoring…' : 'Restore as new version'}
+                                    </button>
+                                    <button type="button" className={BTN_SECONDARY} disabled={project.archivedAt !== null} onClick={() => void branchVersion(dataset, version)}>Create branch</button>
+                                  </div>
+                                </div>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </details>
                     </div>
                   </li>
                 ))}
