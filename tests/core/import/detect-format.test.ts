@@ -566,6 +566,29 @@ describe('B1.3 file format detection', () => {
       writeUint16LE(zip, eocd + 10, 0xffff)
       expect(detectFormat(zip).format).toBe('unsupported')
     })
+
+    test('ZIP64 locator must point to a well-formed ZIP64 EOCD record', () => {
+      const ordinary = buildZip(xlsxParts())
+      const classicEocdOffset = ordinary.length - END_OF_CENTRAL_DIRECTORY_FIXED_SIZE
+      const zip64Eocd = new Uint8Array(56)
+      writeUint32LE(zip64Eocd, 0, 0x06064b50)
+      writeUint32LE(zip64Eocd, 4, 44)
+      writeUint16LE(zip64Eocd, 12, 45)
+      writeUint16LE(zip64Eocd, 14, 45)
+      const locator = new Uint8Array(20)
+      writeUint32LE(locator, 0, 0x07064b50)
+      writeUint32LE(locator, 8, classicEocdOffset)
+      writeUint32LE(locator, 16, 1)
+      const zip = concat([
+        ordinary.slice(0, classicEocdOffset),
+        zip64Eocd,
+        locator,
+        ordinary.slice(classicEocdOffset),
+      ])
+      const locatorOffset = findSignature(zip, 0x07064b50)
+      writeUint32LE(zip, locatorOffset + 8, 1)
+      expect(detectFormat(zip).format).toBe('corrupt')
+    })
   })
 
   describe('ZIP64 and descriptor edge cases', () => {
