@@ -79,6 +79,7 @@ export const projectActivityKindSchema = z.enum([
   'project-restored-from-backup',
   'source-imported',
   'dataset-created',
+  'dataset-version-created',
   'dataset-removed',
   'dataset-version-restored',
   'operation-applied',
