@@ -20,7 +20,7 @@ test.describe('persistent projects', () => {
 
     const stored = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -82,27 +82,35 @@ test.describe('persistent projects', () => {
 
     const originals = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-      const files = await new Promise<Array<{ fileName: string; bytes: Blob }>>((resolve, reject) => {
+      const files = await new Promise<Array<{ fileName: string; bytes: Blob; detectedFormat?: string; hashAlgorithm?: string; contentHash?: string }>>((resolve, reject) => {
         const request = database.transaction('sourceFiles', 'readonly').objectStore('sourceFiles').getAll()
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-      const values = await Promise.all(files.map(async (file) => [file.fileName, await file.bytes.text()]))
+      const values = await Promise.all(files.map(async (file) => ({
+        fileName: file.fileName,
+        text: await file.bytes.text(),
+        detectedFormat: file.detectedFormat,
+        hashAlgorithm: file.hashAlgorithm,
+        contentHash: file.contentHash,
+        computedHash: `sha256:${[...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.bytes.arrayBuffer()))].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`,
+      })))
       database.close()
       return values
     })
     expect(originals).toEqual(expect.arrayContaining([
-      ['customers.csv', 'name,age\nAda,36\n'],
-      ['orders.csv', 'order,total\nA-001,120\n'],
+      expect.objectContaining({ fileName: 'customers.csv', text: 'name,age\nAda,36\n', detectedFormat: 'csv', hashAlgorithm: 'SHA-256' }),
+      expect.objectContaining({ fileName: 'orders.csv', text: 'order,total\nA-001,120\n', detectedFormat: 'csv', hashAlgorithm: 'SHA-256' }),
     ]))
+    for (const file of originals) expect(file.contentHash).toBe(file.computedHash)
 
     const orderedActivity = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -134,7 +142,7 @@ test.describe('persistent projects', () => {
 
     const retained = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -177,7 +185,7 @@ test.describe('persistent projects', () => {
 
     const seeded = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -244,7 +252,7 @@ test.describe('persistent projects', () => {
     await page.reload()
     const persistedAfterReload = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -277,7 +285,7 @@ test.describe('persistent projects', () => {
     await openProjects(page)
     await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -327,7 +335,7 @@ test.describe('persistent projects', () => {
 
     const counts = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
@@ -461,7 +469,7 @@ test.describe('persistent projects', () => {
 
     const records = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 1)
+        const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
