@@ -575,12 +575,24 @@ export function createProjectRepository(
       ) {
         throw new ProjectRepositoryError('invalid-record', 'The backup contains inconsistent project, dataset or version references.')
       }
+      const sourcesById = new Map(sources.map((source) => [source.id, source]))
       for (const source of sources) {
-        if (source.contentHash !== undefined && await calculateSourceHash(source.bytes) !== source.contentHash) {
+        if (
+          source.hashAlgorithm !== 'SHA-256'
+          || source.contentHash === undefined
+          || source.bytes.size !== source.sizeBytes
+          || await calculateSourceHash(source.bytes) !== source.contentHash
+        ) {
           throw new ProjectRepositoryError('invalid-record', 'A source file in the backup failed its integrity check.')
         }
       }
       for (const version of versions) {
+        if (version.storageKind === 'source-reference') {
+          const source = version.sourceFileId === null ? undefined : sourcesById.get(version.sourceFileId)
+          if (source === undefined || source.contentHash !== version.contentHash) {
+            throw new ProjectRepositoryError('invalid-record', 'A dataset version references a missing or mismatched original source file.')
+          }
+        }
         if (version.payload !== null && await calculateSourceHash(version.payload) !== version.contentHash) {
           throw new ProjectRepositoryError('invalid-record', 'A dataset snapshot in the backup failed its integrity check.')
         }
