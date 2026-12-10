@@ -155,46 +155,48 @@ test.describe('persistent projects', () => {
       })
       const transaction = database.transaction(['projects', 'datasets'], 'readwrite')
       const projects = transaction.objectStore('projects')
-      const projectRequest = projects.getAll()
-      const project = await new Promise<{
-        id: string
-        datasetIds: string[]
-        updatedAt: string
-      }>((resolve, reject) => {
+      const datasets = transaction.objectStore('datasets')
+      const timestamp = new Date().toISOString()
+      await new Promise<void>((resolve, reject) => {
+        const projectRequest = projects.getAll()
         projectRequest.onsuccess = () => {
-          const value = projectRequest.result[0]
-          if (value === undefined) reject(new Error('Expected the project to exist'))
-          else resolve(value)
+          const project = projectRequest.result[0] as {
+            id: string
+            datasetIds: string[]
+            updatedAt: string
+          } | undefined
+          if (project === undefined) {
+            transaction.abort()
+            reject(new Error('Expected the project to exist'))
+            return
+          }
+          datasets.put({
+            id: 'parent-dataset',
+            projectId: project.id,
+            name: 'Parent dataset',
+            sourceFileId: null,
+            parentDatasetId: null,
+            version: 1,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          })
+          datasets.put({
+            id: 'child-dataset',
+            projectId: project.id,
+            name: 'Derived child dataset',
+            sourceFileId: null,
+            parentDatasetId: 'parent-dataset',
+            version: 1,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          })
+          projects.put({
+            ...project,
+            datasetIds: ['parent-dataset', 'child-dataset'],
+            updatedAt: timestamp,
+          })
         }
         projectRequest.onerror = () => reject(projectRequest.error)
-      })
-      const timestamp = '2026-12-10T16:00:00.000Z'
-      transaction.objectStore('datasets').put({
-        id: 'parent-dataset',
-        projectId: project.id,
-        name: 'Parent dataset',
-        sourceFileId: null,
-        parentDatasetId: null,
-        version: 1,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      })
-      transaction.objectStore('datasets').put({
-        id: 'child-dataset',
-        projectId: project.id,
-        name: 'Derived child dataset',
-        sourceFileId: null,
-        parentDatasetId: 'parent-dataset',
-        version: 1,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      })
-      projects.put({
-        ...project,
-        datasetIds: ['parent-dataset', 'child-dataset'],
-        updatedAt: timestamp,
-      })
-      await new Promise<void>((resolve, reject) => {
         transaction.oncomplete = () => resolve()
         transaction.onerror = () => reject(transaction.error)
         transaction.onabort = () => reject(transaction.error)
