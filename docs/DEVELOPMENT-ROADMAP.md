@@ -438,9 +438,9 @@ Represent imported and transformed datasets as identifiable versions with parent
 ### B3.3 — Implement transformation provenance and data lineage
 [x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
-Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. Ensure lineage works for both CSV and Excel while retaining Excel-specific workbook references.
+Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. The Batch 3 foundation is engine-neutral and is verified for the existing CSV project/version path. Excel workbook, worksheet, cell and range references are an explicit follow-on to the Excel workbook model and adapters in B5.1/B5.3/B5.5; do not claim Excel-specific lineage until those fields and their tests exist.
 
-**Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a derived dataset back to its source and operations.
+**Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a CSV-derived dataset back to its source and ordered operations. Excel-specific lineage is verified with the Excel engine in Batch 5/6.
 
 ### B3.4 — Implement autosave and safe project reopening
 [x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
