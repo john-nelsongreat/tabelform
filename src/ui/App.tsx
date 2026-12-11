@@ -142,7 +142,7 @@ function Sidebar({
       id={id}
       ref={navRef}
       aria-label="Main"
-      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 transition-[transform,visibility,box-shadow] nav:static nav:z-auto nav:w-16 nav:translate-x-0 nav:p-2 wide:w-56 wide:p-4 ${
+      className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col gap-1 overflow-y-auto border-r border-line bg-surface p-3 transition-[transform,box-shadow] nav:static nav:z-auto nav:w-16 nav:translate-x-0 nav:p-2 wide:w-56 wide:p-4 ${
         open ? 'visible translate-x-0 shadow-xl' : 'invisible -translate-x-full shadow-none nav:visible'
       }`}
     >
@@ -198,14 +198,22 @@ function AppShell() {
 
   useEffect(() => {
     if (!navOpen) return
-    navRef.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+    // The sidebar changes from visibility:hidden to visible in this commit. Wait one
+    // frame so the first link can actually receive focus; focusing during the same
+    // commit leaves focus on the menu trigger even though the panel is open.
+    const frame = requestAnimationFrame(() => {
+      navRef.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+    })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
       setNavOpen(false)
       menuButtonRef.current?.focus()
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [navOpen])
 
   return (
