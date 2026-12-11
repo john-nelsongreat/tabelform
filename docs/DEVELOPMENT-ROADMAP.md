@@ -419,7 +419,7 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The owner has authorized progression once these conditions are met; individual B2 `[P]` statuses remain awaiting owner verification and must not be changed to `[x]` by automation. Publish the audit-closure report before the first Batch 3 code change.
+**Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The Batch 2 owner verification is now complete: B2.1–B2.6 are `[x]` as of 2026-12-11, with evidence in `docs/BATCH-2-OWNER-VERIFICATION.md`. The original Batch 3 start gate is retained as historical control evidence; its B2 owner-verification clause is satisfied. Batch 4 must still wait for the Batch 2 remediation PR to merge, a cross-batch audit against that exact merged commit with no unresolved blocking findings, and fresh CI/security checks.
 
 ### B3.1 — Implement immutable source-file storage
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
