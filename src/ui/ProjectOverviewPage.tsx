@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
@@ -24,6 +24,14 @@ export function ProjectOverviewPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [removingDatasetId, setRemovingDatasetId] = useState<string | null>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const focusedProjectRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (loading || project === null || focusedProjectRef.current === project.id) return
+    focusedProjectRef.current = project.id
+    headingRef.current?.focus()
+  }, [loading, project])
 
   useEffect(() => {
     let active = true
@@ -296,7 +304,7 @@ export function ProjectOverviewPage() {
           )}
           <header className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
-              <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">{project.name}</h1>
+              <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">{project.name}</h1>
               <p className="text-sm text-ink-muted">{project.description || 'No project description.'}</p>
               {project.archivedAt !== null && <p className="text-sm font-medium text-warning">This project is archived.</p>}
             </div>
@@ -344,7 +352,7 @@ export function ProjectOverviewPage() {
                           type="button"
                           className={BTN_DANGER}
                           disabled={removingDatasetId !== null || project.archivedAt !== null}
-                          aria-label={`Remove ${dataset.name} from project`}
+                          aria-label={`Remove from project: ${dataset.name}`}
                           onClick={() => void removeDataset(dataset)}
                         >
                           {removingDatasetId === dataset.id ? 'Removing…' : 'Remove from project'}

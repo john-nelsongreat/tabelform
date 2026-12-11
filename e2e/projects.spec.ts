@@ -168,7 +168,7 @@ test.describe('persistent projects', () => {
     expect(orderedActivity.every((item) => !/Ada|A-001/.test(item.summary))).toBe(true)
 
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Remove customers.csv from project' }).click()
+    await page.getByRole('button', { name: 'Remove from project: customers.csv' }).click()
     await expect(page.getByText('1 saved')).toBeVisible()
     await expect(page.getByText('customers.csv', { exact: true })).not.toBeVisible()
     await expect(page.getByText('Dataset removed from project')).toBeVisible()
@@ -313,7 +313,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('Parent dataset', { exact: true })).toBeVisible()
     await expect(page.getByText('Derived child dataset', { exact: true })).toBeVisible()
     page.once('dialog', (dialog) => dialog.accept())
-    await page.getByRole('button', { name: 'Remove Parent dataset from project' }).click()
+    await page.getByRole('button', { name: 'Remove from project: Parent dataset' }).click()
     await expect(page.getByRole('alert')).toContainText(
       'Remove derived datasets before removing their parent dataset.',
     )
@@ -449,6 +449,9 @@ test.describe('persistent projects', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('name,secret\nAda,ALPHA-ONLY-VALUE\n'),
     })
+    // The preview table renders asynchronously after the file is parsed; wait
+    // for it before asserting cell contents so the test is not flaky.
+    await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible()
     await expect(page.getByText('ALPHA-ONLY-VALUE')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean$/)

@@ -81,6 +81,13 @@ describe('project domain model', () => {
     })).toBeNull()
   })
 
+  it('generates unique project identifiers by default', () => {
+    const ids = new Set(
+      Array.from({ length: 100 }, () => createProjectRecord({ name: 'Unique project' }).id),
+    )
+    expect(ids.size).toBe(100)
+  })
+
   it('rejects unknown fields so dataset contents cannot be embedded in project metadata', () => {
     const result = projectSchema.safeParse({
       schemaVersion: 1,

@@ -352,7 +352,7 @@ Record approved decisions, rejected alternatives, reasons, trade-offs, dependenc
 **Dependencies:** Owner-approved Batch 0/1 progression gate dated 2026-12-10; accepted deferrals and later-batch restrictions are recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. The owner has since explicitly instructed that, after this cross-batch audit and remediation, work may progress through Batch 3–5. This does not waive B2 verification/status rules or the conditional B1.4 production-parser gate.
 
 ### B2.1 — Implement project domain model and validation
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Define project identity, name, description, creation/update timestamps, archive/deletion state, schema version and references to child resources. Use stable IDs, explicit validation and migration-ready schemas. Do not embed entire dataset contents in project metadata.
 
@@ -361,18 +361,18 @@ Define project identity, name, description, creation/update timestamps, archive/
 **Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records. Owner should verify project metadata remains separate from dataset contents.
 
 ### B2.2 — Implement project persistence repository
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
 **Evidence:** `src/core/projects/repository.ts` implements IndexedDB stores for projects, source-file Blobs, dataset references and activity, with transactional project creation/import/deletion and actionable storage errors. Playwright verifies reload persistence, original Blob fidelity, retained source bytes after dataset unlinking, malformed-record detection, unavailable-storage handling, stale-tab version changes and rollback after a late repository write failure. Unit tests cover quota, security, invalid-state and transaction error mapping. Batch 2 audit PR #9, final code commit `a5b4674`; CI run `48605011280` passed (68 files / 918 unit tests; 148/148 Playwright tests; npm audit reported 0 vulnerabilities).
 
-**Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name; any repository-level failure aborts the active transaction so queued writes cannot partially commit. File selection is disabled while project save is in progress, and a failed/replacement file read cannot leave the previous import actionable. E2E covers stale-tab version upgrades and transactional rollback. **Remaining:** Actual browser quota exhaustion, interrupted-write/restart recovery and large-file performance should be measured before expanding to large dataset/version payloads; OPFS remains unapproved.
+**Audit corrections in the Batch 2 audit PR:** Database version-change handling closes stale connections and requires refresh; blocked late opens are closed; failed transaction-completion promises remain observed; source/parent/dataset references are schema-validated; cross-realm storage errors are mapped by name; any repository-level failure aborts the active transaction so queued writes cannot partially commit. File selection is disabled while project save is in progress, and a failed/replacement file read cannot leave the previous import actionable. E2E covers stale-tab version upgrades and transactional rollback. **Verification closure (2026-12-11):** Real browser-enforced quota exhaustion (`e2e/quota.spec.ts`) and a forced browser-process kill during an in-flight IndexedDB transaction (`e2e/interrupted-write.spec.ts`) were executed. A 49 MiB import was measured at 95.35 s to preview and 6.12 s to save; near-limit large-payload work still needs optimisation before storage expansion. OPFS remains unapproved.
 
 **Required verification:** Repository tests against the real browser storage implementation or a faithful test adapter; transaction, quota/error, reload-persistence and corruption tests.
 
 ### B2.3 — Build project list and project creation flow
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Create a project home/list screen that supports creating, opening, renaming, archiving and safely deleting projects. Explain destructive actions and require confirmation. Include empty, loading, error and populated states. Follow the existing design tokens, responsive behavior and accessibility conventions.
 
@@ -381,7 +381,7 @@ Create a project home/list screen that supports creating, opening, renaming, arc
 **Required verification:** Component tests and Playwright coverage for the full project lifecycle, keyboard access, responsive layouts and persistence after reload. Owner should complete keyboard/responsive review.
 
 ### B2.4 — Build the project overview workspace
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Create a project overview showing its datasets, recent activity, saved analyses, dashboards, reports and workflows. Empty states should guide the next useful action without implying nonexistent features. Do not display fabricated metrics or sample content as user data.
 
@@ -390,7 +390,7 @@ Create a project overview showing its datasets, recent activity, saved analyses,
 **Required verification:** UI tests for empty/populated/error states, correct project scoping and navigation. Accessibility checks for headings, landmarks and controls.
 
 ### B2.5 — Implement multi-dataset project relationships
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Allow one project to contain multiple source files and multiple datasets derived from them. Define explicit relationships and stable references. Prevent one dataset's changes from silently replacing another dataset. Support removing a project reference without accidentally deleting shared/original content unless the user explicitly chooses permanent deletion.
 
@@ -399,7 +399,7 @@ Allow one project to contain multiple source files and multiple datasets derived
 **Required verification:** Domain/repository tests for multiple datasets, relationships, deletion semantics, orphan prevention and project isolation. Add explicit derived-child orphan-prevention tests.
 
 ### B2.6 — Implement project activity and recent-item navigation
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
 
 Record meaningful project events (import, derived dataset created, operation applied, analysis saved, dashboard changed) with timestamps and references. Avoid storing sensitive cell values in activity text. Provide recent projects/items navigation.
 
@@ -409,9 +409,9 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Required verification:** Event creation/order, privacy-safe event payloads, project scoping and UI tests.
 
-**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. All B2.1–B2.6 implementations remain `[P]` awaiting owner verification until the owner verifies them. The owner's sequencing authorization permits preparation for Batch 3, but does not itself close Batch 2, merge its PR, satisfy the audit gate or mark any task owner-verified.
+**Batch exit criteria:** Users can create, reopen and organize persistent projects containing multiple related datasets. Existing CSV functionality remains available. B2.1–B2.6 are owner-verified as of 2026-12-11 (see `docs/BATCH-2-OWNER-VERIFICATION.md`). This verification is based on the documented browser/UI and automated evidence; it does not include a manual screen-reader review.
 
-**Owner authorization and accepted deferrals (2026-12-10):** The owner explicitly authorized clearing the remaining progression/approval gate and continuing through Batch 5. This is sequencing authorization, not task-level owner verification; it does not claim manual tests were performed. B2.2's physical browser-quota exhaustion, forced process-kill/restart and large-file performance measurements, B2.3's keyboard/responsive review, and B2.4's manual accessibility review remain documented validation deferrals. Their [P] task labels are retained to avoid representing those checks as completed; they are accepted non-blocking deferrals under the owner's explicit progression authorization.
+**Verification closure (2026-12-11):** The owner directed genuine completion of the checks previously described as deferrals. Real browser-enforced quota exhaustion, forced browser-process-kill/restart recovery, a 49 MiB performance measurement, keyboard/responsive review and axe accessibility checks were executed and recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The earlier statement that these were accepted non-blocking deferrals is withdrawn. Manual screen-reader review remains outstanding and is not claimed.
 
 ---
 
