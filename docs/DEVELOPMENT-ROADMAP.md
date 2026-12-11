@@ -463,7 +463,7 @@ Define an exportable project backup format with manifest, versioning, integrity 
 
 **Required verification:** Round-trip backup/restore tests, corrupt archive/manifest tests, duplicate project ID handling and interrupted import tests.
 
-**Batch exit criteria:** The implementation and automated verification criteria are met. Owner application-level verification remains pending; B3.1–B3.6 stay `[P]` and must not be changed to `[x]` by automation.
+**Batch exit criteria:** The implementation and automated verification criteria are met. The owner reviewed the application-level evidence and approved B3.1–B3.6 on 2026-12-11; all six tasks are `[x]`. The approval is based on the documented evidence and does not claim the owner personally reran the test suite.
 
 ---
 
@@ -474,8 +474,8 @@ Define an exportable project backup format with manifest, versioning, integrity 
 - **CI:** GitHub Actions run 48672671011 passed on that exact code head, including the final backup activity-ID validation.
 - **Results:** 952 unit tests across 71 test files; 154/154 Playwright browser tests; dependency audit found 0 vulnerabilities; typecheck, lint, build, scope guard, dist guard and dev-server smoke all passed.
 - **Coverage:** SHA-256 source/snapshot integrity; duplicate import identity; immutable originals; snapshot recovery after source corruption; ordered/redacted provenance; backup export/import redaction; version/source relationship validation; current-version pointer and highest-version consistency; duplicate IDs (including activity IDs) and version numbers; parent/restore graph-cycle checks; branch-vs-restore semantics; metadata comparison; restore-as-new-version; branch independence; backup size preflight, payload hashes, relationship checks, ID remapping and transactional recovery.
-- **Known accepted limits:** Actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced; quota/error mapping and transaction-abort rollback are tested. Provenance redaction is key-name based, not a general PII detector. Version retention is explicit, with no automatic pruning. No production XLSX parser, OPFS, cloud sync, deployment or release is included.
-- **Owner verification:** The user authorized finishing Batch 3 and resolving its issues on 2026-12-10. That authorization did not include marking owner verification/sign-off complete without the user's application-level checks. B3.1–B3.6 remain `[P]`.
+- **Known accepted limits:** In the B3-specific verification run, actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced; quota/error mapping and transaction-abort rollback were tested. The later Batch 2 owner-verification run separately induced browser-enforced quota exhaustion and killed/restarted Chromium during an in-flight transaction; see `docs/BATCH-2-OWNER-VERIFICATION.md`. Provenance redaction is key-name based, not a general PII detector. Version retention is explicit, with no automatic pruning. No production XLSX parser, OPFS, cloud sync, deployment or release is included.
+- **Owner verification:** On 2026-12-11, the owner reviewed this report and approved B3.1–B3.6 for owner-verification status updates. This is approval of the documented application-level evidence, not a claim that the owner personally reran the test suite. All six roadmap tasks are marked `[x]`.
 
 **Cross-batch boundary:** The version API is the Batch 3 persistence foundation. Connecting approved CSV cleaning results to createDatasetVersion() remains B4.3; do not claim cleaned results are persisted until that integration is implemented and verified.
 
