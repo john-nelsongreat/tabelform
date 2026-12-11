@@ -144,10 +144,12 @@ No screenshots or Playwright traces were captured during this verification (Play
 
 ## 9. Unperformed tests and reasons
 
+The following limitations apply to the **Batch 3-specific verification run** on its recorded base commit. They are not a statement that the later Batch 2 owner-verification checks were also unperformed: the Batch 2 report separately records real browser quota exhaustion and forced Chromium process-kill/restart recovery.
+
 | Test | Reason |
 |------|--------|
-| Physical browser quota exhaustion during an in-flight IndexedDB write | Cannot be safely induced; not a real user scenario. Quota/error mapping and transaction-abort/rollback are tested instead (e2e test "aborts all queued project writes when a later activity write fails"). |
-| Forced process-kill/restart during an in-flight write | Cannot be safely induced; reload/reopen recovery is tested instead (e2e test "creates a project and reopens it after a browser reload"). |
+| Physical browser quota exhaustion during the B3-specific verification run | Not induced in that run; quota/error mapping and transaction-abort/rollback were tested instead. The later Batch 2 owner-verification report records a genuine browser-enforced quota-exhaustion test. |
+| Forced process-kill/restart during the B3-specific verification run | Not induced in that run; reload/reopen recovery was tested. The later Batch 2 owner-verification report records an actual Chromium process kill during an in-flight IndexedDB transaction and restart of the same persistent profile. |
 | Provenance redaction as general PII detector | Redaction is explicitly key-name based (password, secret, token, apiKey, authorization, credential, privateKey), not a general PII detector. Documented as a known limit. |
 | Cell-by-cell version diff | Version comparison is metadata-level only, as documented in the roadmap. |
 | Automatic version pruning | Version retention is explicit; no automatic pruning. Documented as a known limit. |
