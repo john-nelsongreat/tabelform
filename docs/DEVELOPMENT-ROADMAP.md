@@ -419,51 +419,51 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies and hard start gate:** Do not implement Batch 3 until (1) the final Batch 2 remediation PR is merged into `main`, (2) the cross-batch audit is rerun against that exact merged commit and its report records no unresolved blocking findings, and (3) fresh CI/security checks pass on that commit. The Batch 2 owner verification is now complete: B2.1–B2.6 are `[x]` as of 2026-12-11, with evidence in `docs/BATCH-2-OWNER-VERIFICATION.md`. The original Batch 3 start gate is retained as historical control evidence; its B2 owner-verification clause is satisfied. Batch 4 must still wait for the Batch 2 remediation PR to merge, a cross-batch audit against that exact merged commit with no unresolved blocking findings, and fresh CI/security checks.
+**Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 were owner-approved on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
 
 ### B3.1 — Implement immutable source-file storage
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
 Store original imported bytes separately from project metadata and derived datasets. Record filename, detected format, size, import timestamp, content hash and project relationship. Treat originals as read-only. Handle duplicate imports deliberately without confusing identity and content equality.
 
 **Required verification:** Binary integrity/hash tests, reload/reopen tests, duplicate-file behavior, quota failure tests and proof that transformations never mutate original bytes.
 
 ### B3.2 — Implement dataset version model
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
 Represent imported and transformed datasets as identifiable versions with parent/source references, schema, engine type, creation metadata and transformation provenance. Define retention and deletion semantics. Avoid copying full datasets unnecessarily where a safe operation log or storage strategy is more efficient, but never trade away recoverability.
 
 **Required verification:** Version graph tests, branching tests, stable identity tests and recovery tests for a previous version.
 
 ### B3.3 — Implement transformation provenance and data lineage
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
-Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. Ensure lineage works for both CSV and Excel while retaining Excel-specific workbook references.
+Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. The Batch 3 foundation is engine-neutral and verified for the existing CSV project/version path. Excel workbook, worksheet, cell and range references are a follow-on to the Excel workbook model and adapters in B5.1/B5.3/B5.5; do not claim Excel-specific lineage until those fields and tests exist.
 
-**Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a derived dataset back to its source and operations.
+**Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a CSV-derived dataset back to its source and ordered operations. Excel-specific lineage is verified with the Excel engine in Batch 5/6.
 
 ### B3.4 — Implement autosave and safe project reopening
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
 Persist project changes at safe transaction boundaries. Restore the last consistent project state after reload or browser restart. Detect incomplete writes and present recovery choices where needed. Do not autosave destructive operations before preview/approval.
 
 **Required verification:** Reload/restart tests, simulated interrupted-write tests, recovery tests and proof that unapproved previews are not committed.
 
 ### B3.5 — Implement version comparison and restoration foundation
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
 Allow users to inspect available dataset versions and restore or branch from a prior version without destroying newer work. Clearly distinguish restore, duplicate/branch and permanent deletion.
 
 **Required verification:** Version transition tests, restore correctness, branch independence and UI confirmation tests.
 
 ### B3.6 — Implement local project backup and restore
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
 
 Define an exportable project backup format with manifest, versioning, integrity hashes and safe handling of source files and derived artifacts. Import must validate content before changing existing projects and must not overwrite a project silently.
 
 **Required verification:** Round-trip backup/restore tests, corrupt archive/manifest tests, duplicate project ID handling and interrupted import tests.
 
-**Batch exit criteria:** The implementation and automated verification criteria are met. Owner application-level verification remains pending; B3.1–B3.6 stay `[P]` and must not be changed to `[x]` by automation.
+**Batch exit criteria:** The implementation and automated verification criteria are met. The owner reviewed the application-level evidence and approved B3.1–B3.6 on 2026-12-11; all six tasks are `[x]`. The approval is based on the documented evidence and does not claim the owner personally reran the test suite.
 
 ---
 
@@ -474,8 +474,8 @@ Define an exportable project backup format with manifest, versioning, integrity 
 - **CI:** GitHub Actions run 48672671011 passed on that exact code head, including the final backup activity-ID validation.
 - **Results:** 952 unit tests across 71 test files; 154/154 Playwright browser tests; dependency audit found 0 vulnerabilities; typecheck, lint, build, scope guard, dist guard and dev-server smoke all passed.
 - **Coverage:** SHA-256 source/snapshot integrity; duplicate import identity; immutable originals; snapshot recovery after source corruption; ordered/redacted provenance; backup export/import redaction; version/source relationship validation; current-version pointer and highest-version consistency; duplicate IDs (including activity IDs) and version numbers; parent/restore graph-cycle checks; branch-vs-restore semantics; metadata comparison; restore-as-new-version; branch independence; backup size preflight, payload hashes, relationship checks, ID remapping and transactional recovery.
-- **Known accepted limits:** Actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced; quota/error mapping and transaction-abort rollback are tested. Provenance redaction is key-name based, not a general PII detector. Version retention is explicit, with no automatic pruning. No production XLSX parser, OPFS, cloud sync, deployment or release is included.
-- **Owner verification:** The user authorized finishing Batch 3 and resolving its issues on 2026-12-10. That authorization did not include marking owner verification/sign-off complete without the user's application-level checks. B3.1–B3.6 remain `[P]`.
+- **Known accepted limits:** In the B3-specific verification run, actual browser quota exhaustion and forced process-kill/restart during an in-flight IndexedDB write were not physically induced; quota/error mapping and transaction-abort rollback were tested. The later Batch 2 owner-verification run separately induced browser-enforced quota exhaustion and killed/restarted Chromium during an in-flight transaction; see `docs/BATCH-2-OWNER-VERIFICATION.md`. Provenance redaction is key-name based, not a general PII detector. Version retention is explicit, with no automatic pruning. No production XLSX parser, OPFS, cloud sync, deployment or release is included.
+- **Owner verification:** On 2026-12-11, the owner reviewed this report and approved B3.1–B3.6 for owner-verification status updates. This is approval of the documented application-level evidence, not a claim that the owner personally reran the test suite. All six roadmap tasks are marked `[x]`.
 
 **Cross-batch boundary:** The version API is the Batch 3 persistence foundation. Connecting approved CSV cleaning results to createDatasetVersion() remains B4.3; do not claim cleaned results are persisted until that integration is implemented and verified.
 
@@ -483,21 +483,25 @@ Define an exportable project backup format with manifest, versioning, integrity 
 
 **Purpose:** Make the existing CSV workflow project-aware without replacing it.
 
-**Dependencies:** Batches 2 and 3 owner verified.
+**Dependencies:** Batches 2 and 3 owner verified. Batch 2 merged at `e521170a0d1365e344cea26190bc9e4b0b2d53af`; cross-batch audit `docs/CROSS-BATCH-2-3-AUDIT.md` reports no blocking findings, and exact-commit CI/security run `48868387063` passed.
 
 ### B4.1 — Route CSV import into a selected project
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION (existing implementation verified 2026-12-11)**
 
-Adapt the existing CSV import flow so users can import into a new or existing project. Preserve delimiter, encoding, header, warning and original-byte behavior. Store the source file and imported dataset through the new persistence interfaces. Keep the current CSV parser and compute behavior unless a separately approved defect fix is required.
+The current project-aware CSV import path is already present. `ProjectOverviewPage` links into `/import?projectId=...`; `ImportPage` preserves the existing CSV parser/settings/preview behavior and calls `repository.addImportedDataset` on Continue, storing the original Blob, SHA-256 identity, detected format, import settings, dimensions and initial source-reference version. Do not rewrite this path without a demonstrated gap.
 
-**Required verification:** Existing CSV import regression tests plus new project-import tests for reload persistence, source-byte integrity, invalid files and import errors.
+**Evidence:** `src/ui/ProjectOverviewPage.tsx`, `src/ui/ImportPage.tsx`, `src/core/projects/repository.ts`; `e2e/projects.spec.ts` test `stores multiple reviewed CSV imports and their original Blobs in one project` verifies two imports, exact original bytes/hashes, settings, v1 records and privacy-safe activity. The integrated full Playwright suite passed in CI run `48868387063` on merge commit `e521170a0d1365e344cea26190bc9e4b0b2d53af`.
+
+**Required verification:** Retain existing CSV import regression tests and project-import coverage for persistence, source-byte integrity, invalid files and import errors. Add tests only for gaps found during the task review.
 
 ### B4.2 — Reopen a persisted CSV dataset
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION (existing implementation verified 2026-12-11)**
 
-Allow a user to reopen a CSV dataset from its project and restore the correct working version and settings. Do not depend on the original browser page session. Handle missing/corrupt stored data with recovery UI.
+The project overview already reopens persisted CSV source-reference and snapshot versions. It verifies snapshot/source integrity, restores saved import settings, and rebuilds the import session from IndexedDB rather than relying on the previous page's in-memory file. Missing/corrupt source or snapshot data produces a recovery error. Do not duplicate this implementation; extend it only where the task review identifies a verified gap.
 
-**Required verification:** Browser reload/restart tests, corrupted/missing dataset tests and proof that displayed data matches the saved version.
+**Evidence:** `src/ui/ProjectOverviewPage.tsx` (`openDatasetVersion`) and `src/ui/ImportPage.tsx`; `e2e/projects.spec.ts` tests `reopens saved datasets, restores versions without erasing history and branches independently` and `reopens a verified snapshot version instead of silently loading original bytes` cover browser reload, restored delimiter, source-reference reopen, snapshot hash validation and reopening a snapshot despite corrupted original bytes. Integrated full Playwright CI run `48868387063` passed on exact merge commit `e521170a0d1365e344cea26190bc9e4b0b2d53af`.
+
+**Required verification:** Retain reload/restart, corrupt/missing-data recovery and import-settings tests; add regression tests only for gaps found during the task review.
 
 ### B4.3 — Adapt cleaning operations to create dataset versions
 [ ] **NOT STARTED**
