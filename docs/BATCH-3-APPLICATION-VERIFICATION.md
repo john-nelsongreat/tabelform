@@ -33,13 +33,11 @@ All 17 project-level e2e tests (covering B3.1–B3.6) pass through the actual br
 
 ## 2. Starting commit and branch
 
-- Branch: `batch3-application-verification` (created from `origin/main` at `1ebe6ec9`)
-- Local main was behind origin/main (`2b9e4a8` vs `1ebe6ec9`); the branch was created from `origin/main` at the expected commit `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f`
-- The original verification branch was committed and pushed as `a8bbb95c39c297cb3749ab3e3b4a1a6ccedbfbf2`; it contains this verification report only.
-- This closure branch is based on that documentation-only commit and corrects the report's inaccurate statements about the commit and push.
-- No application code changed; no tags modified; `main` was not modified directly.
-
----
+- The application verification was run from a branch created at the then-current `origin/main` commit `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f`.
+- The original verification branch, `batch3-application-verification`, was pushed with documentation-only commit `a8bbb95c39c297cb3749ab3e3b4a1a6ccedbfbf2`.
+- The original report incorrectly said no commit was made and nothing was pushed. GitHub confirms the report-only commit and pushed branch; those statements are corrected in this revision.
+- This closure branch, `batch3-owner-verification-closure`, is based on that report commit. It contains the corrected report and roadmap owner-sign-off updates only.
+- No application code, tags or `main` branch were modified directly.
 
 ## 3. Application routes and workflows inspected
 
@@ -181,26 +179,21 @@ The following Batch 4 tasks must be completed before cleaned results persist thr
 
 | Item | Value |
 |------|-------|
-| Branch | `batch3-application-verification` |
-| Base commit | `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` (origin/main) |
-| Final commit | `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` (no changes made) |
-| Files changed | None (verification only) |
-| Commit made | None |
-| Push | None |
+| Original verification branch | `batch3-application-verification` |
+| Original report commit | `a8bbb95c39c297cb3749ab3e3b4a1a6ccedbfbf2` |
+| Closure branch | `batch3-owner-verification-closure` |
+| Verification base | `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` |
+| Closure commits | Documentation-only report correction and roadmap status/sign-off update |
+| Application code changes | None |
+| Direct changes to `main` | None |
 
-No code or documentation changes were made. The branch exists solely to record this verification. If the owner wishes to keep the branch, it remains at `1ebe6ec9` with no local commits.
+The original verification branch was pushed. The earlier statements claiming that no commit was made and nothing was pushed were inaccurate and are replaced by the verified history above.
 
----
+## 12. Owner disposition and remaining gate
 
-## 12. Explicit owner actions still required
-
-1. **Verify B3.1–B3.6 application-level results.** All six tasks are implemented and verified at the application level (952 unit tests, 154 e2e tests, all gates green). The owner must confirm and set each task to `[x]` or return it to `[~]` with corrections. Per the roadmap (line 466), tasks must not be changed to `[x]` by automation.
-
-2. **Authorize Batch 4.** Batch 4 (CSV import into projects, reopen persisted CSV dataset, cleaning operations → dataset versions, recipe migration, CSV export in project context) is required before cleaned results persist through projects. Batch 4 cannot begin until Batch 3 owner verification is complete.
-
-3. **Do not claim cleaned results are persisted.** The cleaning workflow (`/clean`) operates in-session only; `createDatasetVersion()` is not called from the UI. This is a Batch 4.3 integration gap, not a Batch 3 defect.
-
----
+1. **B3.1–B3.6 owner verification: APPROVED (2026-12-11).** The owner reviewed this report and explicitly authorized the six roadmap status changes. The approval is based on the documented application-level evidence; it does not claim the owner personally reran the tests.
+2. **Batch 4 is not yet cleared to start.** The roadmap requires Batch 2 and Batch 3 owner verification. B3.1–B3.6 are approved. B2.1–B2.6 remain `[P]` because physical storage/performance and keyboard/responsive/accessibility checks were recorded as deferred. The earlier progression authorization accepted those deferrals for sequencing but did not mark B2 tasks owner-verified. The owner must explicitly accept the remaining B2 checks as non-blocking for Batch 4, or complete them, before implementation begins.
+3. **Do not claim cleaned results are persisted.** The cleaning workflow (`/clean`) operates in-session only; `createDatasetVersion()` is not called from the UI. This remains the B4.3 integration gap.
 
 ## Verification command results (full)
 
@@ -215,4 +208,4 @@ npm run dev:check        → PASS (HTTP 200)
 npm run test:e2e         → 154 passed / 0 failed
 ```
 
-The repository is left in a clean, reproducible state at `1ebe6ec9`. No code, documentation, tags, or main changes were made.
+The application verification was run against `1ebe6ec9`; the later closure branch changes documentation only. No application code or tags were changed, and `main` was not modified directly.
