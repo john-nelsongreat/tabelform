@@ -51,7 +51,7 @@ The following routes and screens were inspected through the running application 
 | `/projects` | ProjectsPage: create, rename, archive, restore, delete projects | B3.1 project CRUD; B3.4 project lifecycle |
 | `/projects/:projectId` | ProjectOverviewPage: view datasets/versions/activity, export/import backup, open saved versions, restore versions, branch versions, remove datasets | B3.1–B3.6 full surface |
 
-The `src/ui/App.tsx` router confirms these are the only application routes. There is no Excel engine UI in Batch 3 (confirmed by roadmap and source inspection).
+The `src/ui/App.tsx` router confirms these are the only application routes. There is no Excel engine UI in Batch 3 (confirmed by roadmap and source inspection). The Batch 3 provenance implementation is engine-neutral and verified for the existing CSV project/version path. It does not yet carry Excel workbook, worksheet, cell or range references; those Excel-specific lineage fields are deferred to the Excel workbook model and worksheet adapter work in B5.1/B5.3/B5.5 and must be verified there before any Excel-lineage claim.
 
 **Important boundary finding:** Batch 3 supplies the storage, versioning, provenance, and backup foundation. Batch 4.1–4.3 are responsible for integrating the ordinary CSV import and cleaning workflow with persistent projects and dataset versions. The cleaning workspace (`/clean`) operates in-session; applying cleaning steps does **not** persist a dataset version until B4.3 connects `createDatasetVersion()`. This was confirmed by inspecting `CleaningWorkspace.tsx` (operations are applied in-session via `applyOperations`, no call to the project repository) and `ImportPage.tsx` (import calls `repository.addImportedDataset` but there is no post-cleaning version creation in the UI flow). This limitation is explicitly recorded below.
 
@@ -63,7 +63,7 @@ The `src/ui/App.tsx` router confirms these are the only application routes. Ther
 |------|---------------|------------|--------|--------------|
 | **B3.1** Immutable source-file storage | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 2, 960, 1002; unit tests `tests/core/projects/repository.test.ts`, `hash.test.ts`, `model.test.ts` |
 | **B3.2** Dataset version model | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 537, 654, 820; unit tests `model.test.ts`, `provenance.test.ts` |
-| **B3.3** Transformation provenance & lineage | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 654, 820; unit tests `provenance.test.ts`; UI shows operation log with redacted params |
+| **B3.3** Transformation provenance & lineage | `[x]` (owner approved; CSV/generic version lineage) | Yes (UI + unit) | VERIFIED within Batch 3 scope | `e2e/projects.spec.ts` tests 654, 820; `provenance.test.ts`; UI shows ordered operation log with redacted params. Excel workbook/sheet/cell-specific lineage is explicitly deferred to the Excel engine work in B5/B6. |
 | **B3.4** Autosave & safe project reopening | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 11, 345, 355, 1048; unit tests `repository-errors.test.ts` |
 | **B3.5** Version comparison & restoration | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 537, 654; UI version history with compare metadata |
 | **B3.6** Local project backup & restore | `[P]` | Yes (UI + unit) | VERIFIED | `e2e/projects.spec.ts` tests 918, 1002; unit tests `backup.test.ts` |
