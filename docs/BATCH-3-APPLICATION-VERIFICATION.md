@@ -1,9 +1,10 @@
 # Batch 3 application-level verification report
 
 **Repository:** `john-nelsongreat/tabelform`  
-**Branch:** `batch3-application-verification`  
-**Starting commit:** `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` (matches origin/main)  
-**Final commit:** `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` (no code changes made — verification only)  
+**Branch:** `batch3-owner-verification-closure`  
+**Verification base:** `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f` (the then-current `main`)  
+**Verification evidence commit:** `a8bbb95c39c297cb3749ab3e3b4a1a6ccedbfbf2` (documentation-only report commit; no application code changes)  
+**Current change:** documentation-only correction and owner-sign-off record; no application code changes  
 **Date:** 2026-12-11  
 **Environment:** Windows 11 Pro 10.0.26300, Node v24.21.0, npm 11.19.0, Vitest 5.0.5, Playwright 1.64.1 (Chromium), Vite 8.4.2
 
@@ -24,9 +25,9 @@ All Batch 3 tasks (B3.1–B3.6) are implemented and verified at the application 
 | Dev server smoke | PASS (HTTP 200) |
 | E2E (Playwright Chromium) | **154 passed / 0 failed** |
 
-All 17 project-level e2e tests (covering B3.1–B3.6) pass through the actual browser UI. No defects were found during this verification. No code changes were made; the branch is at the expected starting commit.
+All 17 project-level e2e tests (covering B3.1–B3.6) pass through the actual browser UI. No defects were found during this verification. No application code changes were made.
 
-**All B3.1–B3.6 tasks remain `[P] IMPLEMENTED — AWAITING OWNER VERIFICATION`.** Per the roadmap, they must not be changed to `[x]` by automation; owner confirmation is required.
+**Owner disposition (2026-12-11):** Following review of this report and the roadmap evidence, the owner explicitly approved B3.1–B3.6 as verified and authorized their roadmap status update. This is an owner approval based on the documented application-level verification; it does not claim that the owner personally reran the test suite. The known validation deferrals and scope limits in sections 9–10 remain in force.
 
 ---
 
@@ -34,8 +35,9 @@ All 17 project-level e2e tests (covering B3.1–B3.6) pass through the actual br
 
 - Branch: `batch3-application-verification` (created from `origin/main` at `1ebe6ec9`)
 - Local main was behind origin/main (`2b9e4a8` vs `1ebe6ec9`); the branch was created from `origin/main` at the expected commit `1ebe6ec9e2ac358bd21226e4b151e7464b0a444f`
-- Working tree clean; no commits made; nothing pushed
-- No tags modified; no main changes
+- The original verification branch was committed and pushed as `a8bbb95c39c297cb3749ab3e3b4a1a6ccedbfbf2`; it contains this verification report only.
+- This closure branch is based on that documentation-only commit and corrects the report's inaccurate statements about the commit and push.
+- No application code changed; no tags modified; `main` was not modified directly.
 
 ---
 
