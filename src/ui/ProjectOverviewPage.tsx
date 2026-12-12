@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion } from '../core/projects/model'
+import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion, ProjectRecipe } from '../core/projects/model'
 import { parseProjectBackup } from '../core/projects/backup'
 import { sha256Blob } from '../core/projects/hash'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
@@ -17,6 +17,7 @@ export function ProjectOverviewPage() {
   const [project, setProject] = useState<Project | null>(null)
   const [datasets, setDatasets] = useState<ProjectDataset[]>([])
   const [activity, setActivity] = useState<ProjectActivity[]>([])
+  const [projectRecipes, setProjectRecipes] = useState<ProjectRecipe[]>([])
   const [versionsByDataset, setVersionsByDataset] = useState<Record<string, ProjectDatasetVersion[]>>({})
   const [openingDatasetId, setOpeningDatasetId] = useState<string | null>(null)
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null)
@@ -43,10 +44,11 @@ export function ProjectOverviewPage() {
       }
       setLoading(true)
       try {
-        const [nextProject, nextDatasets, nextActivity] = await Promise.all([
+        const [nextProject, nextDatasets, nextActivity, nextRecipes] = await Promise.all([
           repository.getProject(projectId),
           repository.listDatasets(projectId),
           repository.listActivity(projectId, 20),
+          repository.listProjectRecipes(projectId),
         ])
         const versionEntries = await Promise.all(nextDatasets.map(async (dataset) => (
           [dataset.id, await repository.listDatasetVersions(projectId, dataset.id)] as const
@@ -55,6 +57,7 @@ export function ProjectOverviewPage() {
         setProject(nextProject)
         setDatasets(nextDatasets)
         setActivity(nextActivity)
+        setProjectRecipes(nextRecipes)
         setVersionsByDataset(Object.fromEntries(versionEntries))
         setError(nextProject === null ? 'This project could not be found.' : null)
       } catch (cause) {
@@ -67,6 +70,18 @@ export function ProjectOverviewPage() {
     void load()
     return () => { active = false }
   }, [repository, projectId])
+
+  async function removeProjectRecipe(recipeId: string, recipeName: string): Promise<void> {
+    if (repository === null || project === null || project.archivedAt !== null) return
+    if (!window.confirm(`Delete the project recipe “${recipeName}”? This cannot be undone.`)) return
+    setError(null)
+    try {
+      await repository.removeProjectRecipe(project.id, recipeId)
+      setProjectRecipes((current) => current.filter((record) => record.id !== recipeId))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The project recipe could not be deleted.')
+    }
+  }
 
   async function exportBackup() {
     if (repository === null || project === null) return
@@ -434,6 +449,36 @@ export function ProjectOverviewPage() {
                           </ol>
                         )}
                       </details>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-3" aria-labelledby="project-recipes-heading">
+            <h2 id="project-recipes-heading" className="text-lg font-semibold text-ink">Project recipes</h2>
+            {projectRecipes.length === 0 ? (
+              <div className={CARD}>
+                <p className="text-sm text-ink-muted">No recipes saved to this project yet. Open a project dataset, add cleaning steps and save them as a project recipe.</p>
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {projectRecipes.map((record) => (
+                  <li key={record.id} className={CARD}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-ink">{record.recipe.name}</h3>
+                        <p className="mt-1 text-sm text-ink-muted">{record.recipe.operations.length} cleaning steps · Updated {new Date(record.recipe.updatedAt).toLocaleDateString()}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {project.archivedAt === null ? (
+                          <Link to={`/replay/${encodeURIComponent(record.id)}?projectId=${encodeURIComponent(project.id)}`} className={LINK}>Replay recipe</Link>
+                        ) : (
+                          <span className="text-sm text-ink-muted">Archived project</span>
+                        )}
+                        <button type="button" disabled={project.archivedAt !== null} onClick={() => void removeProjectRecipe(record.id, record.recipe.name)} className={BTN_DANGER}>Delete</button>
+                      </div>
                     </div>
                   </li>
                 ))}

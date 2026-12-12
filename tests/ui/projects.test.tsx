@@ -78,6 +78,11 @@ function makeRepository(): ProjectRepository {
     branchDatasetVersion: vi.fn(async () => { throw new Error('not used') }),
     removeDatasetReference: vi.fn(async () => false),
     addActivity: vi.fn(async () => { throw new Error('not used') }),
+    listProjectRecipes: vi.fn(async () => []),
+    getProjectRecipe: vi.fn(async () => null),
+    saveProjectRecipe: vi.fn(async () => { throw new Error('not used') }),
+    renameProjectRecipe: vi.fn(async () => { throw new Error('not used') }),
+    removeProjectRecipe: vi.fn(async () => false),
     listActivity: vi.fn(async () => []),
   }
 }

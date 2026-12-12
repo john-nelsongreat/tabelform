@@ -4,14 +4,17 @@ import {
   projectActivitySchema,
   projectDatasetSchema,
   projectDatasetVersionSchema,
+  projectRecipeSchema,
   projectSchema,
   projectSourceFileSchema,
   type Project,
   type ProjectActivity,
   type ProjectDataset,
   type ProjectDatasetVersion,
+  type ProjectRecipe,
   type ProjectSourceFile,
 } from './model'
+import { MAX_RECIPE_BYTES, MAX_RECIPES } from '../recipes/store'
 import { sha256Blob } from './hash'
 
 const MAGIC_TEXT = 'TABEFORM-PROJECT-BACKUP\n'
@@ -115,15 +118,23 @@ const payloadDescriptorSchema = z.object({
 
 const manifestSchema = z.object({
   format: z.literal('TABEFORM_PROJECT_BACKUP'),
-  schemaVersion: z.literal(1),
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   createdAt: z.string().datetime({ offset: true }),
   project: projectSchema,
   datasets: z.array(projectDatasetSchema).max(MAX_PROJECTS_RESOURCES),
   activity: z.array(projectActivitySchema).max(MAX_PROJECTS_RESOURCES),
   sources: z.array(sourceMetadataSchema).max(MAX_PROJECTS_RESOURCES),
   versions: z.array(versionMetadataSchema).max(MAX_PROJECTS_RESOURCES),
+  recipes: z.array(projectRecipeSchema).max(MAX_PROJECTS_RESOURCES).optional(),
   payloads: z.array(payloadDescriptorSchema).max(MAX_PROJECTS_RESOURCES * 2),
-}).strict()
+}).strict().superRefine((manifest, context) => {
+  if (manifest.schemaVersion === 2 && manifest.recipes === undefined) {
+    context.addIssue({ code: 'custom', message: 'Version 2 project backups must include the recipes collection.' })
+  }
+  if (manifest.schemaVersion === 1 && manifest.recipes !== undefined) {
+    context.addIssue({ code: 'custom', message: 'Version 1 project backups cannot contain project recipes.' })
+  }
+})
 
 type Manifest = z.infer<typeof manifestSchema>
 
@@ -133,6 +144,7 @@ export interface ProjectBackupData {
   activity: ProjectActivity[]
   sources: ProjectSourceFile[]
   versions: ProjectDatasetVersion[]
+  recipes?: ProjectRecipe[]
 }
 
 function assertRelationships(manifest: Manifest): void {
@@ -142,6 +154,8 @@ function assertRelationships(manifest: Manifest): void {
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
   const activityIds = new Set(manifest.activity.map((item) => item.id))
+  const recipes = manifest.recipes ?? []
+  const recipeIds = new Set(recipes.map((item) => item.id))
 
   const projectDatasetIds = new Set(manifest.project.datasetIds)
   const projectSourceIds = new Set(manifest.project.sourceFileIds)
@@ -151,6 +165,7 @@ function assertRelationships(manifest: Manifest): void {
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
     || activityIds.size !== manifest.activity.length
+    || recipeIds.size !== recipes.length
     || projectDatasetIds.size !== manifest.project.datasetIds.length
     || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
@@ -163,6 +178,17 @@ function assertRelationships(manifest: Manifest): void {
     || [...sourceIds].some((id) => !projectSourceIds.has(id))
   ) {
     throw new Error('The backup project manifest references missing datasets or source files.')
+  }
+  const recipeNames = new Set(recipes.map((recipe) => recipe.recipe.name.toLowerCase()))
+  if (
+    recipes.length > MAX_RECIPES
+    || recipeNames.size !== recipes.length
+    || recipes.some((record) => new TextEncoder().encode(JSON.stringify(record.recipe)).byteLength > MAX_RECIPE_BYTES)
+  ) {
+    throw new Error('The backup contains too many project recipes, duplicate names or an oversized recipe.')
+  }
+  if (recipes.some((recipe) => recipe.projectId !== projectId)) {
+    throw new Error('A project recipe in the backup references a different project.')
   }
   const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
   const visitingDatasets = new Set<string>()
@@ -299,6 +325,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     || input.activity.length > MAX_PROJECTS_RESOURCES
     || input.sources.length > MAX_PROJECTS_RESOURCES
     || input.versions.length > MAX_PROJECTS_RESOURCES
+    || (input.recipes?.length ?? 0) > MAX_PROJECTS_RESOURCES
   ) {
     throw new Error('The project contains too many records to export safely.')
   }
@@ -318,6 +345,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   })
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
+  const recipes = (input.recipes ?? []).map((item) => projectRecipeSchema.parse(item))
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
   const blobs: Blob[] = []
   let offset = 0
@@ -396,13 +424,14 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
 
   const manifest = manifestSchema.parse({
     format: 'TABEFORM_PROJECT_BACKUP',
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdAt: new Date().toISOString(),
     project,
     datasets,
     activity,
     sources,
     versions,
+    recipes,
     payloads,
   })
   assertRelationships(manifest)
@@ -503,5 +532,6 @@ export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData>
     activity: manifest.activity,
     sources,
     versions,
+    recipes: manifest.recipes ?? [],
   }
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { createRecipe } from '../../core/schemas/recipe'
 import type { Operation } from '../../core/schemas/operations'
 import type { RecipeStoreError } from '../../core/recipes/store'
 import { describeOperation } from '../clean/descriptions'
 import { useImportSession } from '../import-session-context'
+import { useOptionalProjectStore } from '../projects/project-store-context'
 import {
   BTN_PRIMARY,
   BTN_SECONDARY,
@@ -68,11 +69,16 @@ function storeError(
 
 export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
   const store = useRecipeStoreIfAvailable()
+  const projectStore = useOptionalProjectStore()
+  const location = useLocation()
+  const projectId = new URLSearchParams(location.search).get('projectId')
   const { settings, result } = useImportSession()
   const [isOpen, setIsOpen] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<SaveError | null>(null)
   const [saved, setSaved] = useState(false)
+  const [savedToProject, setSavedToProject] = useState(false)
+  const [saving, setSaving] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const wasOpen = useRef(false)
@@ -97,6 +103,7 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
     setName(freeRecipeName('Cleaning recipe', existingNames))
     setError(null)
     setSaved(false)
+    setSavedToProject(false)
     setIsOpen(true)
   }
 
@@ -104,7 +111,7 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
     setError({ message, suggestion: null, showRecipesLink: false })
   }
 
-  function submit(event: FormEvent<HTMLFormElement>): void {
+  async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     if (operations.length === 0) return
 
@@ -115,7 +122,7 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
     }
 
     const trimmed = name.trim()
-    if (isDuplicateRecipeName(trimmed, existingNames)) {
+    if (projectId === null && isDuplicateRecipeName(trimmed, existingNames)) {
       setError(duplicateError(trimmed, existingNames))
       return
     }
@@ -133,6 +140,31 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
       },
       { now: () => new Date(), newId: newRecipeId },
     )
+    if (projectId !== null) {
+      const repository = projectStore?.repository
+      if (repository === null || repository === undefined) {
+        setError({ message: 'Project storage is unavailable. The recipe was not saved.', suggestion: null, showRecipesLink: false })
+        return
+      }
+      setSaving(true)
+      try {
+        await repository.saveProjectRecipe(projectId, recipe)
+        setError(null)
+        setSavedToProject(true)
+        setSaved(true)
+        setIsOpen(false)
+      } catch (cause) {
+        setError({
+          message: cause instanceof Error ? cause.message : 'The project recipe could not be saved.',
+          suggestion: null,
+          showRecipesLink: false,
+        })
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
+
     const saveResult = activeStore.save(recipe)
     if (!saveResult.ok) {
       setError(storeError(saveResult.error, trimmed, existingNames))
@@ -140,6 +172,7 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
     }
 
     setError(null)
+    setSavedToProject(false)
     setSaved(true)
     setIsOpen(false)
   }
@@ -219,12 +252,14 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
           <div className="flex flex-wrap gap-2">
             <button
               type="submit"
+              disabled={saving}
               className={BTN_PRIMARY}
             >
-              Save recipe
+              {saving ? 'Saving recipe…' : 'Save recipe'}
             </button>
             <button
               type="button"
+              disabled={saving}
               onClick={() => setIsOpen(false)}
               className={BTN_SECONDARY}
             >
@@ -257,12 +292,12 @@ export function SaveRecipePanel({ operations }: SaveRecipePanelProps) {
       >
         {saved && (
           <>
-            Recipe saved.{' '}
+            {savedToProject ? 'Recipe saved to this project. ' : 'Recipe saved. '}
             <Link
-              to="/recipes"
+              to={savedToProject && projectId !== null ? `/projects/${encodeURIComponent(projectId)}` : '/recipes'}
               className={LINK}
             >
-              View recipes
+              {savedToProject ? 'View project' : 'View recipes'}
             </Link>
           </>
         )}

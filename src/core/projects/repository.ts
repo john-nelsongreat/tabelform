@@ -4,6 +4,7 @@ import {
   projectSchema,
   projectSourceFileSchema,
   projectDatasetVersionSchema,
+  projectRecipeSchema,
   projectNameSchema,
   type CreateProjectInput,
   type Project,
@@ -11,20 +12,24 @@ import {
   type ProjectActivityKind,
   type ProjectDataset,
   type ProjectDatasetVersion,
+  type ProjectRecipe,
   type ProjectImportSettings,
   type ProjectSourceFile,
 } from './model'
+import { MAX_RECIPE_BYTES, MAX_RECIPES } from '../recipes/store'
+import { recipeNameSchema, recipeSchema, renameRecipe, type Recipe } from '../schemas/recipe'
 import { sha256Blob } from './hash'
 import { createProjectBackup as buildProjectBackup, type ProjectBackupData } from './backup'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
-export const PROJECT_DATABASE_VERSION = 2
+export const PROJECT_DATABASE_VERSION = 3
 
 const PROJECTS = 'projects'
 const DATASETS = 'datasets'
 const SOURCES = 'sourceFiles'
 const VERSIONS = 'datasetVersions'
 const ACTIVITY = 'activity'
+const RECIPES = 'projectRecipes'
 
 export type ProjectRepositoryErrorCode =
   | 'storage-unavailable'
@@ -85,6 +90,11 @@ export interface ProjectRepository {
     kind: ProjectActivityKind
     datasetId?: string | null
   }): Promise<ProjectActivity>
+  listProjectRecipes(projectId: string): Promise<ProjectRecipe[]>
+  getProjectRecipe(projectId: string, recipeId: string): Promise<ProjectRecipe | null>
+  saveProjectRecipe(projectId: string, recipe: Recipe): Promise<ProjectRecipe>
+  renameProjectRecipe(projectId: string, recipeId: string, name: string): Promise<ProjectRecipe>
+  removeProjectRecipe(projectId: string, recipeId: string): Promise<boolean>
   listActivity(projectId: string, limit?: number): Promise<ProjectActivity[]>
 }
 
@@ -178,6 +188,10 @@ function openDatabase(
         const store = database.createObjectStore(ACTIVITY, { keyPath: 'id' })
         store.createIndex('projectId', 'projectId', { unique: false })
         store.createIndex('createdAt', 'createdAt', { unique: false })
+      }
+      if (!database.objectStoreNames.contains(RECIPES)) {
+        const store = database.createObjectStore(RECIPES, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
       }
     }
     request.onsuccess = () => {
@@ -561,7 +575,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -574,16 +588,19 @@ export function createProjectRepository(
         const sources = transaction.objectStore(SOURCES)
         const activity = transaction.objectStore(ACTIVITY)
         const versions = transaction.objectStore(VERSIONS)
-        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+        const recipes = transaction.objectStore(RECIPES)
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
           requestResult(datasets.index('projectId').getAllKeys(projectId)),
           requestResult(sources.index('projectId').getAllKeys(projectId)),
           requestResult(versions.index('projectId').getAllKeys(projectId)),
           requestResult(activity.index('projectId').getAllKeys(projectId)),
+          requestResult(recipes.index('projectId').getAllKeys(projectId)),
         ])
         for (const key of datasetRows) datasets.delete(key)
         for (const key of sourceRows) sources.delete(key)
         for (const key of versionRows) versions.delete(key)
         for (const key of activityRows) activity.delete(key)
+        for (const key of recipeRows) recipes.delete(key)
         projects.delete(projectId)
         await done
         return true
@@ -592,7 +609,7 @@ export function createProjectRepository(
 
     async createProjectBackup(projectId) {
       const data = await withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readonly')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readonly')
         const done = transactionResult(transaction)
         const projectValue: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
         if (projectValue === undefined) {
@@ -600,11 +617,12 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('not-found', 'The project to back up no longer exists.')
         }
         const project = requireProject(projectValue, projectId)
-        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
           requestResult(transaction.objectStore(DATASETS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(SOURCES).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(VERSIONS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(RECIPES).index('projectId').getAll(projectId)),
         ])
         await done
         return {
@@ -613,6 +631,7 @@ export function createProjectRepository(
           sources: sourceRows.map((value) => requireSourceFile(value, (value as { id: string }).id)),
           versions: versionRows.map((value) => projectDatasetVersionSchema.parse(value)),
           activity: activityRows.map((value) => requireActivity(value)),
+          recipes: recipeRows.map((value) => projectRecipeSchema.parse(value)),
         }
       })
       return buildProjectBackup(data)
@@ -624,6 +643,7 @@ export function createProjectRepository(
       const sources = input.sources.map((value) => projectSourceFileSchema.parse(value))
       const versions = input.versions.map((value) => projectDatasetVersionSchema.parse(value))
       const activity = input.activity.map((value) => projectActivitySchema.parse(value))
+      const recipes = (input.recipes ?? []).map((value) => projectRecipeSchema.parse(value))
       const sourceProjectId = sourceProject.id
       const datasetIds = new Set(datasets.map((value) => value.id))
       const sourceIds = new Set(sources.map((value) => value.id))
@@ -633,6 +653,11 @@ export function createProjectRepository(
         || sources.some((value) => value.projectId !== sourceProjectId)
         || versions.some((value) => value.projectId !== sourceProjectId)
         || activity.some((value) => value.projectId !== sourceProjectId)
+        || recipes.some((value) => value.projectId !== sourceProjectId)
+        || new Set(recipes.map((value) => value.id)).size !== recipes.length
+        || recipes.length > MAX_RECIPES
+        || new Set(recipes.map((value) => value.recipe.name.toLowerCase())).size !== recipes.length
+        || recipes.some((value) => new TextEncoder().encode(JSON.stringify(value.recipe)).byteLength > MAX_RECIPE_BYTES)
         || sourceProject.datasetIds.some((value) => !datasetIds.has(value))
         || sourceProject.sourceFileIds.some((value) => !sourceIds.has(value))
         || datasets.some((value) => (
@@ -678,6 +703,7 @@ export function createProjectRepository(
       const sourceIdMap = new Map(sources.map((value) => [value.id, id()]))
       const versionIdMap = new Map(versions.map((value) => [value.id, id()]))
       const activityIdMap = new Map(activity.map((value) => [value.id, id()]))
+      const recipeIdMap = new Map(recipes.map((value) => [value.id, id()]))
       const restoredSources = sources.map((source) => projectSourceFileSchema.parse({
         ...source,
         id: sourceIdMap.get(source.id),
@@ -707,6 +733,12 @@ export function createProjectRepository(
         projectId: newProjectId,
         datasetId: item.datasetId === null ? null : datasetIdMap.get(item.datasetId) ?? null,
       }))
+      const restoredRecipes = recipes.map((record) => projectRecipeSchema.parse({
+        ...record,
+        id: recipeIdMap.get(record.id),
+        projectId: newProjectId,
+        recipe: { ...record.recipe, id: recipeIdMap.get(record.id) },
+      }))
       const restoredProject = projectSchema.parse({
         ...sourceProject,
         id: newProjectId,
@@ -719,18 +751,20 @@ export function createProjectRepository(
       })
 
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const datasetStore = transaction.objectStore(DATASETS)
         const sourceStore = transaction.objectStore(SOURCES)
         const versionStore = transaction.objectStore(VERSIONS)
         const activityStore = transaction.objectStore(ACTIVITY)
+        const recipeStore = transaction.objectStore(RECIPES)
         projects.add(restoredProject)
         for (const source of restoredSources) sourceStore.add(source)
         for (const dataset of restoredDatasets) datasetStore.add(dataset)
         for (const version of restoredVersions) versionStore.add(version)
         for (const item of restoredActivity) activityStore.add(item)
+        for (const recipe of restoredRecipes) recipeStore.add(recipe)
         activityStore.add({
           id: id(),
           projectId: newProjectId,
@@ -1267,6 +1301,125 @@ export function createProjectRepository(
         })
         await done
         return branch
+      })
+    },
+
+    async listProjectRecipes(projectId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(RECIPES, 'readonly')
+        const done = transactionResult(transaction)
+        const values: unknown[] = await requestResult(
+          transaction.objectStore(RECIPES).index('projectId').getAll(projectId),
+        )
+        await done
+        return values.map((value) => projectRecipeSchema.parse(value))
+          .sort((left, right) => left.recipe.name.localeCompare(right.recipe.name))
+      })
+    },
+
+    async getProjectRecipe(projectId, recipeId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction(RECIPES, 'readonly')
+        const done = transactionResult(transaction)
+        const value: unknown = await requestResult(transaction.objectStore(RECIPES).get(recipeId))
+        await done
+        if (value === undefined) return null
+        const record = projectRecipeSchema.parse(value)
+        return record.projectId === projectId ? record : null
+      })
+    },
+
+    async saveProjectRecipe(projectId, recipeInput) {
+      return withDatabase(async (database) => {
+        const parsed = recipeSchema.safeParse(recipeInput)
+        if (!parsed.success) {
+          throw new ProjectRepositoryError('invalid-record', 'The recipe is invalid and was not saved.')
+        }
+        const recipe = parsed.data
+        if (new TextEncoder().encode(JSON.stringify(recipe)).byteLength > MAX_RECIPE_BYTES) {
+          throw new ProjectRepositoryError('invalid-record', 'This recipe is larger than 100 KiB and was not saved.')
+        }
+        const transaction = database.transaction([PROJECTS, RECIPES], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive new recipes.')
+        }
+        const recipes = transaction.objectStore(RECIPES)
+        const [existingValue, values] = await Promise.all([
+          requestResult(recipes.get(recipe.id)),
+          requestResult(recipes.index('projectId').getAll(projectId)),
+        ])
+        const existing = existingValue === undefined ? null : projectRecipeSchema.parse(existingValue)
+        if (existing !== null && existing.projectId !== projectId) {
+          throw new ProjectRepositoryError('conflict', 'A recipe with this identifier already belongs to another project.')
+        }
+        if (existing === null && values.length >= MAX_RECIPES) {
+          throw new ProjectRepositoryError('conflict', `A project can store up to ${MAX_RECIPES} recipes.`)
+        }
+        for (const value of values) {
+          const candidate = projectRecipeSchema.parse(value)
+          if (candidate.id !== recipe.id && candidate.recipe.name.toLowerCase() === recipe.name.toLowerCase()) {
+            throw new ProjectRepositoryError('conflict', `A recipe named "${recipe.name}" already exists in this project.`)
+          }
+        }
+        const record = projectRecipeSchema.parse({ id: recipe.id, projectId, recipe })
+        recipes.put(record)
+        await done
+        return record
+      })
+    },
+
+    async renameProjectRecipe(projectId, recipeId, name) {
+      return withDatabase(async (database) => {
+        const parsedName = recipeNameSchema.safeParse(name)
+        if (!parsedName.success) {
+          throw new ProjectRepositoryError('invalid-record', 'Recipe names must be between 1 and 80 characters after trimming.')
+        }
+        const transaction = database.transaction([PROJECTS, RECIPES], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot rename recipes.')
+        }
+        const recipes = transaction.objectStore(RECIPES)
+        const value: unknown = await requestResult(recipes.get(recipeId))
+        if (value === undefined) throw new ProjectRepositoryError('not-found', 'The project recipe could not be found.')
+        const current = projectRecipeSchema.parse(value)
+        if (current.projectId !== projectId) throw new ProjectRepositoryError('not-found', 'The project recipe could not be found.')
+        const others: unknown[] = await requestResult(recipes.index('projectId').getAll(projectId))
+        if (others.some((item) => {
+          const candidate = projectRecipeSchema.parse(item)
+          return candidate.id !== recipeId && candidate.recipe.name.toLowerCase() === parsedName.data.toLowerCase()
+        })) {
+          throw new ProjectRepositoryError('conflict', `A recipe named "${parsedName.data}" already exists in this project.`)
+        }
+        const updated = projectRecipeSchema.parse({
+          ...current,
+          recipe: renameRecipe(current.recipe, parsedName.data, { now }),
+        })
+        recipes.put(updated)
+        await done
+        return updated
+      })
+    },
+
+    async removeProjectRecipe(projectId, recipeId) {
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, RECIPES], 'readwrite')
+        const done = transactionResult(transaction)
+        const project = await getProjectInTransaction(transaction.objectStore(PROJECTS), projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot remove recipes.')
+        }
+        const recipes = transaction.objectStore(RECIPES)
+        const value: unknown = await requestResult(recipes.get(recipeId))
+        if (value === undefined) { await done; return false }
+        const record = projectRecipeSchema.parse(value)
+        if (record.projectId !== projectId) { await done; return false }
+        recipes.delete(recipeId)
+        await done
+        return true
       })
     },
 

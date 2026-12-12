@@ -276,3 +276,13 @@ Companion to the Product Brief and Product Outline Addendum. Nothing here remove
   `tests/app-shell.test.tsx` and `e2e/smoke.spec.ts`. In the component the dash is written as the
   `&mdash;` entity and the text may wrap; the assertions grade the normalized text, as they do today.
   The assertions are replaced, never deleted, narrowed to a partial match, or loosened.
+
+
+## 17. Amendments for project-scoped CSV recipes (B4.4)
+
+- Global recipes keep the existing v1 localStorage keys, strict recipe schema, storage limits, corruption isolation, rename/delete behavior and replay semantics. They are not copied, renamed, rewritten or deleted by the project-recipe feature. No localStorage migration is required because the global recipe store remains in place.
+- Recipes saved while cleaning a project dataset are stored as project-scoped records in the IndexedDB `projectRecipes` object store. The embedded recipe remains schema v1; the project association is an envelope (`id`, `projectId`, `recipe`) and does not change operation serialization or compatibility checks.
+- Project recipe names are unique case-insensitively within a project. The existing limit of 50 recipes and 100 KiB per recipe applies per project. Project recipes store operation settings and source column names only, never file names or cell data.
+- Replaying a project recipe stages and previews the selected CSV using the existing replay engine. On explicit confirmation, the chosen original file and its resolved import settings are committed as a new project dataset; the replayed steps are adopted into the cleaning workspace with that dataset's initial version as the parent. Saving the cleaned result remains a separate explicit B4.3 action.
+- Project backups include project recipes. Restore remaps each recipe ID along with the new project ID. Older schema-v1 project backups without a `recipes` field remain valid and restore with no project recipes.
+- Deleting a project deletes its project-scoped recipes in the same IndexedDB transaction. Archived projects remain readable, but project recipes cannot be saved, renamed or deleted while the project is archived.

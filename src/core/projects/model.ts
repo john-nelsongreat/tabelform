@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { recipeSchema } from '../schemas/recipe'
+
 export const PROJECT_SCHEMA_VERSION = 1 as const
 export const PROJECT_NAME_MAX_LENGTH = 80
 export const PROJECT_DESCRIPTION_MAX_LENGTH = 500
@@ -71,6 +73,16 @@ export const projectDatasetVersionSchema = z.object({
   }
 })
 
+export const projectRecipeSchema = z.object({
+  id: idSchema,
+  projectId: idSchema,
+  recipe: recipeSchema,
+}).strict().superRefine((value, context) => {
+  if (value.id !== value.recipe.id) {
+    context.addIssue({ code: 'custom', message: 'A project recipe record must use its recipe id as its record id.' })
+  }
+})
+
 export const projectActivityKindSchema = z.enum([
   'project-created',
   'project-renamed',
@@ -121,6 +133,7 @@ export type ProjectDataset = z.infer<typeof projectDatasetSchema>
 export type ProjectDatasetVersion = z.infer<typeof projectDatasetVersionSchema>
 export type ProjectImportSettings = z.infer<typeof projectImportSettingsSchema>
 export type ProjectActivityKind = z.infer<typeof projectActivityKindSchema>
+export type ProjectRecipe = z.infer<typeof projectRecipeSchema>
 export type ProjectActivity = z.infer<typeof projectActivitySchema>
 
 export interface ProjectSourceFile {

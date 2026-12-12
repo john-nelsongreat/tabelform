@@ -7,6 +7,7 @@ import {
   projectSchema,
   projectSourceFileSchema,
   projectDatasetVersionSchema,
+  projectRecipeSchema,
   projectNameSchema,
   validateProject,
 } from '../../../src/core/projects/model'
@@ -79,6 +80,22 @@ describe('project domain model', () => {
       datasetIds: [],
       sourceFileIds: [],
     })).toBeNull()
+  })
+
+  it('validates project-scoped recipe envelopes without changing the recipe schema', () => {
+    const recipe = {
+      schemaVersion: 1 as const,
+      id: 'recipe-0001',
+      name: 'Trim names',
+      importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
+      operations: [{ type: 'trim' as const, scope: { kind: 'all' as const } }],
+      sourceColumns: [],
+      createdAt: '2026-12-10T12:00:00.000Z',
+      updatedAt: '2026-12-10T12:00:00.000Z',
+    }
+    expect(projectRecipeSchema.safeParse({ id: recipe.id, projectId: 'project-1', recipe }).success).toBe(true)
+    expect(projectRecipeSchema.safeParse({ id: 'different-id', projectId: 'project-1', recipe }).success).toBe(false)
+    expect(projectRecipeSchema.safeParse({ id: recipe.id, projectId: 'project-2', recipe, fileName: 'private.csv' }).success).toBe(false)
   })
 
   it('generates unique project identifiers by default', () => {
