@@ -131,7 +131,7 @@ describe('B5.3 workbook metadata inspection boundary', () => {
     invalid.worksheets[0]!.id = 'different-sheet'
     const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async () => invalid) }
     const result = await inspectExcelWorkbook(input, reader)
-    expect(result).toMatchObject({ ok: false, errors: [{ code: 'corrupt-archive' }] })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'workbook-metadata-invalid' }] })
   })
 
   test('rejects duplicate worksheet names case-insensitively', async () => {
@@ -142,7 +142,7 @@ describe('B5.3 workbook metadata inspection boundary', () => {
     invalid.worksheets.push(second)
     const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async () => invalid) }
     const result = await inspectExcelWorkbook(input, reader)
-    expect(result).toMatchObject({ ok: false, errors: [{ code: 'corrupt-archive' }] })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'workbook-metadata-invalid' }] })
   })
 
   test('rejects worksheet metadata that references a package part absent from the workbook', async () => {
@@ -150,7 +150,14 @@ describe('B5.3 workbook metadata inspection boundary', () => {
     invalid.worksheets[0]!.partPath = 'xl/worksheets/not-in-package.xml'
     const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async () => invalid) }
     const result = await inspectExcelWorkbook(input, reader)
-    expect(result).toMatchObject({ ok: false, errors: [{ code: 'corrupt-archive' }] })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'workbook-metadata-invalid' }] })
+  })
+
+  test('gives the parser an isolated byte copy so source bytes remain immutable', async () => {
+    const original = input.bytes.slice()
+    const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async (bytes) => { bytes[0] = 0; return metadata() }) }
+    await inspectExcelWorkbook(input, reader)
+    expect(input.bytes).toEqual(original)
   })
 
   test('converts parser failures to a safe non-destructive error', async () => {
