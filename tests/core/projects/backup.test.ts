@@ -82,7 +82,7 @@ async function fixture(): Promise<ProjectBackupData> {
     schemaVersion: 1 as const,
     id: 'recipe-0001',
     name: 'Trim names',
-    importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
+    importSettings: { delimiter: ',' as const, encoding: 'utf-8' as const, headerRecordIndex: 1 },
     operations: [{ type: 'trim' as const, scope: { kind: 'all' as const } }],
     sourceColumns: [{ name: 'name', occurrence: 1 }],
     createdAt: now,
