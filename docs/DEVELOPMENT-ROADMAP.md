@@ -515,13 +515,13 @@ Keep the current cleaning operation semantics but apply approved operations to a
 **Required verification:** Existing cleaning suite plus version/lineage tests, preview-staleness tests, worker tests and no-source-mutation assertions.
 
 ### B4.4 — Migrate and preserve existing recipe behavior
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Integrate saved CSV recipes with projects and the new workflow foundations without breaking existing recipe compatibility. Design an explicit migration for current local recipe keys/schema if required. Never silently discard recipes or change replay semantics.
 
 **Required verification:** Existing global recipe/replay tests and legacy localStorage fixtures; project recipe schema/persistence/limits/archived-project behavior; project backup round-trip and compatibility with older manifests that omit recipes; invalid recipe tests and project-scoped replay E2E. No global recipe migration test is required because the existing localStorage records are deliberately left untouched.
 
-**Execution started (2026-12-12):** B4.3 owner sign-off is complete. B4.4 is being implemented on branch `b44-project-scoped-recipes`. Initial source inspection confirms that existing v1 recipes are stored in namespaced localStorage keys, with strict schema validation, corruption isolation, quota handling and deterministic replay. The project repository is IndexedDB database version 2 and currently has no recipe object store. The implementation must preserve existing local recipes and replay semantics, provide project-scoped recipe persistence, and make migration/recovery explicit rather than deleting legacy data on an unverified copy. The chosen compatibility strategy is to leave global v1 localStorage recipes untouched and add separate project-scoped records to IndexedDB v3; therefore no global recipe migration is necessary. The implementation and verification plan are documented in `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`.
+**Implementation and CI evidence (2026-12-12):** PR #28 (`0d2b276b74160dc1ea147510fdc48661adb1a8bc`) adds project-scoped recipes in IndexedDB v3, preserves global v1 localStorage recipes unchanged, supports project recipe save/list/replay/delete and repository rename, includes recipes in schema-v2 project backups while continuing to read schema-v1 backups without recipes, and verifies replay into a new project dataset plus version save. PR-head CI run `48956776625` passed on exact head `af38c12b569c745e230dc9f957aee5e02d7793c5`: 970 unit tests across 73 files, 184 Playwright tests, dependency audit, typecheck, lint, build, scope/dist guards and dev-server smoke. The code was squash-merged as `0d2b276b74160dc1ea147510fdc48661adb1a8bc`. Owner workflow verification remains pending; B4.4 stays `[P]` until the owner accepts the project recipe save/replay and backup/restore experience. See `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`.
 
 ### B4.5 — Verify CSV export and original download in project context
 [ ] **NOT STARTED**
