@@ -23,8 +23,12 @@ async function clickSample(): Promise<void> {
   })
   await waitFor(
     () => {
-      if (screen.queryByText('File: sample-customers.csv') === null) {
-        throw new Error('the sample import has not finished')
+      if (
+        screen.queryByText('File: sample-customers.csv') === null
+        || screen.queryByText('30 records') === null
+        || screen.queryByText('6 columns') === null
+      ) {
+        throw new Error('the sample import has not finished parsing')
       }
     },
   )
