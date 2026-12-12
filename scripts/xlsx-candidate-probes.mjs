@@ -138,13 +138,25 @@ async function evaluateExcelJs(candidate) {
   }
   const readMs = performance.now() - started
   const before = readFeatures(workbook)
-  const outputBuffer = await workbook.xlsx.writeBuffer()
-  const outputPath = join(outDir, candidate.id + '-roundtrip.xlsx')
-  writeFileSync(outputPath, Buffer.from(outputBuffer))
-  const reopened = new Workbook()
-  await reopened.xlsx.load(readFileSync(outputPath))
-  const after = readFeatures(reopened)
-  const packageComparison = JSON.parse(runPython(['compare', sourcePath, outputPath]))
+  let outputBytes = null
+  let outputSha256 = null
+  let outputPath = null
+  let afterReopen = null
+  let packageComparison = null
+  let writeError = null
+  try {
+    const outputBuffer = await workbook.xlsx.writeBuffer()
+    outputPath = join(outDir, candidate.id + '-roundtrip.xlsx')
+    writeFileSync(outputPath, Buffer.from(outputBuffer))
+    outputBytes = Buffer.byteLength(outputBuffer)
+    outputSha256 = createHash('sha256').update(outputBuffer).digest('hex')
+    const reopened = new Workbook()
+    await reopened.xlsx.load(readFileSync(outputPath))
+    afterReopen = readFeatures(reopened)
+    packageComparison = JSON.parse(runPython(['compare', sourcePath, outputPath]))
+  } catch (error) {
+    writeError = { errorName: error?.name || 'Error', error: String(error?.stack || error).slice(0, 2000) }
+  }
   const optionalFixtures = {}
   for (const entry of [['comments', commentsFixturePath], ['drawings', drawingsFixturePath]]) {
     try {
@@ -161,17 +173,18 @@ async function evaluateExcelJs(candidate) {
     sourceFixture: sourcePath,
     coreLoadError,
     readMs: Math.round(readMs * 100) / 100,
-    outputBytes: Buffer.byteLength(outputBuffer),
-    outputSha256: createHash('sha256').update(outputBuffer).digest('hex'),
+    writeSucceeded: writeError === null,
+    outputBytes,
+    outputSha256,
     before,
-    afterReopen: after,
+    afterReopen,
     packageComparison,
+    writeError,
     optionalFixtures,
     adversarial: await probeAdversarial(Workbook),
     unsafeNoteSerialization: await probeUnsafeNote(Workbook),
   }
 }
-
 async function evaluateReadExcelFile(candidate) {
   const started = performance.now()
   const loaded = loadCandidate(candidate)
