@@ -23,6 +23,12 @@ export interface CleaningSessionValue {
   clearedNotice: string | null
   /** Set when the compute engine itself failed; no working data is available. */
   engineError: string | null
+  /**
+   * Compares an asynchronous result with the live session. The workspace subtree is keyed by
+   * import revision and can unmount mid-save, so this lives in the provider instead of a
+   * component-local ref.
+   */
+  isCurrentResult: (revision: number, operationsKey: string) => boolean
   addStep: (operation: Operation) => void
   removeStep: (index: number) => void
   clearSteps: () => void

@@ -7,6 +7,93 @@ async function openProjects(page: import('@playwright/test').Page) {
   await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
 }
 
+interface StoredDatasetVersion {
+  id: string
+  version: number
+  parentVersionId: string | null
+  sourceFileId: string | null
+  storageKind: string
+  engine: string
+  contentHash: string
+  importSettings: unknown
+  rowCount: number | null
+  columnCount: number | null
+  operationLog: Array<{
+    type: string
+    parametersJson: string
+    softwareVersion: string
+    schemaVersion: number
+  }>
+  payloadText: string | null
+}
+
+/** Reads the dataset pointer, its versions and the original source bytes from IndexedDB. */
+async function readStoredDataset(
+  page: import('@playwright/test').Page,
+  datasetId: string,
+): Promise<{
+  dataset: {
+    id: string
+    version: number
+    currentVersionId?: string
+    sourceFileId: string
+  }
+  sourceText: string | null
+  sourceHash: string | null
+  versions: StoredDatasetVersion[]
+}> {
+  return page.evaluate(async (id) => {
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('tabelform:projects')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const transaction = database.transaction(
+      ['datasets', 'sourceFiles', 'datasetVersions'],
+      'readonly',
+    )
+    const readAll = <T>(store: string): Promise<T[]> => new Promise((resolve, reject) => {
+      const request = transaction.objectStore(store).getAll()
+      request.onsuccess = () => resolve(request.result as T[])
+      request.onerror = () => reject(request.error)
+    })
+    type DatasetRow = {
+      id: string
+      version: number
+      currentVersionId?: string
+      sourceFileId: string
+    }
+    type SourceRow = { id: string; bytes: Blob; contentHash?: string }
+    type VersionRow = Omit<StoredDatasetVersion, 'payloadText'> & {
+      datasetId: string
+      payload: Blob | null
+    }
+    const [datasets, sources, versions] = await Promise.all([
+      readAll<DatasetRow>('datasets'),
+      readAll<SourceRow>('sourceFiles'),
+      readAll<VersionRow>('datasetVersions'),
+    ])
+    database.close()
+    const dataset = datasets.find((item) => item.id === id)
+    if (dataset === undefined) throw new Error('The project dataset must exist.')
+    const forDataset = versions.filter((item) => item.datasetId === id)
+    const source = sources.find((item) => item.id === dataset.sourceFileId)
+    const mapped = await Promise.all(forDataset.map(async (item) => {
+      const { payload, ...rest } = item
+      return {
+        ...rest,
+        payloadText: payload === null ? null : await payload.text(),
+      }
+    }))
+    return {
+      dataset,
+      sourceText: source === undefined ? null : await source.bytes.text(),
+      sourceHash: source?.contentHash ?? null,
+      versions: mapped,
+    }
+  }, datasetId)
+}
+
 test.describe('persistent projects', () => {
   test('creates a project and reopens it after a browser reload', async ({ page }) => {
     await openProjects(page)
@@ -61,7 +148,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at(`/import?projectId=${projectId}`))
     await page.getByLabel('Choose a CSV file').setInputFiles({
@@ -71,7 +158,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('A-001')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByText('2 saved')).toBeVisible()
@@ -454,7 +541,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible()
     await expect(page.getByText('ALPHA-ONLY-VALUE')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at('/projects'))
     await page.getByLabel('Project name').fill('Beta workspace')
@@ -494,7 +581,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('DELETE-ME')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at('/projects'))
     await page.getByLabel('Project name').fill('Project to preserve')
@@ -553,7 +640,7 @@ test.describe('persistent projects', () => {
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.goto(at(`/projects/${projectId}`))
     const seeded = await page.evaluate(async () => {
@@ -654,6 +741,172 @@ test.describe('persistent projects', () => {
     expect(seeded.originalVersionId).not.toBe('')
   })
 
+  test('saves explicitly approved cleaning as an immutable version and reopens it', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Approved cleaning versions')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Approved cleaning versions' })).toBeVisible()
+    const projectId = page.url().split('/projects/')[1] ?? ''
+    expect(projectId).not.toBe('')
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'approved-cleaning.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('id,name\n1, Ada \n , \n2,Grace\n'),
+    })
+    await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible()
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
+
+    const cleanParams = new URL(page.url()).searchParams
+    const datasetId = cleanParams.get('datasetId') ?? ''
+    const parentVersionId = cleanParams.get('versionId') ?? ''
+    expect(datasetId).not.toBe('')
+    expect(parentVersionId).not.toBe('')
+
+    // Building steps and previewing them stays session-local.
+    await page.getByRole('button', { name: 'Add step' }).click()
+    await page.getByLabel('Operation').selectOption('removeEmptyRows')
+    await page.getByRole('button', { name: 'Add step' }).click()
+    await page.getByRole('button', { name: 'Preview effect' }).click()
+    await expect(page.getByRole('heading', { name: 'Preview: Remove empty rows' })).toBeVisible()
+
+    const before = await readStoredDataset(page, datasetId)
+    expect(before.versions).toHaveLength(1)
+    expect(before.dataset.currentVersionId).toBe(parentVersionId)
+
+    await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
+    await expect(page.getByRole('status', { name: 'Version save status' }))
+      .toHaveText('Saved version 2.')
+    await expect.poll(() => new URL(page.url()).searchParams.get('versionId'))
+      .not.toBe(parentVersionId)
+
+    const after = await readStoredDataset(page, datasetId)
+    expect(after.versions).toHaveLength(2)
+    expect(after.dataset.version).toBe(2)
+    const parent = after.versions.find((version) => version.id === parentVersionId)
+    const saved = after.versions.find(
+      (version) => version.id === after.dataset.currentVersionId,
+    )
+    expect(parent).toMatchObject({
+      version: 1,
+      parentVersionId: null,
+      storageKind: 'source-reference',
+      operationLog: [],
+    })
+    expect(parent?.payloadText).toBeNull()
+    expect(parent?.importSettings).toEqual({
+      delimiter: ',',
+      encoding: 'utf-8',
+      headerRecordIndex: 1,
+    })
+    expect(after.sourceText).toBe('id,name\n1, Ada \n , \n2,Grace\n')
+    expect(after.sourceHash).toBe(parent?.contentHash)
+    expect(saved).toMatchObject({
+      version: 2,
+      parentVersionId,
+      sourceFileId: parent?.sourceFileId,
+      storageKind: 'snapshot',
+      engine: 'csv',
+      rowCount: 2,
+      columnCount: 2,
+      importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
+    })
+    expect(saved?.operationLog.map((entry) => entry.type))
+      .toEqual(['trim', 'removeEmptyRows'])
+    expect(saved?.operationLog.every((entry) => (
+      entry.softwareVersion === '0.0.0' && entry.schemaVersion === 1
+    ))).toBe(true)
+    // The snapshot is the cleaned result, not the original bytes.
+    expect(saved?.payloadText).toBe('id,name\r\n1,Ada\r\n2,Grace\r\n')
+    expect(saved?.contentHash).toMatch(/^sha256:[0-9a-f]{64}$/)
+
+    await page.goto(at(`/projects/${projectId}`))
+    await expect(page.getByText('2 version record(s)')).toBeVisible()
+    await page.getByText('Version history').click()
+    await expect(page.getByText('Version 2 · Current')).toBeVisible()
+    await page.getByRole('button', { name: 'Open saved dataset' }).click()
+    await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
+    await expect(page.getByText('2 records', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(new RegExp(`versionId=${after.dataset.currentVersionId ?? ''}`))
+    await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeDisabled()
+  })
+
+  test('rolls back a version whose snapshot write exceeds the storage quota', async ({ page }) => {
+    await openProjects(page)
+    await page.getByLabel('Project name').fill('Quota-safe cleaning versions')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Quota-safe cleaning versions' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.getByLabel('Choose a CSV file').setInputFiles({
+      name: 'quota-cleaning.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('id,name\n1, Ada \n2,Grace\n'),
+    })
+    await expect(page.getByText('Ada')).toBeVisible()
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
+
+    const cleanParams = new URL(page.url()).searchParams
+    const datasetId = cleanParams.get('datasetId') ?? ''
+    const parentVersionId = cleanParams.get('versionId') ?? ''
+    expect(datasetId).not.toBe('')
+    expect(parentVersionId).not.toBe('')
+
+    await page.getByRole('button', { name: 'Add step' }).click()
+
+    await page.evaluate(() => {
+      const originalAdd = IDBObjectStore.prototype.add
+      Object.defineProperty(window, '__originalDatasetVersionAdd', {
+        configurable: true,
+        value: originalAdd,
+      })
+      Object.defineProperty(IDBObjectStore.prototype, 'add', {
+        configurable: true,
+        value: function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['add']>) {
+          if (this.name === 'datasetVersions') {
+            throw new DOMException('Simulated quota exhaustion', 'QuotaExceededError')
+          }
+          return Reflect.apply(originalAdd, this, args)
+        },
+      })
+    })
+
+    await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('The cleaned result was not saved.')
+    await expect(alert).toContainText('Browser storage is full')
+    await expect(page.getByRole('status', { name: 'Version save status' })).toHaveText('')
+    expect(new URL(page.url()).searchParams.get('versionId')).toBe(parentVersionId)
+
+    const failed = await readStoredDataset(page, datasetId)
+    expect(failed.versions).toHaveLength(1)
+    expect(failed.dataset.currentVersionId).toBe(parentVersionId)
+    expect(failed.dataset.version).toBe(1)
+    expect(failed.sourceText).toBe('id,name\n1, Ada \n2,Grace\n')
+
+    // The failed transaction left storage usable for a later explicit save.
+    await page.evaluate(() => {
+      const originalAdd = (window as unknown as {
+        __originalDatasetVersionAdd: IDBObjectStore['add']
+      }).__originalDatasetVersionAdd
+      Object.defineProperty(IDBObjectStore.prototype, 'add', {
+        configurable: true,
+        value: originalAdd,
+      })
+    })
+    await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
+    await expect(page.getByRole('status', { name: 'Version save status' }))
+      .toHaveText('Saved version 2.')
+    const retried = await readStoredDataset(page, datasetId)
+    expect(retried.versions).toHaveLength(2)
+    expect(retried.dataset.version).toBe(2)
+  })
+
   test('reopens a verified snapshot version instead of silently loading original bytes', async ({ page }) => {
     await openProjects(page)
     await page.getByLabel('Project name').fill('Snapshot recovery')
@@ -668,7 +921,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
 
     const snapshotSeed = await page.evaluate(async () => {
@@ -834,7 +1087,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
 
     await page.evaluate(async () => {
@@ -932,7 +1185,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,score\\nAda,99\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${originalProjectId}`))
 
     const downloadPromise = page.waitForEvent('download')
@@ -974,13 +1227,13 @@ test.describe('persistent projects', () => {
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles(file)
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByRole('link', { name: 'Import CSV to project' })).toBeVisible()
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({ ...file, name: 'same-copy.csv' })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     const sources = await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -1015,7 +1268,7 @@ test.describe('persistent projects', () => {
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${originalProjectId}`))
     await expect(page.getByRole('button', { name: 'Export project backup' })).toBeVisible()
     const downloadPromise = page.waitForEvent('download')

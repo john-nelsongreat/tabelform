@@ -187,7 +187,7 @@ test.describe('interrupted-write recovery', () => {
         buffer: Buffer.from('name,age\nAda,36\n'),
       })
       await recovered.getByRole('button', { name: 'Continue to cleaning' }).click()
-      await expect(recovered).toHaveURL(/\/clean$/)
+      await expect(recovered).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
       await recovered.goto(at(`/projects/${projectId}`))
       await expect(recovered.getByText('after-crash.csv', { exact: true })).toBeVisible()
       await expect(recovered.getByText('1 saved')).toBeVisible()

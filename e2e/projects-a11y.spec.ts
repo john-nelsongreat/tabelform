@@ -27,7 +27,7 @@ async function importIntoProject(page: Page) {
   })
   await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-  await expect(page).toHaveURL(/\/clean$/)
+  await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 }
 
 async function expectNoSeriousViolations(page: Page, state: string) {

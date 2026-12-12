@@ -181,6 +181,14 @@ export function ImportPage() {
     const reopenedDatasetId = currentParams.get('reopenedDataset')
     const reopenedVersionId = currentParams.get('versionId')
     const isReopenedProjectDataset = projectId !== null && reopenedDatasetId !== null
+    let cleanTarget: { projectId: string; datasetId: string; versionId: string } | null = null
+    if (projectId !== null && isReopenedProjectDataset && reopenedDatasetId !== null) {
+      cleanTarget = {
+        projectId,
+        datasetId: reopenedDatasetId,
+        versionId: reopenedVersionId ?? '',
+      }
+    }
     if (projectId !== null && !isReopenedProjectDataset) {
       if (repository === null || bytes === null || ok === null) {
         setProjectSaveError('Project storage is unavailable or the import is not ready.')
@@ -189,7 +197,7 @@ export function ImportPage() {
       setSavingToProject(true)
       setProjectSaveError(null)
       try {
-        await repository.addImportedDataset({
+        const added = await repository.addImportedDataset({
           projectId,
           fileName,
           mediaType: 'text/csv',
@@ -200,6 +208,13 @@ export function ImportPage() {
           bytes: new Blob([new Uint8Array(bytes).buffer], { type: 'text/csv' }),
         })
         await projectStore?.refresh()
+        // Carry the committed dataset into cleaning so the approved result can be
+        // saved as a child of the version this import created.
+        cleanTarget = {
+          projectId,
+          datasetId: added.dataset.id,
+          versionId: added.dataset.currentVersionId ?? '',
+        }
       } catch (cause) {
         setProjectSaveError(cause instanceof Error ? cause.message : 'The imported file could not be saved to this project.')
         setSavingToProject(false)
@@ -207,9 +222,15 @@ export function ImportPage() {
       }
       setSavingToProject(false)
     }
-    const cleanPath = isReopenedProjectDataset
-      ? `/clean?projectId=${encodeURIComponent(projectId)}&datasetId=${encodeURIComponent(reopenedDatasetId)}&versionId=${encodeURIComponent(reopenedVersionId ?? '')}`
-      : '/clean'
+    let cleanPath = '/clean'
+    if (cleanTarget !== null) {
+      const params = new URLSearchParams({
+        projectId: cleanTarget.projectId,
+        datasetId: cleanTarget.datasetId,
+      })
+      if (cleanTarget.versionId !== '') params.set('versionId', cleanTarget.versionId)
+      cleanPath = `/clean?${params.toString()}`
+    }
     navigate(cleanPath)
   }
 

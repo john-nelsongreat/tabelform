@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+/** Version of the operation payload schema recorded in dataset-version provenance. */
+export const OPERATION_SCHEMA_VERSION = 1 as const
+
 /**
  * Recipes and operations reference a column by its trimmed header text plus the 1-based
  * occurrence among columns that share that text. An empty name and every synthetic column

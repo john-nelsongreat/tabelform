@@ -1,4 +1,12 @@
-import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from 'react'
 
 import type { ApplyOperationsResult, OperationError } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
@@ -187,6 +195,17 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
     () => (stale ? [] : state.operations),
     [stale, state.operations],
   )
+  const operationsKey = useMemo(() => JSON.stringify(operations), [operations])
+  const liveResult = useRef({ revision: importRevision, operationsKey })
+  // A layout effect updates the checker in the same commit that replaces an import or edits the
+  // step list, so a completion that arrives while the panel unmounts cannot claim the new work.
+  useLayoutEffect(() => {
+    liveResult.current = { revision: importRevision, operationsKey }
+  }, [importRevision, operationsKey])
+  const isCurrentResult = useCallback((revision: number, key: string): boolean => {
+    const live = liveResult.current
+    return live.revision === revision && live.operationsKey === key
+  }, [])
   const isApplying = operations.length > 0 && state.isApplying
 
   const result = useMemo<ApplyOperationsResult | null>(() => {
@@ -243,6 +262,7 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
       previewErrors,
       clearedNotice,
       engineError: state.engineError,
+      isCurrentResult,
       addStep: (operation) =>
         dispatch({ type: 'add-step', operation, revision: importRevision }),
       removeStep: (index) => dispatch({ type: 'remove-step', index, revision: importRevision }),
@@ -312,6 +332,7 @@ export function CleaningSessionProvider({ children }: { children: ReactNode }) {
       previewErrors,
       clearedNotice,
       state.engineError,
+      isCurrentResult,
       imported,
       importRevision,
     ],

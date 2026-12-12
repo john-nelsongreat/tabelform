@@ -504,9 +504,11 @@ The project overview already reopens persisted CSV source-reference and snapshot
 **Required verification:** Retain reload/restart, corrupt/missing-data recovery and import-settings tests; add regression tests only for gaps found during the task review.
 
 ### B4.3 — Adapt cleaning operations to create dataset versions
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Keep the current cleaning operation semantics but apply approved operations to a project dataset and persist a new derived version. Preserve ordered steps, per-step/cumulative reports, preview invalidation and worker behavior. Never overwrite the source dataset.
+
+**Evidence (2026-12-12):** `docs/B4.3-CLEANING-VERSION-INTEGRATION.md`. Project-aware `/clean` now carries `projectId`/`datasetId`/`versionId`; an explicit **Save cleaned result as version** panel serializes the approved ordered steps through the existing compute engine and calls the existing atomic `ProjectRepository.createDatasetVersion()`. The original source-reference v1, original Blob/hash and import settings stay unchanged; snapshots record parent lineage, ordered operation parameters, software/schema versions, snapshot import settings and row/column counts. Preview/step edits never write; overlapping clicks and stale completions are rejected; stale-parent, quota/storage and transaction failures remain visible with no false success. Non-project cleaning is unchanged. Coverage: `tests/core/projects/cleaning-version.test.ts`, `tests/ui/clean-version-save.test.tsx`, new `e2e/projects.spec.ts` save/reopen and quota-rollback tests, plus the existing cleaning/worker/export suites. Required gates passed: typecheck, lint, 73 files/964 Vitest tests, build, scope/dist/dev checks, and 183 Playwright tests.
 
 **Required verification:** Existing cleaning suite plus version/lineage tests, preview-staleness tests, worker tests and no-source-mutation assertions.
 
