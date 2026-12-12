@@ -5,7 +5,7 @@ import { describe, expect, test } from 'vitest'
 const moduleFiles = ['model.ts', 'validate.ts', 'inspect.ts'] as const
 
 function sourceFor(file: string): string {
-  const path = fileURLToPath(new URL(\`../../../src/core/excel/\${file}\`, import.meta.url))
+  const path = fileURLToPath(new URL('../../../src/core/excel/' + file, import.meta.url))
   return readFileSync(path, 'utf8')
 }
 
