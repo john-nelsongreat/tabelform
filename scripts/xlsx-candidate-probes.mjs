@@ -14,6 +14,7 @@ const outDir = process.env.XLSX_PROBE_DIR || '/tmp/tabelform-xlsx-probes'
 const reportPath = join(outDir, 'candidate-report.json')
 const fixturePath = join(outDir, 'feature-rich.xlsx')
 const drawingsFixturePath = join(outDir, 'feature-rich-drawings.xlsx')
+const commentsFixturePath = join(outDir, 'feature-rich-comments.xlsx')
 const variants = ['ratio', 'traversal', 'external', 'dtd', 'oversized', 'entries']
 const candidates = [
   { id: 'exceljs-community', packageName: 'exceljs-community', version: '5.3.0', writable: true },
@@ -133,13 +134,15 @@ async function evaluateExcelJs(candidate) {
   await reopened.xlsx.load(readFileSync(outputPath))
   const after = readFeatures(reopened)
   const packageComparison = JSON.parse(runPython(['compare', fixturePath, outputPath]))
-  let drawingsRead = null
-  try {
-    const drawingsWorkbook = new Workbook()
-    await drawingsWorkbook.xlsx.load(readFileSync(drawingsFixturePath))
-    drawingsRead = { accepted: true, features: readFeatures(drawingsWorkbook) }
-  } catch (error) {
-    drawingsRead = { accepted: false, errorName: error?.name || 'Error', error: String(error?.message || error).slice(0, 700) }
+  const optionalFixtures = {}
+  for (const entry of [['comments', commentsFixturePath], ['drawings', drawingsFixturePath]]) {
+    try {
+      const optionalWorkbook = new Workbook()
+      await optionalWorkbook.xlsx.load(readFileSync(entry[1]))
+      optionalFixtures[entry[0]] = { accepted: true, features: readFeatures(optionalWorkbook) }
+    } catch (error) {
+      optionalFixtures[entry[0]] = { accepted: false, errorName: error?.name || 'Error', error: String(error?.message || error).slice(0, 700) }
+    }
   }
   return {
     package: candidate.packageName,
@@ -150,7 +153,7 @@ async function evaluateExcelJs(candidate) {
     before,
     afterReopen: after,
     packageComparison,
-    drawingsRead,
+    optionalFixtures,
     adversarial: await probeAdversarial(Workbook),
     unsafeNoteSerialization: await probeUnsafeNote(Workbook),
   }
@@ -172,11 +175,13 @@ async function evaluateReadExcelFile(candidate) {
   } catch (error) {
     allSheetsError = String(error?.message || error).slice(0, 500)
   }
-  let drawingsRead = null
-  try {
-    drawingsRead = await readModule(readFileSync(drawingsFixturePath), { getSheets: true })
-  } catch (error) {
-    drawingsRead = { error: String(error?.message || error).slice(0, 500) }
+  const optionalFixtures = {}
+  for (const entry of [['comments', commentsFixturePath], ['drawings', drawingsFixturePath]]) {
+    try {
+      optionalFixtures[entry[0]] = await readModule(readFileSync(entry[1]), { getSheets: true })
+    } catch (error) {
+      optionalFixtures[entry[0]] = { error: String(error?.message || error).slice(0, 500) }
+    }
   }
   const adversarial = []
   for (const kind of variants) {
@@ -211,7 +216,7 @@ async function evaluateReadExcelFile(candidate) {
     firstSheetFirstRows: Array.isArray(firstSheet) ? firstSheet.slice(0, 4) : null,
     allSheetsResult: allSheets,
     allSheetsError,
-    drawingsRead,
+    optionalFixtures,
     adversarial,
     writeSupport: false,
     note: 'Read-only candidate; no write/round-trip claim is possible.',
