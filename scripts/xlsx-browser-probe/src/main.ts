@@ -1,27 +1,11 @@
 import readExcelFile from 'read-excel-file/browser'
 
-declare global {
-  interface Window {
-    __xlsxWorkerCount: number
-  }
-}
-
-const NativeWorker = window.Worker
-window.__xlsxWorkerCount = 0
-window.Worker = class extends NativeWorker {
-  constructor(scriptURL: string | URL, options?: WorkerOptions) {
-    super(scriptURL, options)
-    window.__xlsxWorkerCount += 1
-  }
-}
-
 async function main() {
   const response = await fetch(`${import.meta.env.BASE_URL}feature-rich.xlsx`)
   if (!response.ok) throw new Error(`fixture request failed: ${response.status}`)
   const file = await response.blob()
-  const sheets = await readExcelFile(file, { trim: false })
+  const sheets = await readExcelFile(file, { trim: false, worker: true })
   const result = {
-    workerCount: window.__xlsxWorkerCount,
     sheets: sheets.map(({ sheet, data }) => ({
       name: sheet,
       rowCount: data.length,
