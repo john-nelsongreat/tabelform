@@ -17,7 +17,7 @@ const fixturePath = join(outDir, 'feature-rich.xlsx')
 const drawingsFixturePath = join(outDir, 'feature-rich-drawings.xlsx')
 const commentsFixturePath = join(outDir, 'feature-rich-comments.xlsx')
 const libreOfficeFixturePath = join(outDir, 'feature-rich-libreoffice.xlsx')
-const variants = ['ratio', 'traversal', 'external', 'external-entity', 'dtd', 'oversized', 'entries']
+const variants = ['ratio', 'traversal', 'external', 'external-entity', 'dtd', 'oversized', 'underdeclared', 'entries']
 let externalRelationshipRequests = 0
 const candidates = [
   { id: 'exceljs-community', packageName: 'exceljs-community', version: '5.3.0', writable: true },
@@ -277,10 +277,12 @@ async function main() {
   const readCandidate = report.candidates.find((candidate) => candidate.id === 'read-excel-file')
   const externalEntityProbe = readCandidate?.adversarial?.find((probe) => probe.kind === 'external-entity')
   const internalEntityProbe = readCandidate?.adversarial?.find((probe) => probe.kind === 'dtd')
+  const underdeclaredProbe = readCandidate?.adversarial?.find((probe) => probe.kind === 'underdeclared')
   report.securityAssertions = {
     externalRelationshipNotFetched: externalRelationshipRequests === 0,
     externalEntityNotResolved: externalEntityProbe?.externalEntityMarkerObserved !== true,
     internalEntityNotExpanded: internalEntityProbe?.internalEntityExpanded !== true,
+    underdeclaredExpansionRejected: underdeclaredProbe?.accepted !== true,
   }
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
   console.log('Candidate report: ' + reportPath)
@@ -289,7 +291,8 @@ async function main() {
     report.candidates.length === 0 ||
     !report.securityAssertions.externalRelationshipNotFetched ||
     !report.securityAssertions.externalEntityNotResolved ||
-    !report.securityAssertions.internalEntityNotExpanded
+    !report.securityAssertions.internalEntityNotExpanded ||
+    !report.securityAssertions.underdeclaredExpansionRejected
   ) process.exitCode = 1
 }
 
