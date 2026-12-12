@@ -62,7 +62,7 @@ describe.skipIf(!enabled)('B5.3 concrete OOXML metadata reader', () => {
       endRow: 5,
       endColumn: 2,
     })
-    expect(result.workbook.definedNames.some((name) => name.name === 'DataRange' && name.scopeSheetId === '1')).toBe(true)
+    expect(result.workbook.definedNames.some((name) => name.name === 'DataRange' && name.scopeSheetId === null && name.formulaText.includes('Data'))).toBe(true)
     expect(result.workbook.packageParts.some((part) => part.path === 'xl/styles.xml' && part.preservation === 'preserved')).toBe(true)
     expect(result.workbook.fidelity.find((record) => record.feature === 'hidden-sheets')?.status).toBe('preserved')
     expect(result.workbook.fidelity.find((record) => record.feature === 'tables')?.status).toBe('preserved')
