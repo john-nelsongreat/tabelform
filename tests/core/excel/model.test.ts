@@ -146,6 +146,23 @@ describe('B5.1 Excel workbook domain model', () => {
     }
   })
 
+  test('allows formulas to reference ranges on another worksheet', () => {
+    const result = excelCellSchema.safeParse({
+      address: { sheetId: 'sheet-1', row: 4, column: 2 },
+      value: { kind: 'number', raw: '42' },
+      formula: {
+        text: "SUM('Summary'!B2:B3)",
+        kind: 'normal',
+        reference: { sheetId: 'sheet-2', startRow: 2, startColumn: 2, endRow: 3, endColumn: 2 },
+        sharedIndex: null,
+      },
+      styleIndex: null,
+      numberFormatCode: null,
+      hyperlinkTarget: null,
+    })
+    expect(result.success).toBe(true)
+  })
+
   test('keeps a formula with no cached value distinguishable from an empty string', () => {
     const result = excelCellSchema.safeParse({
       address: { sheetId: 'sheet-1', row: 2, column: 2 },
