@@ -126,7 +126,7 @@ test.describe('projects keyboard operation', () => {
     await tabUntil(page, '← All projects', 'Shift+Tab')
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Projects', exact: true })).toBeVisible()
-    expect(await activeName(page)).toBe('Projects')
+    await expect.poll(() => activeName(page)).toBe('Projects')
 
     // Tab from the route heading to the project's Delete action.
     await tabUntil(page, 'Delete')
