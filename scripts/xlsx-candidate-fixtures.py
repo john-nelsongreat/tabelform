@@ -37,7 +37,7 @@ def make_png() -> bytes:
     return stream.getvalue()
 
 
-def write_feature_fixture(path: Path) -> None:
+def write_feature_fixture(path: Path, include_drawings: bool = False) -> None:
     wb = Workbook()
     ws = wb.active
     ws.title = "Data"
@@ -59,12 +59,13 @@ def write_feature_fixture(path: Path) -> None:
     validation.error = "Enter a positive whole number"
     ws.add_data_validation(validation)
     validation.add(ws["B2"])
-    chart = BarChart()
-    chart.title = "Amounts"
-    chart.add_data(Reference(ws, min_col=2, min_row=1, max_row=3), titles_from_data=True)
-    chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=3))
-    ws.add_chart(chart, "F2")
-    ws.add_image(XLImage(BytesIO(make_png())), "F18")
+    if include_drawings:
+        chart = BarChart()
+        chart.title = "Amounts"
+        chart.add_data(Reference(ws, min_col=2, min_row=1, max_row=3), titles_from_data=True)
+        chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=3))
+        ws.add_chart(chart, "F2")
+        ws.add_image(XLImage(BytesIO(make_png())), "F18")
 
     hidden = wb.create_sheet("Hidden")
     hidden.sheet_state = "hidden"
@@ -86,13 +87,20 @@ def write_feature_fixture(path: Path) -> None:
             data = source.read(item.filename)
             if item.filename == "xl/worksheets/sheet1.xml":
                 xml = data.decode("utf-8")
-                xml = xml.replace(
-                    '<c r="C2"><f>SUM(B2:B3)</f><v></v></c>',
-                    '<c r="C2"><f>SUM(B2:B3)</f><v>191.34</v></c>',
+                import re
+                xml = re.sub(
+                    r'(<c[^>]*r="C2"[^>]*>.*?<f>.*?</f>).*?<v\s*/>',
+                    r'\1<v>191.34</v>',
+                    xml,
+                    count=1,
+                    flags=re.DOTALL,
                 )
-                xml = xml.replace(
-                    '<c r="C3"><f>B2+B3</f><v></v></c>',
-                    '<c r="C3"><f>B2+B3</f><v>191.34</v></c>',
+                xml = re.sub(
+                    r'(<c[^>]*r="C3"[^>]*>.*?<f>.*?</f>).*?<v\s*/>',
+                    r'\1<v>191.34</v>',
+                    xml,
+                    count=1,
+                    flags=re.DOTALL,
                 )
                 data = xml.encode("utf-8")
             target.writestr(item, data)
@@ -190,7 +198,9 @@ def main() -> None:
     command = sys.argv[1]
     if command == "build":
         baseline = OUT / "feature-rich.xlsx"
-        write_feature_fixture(baseline)
+        drawings = OUT / "feature-rich-drawings.xlsx"
+        write_feature_fixture(baseline, include_drawings=False)
+        write_feature_fixture(drawings, include_drawings=True)
         variants = {}
         for kind in ("ratio", "traversal", "external", "dtd", "oversized", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
@@ -198,8 +208,10 @@ def main() -> None:
             variants[kind] = str(path)
         report = {
             "fixture": str(baseline),
+            "drawingsFixture": str(drawings),
             "variants": variants,
             "fixtureInspection": inspect_workbook(baseline),
+            "drawingsInspection": inspect_workbook(drawings),
             "fixtureEntries": archive_summary(baseline),
         }
         (OUT / "fixtures.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
