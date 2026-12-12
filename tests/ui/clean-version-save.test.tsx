@@ -339,7 +339,7 @@ describe('saving approved cleaning results as project versions', () => {
 
     expect(createDatasetVersion).toHaveBeenCalledTimes(1)
     expect(repository.removeDatasetReference).not.toHaveBeenCalled()
-    expect(screen.getByText('Add at least one cleaning step before saving a version.')).toBeInTheDocument()
+    expect(screen.getByText('This version was saved. Reopen the latest version from project history before saving further changes.')).toBeInTheDocument()
     expect(screen.getByRole('status', { name: SAVED_STATUS }).textContent).toBe('')
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
   })
