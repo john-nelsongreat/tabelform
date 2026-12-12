@@ -422,7 +422,9 @@ describe('project backup archive', () => {
     const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
     const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
     const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as Record<string, unknown>
+    expect(manifest.schemaVersion).toBe(2)
     delete manifest.recipes
+    manifest.schemaVersion = 1
     const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
     const nextLength = new Uint8Array(4)
     new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
