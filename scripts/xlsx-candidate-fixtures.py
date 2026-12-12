@@ -164,7 +164,7 @@ def inspect_workbook(path: Path) -> dict:
             "openpyxlRead": True,
             "sheetNames": wb.sheetnames,
             "sheetStates": {sheet.title: sheet.sheet_state for sheet in wb.worksheets},
-            "mergedRanges": list(wb["Data"].merged_cells.ranges),
+            "mergedRanges": [str(value) for value in wb["Data"].merged_cells.ranges],
             "tableNames": list(wb["Data"].tables.keys()),
             "validationCount": len(wb["Data"].data_validations.dataValidation),
             "commentPresent": wb["Data"]["A2"].comment is not None,
