@@ -155,6 +155,46 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             rng = random.Random(20261212)
             payload = rng.randbytes(51 * 1024 * 1024)
             dst.writestr("xl/media/oversized-probe.bin", payload)
+        elif kind == "underdeclared":
+            # The local and central headers agree with each other but understate the
+            # actual decompressed worksheet size. This probes whether the parser
+            # enforces actual expansion, not merely declared central-directory sizes.
+            import struct
+            entries = [(x, src.read(x)) for x in src.namelist()]
+            dst.close()
+            with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as rebuilt:
+                for name, data in entries:
+                    if name == "xl/worksheets/sheet1.xml":
+                        data = data + (b" " * (51 * 1024 * 1024))
+                    rebuilt.writestr(name, data)
+            raw = bytearray(destination.read_bytes())
+            target = b"xl/worksheets/sheet1.xml"
+            cursor = 0
+            while True:
+                offset = raw.find(b"PK\\x03\\x04", cursor)
+                if offset < 0:
+                    break
+                name_length = struct.unpack_from("<H", raw, offset + 26)[0]
+                extra_length = struct.unpack_from("<H", raw, offset + 28)[0]
+                name_start = offset + 30
+                name = bytes(raw[name_start:name_start + name_length])
+                if name == target:
+                    struct.pack_into("<I", raw, offset + 22, 1024)
+                cursor = name_start + name_length + extra_length
+            cursor = 0
+            while True:
+                offset = raw.find(b"PK\\x01\\x02", cursor)
+                if offset < 0:
+                    break
+                name_length = struct.unpack_from("<H", raw, offset + 28)[0]
+                extra_length = struct.unpack_from("<H", raw, offset + 30)[0]
+                comment_length = struct.unpack_from("<H", raw, offset + 32)[0]
+                name_start = offset + 46
+                name = bytes(raw[name_start:name_start + name_length])
+                if name == target:
+                    struct.pack_into("<I", raw, offset + 24, 1024)
+                cursor = name_start + name_length + extra_length + comment_length
+            destination.write_bytes(raw)
         elif kind == "entries":
             # More than the application's 10,000-entry ceiling, while retaining
             # the complete valid workbook package.
@@ -210,7 +250,7 @@ def main() -> None:
         write_feature_fixture(comments, include_drawings=False, include_comments=True)
         write_feature_fixture(drawings, include_drawings=True, include_comments=False)
         variants = {}
-        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "entries"):
+        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "underdeclared", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
             write_variant(baseline, path, kind)
             variants[kind] = str(path)
