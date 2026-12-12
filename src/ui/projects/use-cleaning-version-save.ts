@@ -95,9 +95,9 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState<SavedVersion | null>(null)
   const [failure, setFailure] = useState<SaveError | null>(null)
-  // After a snapshot is committed, this in-memory import still represents its previous
-  // parent. Require reopening the committed snapshot before another save can be made.
-  const [requiresReopen, setRequiresReopen] = useState(false)
+  // Persist the re-open boundary in the URL, above the import-keyed workspace subtree.
+  // A pending write may outlive that subtree when the user replaces the imported file.
+  const requiresReopen = searchParams.get('needsReopen') === '1'
 
   const matchesCurrent = useCallback((identity: SaveIdentity): boolean => {
     return cleaningSession.isCurrentResult(identity.revision, identity.operationsKey)
@@ -222,14 +222,13 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
 
         const next = new URLSearchParams(previous)
         next.set('versionId', committedVersion!.id)
+        next.set('needsReopen', '1')
         return next
       }, { replace: true })
 
       // The in-memory import remains based on the old parent even after this commit.
       // Do not let another save apply its cumulative operations to that old data while
       // claiming the newly committed snapshot as parent. Reopen the saved version first.
-      setRequiresReopen(true)
-
       // A changed session must not receive a success message for work it no longer
       // represents, but the committed version pointer above still has to be reconciled.
       if (matchesCurrent(captured)) {
