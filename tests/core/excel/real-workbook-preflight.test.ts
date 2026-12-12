@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 
 import { inspectExcelWorkbook, type ExcelWorkbookMetadataReader } from '../../../src/core/excel/inspect'
-import { validateXlsxFile } from '../../../src/core/excel/validate'
+import { validateXlsxArchiveContent, validateXlsxFile } from '../../../src/core/excel/validate'
 
 const probeDir = process.env.XLSX_PROBE_DIR
 const enabled = typeof probeDir === 'string' && existsSync(probeDir)
@@ -45,6 +45,47 @@ describe.skipIf(!enabled)('B1.4 real OOXML fixtures through the application pref
     })
     // The metadata-only preflight sees matching 1 KiB declarations. The parser probe
     // must reject the actual 51 MiB worksheet expansion before this can be production-safe.
+    expect(result.ok).toBe(true)
+  })
+
+  test('rejects an underdeclared 51 MiB entry using actual streamed expansion before reader invocation', async () => {
+    let readerInvoked = false
+    const reader: ExcelWorkbookMetadataReader = {
+      inspectWorkbook: async () => {
+        readerInvoked = true
+        throw new Error('reader must not be called')
+      },
+    }
+    const result = await inspectExcelWorkbook({
+      workbookId: 'probe-workbook',
+      sourceFileId: 'probe-source',
+      fileName: 'adversarial-underdeclared.xlsx',
+      bytes: fixture('adversarial-underdeclared.xlsx'),
+    }, reader)
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'entry-size-limit' }] })
+    expect(readerInvoked).toBe(false)
+  })
+
+  test('rejects underdeclared aggregate expansion above 200 MiB before reader invocation', async () => {
+    let readerInvoked = false
+    const reader: ExcelWorkbookMetadataReader = {
+      inspectWorkbook: async () => {
+        readerInvoked = true
+        throw new Error('reader must not be called')
+      },
+    }
+    const result = await inspectExcelWorkbook({
+      workbookId: 'probe-workbook',
+      sourceFileId: 'probe-source',
+      fileName: 'adversarial-aggregate-underdeclared.xlsx',
+      bytes: fixture('adversarial-aggregate-underdeclared.xlsx'),
+    }, reader)
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'expanded-size-limit' }] })
+    expect(readerInvoked).toBe(false)
+  })
+
+  test('full content preflight accepts the real feature-rich fixture after checking actual sizes and CRCs', () => {
+    const result = validateXlsxArchiveContent({ fileName: 'feature-rich.xlsx', bytes: fixture('feature-rich.xlsx') })
     expect(result.ok).toBe(true)
   })
 
