@@ -23,6 +23,7 @@ import {
 import { OperationBuilder } from './OperationBuilder'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
+import { VersionSavePanel } from './VersionSavePanel'
 
 function columnRefs(columns: readonly Column[]): ColumnRef[] {
   return columns.map((column) => ({ name: column.name, occurrence: column.occurrence }))
@@ -427,6 +428,8 @@ export function CleaningWorkspace() {
           onCancelRemoveAll={() => setConfirmRemoveAll(false)}
           onRemoveAll={onRemoveAll}
         />
+
+        <VersionSavePanel />
 
         <ExportPanel />
       </div>

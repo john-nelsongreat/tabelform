@@ -152,7 +152,7 @@ test.describe('projects page responsive layout', () => {
     })
     await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     for (const { width, height } of viewports) {
       await page.setViewportSize({ width, height })
       await page.goto(at(`/projects/${projectId}`))
