@@ -121,11 +121,18 @@ function parseXml(
   }
 
   const parser = new SAXParser()
-  parser.on('opentag', ({ name, attributes }) => {
-    handlers.open?.(localName(name), attributes as Record<string, string>)
+  parser.on('openTag', (name, getAttributes, decodeEntities) => {
+    const attributes = getAttributes()
+    for (const attributeName of Object.keys(attributes)) {
+      attributes[attributeName] = decodeEntities(attributes[attributeName] ?? '')
+    }
+    handlers.open?.(localName(name), attributes)
   })
-  parser.on('text', (value) => handlers.text?.(value))
-  parser.on('closetag', ({ name }) => handlers.close?.(localName(name)))
+  parser.on('text', (value, decodeEntities) => handlers.text?.(decodeEntities(value)))
+  parser.on('closeTag', (name) => handlers.close?.(localName(name)))
+  parser.on('error', (error) => {
+    throw error
+  })
   parser.write(xml)
   parser.end()
 }
