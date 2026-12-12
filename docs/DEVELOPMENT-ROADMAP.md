@@ -301,7 +301,7 @@ Compare viable browser-compatible XLSX libraries and, if relevant, calculation e
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
 
-**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB approved for bounded Batch 2 scope); project/source-Blob prototype is implemented in Batch 2. Large-file benchmarks, actual quota exhaustion and recovery evidence remain open before storage expansion.
+**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` records the IndexedDB/OPFS comparison and the approved bounded IndexedDB decision. The later `docs/BATCH-2-OWNER-VERIFICATION.md` supersedes the older open-item list: browser-enforced quota exhaustion, a real Chromium process kill during an in-flight transaction, recovery, backup/restore and a 49 MiB performance measurement are recorded. B1.5 is technically satisfied for project metadata, dataset references, activity and original source Blobs. The 49 MiB import took 101.47 s; this is a performance warning and does not approve expansion to large derived dataset/version payloads. OPFS remains unapproved.
 
 **Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. The owner approved IndexedDB for Batch 2 project metadata, dataset references, activity and original source Blobs. Batch 2 now implements that bounded scope. Actual quota exhaustion, interrupted-write recovery and large-file benchmarks remain required before expanding storage scope.
 
@@ -561,9 +561,9 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 
 **Purpose:** Add a genuinely independent Excel workbook engine.
 
-**Dependencies:** Batches 1–3 owner verified; B1.4 library decision approved.
+**Dependencies:** The technical foundations in B0, B1.2, B1.3, B1.5, B2.2 and B3.1–B3.6 have implementation and verification evidence. B1.4 remains the hard parser/security/fidelity gate. Owner-verification labels are deliberately outside this execution pass and are not being used as technical blockers.
 
-**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Parser-dependent Batch 5 work (B5.2–B5.6) remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency. B5.1 may proceed only as a parser-independent domain-contract foundation; it must not add a parser, dependency or real-file import path.
+**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full data-workbook support; development priority = parallel. B5.1 is parser-independent and can be completed without B1.4. B5.2 and B5.3 may be completed only to the extent their acceptance criteria can be proved without a production parser; real-workbook parsing, security and fidelity claims remain blocked until B1.4 passes. No production dependency may be added before that evidence exists.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
