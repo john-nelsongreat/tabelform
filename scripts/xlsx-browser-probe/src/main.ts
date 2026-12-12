@@ -6,6 +6,7 @@ async function main() {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
   const worker = new Worker(new URL('./xlsx-reader.worker.ts', import.meta.url), { type: 'module' })
+  const startedAt = performance.now()
   const result = await new Promise((resolve, reject) => {
     worker.onmessage = (event) => {
       worker.terminate()
@@ -18,7 +19,8 @@ async function main() {
     }
     worker.postMessage(file)
   })
-  document.body.dataset.result = JSON.stringify(result)
+  const report = { ...result, durationMs: Math.round((performance.now() - startedAt) * 100) / 100, inputBytes: file.size }
+  document.body.dataset.result = JSON.stringify(report)
   document.body.dataset.ready = 'true'
   document.querySelector('#app')!.textContent = 'XLSX worker probe passed'
 }
