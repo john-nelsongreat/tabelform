@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { detectFormat } from '../../../src/core/import/detect-format'
+import { validateXlsxFile, MAX_XLSX_ARCHIVE_ENTRIES } from '../../../src/core/excel/validate'
 
 function writeUint32LE(buf: Uint8Array, offset: number, value: number): void {
   buf[offset] = value & 0xff
@@ -737,5 +738,129 @@ describe('B1.3 file format detection', () => {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       )
     })
+  })
+})
+
+
+describe('B5.2 XLSX preflight validation', () => {
+  function setDeclaredExpandedSize(zip: Uint8Array, name: string, size: number): Uint8Array {
+    const output = new Uint8Array(zip)
+    let localFound = false
+    for (let i = 0; i <= output.length - 30; i += 1) {
+      if (readUint32LE(output, i) !== 0x04034b50) continue
+      const nameLength = output[i + 26]! | (output[i + 27]! << 8)
+      const extraLength = output[i + 28]! | (output[i + 29]! << 8)
+      const entryName = new TextDecoder().decode(output.slice(i + 30, i + 30 + nameLength))
+      if (entryName === name) {
+        writeUint32LE(output, i + 22, size)
+        localFound = true
+        break
+      }
+      i += 29 + nameLength + extraLength
+    }
+    let centralFound = false
+    for (let i = 0; i <= output.length - 46; i += 1) {
+      if (readUint32LE(output, i) !== 0x02014b50) continue
+      const nameLength = output[i + 28]! | (output[i + 29]! << 8)
+      const extraLength = output[i + 30]! | (output[i + 31]! << 8)
+      const commentLength = output[i + 32]! | (output[i + 33]! << 8)
+      const entryName = new TextDecoder().decode(output.slice(i + 46, i + 46 + nameLength))
+      if (entryName === name) {
+        writeUint32LE(output, i + 24, size)
+        centralFound = true
+        break
+      }
+      i += 45 + nameLength + extraLength + commentLength
+    }
+    if (!localFound || !centralFound) throw new Error('Could not find ZIP entry ' + name)
+    return output
+  }
+
+  function validXlsx(extra: Array<{ name: string; data: Uint8Array }> = []): Uint8Array {
+    return buildZip([
+      { name: '[Content_Types].xml', data: new TextEncoder().encode('<Types/>') },
+      { name: 'xl/_rels/workbook.xml.rels', data: new TextEncoder().encode('<Relationships/>') },
+      { name: 'xl/workbook.xml', data: new TextEncoder().encode('<workbook/>') },
+      ...extra,
+    ])
+  }
+
+  test('accepts a structurally valid XLSX and treats its content as authoritative', () => {
+    const result = validateXlsxFile({ fileName: 'report.xlsx', bytes: validXlsx() })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.archive.entries.length).toBe(3)
+  })
+
+  test('rejects a CSV file renamed to .xlsx instead of parsing it as CSV', () => {
+    const result = validateXlsxFile({
+      fileName: 'report.xlsx',
+      bytes: new TextEncoder().encode('id,name\\n1,Ada\\n'),
+    })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'not-xlsx' }] })
+  })
+
+  test('rejects legacy XLS and defers macro-enabled XLSM until macro fidelity is proven', () => {
+    expect(validateXlsxFile({ fileName: 'old.xls', bytes: new Uint8Array([0xd0, 0xcf, 0x11, 0xe0]) }))
+      .toMatchObject({ ok: false, errors: [{ code: 'legacy-xls-unsupported' }] })
+    expect(validateXlsxFile({ fileName: 'macro.xlsm', bytes: validXlsx() }))
+      .toMatchObject({ ok: false, errors: [{ code: 'macro-enabled-not-yet-supported' }] })
+  })
+
+  test('rejects traversal-like internal package paths', () => {
+    const result = validateXlsxFile({
+      fileName: 'report.xlsx',
+      bytes: validXlsx([{ name: '../outside.xml', data: new Uint8Array([1]) }]),
+    })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'unsafe-package-path' }] })
+  })
+
+  test('rejects duplicate package part names', () => {
+    const result = validateXlsxFile({
+      fileName: 'report.xlsx',
+      bytes: validXlsx([{ name: 'xl/workbook.xml', data: new TextEncoder().encode('<workbook/>') }]),
+    })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'duplicate-package-part' }] })
+  })
+
+  test('rejects an archive declaring an oversized expanded entry before inflation', () => {
+    const archive = setDeclaredExpandedSize(
+      validXlsx([{ name: 'xl/media/oversized.bin', data: new Uint8Array([1]) }]),
+      'xl/media/oversized.bin',
+      51 * 1024 * 1024,
+    )
+    const result = validateXlsxFile({ fileName: 'report.xlsx', bytes: archive })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'entry-size-limit' }] })
+  })
+
+  test('rejects a valid ZIP structure declaring an excessive compression ratio', () => {
+    const archive = setDeclaredExpandedSize(
+      validXlsx([{ name: 'xl/media/ratio.bin', data: new Uint8Array([1]) }]),
+      'xl/media/ratio.bin',
+      201,
+    )
+    const result = validateXlsxFile({ fileName: 'report.xlsx', bytes: archive })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'compression-ratio-limit' }] })
+  })
+
+  test('rejects excessive archive entry counts', () => {
+    const extras = Array.from({ length: MAX_XLSX_ARCHIVE_ENTRIES - 2 }, (_, index) => ({
+      name: `customXml/item-${index}.xml`,
+      data: new Uint8Array(0),
+    }))
+    const result = validateXlsxFile({ fileName: 'report.xlsx', bytes: validXlsx(extras) })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'too-many-entries' }] })
+  })
+
+  test('rejects empty and over-limit input without inspecting archive data', () => {
+    expect(validateXlsxFile({ fileName: 'empty.xlsx', bytes: new Uint8Array() }))
+      .toMatchObject({ ok: false, errors: [{ code: 'empty-file' }] })
+    expect(validateXlsxFile({ fileName: 'large.xlsx', bytes: new Uint8Array(50 * 1024 * 1024 + 1) }))
+      .toMatchObject({ ok: false, errors: [{ code: 'file-too-large' }] })
+  })
+
+  test('warns on a mislabeled XLSX without trusting its extension as format evidence', () => {
+    const result = validateXlsxFile({ fileName: 'report.csv', bytes: validXlsx() })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.warnings).toHaveLength(1)
   })
 })

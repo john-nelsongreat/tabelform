@@ -3,12 +3,40 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 import { MOUNT_PATH } from './mount-path.ts'
 
+function stripReadExcelFileProfilingLogs() {
+  return {
+    name: 'tabelform-strip-read-excel-file-profiling-logs',
+    enforce: 'pre' as const,
+    transform(code: string, id: string) {
+      const normalizedId = id.replace(/\\/g, '/')
+      if (!normalizedId.includes('/read-excel-file/') || !normalizedId.includes('checkpoint.js')) return null
+      return {
+        code: code.replace(/console\\.log\\s*\\([^\\r\\n]*\\);?/g, 'void 0;'),
+        map: null,
+      }
+    },
+    renderChunk(code: string, chunk: { modules: Record<string, unknown> }) {
+      const containsCheckpoint = Object.keys(chunk.modules).some(
+        (id) => id.includes('/read-excel-file/') && id.includes('checkpoint.js'),
+      )
+      if (!containsCheckpoint) return null
+      return {
+        code: code.replace(/console\\.log\\([^)]*\\)/g, 'void 0'),
+        map: null,
+      }
+    },
+  }
+}
+
 export default defineConfig({
   // Served by GitHub Pages as john-nelsongreat.github.io/tabelform/, so every built URL
   // sits under that prefix. src/main.tsx reads the same value through import.meta.env.BASE_URL
   // for the router basename, and the e2e suites navigate the identical subpath.
   base: `${MOUNT_PATH}/`,
-  plugins: [react(), tailwindcss()],
+  plugins: [stripReadExcelFileProfilingLogs(), react(), tailwindcss()],
+  worker: {
+    plugins: () => [stripReadExcelFileProfilingLogs()],
+  },
   server: {
     port: 5173,
     strictPort: true,
