@@ -636,7 +636,7 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'versioned.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
     await expect(page.getByText('Ada')).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -940,7 +940,7 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'snapshot.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
@@ -976,7 +976,7 @@ test.describe('persistent projects', () => {
       if (dataset === undefined || original === undefined || source === undefined) {
         throw new Error('The initial project dataset, source file and version must exist.')
       }
-      const payload = new Blob(['name,age\\nAda,36\\nBea,42\\n'], { type: 'text/csv' })
+      const payload = new Blob(['name,age\nAda,36\nBea,42\n'], { type: 'text/csv' })
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', await payload.arrayBuffer()))
       const hash = `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`
       const version = {
@@ -1023,7 +1023,7 @@ test.describe('persistent projects', () => {
         operationTypes: (version.operationLog as Array<{ type: string }>).map((entry) => entry.type),
       }
     })
-    expect(snapshotSeed.originalText).toBe('name,age\\nAda,36\\n')
+    expect(snapshotSeed.originalText).toBe('name,age\nAda,36\n')
     expect(snapshotSeed.operationTypes).toEqual(['test-transform', 'normalize-headers'])
 
     const rollback = await page.evaluate(async () => {
@@ -1106,7 +1106,7 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'legacy.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
@@ -1204,7 +1204,7 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'backup.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,score\\nAda,99\\n'),
+      buffer: Buffer.from('name,score\nAda,99\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
@@ -1244,7 +1244,7 @@ test.describe('persistent projects', () => {
     const file = {
       name: 'same.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     }
     await page.getByRole('link', { name: 'Import CSV to project' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles(file)
@@ -1287,7 +1287,7 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'atomic.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
@@ -1359,10 +1359,10 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'recipe-source.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('id,name\\n1, Ada \\n2,Grace\\n'),
+      buffer: Buffer.from('id,name\n1, Ada \n2,Grace\n'),
     })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
-    await expect(page).toHaveURL(/\\/clean\\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
     await page.selectOption('#operation', 'trim')
     await page.getByRole('button', { name: 'Preview effect' }).click()
@@ -1380,11 +1380,11 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'recipe-target.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('id,name\\n3, Grace Hopper \\n4,Ada Lovelace\\n'),
+      buffer: Buffer.from('id,name\n3, Grace Hopper \n4,Ada Lovelace\n'),
     })
     await expect(page.getByRole('heading', { name: 'Replay result' })).toBeVisible()
     await page.getByRole('button', { name: 'Apply to my workspace' }).click()
-    await expect(page).toHaveURL(/\\/clean\\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await expect(page.getByRole('heading', { name: 'Cleaning workspace' })).toBeVisible()
     await expect(page.getByText('recipe-target.csv')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeEnabled()
