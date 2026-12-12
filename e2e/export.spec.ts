@@ -420,3 +420,66 @@ test.describe('export screen at 375 px', () => {
     expect(pageScroll.scrollWidth).toBeLessThanOrEqual(pageScroll.clientWidth)
   })
 })
+
+
+test.describe('project CSV export and original download', () => {
+  test('keeps original bytes and default cleaned CSV output in project context', async ({ page }) => {
+    await installDownloadCapture(page)
+    const originalBytes = Buffer.from('id,name\n1, Ada \n2,=1+1\n')
+
+    await page.goto(at('/projects'))
+    await page.getByLabel('Project name').fill('Project export')
+    await page.getByRole('button', { name: 'Create project' }).click()
+    await expect(page.getByRole('heading', { name: 'Project export' })).toBeVisible()
+    await page.getByRole('link', { name: 'Import CSV to project' }).click()
+    await page.setInputFiles('#csv-file', {
+      name: 'project-export.csv',
+      mimeType: 'text/csv',
+      buffer: originalBytes,
+    })
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('records')
+
+    const importOriginal = await downloadFrom(page, 'Download original file')
+    expect(importOriginal.name).toBe('project-export.csv')
+    expect(importOriginal.bytes).toEqual(originalBytes)
+
+    await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+    await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+
+    await page.selectOption('#operation', 'trim')
+    await page.getByRole('button', { name: 'Preview effect' }).click()
+    await expect(page.getByRole('heading', { name: 'Preview: Trim whitespace (all columns)' })).toBeVisible()
+    await page.getByRole('button', { name: 'Add step' }).click()
+    await expect(page.getByRole('heading', { name: 'Formula-like values found' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Download CSV' })).toBeEnabled()
+
+    const cleaned = await downloadFrom(page, 'Download CSV')
+    expect(cleaned.name).toBe('project-export-cleaned.csv')
+    expect(cleaned.bytes).toEqual(Buffer.from('id,name\r\n1,Ada\r\n2,=1+1\r\n'))
+
+    const original = await downloadFrom(page, 'Download original file (unchanged)')
+    expect(original.name).toBe('project-export.csv')
+    expect(original.bytes).toEqual(originalBytes)
+
+    const params = new URL(page.url()).searchParams
+    const projectId = params.get('projectId') ?? ''
+    const datasetId = params.get('datasetId') ?? ''
+    const versionCount = await page.evaluate(async ({ projectId, datasetId }) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('datasetVersions', 'readonly')
+      const records = await new Promise<Array<{ projectId: string; datasetId: string }>>((resolve, reject) => {
+        const request = transaction.objectStore('datasetVersions').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records.filter((record) => record.projectId === projectId && record.datasetId === datasetId).length
+    }, { projectId, datasetId })
+    expect(versionCount).toBe(1)
+  })
+})
