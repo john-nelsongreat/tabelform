@@ -6,7 +6,7 @@ import { validateXlsxFile } from '../../../src/core/excel/validate'
 
 const probeDir = process.env.XLSX_PROBE_DIR
 const enabled = typeof probeDir === 'string' && existsSync(probeDir)
-const fixture = (name: string) => readFileSync(\`\${probeDir}/\${name}\`)
+const fixture = (name: string) => readFileSync(`${probeDir}/${name}`)
 
 describe.skipIf(!enabled)('B1.4 real OOXML fixtures through the application preflight', () => {
   test('accepts an independently generated feature-rich XLSX package', () => {
