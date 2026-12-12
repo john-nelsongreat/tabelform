@@ -14,6 +14,7 @@ import {
   type ProjectRecipe,
   type ProjectSourceFile,
 } from './model'
+import { MAX_RECIPE_BYTES, MAX_RECIPES } from '../recipes/store'
 import { sha256Blob } from './hash'
 
 const MAGIC_TEXT = 'TABEFORM-PROJECT-BACKUP\n'
@@ -169,6 +170,14 @@ function assertRelationships(manifest: Manifest): void {
     || [...sourceIds].some((id) => !projectSourceIds.has(id))
   ) {
     throw new Error('The backup project manifest references missing datasets or source files.')
+  }
+  const recipeNames = new Set(manifest.recipes.map((recipe) => recipe.recipe.name.toLowerCase()))
+  if (
+    manifest.recipes.length > MAX_RECIPES
+    || recipeNames.size !== manifest.recipes.length
+    || manifest.recipes.some((record) => new TextEncoder().encode(JSON.stringify(record.recipe)).byteLength > MAX_RECIPE_BYTES)
+  ) {
+    throw new Error('The backup contains too many project recipes, duplicate names or an oversized recipe.')
   }
   if (manifest.recipes.some((recipe) => recipe.projectId !== projectId)) {
     throw new Error('A project recipe in the backup references a different project.')
