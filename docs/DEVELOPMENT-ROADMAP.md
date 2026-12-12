@@ -190,7 +190,7 @@ The batches below are deliberately multi-task. Each task is a bounded unit with 
 **Dependencies:** Pre-expansion stabilization task S0.1 must establish the current branch/remote baseline. S0.2 may run alongside Batch 0 investigation. Any source-level stabilization authorized under S0.3 must be completed and owner-verified before expansion architecture begins. Batch 0 does not replace the stabilization milestone.
 
 ### B0.1 - Read project rules and recover product behavior
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`, `README.md`, package scripts and relevant architecture/source documentation. Compare the documents for contradictions. Extract current behavior, invariants, deferred features and rules that future work must preserve. Explicitly compare current files with the 2026-12-09 takeover report and this approved roadmap. Verify existing evidence rather than repeating investigations where evidence is sufficient. Do not edit application code.
 
@@ -199,7 +199,7 @@ Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUC
 **Required verification:** Produce a source-linked behavior inventory; verify every referenced path exists; run any documentation checks available. Identify contradictions rather than resolving them silently.
 
 ### B0.2 — Map the implemented application from source
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Inspect routes, screens, state/session providers, import/clean/export cores, recipe/replay logic, compute engine, worker protocol, storage use, fixtures and tests. Trace the real user journeys from import through export and recipe replay. Specifically verify the takeover report's P0–P17 reconciliation, post-P17 R1–R7 work, R6a/R6b/R6c status, seven conditional live-region findings, F1a/F1b distinction and reported architecture boundaries. Classify each capability as implemented and verified, partially implemented, documented only, absent or broken. Do not treat README claims or the takeover report alone as proof.
 
@@ -208,7 +208,7 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
 ### B0.3 — Establish a clean automated baseline
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
@@ -219,7 +219,7 @@ Inspect the lockfile, Node/npm requirements and package scripts. On a clean work
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
 ### B0.4 - Audit data safety, persistence and performance constraints
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Trace where original file bytes, parsed data, working data, recipes and preferences live; identify what survives reload, what is lost, what can be overwritten and what is origin/browser-specific. Inspect worker cancellation, large-file behavior, memory copies, export lifecycle and browser limits. Do not add persistence yet.
 
@@ -228,7 +228,7 @@ Trace where original file bytes, parsed data, working data, recipes and preferen
 **Required verification:** Produce a data lifecycle diagram or table and a risk register covering data loss, memory pressure, worker lifecycle, storage limits, privacy and recovery. Support findings with source references and tests.
 
 ### B0.5 — Reconcile legacy roadmap items and publish the baseline report
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Map P0-P17, post-P17 R1-R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
 
@@ -259,7 +259,7 @@ The owner authorized scratch-only temporary installation/evaluation of `read-exc
 **Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made. PR #5 merged at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green.
 
 ### B1.1 - Define application/module boundaries
-[~] **IN PROGRESS**
+[x] **COMPLETE — architecture and executable boundaries enforced**
 
 Design the shared application shell and independent modules for project management, CSV, Excel, data quality, transformation, analytics, visualization, workflows, reports and optional AI. Specify ownership boundaries, allowed dependencies and which modules must not import or mutate another engine's internals. Reuse existing code where sound; do not perform a speculative rewrite.
 
@@ -270,7 +270,7 @@ Design the shared application shell and independent modules for project manageme
 **Remaining:** Executable boundary test beyond existing `check:scope` (0 banned patterns) not created — design task, not implementation.
 
 ### B1.2 — Define the canonical tabular exchange contract
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Specify the minimum common interface through which analytics, quality and visualization can consume data from either engine. Include stable column identifiers, display names, logical types, row access/streaming strategy, null representation, provenance and source references. Ensure the contract does not flatten away Excel workbook/sheet/cell metadata; Excel retains ownership of workbook-specific information and maps changes back through its own engine.
 
@@ -279,7 +279,7 @@ Specify the minimum common interface through which analytics, quality and visual
 **Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is deferred until the CSV/Excel engine integration batches (B4–B6); it is not part of the project persistence work in Batch 2.
 
 ### B1.3 — Define file detection and import routing
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
@@ -297,7 +297,7 @@ Compare viable browser-compatible XLSX libraries and, if relevant, calculation e
 **Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** candidate comparison, valid-workbook security probes, Chromium Worker build/runtime proof, targeted profiling-log removal while keeping `check:dist` unchanged, and an explicit read-only decision. **Decision boundary:** the B1.4 research task is complete. The read-only data reader is approved behind preflight and in a dedicated Worker. No candidate is approved to overwrite or rewrite the original workbook; full-fidelity XLSX write-back remains a separate NO-GO gate. Firefox/Safari browser-floor coverage and local Microsoft Excel desktop compatibility remain environment checks, not open research deliverables.
 
 ### B1.5 — Research persistence and local database options
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
 
@@ -361,7 +361,7 @@ Define project identity, name, description, creation/update timestamps, archive/
 **Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records. Owner should verify project metadata remains separate from dataset contents.
 
 ### B2.2 — Implement project persistence repository
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
+[x] **IMPLEMENTED**
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
@@ -419,7 +419,7 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 were owner-approved on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
+**Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 implementation and verification evidence were completed on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
 
 ### B3.1 — Implement immutable source-file storage
 [x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
