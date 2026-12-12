@@ -4,12 +4,14 @@ import {
   projectActivitySchema,
   projectDatasetSchema,
   projectDatasetVersionSchema,
+  projectRecipeSchema,
   projectSchema,
   projectSourceFileSchema,
   type Project,
   type ProjectActivity,
   type ProjectDataset,
   type ProjectDatasetVersion,
+  type ProjectRecipe,
   type ProjectSourceFile,
 } from './model'
 import { sha256Blob } from './hash'
@@ -122,6 +124,7 @@ const manifestSchema = z.object({
   activity: z.array(projectActivitySchema).max(MAX_PROJECTS_RESOURCES),
   sources: z.array(sourceMetadataSchema).max(MAX_PROJECTS_RESOURCES),
   versions: z.array(versionMetadataSchema).max(MAX_PROJECTS_RESOURCES),
+  recipes: z.array(projectRecipeSchema).max(MAX_PROJECTS_RESOURCES).default([]),
   payloads: z.array(payloadDescriptorSchema).max(MAX_PROJECTS_RESOURCES * 2),
 }).strict()
 
@@ -133,6 +136,7 @@ export interface ProjectBackupData {
   activity: ProjectActivity[]
   sources: ProjectSourceFile[]
   versions: ProjectDatasetVersion[]
+  recipes?: ProjectRecipe[]
 }
 
 function assertRelationships(manifest: Manifest): void {
@@ -142,6 +146,7 @@ function assertRelationships(manifest: Manifest): void {
   const versionIds = new Set(manifest.versions.map((item) => item.id))
   const payloadIds = new Set(manifest.payloads.map((item) => item.entryId))
   const activityIds = new Set(manifest.activity.map((item) => item.id))
+  const recipeIds = new Set(manifest.recipes.map((item) => item.id))
 
   const projectDatasetIds = new Set(manifest.project.datasetIds)
   const projectSourceIds = new Set(manifest.project.sourceFileIds)
@@ -151,6 +156,7 @@ function assertRelationships(manifest: Manifest): void {
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
     || activityIds.size !== manifest.activity.length
+    || recipeIds.size !== manifest.recipes.length
     || projectDatasetIds.size !== manifest.project.datasetIds.length
     || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
@@ -163,6 +169,9 @@ function assertRelationships(manifest: Manifest): void {
     || [...sourceIds].some((id) => !projectSourceIds.has(id))
   ) {
     throw new Error('The backup project manifest references missing datasets or source files.')
+  }
+  if (manifest.recipes.some((recipe) => recipe.projectId !== projectId)) {
+    throw new Error('A project recipe in the backup references a different project.')
   }
   const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
   const visitingDatasets = new Set<string>()
@@ -299,6 +308,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     || input.activity.length > MAX_PROJECTS_RESOURCES
     || input.sources.length > MAX_PROJECTS_RESOURCES
     || input.versions.length > MAX_PROJECTS_RESOURCES
+    || (input.recipes?.length ?? 0) > MAX_PROJECTS_RESOURCES
   ) {
     throw new Error('The project contains too many records to export safely.')
   }
@@ -318,6 +328,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   })
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
+  const recipes = (input.recipes ?? []).map((item) => projectRecipeSchema.parse(item))
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
   const blobs: Blob[] = []
   let offset = 0
@@ -403,6 +414,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     activity,
     sources,
     versions,
+    recipes,
     payloads,
   })
   assertRelationships(manifest)
@@ -503,5 +515,6 @@ export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData>
     activity: manifest.activity,
     sources,
     versions,
+    recipes: manifest.recipes,
   }
 }
