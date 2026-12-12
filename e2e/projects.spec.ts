@@ -1376,6 +1376,53 @@ test.describe('persistent projects', () => {
 
     await expect(page.getByRole('heading', { name: 'Project recipes' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Project trim' })).toBeVisible()
+    const originalRecipeId = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('projectRecipes', 'readonly')
+      const records = await new Promise<Array<{ id: string; projectId: string }>>((resolve, reject) => {
+        const request = transaction.objectStore('projectRecipes').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records.find((record) => record.projectId === id)?.id ?? null
+    }, projectId)
+    expect(originalRecipeId).not.toBeNull()
+
+    const backupDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export project backup' }).click()
+    const backupFile = await backupDownload
+    const backupPath = await backupFile.path()
+    expect(backupPath).not.toBeNull()
+    page.once('dialog', (dialog) => dialog.accept())
+    await page.locator('input[type="file"]').setInputFiles(backupPath as string)
+    await expect(page.getByRole('heading', { name: 'Copy of Recipe workspace' })).toBeVisible()
+    const copiedProjectId = page.url().split('/projects/')[1] ?? ''
+    await expect(page.getByRole('heading', { name: 'Project trim' })).toBeVisible()
+    const copiedRecipeId = await page.evaluate(async (id) => {
+      const database = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('tabelform:projects')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      const transaction = database.transaction('projectRecipes', 'readonly')
+      const records = await new Promise<Array<{ id: string; projectId: string }>>((resolve, reject) => {
+        const request = transaction.objectStore('projectRecipes').getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      database.close()
+      return records.find((record) => record.projectId === id)?.id ?? null
+    }, copiedProjectId)
+    expect(copiedRecipeId).not.toBeNull()
+    expect(copiedRecipeId).not.toBe(originalRecipeId)
+
+    await page.goto(at(\`/projects/\${projectId}\`))
+    await expect(page.getByRole('heading', { name: 'Project trim' })).toBeVisible()
     await page.getByRole('link', { name: 'Replay recipe' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'recipe-target.csv',
