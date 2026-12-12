@@ -131,7 +131,8 @@ function validateActualArchiveExpansion(
     let actualEntryBytes = 0
     let crc = 0xffffffff
     let xmlTail = new Uint8Array(0)
-    const isXmlPart = /\\.(?:xml|rels)$/i.test(file.name)
+    const lowerName = file.name.toLowerCase()
+    const isXmlPart = lowerName.endsWith('.xml') || lowerName.endsWith('.rels')
     file.ondata = (error, chunk, final) => {
       if (failure) return
       if (error) {
