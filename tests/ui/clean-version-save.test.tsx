@@ -352,7 +352,7 @@ describe('saving approved cleaning results as project versions', () => {
     const harness = setup({
       repository: createProjectRepositoryStub({ createDatasetVersion }),
     })
-    await harness.openCsv('id,name\\n1, Ada \\n2,Grace\\n')
+    await harness.openCsv('id,name\n1, Ada \n2,Grace\n')
     await harness.addTrimStep()
 
     harness.clickSave()
