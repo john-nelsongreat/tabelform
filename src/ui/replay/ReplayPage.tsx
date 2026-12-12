@@ -34,7 +34,7 @@ import {
   SECTION_TITLE,
   WARNING_CARD,
 } from '../styles'
-import { useReplaySession, type ReplayFile } from './replay-session'
+import { useReplaySession } from './replay-session'
 
 /** BEHAVIOR section 10: the header row picker offers the first 20 records. */
 const HEADER_ROW_CHOICES = 20
