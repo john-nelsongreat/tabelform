@@ -209,7 +209,7 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
                 name = f"xl/media/aggregate-{index}.bin"
                 targets.append(name.encode("utf-8"))
                 incompressible = random.Random(20261212 + index).randbytes(8 * 1024 * 1024)
-                payload = incompressible + (b"\\0" * (37 * 1024 * 1024))
+                payload = incompressible + bytes(37 * 1024 * 1024)
                 dst.writestr(name, payload)
             dst.close()
             raw = bytearray(destination.read_bytes())
