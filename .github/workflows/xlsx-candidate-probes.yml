@@ -84,6 +84,30 @@ jobs:
         env:
           XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 
+      - name: Install read-excel-file only into the scratch node_modules tree
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund read-excel-file@9.3.25
+          git diff --exit-code -- package.json package-lock.json
+
+      - name: Build the browser-worker probe and enforce the distribution guard
+        run: |
+          mkdir -p scripts/xlsx-browser-probe/public
+          cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx scripts/xlsx-browser-probe/public/feature-rich.xlsx
+          npx vite build scripts/xlsx-browser-probe --config scripts/xlsx-browser-probe/vite.config.ts --outDir /tmp/xlsx-reader-browser-dist
+          node scripts/check-dist.mjs --dir /tmp/xlsx-reader-browser-dist
+
+      - name: Verify browser worker in Chromium
+        run: |
+          npx playwright install --with-deps chromium
+          npx vite preview scripts/xlsx-browser-probe --config scripts/xlsx-browser-probe/vite.config.ts --outDir /tmp/xlsx-reader-browser-dist --host 127.0.0.1 --port 4174 --strictPort > /tmp/xlsx-reader-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:4174/tabelform/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/xlsx-browser-probe/run.mjs | tee /tmp/tabelform-xlsx-probes/browser-worker-report.json
+
       - name: Collect package provenance and audit evidence
         if: always()
         run: |
