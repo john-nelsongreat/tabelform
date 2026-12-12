@@ -836,7 +836,6 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeDisabled()
 
     // A reopened snapshot is the base for the next child; its provenance is a singular delta.
-    await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByLabel('Operation').selectOption('removeDuplicates')
     await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
