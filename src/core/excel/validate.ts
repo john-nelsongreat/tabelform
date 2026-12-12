@@ -1,3 +1,5 @@
+import { Unzip, UnzipInflate, UnzipPassThrough, type UnzipFile } from 'fflate'
+
 import { detectFormat, inspectZipArchive } from '../import/detect-format'
 import { MAX_FILE_BYTES } from '../import/limits'
 
@@ -58,11 +60,95 @@ function isSafePackagePath(path: string): boolean {
   return !decoded.includes('://')
 }
 
+function updateCrc32(crc: number, bytes: Uint8Array): number {
+  let value = crc
+  for (const byte of bytes) {
+    value ^= byte
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = (value >>> 1) ^ (0xedb88320 & -(value & 1))
+    }
+  }
+  return value
+}
+
+function validateActualArchiveExpansion(
+  bytes: Uint8Array,
+  archive: ReturnType<typeof inspectZipArchive>,
+): ExcelValidationError | null {
+  const entriesByPath = new Map(archive.entries.map((entry) => [entry.path, entry]))
+  const pending = new Set(entriesByPath.keys())
+  let totalExpandedBytes = 0
+  let failure: ExcelValidationError | null = null
+
+  const unzip = new Unzip((file: UnzipFile) => {
+    if (failure) return
+    const entry = entriesByPath.get(file.name)
+    if (!entry) {
+      failure = { code: 'corrupt-archive', message: 'The ZIP reader found a part absent from the validated central directory.' }
+      return
+    }
+
+    let actualEntryBytes = 0
+    let crc = 0xffffffff
+    file.ondata = (error, chunk, final) => {
+      if (failure) return
+      if (error) {
+        failure = { code: 'corrupt-archive', message: 'A workbook package part could not be decompressed safely.' }
+        file.terminate()
+        return
+      }
+
+      actualEntryBytes += chunk.byteLength
+      totalExpandedBytes += chunk.byteLength
+      if (actualEntryBytes > MAX_XLSX_ENTRY_EXPANDED_BYTES) {
+        failure = { code: 'entry-size-limit', message: 'A workbook package part exceeded the 50 MiB actual expansion limit.' }
+        file.terminate()
+        return
+      }
+      if (totalExpandedBytes > MAX_XLSX_EXPANDED_BYTES) {
+        failure = { code: 'expanded-size-limit', message: 'The workbook exceeded the 200 MiB actual aggregate expansion limit.' }
+        file.terminate()
+        return
+      }
+
+      crc = updateCrc32(crc, chunk)
+      if (!final) return
+
+      const actualCrc = (crc ^ 0xffffffff) >>> 0
+      if (actualEntryBytes !== entry.expandedBytes || actualCrc !== (entry.crc32 >>> 0)) {
+        failure = { code: 'corrupt-archive', message: 'A workbook package part did not match its declared size or CRC.' }
+        return
+      }
+      pending.delete(file.name)
+    }
+
+    try {
+      file.start()
+    } catch {
+      failure = { code: 'corrupt-archive', message: 'A workbook package part could not be started safely.' }
+    }
+  })
+
+  unzip.register(UnzipPassThrough)
+  unzip.register(UnzipInflate)
+  try {
+    unzip.push(bytes, true)
+  } catch {
+    failure ??= { code: 'corrupt-archive', message: 'The workbook ZIP stream could not be expanded safely.' }
+  }
+
+  if (failure) return failure
+  if (pending.size > 0) {
+    return { code: 'corrupt-archive', message: 'One or more workbook package parts were not fully expanded and verified.' }
+  }
+  return null
+}
+
 /**
- * B5.2 preflight for an XLSX upload. This validates the ZIP container and declared
- * central-directory budgets only; it does not inflate XML, resolve relationships or
- * establish that a workbook is semantically valid. A parser must enforce actual
- * decompression limits and XML entity policy before reading any part.
+ * B5.2 structural preflight validates ZIP metadata and declared budgets. This
+ * second-stage preflight expands every entry as a stream, enforces actual per-entry
+ * and aggregate budgets, and verifies actual size and CRC before any workbook parser
+ * is invoked. Run it in the dedicated workbook Worker, not on the UI thread.
  */
 export function validateXlsxFile(input: {
   fileName: string
@@ -147,4 +233,19 @@ export function validateXlsxFile(input: {
   }
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, archive, warnings }
+}
+
+
+/**
+ * Full safe preflight for an XLSX workbook. Every archive entry is streamed through
+ * bounded decompression before a metadata or cell-data parser may inspect the file.
+ */
+export function validateXlsxArchiveContent(input: {
+  fileName: string
+  bytes: Uint8Array
+}): ExcelValidationResult {
+  const structural = validateXlsxFile(input)
+  if (!structural.ok) return structural
+  const expansionError = validateActualArchiveExpansion(input.bytes, structural.archive)
+  return expansionError ? { ok: false, errors: [expansionError] } : structural
 }
