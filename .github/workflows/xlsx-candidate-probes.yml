@@ -50,7 +50,7 @@ jobs:
             local version="$3"
             local prefix="/tmp/tabelform-candidates/${id}"
             mkdir -p "$prefix"
-            npm init -y --prefix "$prefix" >/dev/null
+            printf '{"name":"tabelform-xlsx-candidate","version":"1.0.0","private":true}\n' > "$prefix/package.json"
             npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "${package}@${version}"
             echo "CANDIDATE_$(echo "$id" | tr '[:lower:]-' '[:upper:]_')=$prefix" >> "$GITHUB_ENV"
             npm view "${package}@${version}" dist.tarball dist.integrity license engines dependencies --json > "/tmp/${id}-provenance.json"
