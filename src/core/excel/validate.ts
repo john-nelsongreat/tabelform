@@ -22,6 +22,7 @@ export type ExcelValidationErrorCode =
   | 'unsafe-package-path'
   | 'duplicate-package-part'
   | 'unsupported-compression'
+  | 'workbook-metadata-invalid'
 
 export interface ExcelValidationError {
   code: ExcelValidationErrorCode
