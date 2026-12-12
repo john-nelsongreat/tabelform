@@ -201,7 +201,7 @@ function operationErrorMessage(result: Extract<ApplyOperationsResult, { ok: fals
 }
 
 export interface ReplaySessionOptions {
-  onAdopted?: (file: ReplayFile, result: SuccessfulImportResult, settings: SessionSettings) => void
+  onAdopted?: (file: ReplayFile, result: SuccessfulImportResult, settings: SessionSettings) => void | Promise<void>
   onCancelled?: () => void
 }
 
@@ -469,7 +469,17 @@ export function useReplaySession(
         revision: usedRevision,
       })
       cleaningSession.adoptSteps(currentRecipe.operations, usedRevision)
-      optionsRef.current.onAdopted?.(file, usedResult, settingsRef.current)
+      try {
+        await optionsRef.current.onAdopted?.(file, usedResult, settingsRef.current)
+      } catch (error) {
+        if (token === tokenRef.current) {
+          dispatch({
+            type: 'failed',
+            revision: usedRevision,
+            message: `The recipe was applied in this session, but the project copy could not be saved: ${messageOf(error)}`,
+          })
+        }
+      }
     })
   }
 
