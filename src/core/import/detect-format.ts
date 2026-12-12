@@ -544,6 +544,52 @@ function validateZipStructure(bytes: Uint8Array): ZipStructure {
   }
 }
 
+
+export interface ZipArchiveEntrySummary {
+  path: string
+  compressedBytes: number
+  expandedBytes: number
+  compressionMethod: number
+  encrypted: boolean
+}
+
+export interface ZipArchiveInspection {
+  valid: boolean
+  zip64: boolean
+  encrypted: boolean
+  reason: string | null
+  entries: readonly ZipArchiveEntrySummary[]
+  compressedBytes: number
+  expandedBytes: number
+}
+
+/**
+ * Inspect central-directory metadata without inflating any entry.
+ *
+ * Sizes are untrusted declarations. Callers must enforce limits before handing the
+ * archive to a parser, and the selected parser must still enforce actual expansion
+ * limits while decompressing. This function is deliberately not an extractor.
+ */
+export function inspectZipArchive(bytes: Uint8Array): ZipArchiveInspection {
+  const structure = validateZipStructure(bytes)
+  const entries = structure.centralDirectoryEntries.map((entry) => ({
+    path: entry.filename,
+    compressedBytes: entry.compressedSize,
+    expandedBytes: entry.uncompressedSize,
+    compressionMethod: entry.method,
+    encrypted: entry.encrypted,
+  }))
+  return {
+    valid: !structure.corrupt && !structure.zip64,
+    zip64: structure.zip64,
+    encrypted: structure.encrypted,
+    reason: structure.corruptReason,
+    entries,
+    compressedBytes: entries.reduce((total, entry) => total + entry.compressedBytes, 0),
+    expandedBytes: entries.reduce((total, entry) => total + entry.expandedBytes, 0),
+  }
+}
+
 function isXlsxPackage(entries: CentralDirectoryEntry[]): boolean {
   const names = new Set(entries.map((entry) => entry.filename))
   return XLSX_REQUIRED_PARTS.every((part) => names.has(part))
