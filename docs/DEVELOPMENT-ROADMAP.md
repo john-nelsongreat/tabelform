@@ -524,13 +524,13 @@ Integrate saved CSV recipes with projects and the new workflow foundations witho
 **Implementation and CI evidence (2026-12-12):** PR #28 (`0d2b276b74160dc1ea147510fdc48661adb1a8bc`) adds project-scoped recipes in IndexedDB v3, preserves global v1 localStorage recipes unchanged, supports project recipe save/list/replay/delete and repository rename, includes recipes in schema-v2 project backups while continuing to read schema-v1 backups without recipes, and verifies replay into a new project dataset plus version save. PR-head CI run `48956776625` passed on exact head `af38c12b569c745e230dc9f957aee5e02d7793c5`: 970 unit tests across 73 files, 184 Playwright tests, dependency audit, typecheck, lint, build, scope/dist guards and dev-server smoke. The code was squash-merged as `0d2b276b74160dc1ea147510fdc48661adb1a8bc`. Owner workflow verification remains pending; B4.4 stays `[P]` until the owner accepts the project recipe save/replay and backup/restore experience. See `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`.
 
 ### B4.5 — Verify CSV export and original download in project context
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Preserve cleaned CSV export options, formula-like warnings, original-byte download and download lifecycle. Associate exported artifacts with the correct project/version where the product design requires it. Do not silently change CSV output defaults.
 
 **Required verification:** Existing export tests, byte-level fixtures, original-vs-derived integrity tests and Playwright download tests.
 
-**Execution started (2026-12-12):** Existing export behavior already has byte-level and download-lifecycle coverage outside projects. The project-context check is being added to exercise the same original-byte download and cleaned-CSV export after a CSV has been imported into a persistent project. The default export remains no BOM with CRLF line endings, and formula-like warnings must remain visible. See `docs/B4.5-PROJECT-CSV-EXPORT-VERIFICATION.md` for the verification record.
+**Implementation and CI evidence (2026-12-12):** PR #30 (`899c925ad11160968e4be4bd81e9786c3eec8299`) adds project-context Playwright coverage for exact original bytes from both import preview and cleaning export, cleaned CSV filename/default bytes, formula-like warning, and unchanged project version count. PR-head CI run `48957796155` passed on exact head `eb26ccba80df0803e525c54f21900d27b293c427`: 970 unit tests across 73 files, 185 Playwright tests, dependency audit, typecheck, lint, build, scope/dist guards and dev-server smoke. The test-only PR was squash-merged as `899c925ad11160968e4be4bd81e9786c3eec8299`. No CSV serialization defaults or application behavior changed. Owner workflow verification remains pending; B4.5 stays `[P]` until the owner accepts the project-context download/export experience. See `docs/B4.5-PROJECT-CSV-EXPORT-VERIFICATION.md`.
 
 **Batch exit criteria:** Existing CSV journeys work through persistent projects and all established behavior remains covered by regression tests.
 
