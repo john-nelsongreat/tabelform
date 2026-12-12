@@ -271,6 +271,7 @@ describe('saving approved cleaning results as project versions', () => {
     harness.clickSave()
     await waitFor(() => expect(createDatasetVersion).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
+    expect(harness.search()).toContain('needsReopen=1')
 
     await harness.addRemoveEmptyRowsStep()
     expect(screen.getByRole('button', { name: SAVE_BUTTON })).toBeDisabled()
@@ -368,8 +369,40 @@ describe('saving approved cleaning results as project versions', () => {
     // The committed child must become the URL's parent even though the current
     // editing session no longer matches the result that was saved.
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
+    expect(harness.search()).toContain('needsReopen=1')
+    expect(screen.getByRole('button', { name: SAVE_BUTTON })).toBeDisabled()
     expect(screen.getByRole('status', { name: SAVED_STATUS }).textContent).toBe('')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('keeps the reopen guard when the import-keyed workspace remounts during a write', async () => {
+    let resolveCommit: (() => void) | null = null
+    const createDatasetVersion = vi.fn((input: VersionInput) => new Promise<ProjectDatasetVersion>((resolve) => {
+      resolveCommit = () => resolve(makeSavedVersion(input))
+    }))
+    const harness = setup({
+      repository: createProjectRepositoryStub({ createDatasetVersion }),
+    })
+    await harness.openCsv('id,name\n1, Ada \n2,Grace\n', 'project-source.csv')
+    await harness.addTrimStep()
+    harness.clickSave()
+    await waitFor(() => expect(createDatasetVersion).toHaveBeenCalledTimes(1))
+
+    // Replacing the import unmounts and remounts CleaningWorkspace while the repository
+    // transaction is pending. The URL guard must survive that component lifecycle.
+    await harness.openCsv('id,name\n3,Zoe\n', 'replacement.csv')
+    act(() => {
+      if (resolveCommit === null) throw new Error('The version transaction was never started')
+      resolveCommit()
+    })
+
+    await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
+    expect(harness.search()).toContain('needsReopen=1')
+    expect(screen.getByText(
+      'This version was saved. Reopen the latest version from project history before saving further changes.',
+    )).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: SAVE_BUTTON })).toBeDisabled()
+    expect(createDatasetVersion).toHaveBeenCalledTimes(1)
   })
 
   it('ignores a late serialization for data that has since been replaced', async () => {
