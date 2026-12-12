@@ -4,7 +4,7 @@ import {
   UnzipPassThrough,
   type UnzipFile,
 } from 'fflate'
-import SAXParser from 'saxen'
+import { Parser as SAXParser } from 'saxen'
 
 import { inspectZipArchive } from '../import/detect-format'
 import {
