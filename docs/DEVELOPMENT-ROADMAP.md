@@ -566,27 +566,31 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 **Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Parser-dependent Batch 5 work (B5.2–B5.6) remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency. B5.1 may proceed only as a parser-independent domain-contract foundation; it must not add a parser, dependency or real-file import path.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
 
 Create an Excel-specific domain model for workbook, worksheet, cell/range references, workbook metadata and supported feature preservation. Keep it separate from CSV dataset internals. Define adapters that expose tabular worksheet data through the shared contract without discarding workbook metadata.
 
 **Required verification:** Domain/schema tests, contract conformance tests and architecture-boundary checks preventing Excel modules from depending on CSV parsing internals.
 
-**Implementation evidence (2026-12-12):** Parser-neutral schemas and types are implemented in `src/core/excel/model.ts`; `createExcelWorksheetDatasetProjection()` adapts explicit worksheet values to `DatasetView` while preserving 1-based source row/column/cell references. Tests cover workbook/worksheet metadata, hidden sheets, package-part path safety, formula text vs cached values, empty cells, fidelity status, rectangular projection, source mapping and non-mutation. `tests/core/excel/architecture.test.ts` guards the import boundary. No parser, dependency, UI, ZIP/XML reader or persistence changes. See `docs/B5.1-EXCEL-DOMAIN-MODEL.md`. Status remains `[~]` until exact-commit CI verification completes.
+**Implementation evidence (2026-12-12):** Parser-neutral schemas and types are implemented in `src/core/excel/model.ts`; `createExcelWorksheetDatasetProjection()` adapts explicit worksheet values to `DatasetView` while preserving 1-based source row/column/cell references. Tests cover workbook/worksheet metadata, hidden sheets, package-part path safety, formula text vs cached values, empty cells, fidelity status, rectangular projection, source mapping and non-mutation. `tests/core/excel/architecture.test.ts` guards the import boundary. No parser, dependency, UI, ZIP/XML reader or persistence changes. See `docs/B5.1-EXCEL-DOMAIN-MODEL.md`. **Verification:** Exact implementation commit `d35cd6f4142ab4ae9205e59e3c1684e61767554b` passed CI run `49004337106` (dependency audit, typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E). Status is `[P]`; owner verification remains separate.
 
 ### B5.2 — Implement XLSX file detection and import validation
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Detect supported XLSX files and validate archive structure, workbook metadata and limits. Handle corrupt, encrypted, password-protected, unsupported legacy XLS and mislabeled files with clear errors. Do not parse XLSX as CSV. Do not claim XLS support unless separately approved and tested.
 
 **Required verification:** Fixture tests for valid, malformed, mislabeled, encrypted/unsupported and oversized inputs; safe failure tests; import size/memory measurements.
 
+**Implementation evidence (2026-12-12):** `inspectZipArchive()` exposes validated central-directory metadata without inflating parts; `validateXlsxFile()` reuses B1.3 content detection and rejects encrypted/corrupt/ZIP64 archives, unsafe/duplicate paths, unsupported compression, more than 10,000 entries, declared expansion above 200 MiB, per-part expansion above 50 MiB and per-part compression ratios above 200:1. It retains the existing 50 MiB upload limit and explicitly defers `.xls` and `.xlsm`. Unit probes cover valid structure, mislabeling, traversal, duplicates, declared oversize, ratio and entry count. See `docs/B5.2-XLSX-PREFLIGHT.md`. These declared-metadata tests do not replace valid-workbook-shaped parser security probes; B1.4 remains open. Exact-commit CI pending.
+
 ### B5.3 — Implement workbook and worksheet inspection
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Read workbook metadata and list worksheets, including visibility/state where supported. Expose sheet names, dimensions and available metadata. Preserve original workbook structure. Avoid loading every worksheet's full cell data into UI state just to render the workbook list.
 
 **Required verification:** Multi-sheet fixtures, hidden-sheet fixtures, empty-sheet fixtures and workbook metadata comparison tests.
+
+**Implementation evidence (2026-12-12):** `inspectExcelWorkbook()` now defines a parser adapter contract and validates returned workbook/worksheet metadata against B5.1 schemas, cross-checking worksheet order, IDs, names and package-part references. It invokes preflight first, passes a defensive byte copy, and keeps cell grids out of the metadata result. Mock-reader tests cover valid metadata, inconsistent relationships, preflight refusal, parser errors and source-byte immutability. No concrete parser adapter exists yet, so real workbook inspection and B1.4 parser approval remain blockers. See `docs/B5.3-WORKBOOK-INSPECTION.md`. Exact-commit CI pending.
 
 ### B5.4 — Build Excel import and sheet-selection experience
 [ ] **NOT STARTED**
