@@ -1,5 +1,4 @@
 import {
-  crc32,
   Unzip,
   UnzipInflate,
   UnzipPassThrough,
@@ -73,6 +72,17 @@ interface ContentTypeInfo {
 
 interface ExtractedPart {
   bytes: Uint8Array
+}
+
+function calculateCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0
 }
 
 const MAX_XML_PART_BYTES = MAX_XLSX_ENTRY_EXPANDED_BYTES
@@ -197,7 +207,7 @@ function extractMetadataParts(
         return
       }
       const partBytes = concatenate(chunks, actualBytes)
-      if ((crc32(partBytes) >>> 0) !== (summary.crc32 >>> 0)) {
+      if (calculateCrc32(partBytes) !== (summary.crc32 >>> 0)) {
         failure = new Error('An OOXML metadata part failed its CRC check.')
         return
       }
