@@ -68,6 +68,7 @@ function makeSavedVersion(input: VersionInput): ProjectDatasetVersion {
     columnCount: input.columnCount,
     operationLog: input.operationLog,
     importSettings: input.importSettings ?? null,
+    payload: input.payload,
   })
 }
 
@@ -259,7 +260,7 @@ describe('saving approved cleaning results as project versions', () => {
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
   })
 
-  it('uses the saved version as the parent for the next explicit save', async () => {
+  it('requires reopening the committed snapshot before another save', async () => {
     const createDatasetVersion = vi.fn(async (input: VersionInput) => makeSavedVersion(input))
     const harness = setup({
       repository: createProjectRepositoryStub({ createDatasetVersion }),
@@ -272,13 +273,29 @@ describe('saving approved cleaning results as project versions', () => {
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
 
     await harness.addRemoveEmptyRowsStep()
-    harness.clickSave()
-    await waitFor(() => expect(createDatasetVersion).toHaveBeenCalledTimes(2))
+    expect(screen.getByRole('button', { name: SAVE_BUTTON })).toBeDisabled()
+    expect(screen.getByText(
+      'This version was saved. Reopen the latest version from project history before saving further changes.',
+    )).toBeInTheDocument()
+    expect(createDatasetVersion).toHaveBeenCalledTimes(1)
+  })
 
-    const second = createDatasetVersion.mock.calls[1]?.[0]
-    if (second === undefined) throw new Error('The second save was never requested')
-    expect(second.parentVersionId).toBe('version-2')
-    expect(second.operationLog.map((entry) => entry.type)).toEqual(['trim', 'removeEmptyRows'])
+  it('saves new operations against a reopened snapshot as the new parent', async () => {
+    const createDatasetVersion = vi.fn(async (input: VersionInput) => makeSavedVersion(input))
+    const harness = setup({
+      path: `/clean?projectId=${PROJECT_ID}&datasetId=${DATASET_ID}&versionId=version-2`,
+      repository: createProjectRepositoryStub({ createDatasetVersion }),
+    })
+    await harness.openCsv('id,name\\r\\n1,Ada\\r\\n,\\r\\n2,Grace\\r\\n')
+    await harness.addRemoveEmptyRowsStep()
+
+    harness.clickSave()
+    await waitFor(() => expect(createDatasetVersion).toHaveBeenCalledTimes(1))
+    const next = createDatasetVersion.mock.calls[0]?.[0]
+    if (next === undefined) throw new Error('The reopened snapshot was not saved')
+    expect(next.parentVersionId).toBe('version-2')
+    expect(next.operationLog.map((entry) => entry.type)).toEqual(['removeEmptyRows'])
+    expect(await next.payload.text()).toBe('id,name\\r\\n1,Ada\\r\\n2,Grace\\r\\n')
   })
 
   it('keeps multiple operations in their approved order and saves their combined result', async () => {
