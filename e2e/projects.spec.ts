@@ -827,12 +827,26 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('2 version record(s)')).toBeVisible()
     await page.getByText('Version history').click()
     await expect(page.getByText('Version 2 · Current')).toBeVisible()
+    await expect(page.getByText('Delimiter: comma, encoding: utf-8, header row: 1')).toBeVisible()
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
     await expect(page.getByText('2 records', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(new RegExp(`versionId=${after.dataset.currentVersionId ?? ''}`))
     await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeDisabled()
+
+    // A reopened snapshot is the base for the next child; its provenance is a singular delta.
+    await page.getByRole('button', { name: 'Add step' }).click()
+    await page.getByLabel('Operation').selectOption('removeDuplicates')
+    await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
+    await expect(page.getByRole('status', { name: 'Version save status' }))
+      .toHaveText('Saved version 3.')
+    await page.goto(at(`/projects/${projectId}`))
+    await expect(page.getByText('3 version record(s)')).toBeVisible()
+    await page.getByText('Version history').click()
+    await expect(page.getByText('Version 3 · Current')).toBeVisible()
+    await page.getByText('Provenance (1 operation)').click()
+    await expect(page.getByText('removeDuplicates', { exact: true })).toBeVisible()
   })
 
   test('rolls back a version whose snapshot write exceeds the storage quota', async ({ page }) => {
