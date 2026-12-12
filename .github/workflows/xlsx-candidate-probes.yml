@@ -42,16 +42,16 @@ jobs:
             local id="$1"
             local package="$2"
             local version="$3"
-            local prefix="/tmp/tabelform-candidates/\${id}"
+            local prefix="/tmp/tabelform-candidates/${id}"
             mkdir -p "$prefix"
             npm init -y --prefix "$prefix" >/dev/null
-            npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "\${package}@\${version}"
+            npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "${package}@${version}"
             echo "CANDIDATE_$(echo "$id" | tr '[:lower:]-' '[:upper:]_')=$prefix" >> "$GITHUB_ENV"
-            npm view "\${package}@\${version}" dist.tarball dist.integrity license engines dependencies --json > "/tmp/\${id}-provenance.json"
-            npm pack "\${package}@\${version}" --pack-destination "$prefix" >/dev/null
-            (cd "$prefix" && sha256sum ./*.tgz) > "/tmp/\${id}-tarball.sha256"
-            npm ls --prefix "$prefix" --all --json > "/tmp/\${id}-dependencies.json" || true
-            npm audit --prefix "$prefix" --audit-level=low --json > "/tmp/\${id}-audit.json" || true
+            npm view "${package}@${version}" dist.tarball dist.integrity license engines dependencies --json > "/tmp/${id}-provenance.json"
+            npm pack "${package}@${version}" --pack-destination "$prefix" >/dev/null
+            (cd "$prefix" && sha256sum ./*.tgz) > "/tmp/${id}-tarball.sha256"
+            npm ls --prefix "$prefix" --all --json > "/tmp/${id}-dependencies.json" || true
+            npm audit --prefix "$prefix" --audit-level=low --json > "/tmp/${id}-audit.json" || true
           }
           install_candidate exceljs_community exceljs-community 5.3.0
           install_candidate exceljs_hardened exceljs-hardened 5.1.1
