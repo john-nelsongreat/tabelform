@@ -327,6 +327,34 @@ describe('saving approved cleaning results as project versions', () => {
     await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
   })
 
+  it('reconciles a committed version when the cleaning steps change during the write', async () => {
+    let resolveCommit: (() => void) | null = null
+    const createDatasetVersion = vi.fn((input: VersionInput) => new Promise<ProjectDatasetVersion>((resolve) => {
+      resolveCommit = () => resolve(makeSavedVersion(input))
+    }))
+    const harness = setup({
+      repository: createProjectRepositoryStub({ createDatasetVersion }),
+    })
+    await harness.openCsv('id,name\\n1, Ada \\n2,Grace\\n')
+    await harness.addTrimStep()
+
+    harness.clickSave()
+    await waitFor(() => expect(createDatasetVersion).toHaveBeenCalledTimes(1))
+
+    // The IndexedDB transaction is still pending while the user changes the steps.
+    await harness.addRemoveEmptyRowsStep()
+    act(() => {
+      if (resolveCommit === null) throw new Error('The version transaction was never started')
+      resolveCommit()
+    })
+
+    // The committed child must become the URL's parent even though the current
+    // editing session no longer matches the result that was saved.
+    await waitFor(() => expect(harness.search()).toContain('versionId=version-2'))
+    expect(screen.getByRole('status', { name: SAVED_STATUS }).textContent).toBe('')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('ignores a late serialization for data that has since been replaced', async () => {
     const engine = new HeldExportEngine()
     const createDatasetVersion = vi.fn(async (input: VersionInput) => makeSavedVersion(input))
