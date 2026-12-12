@@ -1,0 +1,3 @@
+# This directory is a byte-level acceptance evidence archive. Preserve every
+# file exactly; do not apply end-of-line conversion or text normalization.
+* -text
