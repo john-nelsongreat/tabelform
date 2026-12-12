@@ -93,3 +93,26 @@ For each task, OpenCode must:
 After the assistant reviews the final report and deems the work fit, routine integration of approved roadmap work may proceed. Complete merge, dependent-PR retargeting, push/synchronization and post-merge CI before beginning the next task. Do not wait for a separate monitoring prompt.
 
 Routine integration authority does not include production deployment, destructive operations, GitHub account/security-setting changes, release actions or unapproved changes to owner-controlled product behavior. Use `[P]` for implemented work awaiting owner verification; only the owner may set `[x]`.
+
+
+## 2026-12-12 technical dependency reconciliation
+
+This addendum records engineering dependency status only. It deliberately does not perform, request or relabel any owner-verification step.
+
+| Dependency | Technical evidence now available | Disposition for the requested Batch 5 work |
+|---|---|---|
+| Batch 0 (B0.1–B0.5) | Source-linked behavior inventory, application map, data-lifecycle risk report, recovery/feature matrix and baseline. Final Batch 0/1 CI run `48572390540` passed 902 unit tests and 137/137 Playwright tests; post-merge run `48574572699` passed. | Technical foundation available. The original `NotReadableError` root cause remains unproven and is not described as fixed; it is a recorded non-blocking uncertainty. |
+| B1.1 module boundaries | Architecture diagram, ownership/dependency table and coupling review are present. B5.1 adds `tests/core/excel/architecture.test.ts` to guard the Excel domain's import boundary; the repository scope guard also passes. | Technical boundary is now executable for the Excel module. |
+| B1.2 shared exchange contract | `DatasetView` / `ColumnKind` and seven contract tests remain in place. B5.1 adds the Excel worksheet projection with explicit 1-based source coordinates, string-preserving cell values and separate formula/cached-value fields, with projection and architecture tests. | The parser-independent Excel projection now exercises the shared contract. Real parsed-workbook conformance remains part of B5.3 and must not be claimed until a real reader is tested. |
+| B1.3 detection and routing | Content-first detector and 42 regression tests remain in place. B5.2 calls the existing detector and validates XLSX archive structure before a reader can run; mislabeled CSV/XLSX and unsafe archive cases have tests. | Detection/preflight dependency is available to B5.2. The full user-facing import route remains B5.4; this addendum does not claim that UI route is implemented. |
+| B1.4 library and workbook fidelity | E0.1/E0.2 and the 2026-12-12 candidate reassessment are documented. A new isolated GitHub Actions evaluation now installs the three exact scratch candidates without changing the app manifest/lockfile, generates independent feature-rich/adversarial OOXML fixtures, measures round-trip package-part changes, probes hostile files and captures package provenance/audit evidence. | **Still the hard blocker until the new candidate-evaluation run produces usable evidence and a defensible decision.** No production parser is approved or added by this addendum. |
+| B1.5 persistence | Reconciled in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` against `docs/BATCH-2-OWNER-VERIFICATION.md`: genuine browser-enforced quota error, real Chromium process kill/relaunch during an IndexedDB transaction, rollback/recovery, backup integrity and a 49 MiB timing measurement. | Cleared for the bounded IndexedDB project/source-Blob scope. The 101.47 s near-limit import is a performance warning; no larger dataset/version payload or OPFS approval is implied. |
+| B2.2 project persistence | `src/core/projects/repository.ts` and Batch 2 browser evidence cover project CRUD, source Blobs, datasets/versions, activity, transactional rollback, quota handling and restore. | Technical dependency satisfied. |
+| Batch 3 (B3.1–B3.6) | `docs/BATCH-3-APPLICATION-VERIFICATION.md` records 952 unit tests / 71 files and 154/154 Playwright tests passing, with typecheck, lint, build, scope/dist guard and dev smoke passing. | Technical foundation satisfied for the CSV project/version path. Excel workbook/sheet/cell lineage remains a Batch 5 task. |
+
+### Execution rule for the remaining work
+
+- Do not wait on owner-verification labels; they are outside this pass.
+- Do not call B1.4 clear until the candidate workflow evidence has been inspected and the required security/fidelity/browser/build questions are answered.
+- Do not add any candidate to `package.json` or the lockfile until the B1.4 evidence supports it.
+- B5.1 can be closed as a parser-independent domain foundation. B5.2/B5.3 must remain honest about any real-parser or full-path gaps until a concrete reader and real workbook fixtures pass.
