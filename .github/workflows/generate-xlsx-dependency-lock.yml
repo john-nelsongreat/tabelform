@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   lock:
@@ -33,3 +33,17 @@ jobs:
             /tmp/xlsx-dependency-lock/package.json
             /tmp/xlsx-dependency-lock/package-lock.json
           if-no-files-found: error
+      - name: Commit generated dependency manifest and lockfile
+        run: |
+          set -euo pipefail
+          cp /tmp/xlsx-dependency-lock/package.json package.json
+          cp /tmp/xlsx-dependency-lock/package-lock.json package-lock.json
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "Dependency manifest and lockfile already match."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git commit -m "chore: add approved XLSX reader dependencies"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
