@@ -1,0 +1,35 @@
+name: Generate XLSX dependency lock artifact
+
+on:
+  push:
+    branches: [batch5-excel-engine]
+    paths:
+      - ".github/workflows/generate-xlsx-dependency-lock.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate exact dependency manifest and lockfile in an isolated directory
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/xlsx-dependency-lock
+          cp package.json package-lock.json /tmp/xlsx-dependency-lock/
+          cd /tmp/xlsx-dependency-lock
+          npm install --package-lock-only --ignore-scripts --save-exact read-excel-file@9.3.25 fflate@0.8.4 saxen@11.1.0
+          node -e "const p=require('./package.json'); for (const n of ['read-excel-file','fflate','saxen']) if (!p.dependencies?.[n]) throw new Error('missing '+n)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xlsx-dependency-lock
+          path: |
+            /tmp/xlsx-dependency-lock/package.json
+            /tmp/xlsx-dependency-lock/package-lock.json
+          if-no-files-found: error
