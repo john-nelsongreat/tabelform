@@ -13,7 +13,7 @@ const root = resolve(process.cwd())
 const outDir = process.env.XLSX_PROBE_DIR || '/tmp/tabelform-xlsx-probes'
 const reportPath = join(outDir, 'candidate-report.json')
 const fixturePath = join(outDir, 'feature-rich.xlsx')
-const variants = ['ratio', 'traversal', 'external', 'dtd', 'oversized']
+const variants = ['ratio', 'traversal', 'external', 'dtd', 'oversized', 'entries']
 const candidates = [
   { id: 'exceljs-community', packageName: 'exceljs-community', version: '5.3.0', writable: true },
   { id: 'exceljs-hardened', packageName: 'exceljs-hardened', version: '5.1.1', writable: true },
