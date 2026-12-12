@@ -563,14 +563,16 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 
 **Dependencies:** Batches 1–3 owner verified; B1.4 library decision approved.
 
-**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Batch 5 remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency.
+**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Parser-dependent Batch 5 work (B5.2–B5.6) remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency. B5.1 may proceed only as a parser-independent domain-contract foundation; it must not add a parser, dependency or real-file import path.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Create an Excel-specific domain model for workbook, worksheet, cell/range references, workbook metadata and supported feature preservation. Keep it separate from CSV dataset internals. Define adapters that expose tabular worksheet data through the shared contract without discarding workbook metadata.
 
 **Required verification:** Domain/schema tests, contract conformance tests and architecture-boundary checks preventing Excel modules from depending on CSV parsing internals.
+
+**Implementation evidence (2026-12-12):** Parser-neutral schemas and types are implemented in `src/core/excel/model.ts`; `createExcelWorksheetDatasetProjection()` adapts explicit worksheet values to `DatasetView` while preserving 1-based source row/column/cell references. Tests cover workbook/worksheet metadata, hidden sheets, package-part path safety, formula text vs cached values, empty cells, fidelity status, rectangular projection, source mapping and non-mutation. `tests/core/excel/architecture.test.ts` guards the import boundary. No parser, dependency, UI, ZIP/XML reader or persistence changes. See `docs/B5.1-EXCEL-DOMAIN-MODEL.md`. Status remains `[~]` until exact-commit CI verification completes.
 
 ### B5.2 — Implement XLSX file detection and import validation
 [ ] **NOT STARTED**
