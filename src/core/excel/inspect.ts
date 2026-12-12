@@ -113,15 +113,18 @@ export async function inspectExcelWorkbook(
   })
   const sorted = [...worksheets].sort((a, b) => a.index - b.index)
   const worksheetIds = sorted.map((worksheet) => worksheet.id)
+  const worksheetNames = sorted.map((worksheet) => worksheet.name.toLocaleLowerCase('en-US'))
+  const packagePartPaths = new Set(workbookResult.data.packageParts.map((part) => part.path))
   const crossPartValid =
     sorted.every((worksheet, index) =>
       worksheet.workbookId === input.workbookId &&
       worksheet.index === index &&
-      worksheet.partPath.length > 0,
+      packagePartPaths.has(worksheet.partPath),
     ) &&
     worksheetIds.length === workbookResult.data.sheetIds.length &&
     worksheetIds.every((id, index) => id === workbookResult.data.sheetIds[index]) &&
-    new Set(sorted.map((worksheet) => worksheet.partPath)).size === sorted.length
+    new Set(sorted.map((worksheet) => worksheet.partPath)).size === sorted.length &&
+    new Set(worksheetNames).size === worksheetNames.length
 
   if (!crossPartValid) {
     return {
