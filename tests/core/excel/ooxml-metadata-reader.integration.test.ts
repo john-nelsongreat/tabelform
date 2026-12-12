@@ -18,18 +18,17 @@ async function inspect(name: string) {
   }, new OoxmlExcelWorkbookMetadataReader())
 }
 
-describe.skipIf(!enabled)('B5.3 metadata reader diagnostics', () => {
-  test('reports the direct parser error for the base workbook', async () => {
-    const reader = new OoxmlExcelWorkbookMetadataReader()
-    try {
-      await reader.inspectWorkbook(new Uint8Array(fixture('feature-rich.xlsx')), {
+describe.skipIf(!enabled)('B5.3 direct metadata reader', () => {
+  test('reads the base workbook through the concrete adapter', async () => {
+    const metadata = await new OoxmlExcelWorkbookMetadataReader().inspectWorkbook(
+      new Uint8Array(fixture('feature-rich.xlsx')),
+      {
         workbookId: 'metadata-probe-workbook',
         sourceFileId: 'metadata-probe-source',
         fileName: 'feature-rich.xlsx',
-      })
-    } catch (error) {
-      throw new Error('Direct OOXML metadata reader failure: ' + (error instanceof Error ? error.message : String(error)))
-    }
+      },
+    )
+    expect(metadata.worksheets).toHaveLength(4)
   })
 })
 
