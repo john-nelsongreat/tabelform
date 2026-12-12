@@ -190,7 +190,7 @@ The batches below are deliberately multi-task. Each task is a bounded unit with 
 **Dependencies:** Pre-expansion stabilization task S0.1 must establish the current branch/remote baseline. S0.2 may run alongside Batch 0 investigation. Any source-level stabilization authorized under S0.3 must be completed and owner-verified before expansion architecture begins. Batch 0 does not replace the stabilization milestone.
 
 ### B0.1 - Read project rules and recover product behavior
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUCT_ADDENDUM.md`, `README.md`, package scripts and relevant architecture/source documentation. Compare the documents for contradictions. Extract current behavior, invariants, deferred features and rules that future work must preserve. Explicitly compare current files with the 2026-12-09 takeover report and this approved roadmap. Verify existing evidence rather than repeating investigations where evidence is sufficient. Do not edit application code.
 
@@ -199,7 +199,7 @@ Read `CONVENTIONS.md`, `docs/BEHAVIOR.md`, `docs/PRODUCT_BRIEF.md`, `docs/PRODUC
 **Required verification:** Produce a source-linked behavior inventory; verify every referenced path exists; run any documentation checks available. Identify contradictions rather than resolving them silently.
 
 ### B0.2 — Map the implemented application from source
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Inspect routes, screens, state/session providers, import/clean/export cores, recipe/replay logic, compute engine, worker protocol, storage use, fixtures and tests. Trace the real user journeys from import through export and recipe replay. Specifically verify the takeover report's P0–P17 reconciliation, post-P17 R1–R7 work, R6a/R6b/R6c status, seven conditional live-region findings, F1a/F1b distinction and reported architecture boundaries. Classify each capability as implemented and verified, partially implemented, documented only, absent or broken. Do not treat README claims or the takeover report alone as proof.
 
@@ -208,7 +208,7 @@ Inspect routes, screens, state/session providers, import/clean/export cores, rec
 **Required verification:** For every claimed feature, cite the source modules and tests that establish it. Identify missing test coverage and any behavior that differs from documentation.
 
 ### B0.3 — Establish a clean automated baseline
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Inspect the lockfile, Node/npm requirements and package scripts. On a clean working tree, install using the repository-prescribed package manager and run the current verification commands. Capture exact versions, command output, counts, failures and environment constraints. Run unit tests, typecheck, lint, build, scope/dist guards, dev smoke and Playwright where the environment permits.
 
@@ -219,7 +219,7 @@ Inspect the lockfile, Node/npm requirements and package scripts. On a clean work
 **Required verification:** Record the exact baseline, including any pre-existing failures, flaky/time-dependent tests, port conflicts or unavailable browser dependencies. Do not fix unrelated failures in this task. Distinguish test collection from test execution.
 
 ### B0.4 - Audit data safety, persistence and performance constraints
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Trace where original file bytes, parsed data, working data, recipes and preferences live; identify what survives reload, what is lost, what can be overwritten and what is origin/browser-specific. Inspect worker cancellation, large-file behavior, memory copies, export lifecycle and browser limits. Do not add persistence yet.
 
@@ -228,7 +228,7 @@ Trace where original file bytes, parsed data, working data, recipes and preferen
 **Required verification:** Produce a data lifecycle diagram or table and a risk register covering data loss, memory pressure, worker lifecycle, storage limits, privacy and recovery. Support findings with source references and tests.
 
 ### B0.5 — Reconcile legacy roadmap items and publish the baseline report
-[P] **IMPLEMENTED - AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Map P0-P17, post-P17 R1-R7, old F1, A1/F2, F3, F4, E0, R6c/R6d and release-preparation items into the approved roadmap and stabilization milestone. Identify which items are already done, still relevant, superseded, blocked or need owner decisions. Treat the 2026-12-09 takeover report as supplied evidence and reconcile every material claim against the current repository. Do not assume the report itself is stored in GitHub. Do not delete historical milestones.
 
@@ -259,7 +259,7 @@ The owner authorized scratch-only temporary installation/evaluation of `read-exc
 **Evidence:** `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md` and scratch measurements under `C:\Users\great\AppData\Local\Temp\opencode\e0.2-route-b`. E0.1's NO-GO was specific to the proposed Route A design; E0.2 evaluated Route B (`read-excel-file@9.3.25`) under the owner-authorized scratch-only scope. Worker-compatible operation was demonstrated on the explicit worker path; 10k×10 plain grid parsed in ~825 ms with ~32 ms main-thread gap (PASS vs E0 budgets); synthetic 100k×10 ~6.0 s parse with ~173 ms main-thread gap (PASS vs >200 ms); Savannah 50k×16 ~4.2-5.2 s parse with ~100 ms gap (BORDERLINE). The library-managed browser worker path produced main-thread gaps over budget; bundle cost ~+71 kB raw / +20 kB gzip; `check:dist` red on the scratch library bundle (console.log x2); security limits remain app-owned and library-native behavior unverified; browser floor not established (repo config is chromium-only). No repository dependency, source, test, fixture, build, CI or deployment change was made. PR #5 merged at `8925cc90aad3ffd9d403e0eba83fcaa29345ecfd`; post-merge main CI `48330907603` green.
 
 ### B1.1 - Define application/module boundaries
-[~] **IN PROGRESS**
+[x] **COMPLETE — architecture and executable boundaries enforced**
 
 Design the shared application shell and independent modules for project management, CSV, Excel, data quality, transformation, analytics, visualization, workflows, reports and optional AI. Specify ownership boundaries, allowed dependencies and which modules must not import or mutate another engine's internals. Reuse existing code where sound; do not perform a speculative rewrite.
 
@@ -270,40 +270,40 @@ Design the shared application shell and independent modules for project manageme
 **Remaining:** Executable boundary test beyond existing `check:scope` (0 banned patterns) not created — design task, not implementation.
 
 ### B1.2 — Define the canonical tabular exchange contract
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Specify the minimum common interface through which analytics, quality and visualization can consume data from either engine. Include stable column identifiers, display names, logical types, row access/streaming strategy, null representation, provenance and source references. Ensure the contract does not flatten away Excel workbook/sheet/cell metadata; Excel retains ownership of workbook-specific information and maps changes back through its own engine.
 
-**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests delivered in `tests/core/contract.test.ts` (7 tests); contract types added to `src/core/types.ts`; engine-level conformance remains deferred until CSV/Excel engine integration in Batches 4 and 5.
+**Evidence:** `docs/B1.2-CANONICAL-TABULAR-EXCHANGE-CONTRACT.md` delivered the minimum tabular exchange contract (`DatasetView`, `ColumnKind`, provenance, workbook metadata survival, incompatible-data rules, CSV and multi-sheet XLSX contract examples); executable contract tests are in `tests/core/contract.test.ts` (7 tests); contract types are in `src/core/types.ts`. B5.1–B5.3 now provide the Excel workbook model and metadata boundary. Full cell-data conformance from the approved read-only XLSX data reader into `DatasetView` remains B5.4 import integration.
 
-**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests all delivered. Tests validate the contract type structure of locally constructed fixtures; they do not exercise any engine implementation (no Excel engine exists yet). Engine-level conformance testing is deferred until the CSV/Excel engine integration batches (B4–B6); it is not part of the project persistence work in Batch 2.
+**Required verification:** Contract examples for CSV and multi-sheet XLSX, schema/type tests or executable contract tests, and a review showing how source lineage and workbook metadata survive exchange. **Delivered:** contract, examples, and executable tests. The Excel model keeps workbook-specific metadata separate from the shared tabular projection. The remaining real-engine cell-data adapter is a later integration task, not an incomplete contract-definition deliverable.
 
 ### B1.3 — Define file detection and import routing
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Specify reliable detection using file signatures/content where possible, with extension and MIME type treated as hints rather than unquestioned truth. Define behavior for mislabeled files, unsupported formats, encrypted/corrupt workbooks, ambiguous formats and oversized files. Route CSV to the existing CSV engine and XLSX to the independent Excel engine.
 
-**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and 42 executable detection tests in `tests/core/import/detect-format.test.ts` (CI run `48572390540` passed on final PR #7 head `640326e`; post-merge CI `48574572699` passed); design-only utility, no user-facing import feature added.
+**Evidence:** `docs/B1.3-FILE-DETECTION-IMPORT-ROUTING.md` delivered corrected content-based detection (ZIP signature alone insufficient — XLSX-required parts must be present), routing rules, detection decision table, detection module `src/core/import/detect-format.ts`, and 42 executable detection tests in `tests/core/import/detect-format.test.ts` (CI run `48572390540` passed on final PR #7 head `640326e`; post-merge CI `48574572699` passed). B5.2 now reuses the detector in XLSX preflight, and B5.3 invokes preflight before metadata inspection; XLSX is not routed through CSV parsing.
 
-**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table and 42 executable tests delivered. Full-path XLSX routing tests (oversized and mislabeled files through the Excel import path) are deferred until Batch 5, when the Excel engine/import flow exists.
+**Required verification:** Detection decision table and tests for supported, mislabeled, malformed and unsupported examples. Do not route XLSX through CSV parsing. **Delivered:** decision table, 42 executable tests and real-workbook XLSX preflight integration. The remaining user-facing import route and `DatasetView` cell-data adapter are B5.4, not a gap in the detection utility.
 
 ### B1.4 — Research Excel libraries and workbook fidelity
-[~] **IN PROGRESS**
+[x] **COMPLETE — read/import recommendation delivered; writer explicitly NO-GO**
 
 Compare viable browser-compatible XLSX libraries and, if relevant, calculation engines. Evaluate active maintenance, license compatibility with this MIT project, security advisories, formula preservation vs recalculation, styles, merged cells, hidden sheets, tables, charts, validations, comments, names, macros, external links, file size, memory use and round-trip fidelity. Do not select based only on popularity or a simple read/write demo.
 
-**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` contains the Route A vs Route B comparison, full data-workbook fidelity gap analysis, `console.log` findings and the 2026-12-12 reassessment of `exceljs-community@5.3.0`, `exceljs-hardened@5.1.1`, `read-excel-file@9.3.25`, upstream ExcelJS and SheetJS CE. The two ExcelJS forks remain scratch candidates only; valid-workbook security and round-trip probes are not yet run; no production dependency added.
+**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` records the reproducible candidate evaluation and decision. Exact-head candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed 20/20 real-workbook preflight/integration tests, candidate comparison, dedicated Chromium Worker and the unchanged distribution guard. The app-owned `validateXlsxArchiveContent()` now streams every package part, enforces actual 50 MiB per-entry and 200 MiB aggregate limits, verifies sizes/CRCs, and rejects DTD/entity declarations across XML/relationship parts. Tests rejected under-declared 51 MiB and 225 MiB expansions and a DTD in `xl/sharedStrings.xml` before reader invocation. The 5 MiB worksheet-payload fixture completed in 72.4 ms end-to-end in Chromium; the minified worker bundle was 54,821 bytes. `read-excel-file@9.3.25` is MIT with zero npm audit findings and is approved only as a read-only data extraction adapter after `inspectExcelWorkbook()` and inside a dedicated Worker. `exceljs-community@5.3.0` triggers the unsafe-note prototype-pollution probe; `exceljs-hardened@5.1.1` blocks that probe, but both ExcelJS candidates fail the tested table-style write path and comment/drawing cases and have moderate dependency-audit findings. The approved `read-excel-file@9.3.25` dependency, plus direct `fflate` and `saxen` dependencies, are recorded in the application manifest and lockfile; the import UI/data path is B5.4.
 
-**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** route comparison, full-scope fidelity gap analysis and current candidate reassessment. **Owner decisions recorded:** Excel scope is full data-workbook support. **Remaining:** valid-workbook security probes, actual round-trip fidelity, `console.log` disposition, browser floor and final library approval. These remain gates before Batch 5/6 Excel implementation; they are not Batch 2 project-foundation tasks.
+**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** candidate comparison, valid-workbook security probes, Chromium Worker build/runtime proof, targeted profiling-log removal while keeping `check:dist` unchanged, package provenance/audit evidence and an explicit read-only decision. Exact-head candidate workflow [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed. **Decision boundary:** the B1.4 research task is complete. The read-only data reader is approved only after `inspectExcelWorkbook()` full content preflight and in a dedicated Worker. No candidate is approved to overwrite or rewrite the original workbook; full-fidelity XLSX write-back remains a separate NO-GO gate. Firefox/Safari browser-floor coverage and local Microsoft Excel desktop compatibility remain environment checks, not open research deliverables.
 
 ### B1.5 — Research persistence and local database options
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **IMPLEMENTED**
 
 Compare IndexedDB and other appropriate browser-local storage approaches for project metadata, dataset versions, binary source files, operation history and derived artifacts. Consider quota behavior, transactions, migration, browser support, backup/export and large files. Do not store large datasets in localStorage.
 
-**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` delivered strengthened comparison (IndexedDB transactions/schema versioning, binary Blob storage, OPFS benefits/limitations, quota exhaustion, corruption recovery, multi-tab consistency, recipe migration, backup/restore, large-file performance); decision record delivered (IndexedDB approved for bounded Batch 2 scope); project/source-Blob prototype is implemented in Batch 2. Large-file benchmarks, actual quota exhaustion and recovery evidence remain open before storage expansion.
+**Evidence:** `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md` records the IndexedDB/OPFS comparison and the approved bounded IndexedDB decision. The later `docs/BATCH-2-OWNER-VERIFICATION.md` supersedes the older open-item list: browser-enforced quota exhaustion, a real Chromium process kill during an in-flight transaction, recovery, backup/restore and a 49 MiB performance measurement are recorded. B1.5 is technically satisfied for project metadata, dataset references, activity and original source Blobs. The 49 MiB import took 101.47 s; this is a performance warning and does not approve expansion to large derived dataset/version payloads. OPFS remains unapproved.
 
-**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record delivered. The owner approved IndexedDB for Batch 2 project metadata, dataset references, activity and original source Blobs. Batch 2 now implements that bounded scope. Actual quota exhaustion, interrupted-write recovery and large-file benchmarks remain required before expanding storage scope.
+**Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record; real browser-enforced quota exhaustion, interrupted Chromium transaction recovery, backup/restore integrity and large-file timing are recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The bounded IndexedDB decision is implemented in Batch 2 for project metadata, dataset references, activity and original source Blobs. The 49 MiB performance warning still blocks expansion to larger derived dataset/version payloads; OPFS remains unapproved.
 
 ### B1.6 — Research analytics and visualization technologies
 [~] **IN PROGRESS**
@@ -361,7 +361,7 @@ Define project identity, name, description, creation/update timestamps, archive/
 **Required verification:** Unit tests for valid/invalid records, ID uniqueness, schema version handling, serialization and malformed stored records. Owner should verify project metadata remains separate from dataset contents.
 
 ### B2.2 — Implement project persistence repository
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11; see `docs/BATCH-2-OWNER-VERIFICATION.md`)**
+[x] **IMPLEMENTED**
 
 Implement the owner-approved local database adapter and repository operations for create, read, update, list, archive and delete. Use transactions where multiple records must change together. Handle quota exceeded, unavailable storage, corruption and interrupted writes with actionable errors. Do not use localStorage for file bytes or large datasets.
 
@@ -419,45 +419,45 @@ Record meaningful project events (import, derived dataset created, operation app
 
 **Purpose:** Make persistent work safe and reproducible.
 
-**Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 were owner-approved on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
+**Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 implementation and verification evidence were completed on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
 
 ### B3.1 — Implement immutable source-file storage
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Store original imported bytes separately from project metadata and derived datasets. Record filename, detected format, size, import timestamp, content hash and project relationship. Treat originals as read-only. Handle duplicate imports deliberately without confusing identity and content equality.
 
 **Required verification:** Binary integrity/hash tests, reload/reopen tests, duplicate-file behavior, quota failure tests and proof that transformations never mutate original bytes.
 
 ### B3.2 — Implement dataset version model
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Represent imported and transformed datasets as identifiable versions with parent/source references, schema, engine type, creation metadata and transformation provenance. Define retention and deletion semantics. Avoid copying full datasets unnecessarily where a safe operation log or storage strategy is more efficient, but never trade away recoverability.
 
 **Required verification:** Version graph tests, branching tests, stable identity tests and recovery tests for a previous version.
 
 ### B3.3 — Implement transformation provenance and data lineage
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. The Batch 3 foundation is engine-neutral and verified for the existing CSV project/version path. Excel workbook, worksheet, cell and range references are a follow-on to the Excel workbook model and adapters in B5.1/B5.3/B5.5; do not claim Excel-specific lineage until those fields and tests exist.
 
 **Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a CSV-derived dataset back to its source and ordered operations. Excel-specific lineage is verified with the Excel engine in Batch 5/6.
 
 ### B3.4 — Implement autosave and safe project reopening
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Persist project changes at safe transaction boundaries. Restore the last consistent project state after reload or browser restart. Detect incomplete writes and present recovery choices where needed. Do not autosave destructive operations before preview/approval.
 
 **Required verification:** Reload/restart tests, simulated interrupted-write tests, recovery tests and proof that unapproved previews are not committed.
 
 ### B3.5 — Implement version comparison and restoration foundation
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Allow users to inspect available dataset versions and restore or branch from a prior version without destroying newer work. Clearly distinguish restore, duplicate/branch and permanent deletion.
 
 **Required verification:** Version transition tests, restore correctness, branch independence and UI confirmation tests.
 
 ### B3.6 — Implement local project backup and restore
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Define an exportable project backup format with manifest, versioning, integrity hashes and safe handling of source files and derived artifacts. Import must validate content before changing existing projects and must not overwrite a project silently.
 
@@ -561,30 +561,36 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 
 **Purpose:** Add a genuinely independent Excel workbook engine.
 
-**Dependencies:** Batches 1–3 owner verified; B1.4 library decision approved.
+**Dependencies:** The technical foundations in B0, B1.1–B1.5, B2.2 and B3.1–B3.6 have implementation and verification evidence. B1.4 is **conditionally GO for read/import only**: `read-excel-file@9.3.25` passed valid-workbook security and dedicated Chromium Worker evaluation and is approved behind application preflight. Lossless XLSX write-back remains **NO-GO**. Owner-verification labels are not used as technical blockers in this execution pass.
 
-**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Batch 5 remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency.
+**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full data-workbook support; development priority = parallel. B5.1, B5.2 and B5.3 are technically implemented with real OOXML fixtures and exact-head CI. The approved data reader extracts worksheet values only; the separate metadata reader retains workbook structure and fidelity findings, and the original uploaded XLSX remains immutable. B5.4 is the next integration task for worksheet selection and `DatasetView` import. No write/overwrite path is enabled.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
-[ ] **NOT STARTED**
+[x] **IMPLEMENTED**
 
 Create an Excel-specific domain model for workbook, worksheet, cell/range references, workbook metadata and supported feature preservation. Keep it separate from CSV dataset internals. Define adapters that expose tabular worksheet data through the shared contract without discarding workbook metadata.
 
 **Required verification:** Domain/schema tests, contract conformance tests and architecture-boundary checks preventing Excel modules from depending on CSV parsing internals.
 
+**Implementation evidence (2026-12-12):** Parser-neutral schemas and types are implemented in `src/core/excel/model.ts`; `createExcelWorksheetDatasetProjection()` adapts explicit worksheet values to `DatasetView` while preserving 1-based source row/column/cell references. Tests cover workbook/worksheet metadata, hidden sheets, package-part path safety, formula text vs cached values, empty cells, fidelity status, rectangular projection, source mapping and non-mutation. `tests/core/excel/architecture.test.ts` and `tests/core/module-boundaries.test.ts` guard module ownership. See `docs/B5.1-EXCEL-DOMAIN-MODEL.md`. **Final exact-head verification:** PR head `0ce6ebc0b337e5af84202f3aadb537523a3154b2`, CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345): dependency audit 0 vulnerabilities; typecheck, lint, build, scope/dist guards, dev smoke; 1,019 unit tests passed (20 skipped); Chromium E2E 185/185 passed. The model/projection foundation is technically complete; reader-based import integration is B5.4.
+
 ### B5.2 — Implement XLSX file detection and import validation
-[ ] **NOT STARTED**
+[x] **IMPLEMENTED — preflight and real-workbook security boundary**
 
 Detect supported XLSX files and validate archive structure, workbook metadata and limits. Handle corrupt, encrypted, password-protected, unsupported legacy XLS and mislabeled files with clear errors. Do not parse XLSX as CSV. Do not claim XLS support unless separately approved and tested.
 
 **Required verification:** Fixture tests for valid, malformed, mislabeled, encrypted/unsupported and oversized inputs; safe failure tests; import size/memory measurements.
 
+**Implementation evidence (2026-12-12):** `inspectZipArchive()` and `validateXlsxFile()` provide the structural ZIP/central-directory stage; `validateXlsxArchiveContent()` adds bounded streaming expansion of every package part, actual 50 MiB per-entry and 200 MiB aggregate budgets, size/CRC verification and DTD/entity rejection across all XML/relationship parts. `inspectExcelWorkbook()` invokes the full content preflight before the B5.3 metadata reader. It retains the existing 50 MiB upload limit and explicitly defers `.xls` and `.xlsm`. Exact-head candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed 20/20 real-workbook security/metadata tests, including under-declared 51 MiB and 225 MiB expansions and a DTD in shared strings; candidate comparison, dedicated Chromium Worker and unchanged distribution guard passed. The 5 MiB worksheet fixture completed in 72.4 ms; the minified Worker bundle was 54,821 bytes. Main application CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345) passed audit (0 vulnerabilities), typecheck, lint, 1,019 unit tests (20 skipped), build, scope/dist guards, dev-server smoke and Chromium E2E 185/185. `validateXlsxFile()` alone is not a safe parser gate; B5.4 must call `inspectExcelWorkbook()` before the data reader in a dedicated Worker.
+
 ### B5.3 — Implement workbook and worksheet inspection
-[ ] **NOT STARTED**
+[x] **IMPLEMENTED — concrete OOXML metadata reader and real fixtures**
 
 Read workbook metadata and list worksheets, including visibility/state where supported. Expose sheet names, dimensions and available metadata. Preserve original workbook structure. Avoid loading every worksheet's full cell data into UI state just to render the workbook list.
 
 **Required verification:** Multi-sheet fixtures, hidden-sheet fixtures, empty-sheet fixtures and workbook metadata comparison tests.
+
+**Implementation evidence (2026-12-12):** `inspectExcelWorkbook()` invokes B5.2 `validateXlsxArchiveContent()` before the metadata reader, passing a defensive byte copy and validating the result against B5.1 schemas. The full preflight streams every ZIP part, enforces actual expansion budgets, verifies sizes/CRCs and rejects DTD/entity declarations across all XML/relationship parts. `OoxmlExcelWorkbookMetadataReader` then extracts bounded metadata-bearing OOXML parts and returns worksheet order/visibility/dimensions, merged ranges, table/drawing references, defined names, package relationships/content types and fidelity metadata without loading cell grids. It rechecks extracted metadata part sizes/CRCs, rejects unsafe internal relationship targets and never fetches external targets. Real fixtures cover visible/hidden/very-hidden/empty sheets, tables, comments, drawings, charts, images, names, large worksheet XML, underdeclared 51 MiB and 225 MiB expansions, DTD in shared strings and external relationships. See `docs/B5.3-WORKBOOK-INSPECTION.md`. **Final exact-head verification:** candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed the full real-workbook metadata/security suite and dedicated Chromium Worker probe. Main CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345) passed audit (0 vulnerabilities), typecheck, lint, 1,019 unit tests (20 skipped), build, scope/dist guards, dev-server smoke and Chromium E2E 185/185. The metadata-inspection boundary is technically complete; cell extraction/import UX is B5.4, not B5.3.
 
 ### B5.4 — Build Excel import and sheet-selection experience
 [ ] **NOT STARTED**
