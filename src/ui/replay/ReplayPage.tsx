@@ -727,57 +727,53 @@ function ReplayScreen({ recipe, projectId }: { recipe: Recipe; projectId: string
   )
 }
 
+type ProjectRecipeLoadState =
+  | { key: string; recipe: Recipe; error: null }
+  | { key: string; recipe: null; error: string }
+
 export function ReplayPage() {
   const { recipeId } = useParams()
   const location = useLocation()
   const projectStore = useOptionalProjectStore()
   const { recipes, listError } = useRecipeStore()
   const projectId = new URLSearchParams(location.search).get('projectId')
+  const projectRecipeKey =
+    projectId === null || recipeId === undefined ? null : JSON.stringify([projectId, recipeId])
   const globalRecipe =
     recipeId === undefined ? null : recipes.find((candidate) => candidate.id === recipeId) ?? null
-  const [projectRecipe, setProjectRecipe] = useState<Recipe | null>(null)
-  const [projectRecipeLoading, setProjectRecipeLoading] = useState(projectId !== null)
-  const [projectRecipeError, setProjectRecipeError] = useState<string | null>(null)
+  const [projectRecipeState, setProjectRecipeState] = useState<ProjectRecipeLoadState | null>(null)
 
   useEffect(() => {
-    if (projectId === null || recipeId === undefined) {
-      setProjectRecipe(null)
-      setProjectRecipeLoading(false)
-      setProjectRecipeError(null)
-      return
-    }
-    const repository = projectStore?.repository
-    if (repository === null || repository === undefined) {
-      setProjectRecipe(null)
-      setProjectRecipeLoading(false)
-      setProjectRecipeError('Project storage is unavailable.')
-      return
-    }
+    if (projectRecipeKey === null || projectId === null || recipeId === undefined) return
     let active = true
-    setProjectRecipeLoading(true)
-    void repository.getProjectRecipe(projectId, recipeId)
-      .then((record) => {
-        if (!active) return
-        setProjectRecipe(record?.recipe ?? null)
-        setProjectRecipeError(record === null ? 'This recipe does not belong to the selected project or no longer exists.' : null)
+    const repository = projectStore?.repository
+    void Promise.resolve().then(async () => {
+      if (repository === null || repository === undefined) {
+        throw new Error('Project storage is unavailable.')
+      }
+      const record = await repository.getProjectRecipe(projectId, recipeId)
+      if (!active) return
+      setProjectRecipeState(record === null
+        ? { key: projectRecipeKey, recipe: null, error: 'This recipe does not belong to the selected project or no longer exists.' }
+        : { key: projectRecipeKey, recipe: record.recipe, error: null })
+    }).catch((cause: unknown) => {
+      if (!active) return
+      setProjectRecipeState({
+        key: projectRecipeKey,
+        recipe: null,
+        error: cause instanceof Error ? cause.message : 'The project recipe could not be loaded.',
       })
-      .catch((cause: unknown) => {
-        if (!active) return
-        setProjectRecipe(null)
-        setProjectRecipeError(cause instanceof Error ? cause.message : 'The project recipe could not be loaded.')
-      })
-      .finally(() => {
-        if (active) setProjectRecipeLoading(false)
-      })
+    })
     return () => { active = false }
-  }, [projectId, recipeId, projectStore?.repository])
+  }, [projectRecipeKey, projectId, recipeId, projectStore?.repository])
 
   if (projectId !== null) {
-    if (projectRecipeLoading) {
+    const state = projectRecipeState?.key === projectRecipeKey ? projectRecipeState : null
+    if (state === null) {
       return <section className="flex flex-col gap-3"><h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">Loading project recipe…</h1></section>
     }
-    if (projectRecipe === null) return <UnknownRecipe listError={projectRecipeError} />
-    return <ReplayScreen key={projectRecipe.id} recipe={projectRecipe} projectId={projectId} />
+    if (state.recipe === null) return <UnknownRecipe listError={state.error} />
+    return <ReplayScreen key={state.recipe.id} recipe={state.recipe} projectId={projectId} />
   }
 
   if (globalRecipe === null) return <UnknownRecipe listError={listError} />
