@@ -84,6 +84,24 @@ describe.skipIf(!enabled)('B1.4 real OOXML fixtures through the application pref
     expect(readerInvoked).toBe(false)
   })
 
+  test('rejects DTD declarations in non-metadata XML parts before any reader invocation', async () => {
+    let readerInvoked = false
+    const reader: ExcelWorkbookMetadataReader = {
+      inspectWorkbook: async () => {
+        readerInvoked = true
+        throw new Error('reader must not be called')
+      },
+    }
+    const result = await inspectExcelWorkbook({
+      workbookId: 'probe-workbook',
+      sourceFileId: 'probe-source',
+      fileName: 'adversarial-shared-strings-dtd.xlsx',
+      bytes: fixture('adversarial-shared-strings-dtd.xlsx'),
+    }, reader)
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'workbook-metadata-invalid' }] })
+    expect(readerInvoked).toBe(false)
+  })
+
   test('full content preflight accepts the real feature-rich fixture after checking actual sizes and CRCs', () => {
     const result = validateXlsxArchiveContent({ fileName: 'feature-rich.xlsx', bytes: fixture('feature-rich.xlsx') })
     expect(result.ok).toBe(true)
