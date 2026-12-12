@@ -57,11 +57,7 @@ export const excelCellSchema = z.object({
   styleIndex: z.number().int().nonnegative().nullable(),
   numberFormatCode: z.string().nullable(),
   hyperlinkTarget: z.string().nullable(),
-}).strict().superRefine((cell, context) => {
-  if (cell.formula?.reference && cell.formula.reference.sheetId !== cell.address.sheetId) {
-    context.addIssue({ code: 'custom', path: ['formula', 'reference'], message: 'A cell formula range must refer to the same worksheet.' })
-  }
-})
+}).strict()
 
 const packagePartPathSchema = z.string().min(1).max(1024).refine(
   (path) => !path.startsWith('/') && !path.includes('\\') && !path.split('/').includes('..') && !path.split('/').includes('.'),
