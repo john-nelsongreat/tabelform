@@ -116,3 +116,23 @@ This addendum records engineering dependency status only. It deliberately does n
 - Do not call B1.4 clear until the candidate workflow evidence has been inspected and the required security/fidelity/browser/build questions are answered.
 - Do not add any candidate to `package.json` or the lockfile until the B1.4 evidence supports it.
 - B5.1 can be closed as a parser-independent domain foundation. B5.2/B5.3 must remain honest about any real-parser or full-path gaps until a concrete reader and real workbook fixtures pass.
+
+
+## 2026-12-12 final technical dependency closure — supersedes interim statuses above
+
+This addendum records the dependency state used for the current Batch 5.1–5.3 work. It intentionally does not perform or request owner-verification steps.
+
+| Dependency | Technical disposition |
+|---|---|
+| B0.1–B0.5 | Evidence delivered: behavior inventory, app map, automated baseline, data lifecycle/risk audit and recovery report. B0.3's earlier `NotReadableError` is not reproducible; its root cause remains unknown and is recorded as a non-blocking uncertainty, not as a fixed defect. |
+| B1.1 | Module boundaries documented and enforced by executable architecture/module-boundary tests. |
+| B1.2 | `DatasetView` / `ColumnKind` contract and tests delivered; B5.1 adds the parser-independent Excel worksheet projection. Reader-to-`DatasetView` integration is B5.4. |
+| B1.3 | Content-first detector, 42 regression tests and B5.2/B5.3 preflight integration delivered. XLSX is not sent through the CSV parser. |
+| B1.4 | **Conditional GO for read/import only:** `read-excel-file@9.3.25` passed valid-workbook security probes and dedicated Chromium Worker evaluation and is approved behind application preflight. ExcelJS candidates are NO-GO for write-back. **Lossless XLSX write-back remains NO-GO.** |
+| B1.5 | Technically verified for bounded IndexedDB project metadata, dataset references, activity and original source Blobs. Browser-enforced quota, interrupted transaction recovery, backup/restore and 49 MiB timing evidence are recorded. Do not expand large derived payloads or adopt OPFS from this evidence. |
+| B2.2 | Project persistence repository and browser tests cover CRUD, source Blobs, dataset references, activity, transaction rollback, quota errors and recovery. |
+| B3.1–B3.6 | Immutable source storage, dataset versions, CSV provenance, autosave/reopen, restore/branching and backup/restore technically implemented and tested. Excel-specific lineage is still a later Excel integration responsibility. |
+
+**Batch 5.1–5.3 disposition:** All three are technically implemented. B5.1 supplies the workbook domain model and projection; B5.2 supplies content-first XLSX archive preflight; B5.3 supplies the concrete bounded OOXML metadata reader and real-workbook integration tests. Exact code head `df5645205efd0fdfc83d9b65b5fb09af4b1967e2` passed main CI [run 513](https://github.com/john-nelsongreat/tabelform/actions/runs/49017239689) (0 audit vulnerabilities, 1,019 unit tests passed / 16 skipped, Chromium E2E 185/185). The exact same head passed candidate evaluation [run 94](https://github.com/john-nelsongreat/tabelform/actions/runs/49017239774), including valid-workbook security, metadata integration, dedicated Chromium Worker and unchanged distribution guard.
+
+**Remaining boundaries:** B5.4 still needs to wire read-only worksheet-value extraction and sheet selection into the user-facing import flow. The original XLSX remains immutable; no lossless writer or overwrite path is enabled. Microsoft Excel desktop compatibility is a local-only check and is not a GitHub-hosted CI gate. B1.6 (analytics/chart accessibility) and B1.7 (conditional architecture decisions) remain separate roadmap work and are not prerequisites for B5.1–B5.3.
