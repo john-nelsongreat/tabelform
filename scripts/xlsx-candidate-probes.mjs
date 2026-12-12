@@ -140,13 +140,12 @@ async function evaluateExcelJs(candidate) {
   const before = readFeatures(workbook)
   let outputBytes = null
   let outputSha256 = null
-  let outputPath = null
   let afterReopen = null
   let packageComparison = null
   let writeError = null
   try {
     const outputBuffer = await workbook.xlsx.writeBuffer()
-    outputPath = join(outDir, candidate.id + '-roundtrip.xlsx')
+    const outputPath = join(outDir, candidate.id + '-roundtrip.xlsx')
     writeFileSync(outputPath, Buffer.from(outputBuffer))
     outputBytes = Buffer.byteLength(outputBuffer)
     outputSha256 = createHash('sha256').update(outputBuffer).digest('hex')
