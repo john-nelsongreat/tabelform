@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p scripts/xlsx-browser-probe/public
-          cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx scripts/xlsx-browser-probe/public/feature-rich.xlsx
+          cp /tmp/tabelform-xlsx-probes/feature-rich-worker.xlsx scripts/xlsx-browser-probe/public/feature-rich.xlsx
           npx vite build scripts/xlsx-browser-probe --config scripts/xlsx-browser-probe/vite.config.ts --outDir /tmp/xlsx-reader-browser-dist
           cp -a /tmp/xlsx-reader-browser-dist /tmp/tabelform-xlsx-probes/browser-dist
           node scripts/check-dist.mjs --dir /tmp/xlsx-reader-browser-dist
