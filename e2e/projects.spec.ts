@@ -1421,7 +1421,7 @@ test.describe('persistent projects', () => {
     expect(copiedRecipeId).not.toBeNull()
     expect(copiedRecipeId).not.toBe(originalRecipeId)
 
-    await page.goto(at(\`/projects/\${projectId}\`))
+    await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByRole('heading', { name: 'Project trim' })).toBeVisible()
     await page.getByRole('link', { name: 'Replay recipe' }).click()
     await page.getByLabel('Choose a CSV file').setInputFiles({
