@@ -286,7 +286,7 @@ describe('saving approved cleaning results as project versions', () => {
       path: `/clean?projectId=${PROJECT_ID}&datasetId=${DATASET_ID}&versionId=version-2`,
       repository: createProjectRepositoryStub({ createDatasetVersion }),
     })
-    await harness.openCsv('id,name\\r\\n1,Ada\\r\\n,\\r\\n2,Grace\\r\\n')
+    await harness.openCsv('id,name\r\n1,Ada\r\n,\r\n2,Grace\r\n')
     await harness.addRemoveEmptyRowsStep()
 
     harness.clickSave()
@@ -295,7 +295,7 @@ describe('saving approved cleaning results as project versions', () => {
     if (next === undefined) throw new Error('The reopened snapshot was not saved')
     expect(next.parentVersionId).toBe('version-2')
     expect(next.operationLog.map((entry) => entry.type)).toEqual(['removeEmptyRows'])
-    expect(await next.payload.text()).toBe('id,name\\r\\n1,Ada\\r\\n2,Grace\\r\\n')
+    expect(await next.payload.text()).toBe('id,name\r\n1,Ada\r\n2,Grace\r\n')
   })
 
   it('keeps multiple operations in their approved order and saves their combined result', async () => {
