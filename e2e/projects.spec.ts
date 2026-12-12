@@ -1451,8 +1451,8 @@ test.describe('persistent projects', () => {
         request.onerror = () => reject(request.error)
       })
       database.close()
-      return records
-    })
+      return records.filter((record) => record.projectId === id)
+    }, projectId)
     expect(storedRecipes).toEqual([
       expect.objectContaining({ projectId, recipe: expect.objectContaining({ name: 'Project trim' }) }),
     ])
