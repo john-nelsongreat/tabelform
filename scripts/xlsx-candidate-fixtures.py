@@ -37,7 +37,7 @@ def make_png() -> bytes:
     return stream.getvalue()
 
 
-def write_feature_fixture(path: Path, include_drawings: bool = False) -> None:
+def write_feature_fixture(path: Path, include_drawings: bool = False, include_comments: bool = False) -> None:
     wb = Workbook()
     ws = wb.active
     ws.title = "Data"
@@ -48,7 +48,8 @@ def write_feature_fixture(path: Path, include_drawings: bool = False) -> None:
     ws["A1"].fill = PatternFill("solid", fgColor="166534")
     ws["B2"].number_format = "#,##0.00"
     ws["D2"].number_format = "yyyy-mm-dd"
-    ws["A2"].comment = Comment("Harmless note payload: __proto__ constructor prototype", "Tabelform")
+    if include_comments:
+        ws["A2"].comment = Comment("Harmless note payload: __proto__ constructor prototype", "Tabelform")
     ws["A2"].hyperlink = "https://example.invalid/no-network"
     ws.merge_cells("A5:B5")
     ws["A5"] = "Merged heading"
@@ -198,9 +199,11 @@ def main() -> None:
     command = sys.argv[1]
     if command == "build":
         baseline = OUT / "feature-rich.xlsx"
+        comments = OUT / "feature-rich-comments.xlsx"
         drawings = OUT / "feature-rich-drawings.xlsx"
-        write_feature_fixture(baseline, include_drawings=False)
-        write_feature_fixture(drawings, include_drawings=True)
+        write_feature_fixture(baseline, include_drawings=False, include_comments=False)
+        write_feature_fixture(comments, include_drawings=False, include_comments=True)
+        write_feature_fixture(drawings, include_drawings=True, include_comments=False)
         variants = {}
         for kind in ("ratio", "traversal", "external", "dtd", "oversized", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
@@ -208,9 +211,11 @@ def main() -> None:
             variants[kind] = str(path)
         report = {
             "fixture": str(baseline),
+            "commentsFixture": str(comments),
             "drawingsFixture": str(drawings),
             "variants": variants,
             "fixtureInspection": inspect_workbook(baseline),
+            "commentsInspection": inspect_workbook(comments),
             "drawingsInspection": inspect_workbook(drawings),
             "fixtureEntries": archive_summary(baseline),
         }
