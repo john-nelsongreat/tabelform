@@ -199,6 +199,7 @@ async function evaluateReadExcelFile(candidate) {
         durationMs: Math.round((performance.now() - probeStart) * 100) / 100,
         fifthRowFirstCell: rows[4]?.[0] ?? null,
         externalEntityMarkerObserved: JSON.stringify(parsed).includes('TABELFORM_EXTERNAL_ENTITY_SHOULD_NOT_BE_READ'),
+        internalEntityExpanded: JSON.stringify(parsed).includes('TABELFORM_DTD_SENTINEL'),
         firstSheetCount: Array.isArray(parsed) ? parsed.length : null,
       })
     } catch (error) {
@@ -262,10 +263,23 @@ async function main() {
   }
   await new Promise((resolveClose) => trap.close(resolveClose))
   report.externalRelationshipRequests = externalRelationshipRequests
+  const readCandidate = report.candidates.find((candidate) => candidate.id === 'read-excel-file')
+  const externalEntityProbe = readCandidate?.adversarial?.find((probe) => probe.kind === 'external-entity')
+  const internalEntityProbe = readCandidate?.adversarial?.find((probe) => probe.kind === 'dtd')
+  report.securityAssertions = {
+    externalRelationshipNotFetched: externalRelationshipRequests === 0,
+    externalEntityNotResolved: externalEntityProbe?.externalEntityMarkerObserved !== true,
+    internalEntityNotExpanded: internalEntityProbe?.internalEntityExpanded !== true,
+  }
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
   console.log('Candidate report: ' + reportPath)
   console.log('Evaluated ' + report.candidates.length + '/' + candidates.length + ' candidates; ' + report.errors.length + ' evaluation error(s).')
-  if (report.candidates.length === 0) process.exitCode = 1
+  if (
+    report.candidates.length === 0 ||
+    !report.securityAssertions.externalRelationshipNotFetched ||
+    !report.securityAssertions.externalEntityNotResolved ||
+    !report.securityAssertions.internalEntityNotExpanded
+  ) process.exitCode = 1
 }
 
 main().catch((error) => {
