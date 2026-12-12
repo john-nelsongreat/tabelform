@@ -303,7 +303,7 @@ The following checks were not manually repeated in this session:
 - Corrupt or missing source/snapshot hash-failure recovery was not induced manually, because doing so would have required corrupting temporary acceptance data. Automated tests cover it.
 - Schema-v1 backup compatibility for backups without recipes was not hand-crafted in this session. Automated tests cover it.
 - Repository-level rejection of writes to archived projects was not forced through the API to avoid side effects. The owner-visible UI restrictions were observed directly; repository-level rejection is covered by automated tests.
-- The full Playwright/CI suite was not rerun for this manual acceptance walkthrough. The existing CI evidence for the implementation and test-only changes remains the automated reference.
+- The manual acceptance walkthrough did not rerun the automated suite. A separate docs-only CI run (`49000360470`) passed on evidence commit `0d49830938eff1419435f4e73483655945034407`; the existing CI evidence for the implementation and test-only changes remains the automated reference for application behavior.
 - Browser download capture is limited to 5 MiB per file. All acceptance files were far below that limit.
 
 Automation note: a known Chromium mouse-click error (`DOM.getNodeForLocation failed: No node found at given location`) occurred on a few pages. Keyboard focus plus Enter succeeded each time. This was a browser automation quirk, not an application failure.
@@ -322,6 +322,7 @@ Recorded updates:
 - Batch 4 overall: complete.
 - Verified implementation commit recorded as `966a1b27a33f086b2236186772f7cb38c6900ba7`.
 - Permanent acceptance evidence referenced from `docs/DEVELOPMENT-ROADMAP.md` and the B4.4/B4.5 records.
+- CI: workflow-dispatch run `49000360470` passed on evidence commit `0d49830938eff1419435f4e73483655945034407` (dependency audit, typecheck, lint, unit tests, build, scope/dist guards, dev-server smoke and Playwright).
 
 No Batch 5 task was started, and no approval was recorded for Batch 5, deployment or release.
 

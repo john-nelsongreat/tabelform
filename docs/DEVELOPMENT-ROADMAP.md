@@ -550,7 +550,7 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 - **Implementation commit verified:** `966a1b27a33f086b2236186772f7cb38c6900ba7` on branch `batch4-b44-b45-verification`.
 - **Results:** B4.1 PASS, B4.2 PASS, B4.3 PASS (previously accepted), B4.4 PASS, B4.5 PASS. No application failure was observed.
 - **Evidence:** `docs/verification/batch-4-owner-acceptance/` contains the consolidated report, evidence manifest, detailed IndexedDB record dump, all 11 screenshots, source CSVs, empty-file fixture, original downloads, cleaned CSV, project backup and SHA-256 checksum list.
-- **Known limits:** Corrupt/missing-data recovery, schema-v1 backup compatibility and repository-level archived-write rejection were not manually repeated in the acceptance session; automated coverage remains the reference. The full automated suite was not rerun for this docs-only closure.
+- **Known limits:** Corrupt/missing-data recovery, schema-v1 backup compatibility and repository-level archived-write rejection were not manually repeated in the acceptance session; automated coverage remains the reference. The manual walkthrough did not rerun the automated suite; docs-only CI run `49000360470` passed on evidence commit `0d49830938eff1419435f4e73483655945034407`.
 - **Batch result:** Batch 4 complete. Batch 5 has not been started.
 
 **Batch exit criteria:** Existing CSV journeys work through persistent projects and all established behavior remains covered by regression tests. B4.1–B4.5 are owner-verified as of 2026-12-12; see `docs/verification/batch-4-owner-acceptance/BATCH-4-OWNER-ACCEPTANCE-REPORT.md`.

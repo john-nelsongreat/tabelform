@@ -160,7 +160,7 @@ A second export at `2026-12-12T16:37:16.277Z` confirmed the same counts. All sou
 - Corrupt/missing source and snapshot hash-failure recovery were not induced manually because doing so would corrupt temporary project data; those are covered by automated tests.
 - Schema-v1 backup compatibility (a backup without recipes) was not hand-crafted in this session; automated tests cover it.
 - Repository-level archived-project write rejection was not forced through the API to avoid side effects; the UI restrictions above were observed directly.
-- The full Playwright/CI suite was not rerun for this manual walkthrough; existing CI evidence remains the automated reference.
+- The manual walkthrough did not rerun the automated suite; docs-only CI run `49000360470` passed on evidence commit `0d49830938eff1419435f4e73483655945034407`. Existing CI evidence remains the automated reference for application behavior.
 - Browser download capture is limited to 5 MiB per file; all acceptance files were far below that limit.
 
 ## Cleanup status
