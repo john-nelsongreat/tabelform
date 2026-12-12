@@ -38,6 +38,16 @@ describe.skipIf(!enabled)('B1.4 real OOXML fixtures through the application pref
     expect(result).toMatchObject({ ok: false, errors: [{ code: 'file-too-large' }] })
   })
 
+  test('shows that matching but underdeclared local and central sizes require parser-level enforcement', () => {
+    const result = validateXlsxFile({
+      fileName: 'adversarial-underdeclared.xlsx',
+      bytes: fixture('adversarial-underdeclared.xlsx'),
+    })
+    // The metadata-only preflight sees matching 1 KiB declarations. The parser probe
+    // must reject the actual 51 MiB worksheet expansion before this can be production-safe.
+    expect(result.ok).toBe(true)
+  })
+
   test('rejects a valid workbook package exceeding the entry-count ceiling', () => {
     const result = validateXlsxFile({
       fileName: 'adversarial-entries.xlsx',
