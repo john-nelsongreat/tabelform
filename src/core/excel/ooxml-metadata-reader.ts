@@ -527,7 +527,6 @@ function buildFidelityRecords(input: {
   worksheetInfo: WorksheetXmlInfo[]
   definedNameCount: number
   tableParts: string[]
-  drawingParts: string[]
   numberFormatCount: number
   externalTargets: string[]
   hasHiddenSheets: boolean
