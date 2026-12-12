@@ -4,7 +4,7 @@ import {
   type ExcelWorkbook,
   type ExcelWorksheet,
 } from './model'
-import { validateXlsxFile, type ExcelValidationError } from './validate'
+import { validateXlsxArchiveContent, type ExcelValidationError } from './validate'
 
 export interface ExcelWorkbookMetadataInput {
   workbookId: string
@@ -62,7 +62,7 @@ export async function inspectExcelWorkbook(
   input: ExcelWorkbookMetadataInput & { bytes: Uint8Array },
   reader: ExcelWorkbookMetadataReader,
 ): Promise<ExcelWorkbookInspectionResult> {
-  const validation = validateXlsxFile({ fileName: input.fileName, bytes: input.bytes })
+  const validation = validateXlsxArchiveContent({ fileName: input.fileName, bytes: input.bytes })
   if (!validation.ok) return validation
 
   let metadata: ExcelWorkbookMetadata
