@@ -395,7 +395,7 @@ export function ProjectOverviewPage() {
                                     {version.operationLog.length > 0 && (
                                       <details className="mt-2">
                                         <summary className="cursor-pointer text-xs font-medium text-ink">
-                                          Provenance ({version.operationLog.length} operations)
+                                          Provenance ({version.operationLog.length} operation{version.operationLog.length === 1 ? '' : 's'})
                                         </summary>
                                         <ol className="mt-2 flex flex-col gap-2">
                                           {version.operationLog.map((operation, index) => (
