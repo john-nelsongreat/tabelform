@@ -73,7 +73,6 @@ interface ContentTypeInfo {
 
 interface ExtractedPart {
   bytes: Uint8Array
-  declaredBytes: number
 }
 
 const MAX_XML_PART_BYTES = MAX_XLSX_ENTRY_EXPANDED_BYTES
@@ -203,7 +202,7 @@ function extractMetadataParts(
         return
       }
 
-      extracted.set(file.name, { bytes: partBytes, declaredBytes: summary.expandedBytes })
+      extracted.set(file.name, { bytes: partBytes })
       pending.delete(file.name)
     }
 
@@ -338,7 +337,7 @@ function resolveInternalTarget(sourcePartPath: string, target: string, packagePa
   } catch {
     throw new Error('A package relationship contains an invalid encoded target.')
   }
-  if (decoded.includes('\\') || decoded.includes('\0') || decoded.includes('://') || decoded.includes('#')) {
+  if (decoded.includes('\\') || decoded.includes('\0') || decoded.includes('://') || decoded.includes('#') || decoded.includes('?')) {
     throw new Error('A package relationship contains an unsafe internal target.')
   }
 
@@ -424,7 +423,7 @@ function parseRangeReference(reference: string, sheetId: string): ExcelCellRange
   }
 }
 
-function parseWorksheetXml(bytes: Uint8Array, sheetId: string): WorksheetXmlInfo {
+function parseWorksheetXml(bytes: Uint8Array): WorksheetXmlInfo {
   const info: WorksheetXmlInfo = {
     dimensionReference: null,
     mergedReferences: [],
@@ -500,13 +499,6 @@ function parseStyles(bytes: Uint8Array | undefined): number {
   return numberFormatCount
 }
 
-function relationshipFilePath(partPath: string): string {
-  const slash = partPath.lastIndexOf('/')
-  const directory = slash < 0 ? '' : partPath.slice(0, slash)
-  const fileName = slash < 0 ? partPath : partPath.slice(slash + 1)
-  return (directory ? directory + '/' : '') + '_rels/' + fileName + '.rels'
-}
-
 function contentTypeFor(path: string, contentTypes: ContentTypeInfo): string | null {
   const override = contentTypes.overrides.get(path)
   if (override) return override
@@ -538,6 +530,7 @@ function buildFidelityRecords(input: {
   drawingParts: string[]
   numberFormatCount: number
   externalTargets: string[]
+  hasHiddenSheets: boolean
 }): ExcelFidelityRecord[] {
   const all = input.packagePaths
   const worksheetXml = input.worksheetInfo
@@ -546,7 +539,7 @@ function buildFidelityRecords(input: {
   const validations = worksheetXml.reduce((count, sheet) => count + sheet.validationCount, 0)
   const hyperlinks = worksheetXml.reduce((count, sheet) => count + sheet.hyperlinkCount, 0)
   const merged = worksheetXml.some((sheet) => sheet.mergedReferences.length > 0)
-  const hiddenSheets = worksheetXml.length > 0
+  const hiddenSheets = input.hasHiddenSheets
   const pathsMatching = (predicate: (path: string) => boolean) => all.filter(predicate)
   const styleParts = pathsMatching((path) => path === 'xl/styles.xml')
   const chartParts = pathsMatching((path) => path.startsWith('xl/charts/'))
@@ -583,7 +576,7 @@ function buildFidelityRecords(input: {
     fidelityRecord('styles', styleParts, styleParts.length ? 'The workbook style part is retained unchanged.' : 'No workbook style part detected.'),
     fidelityRecord('number-formats', input.numberFormatCount > 0 ? styleParts : [], input.numberFormatCount + ' custom number format declarations detected.'),
     fidelityRecord('merged-cells', merged ? input.worksheetParts : [], merged ? 'Merged-cell references were extracted; original worksheet XML is retained unchanged.' : 'No merged-cell references detected.'),
-    fidelityRecord('hidden-sheets', hiddenSheets ? input.worksheetParts : [], 'Worksheet visibility is read from workbook.xml; original workbook XML is retained unchanged.'),
+    fidelityRecord('hidden-sheets', hiddenSheets ? ['xl/workbook.xml'] : [], hiddenSheets ? 'Hidden and very-hidden worksheet states are read from workbook.xml; the original package is retained unchanged.' : 'No hidden or very-hidden worksheets detected.'),
     fidelityRecord('tables', input.tableParts, input.tableParts.length + ' table parts were resolved from worksheet relationships.'),
     fidelityRecord('charts', chartParts, chartParts.length + ' chart parts detected; original chart parts are retained unchanged.'),
     fidelityRecord('validations', validations > 0 ? input.worksheetParts : [], validations + ' data-validation declarations detected.'),
@@ -636,9 +629,10 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
     const worksheetInfo = worksheetDescriptors.map((sheet) => {
       const xmlPart = parts.get(sheet.partPath)
       if (!xmlPart) throw new Error('A worksheet XML part referenced by the workbook was not extracted.')
-      return parseWorksheetXml(xmlPart.bytes, sheet.sheetId)
+      return parseWorksheetXml(xmlPart.bytes)
     })
 
+    const resolvedTableParts: string[] = []
     const worksheetMetadata: ExcelWorksheet[] = worksheetDescriptors.map((sheet, index) => {
       const info = worksheetInfo[index]!
       const sheetRelationships = relationships.bySource.get(sheet.partPath) ?? new Map<string, Relationship>()
@@ -656,6 +650,7 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
         }
         return relationship.resolvedTarget
       })
+      resolvedTableParts.push(...tablePaths)
       const tableNames = tablePaths.map((tablePath) => {
         const tablePart = parts.get(tablePath)
         if (!tablePart) throw new Error('A worksheet table relationship points to a missing table part.')
@@ -725,22 +720,15 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
 
     const styles = parts.get('xl/styles.xml')?.bytes
     const numberFormatCount = parseStyles(styles)
-    const tableParts = worksheetMetadata.flatMap((worksheet) =>
-      worksheet.tableNames.map((name) => {
-        const tablePath = archive.entries.find((entry) => entry.path.startsWith('xl/tables/') && parts.has(entry.path) && parseTableName(parts.get(entry.path)!.bytes) === name)?.path
-        return tablePath ?? 'xl/tables/' + name
-      }),
-    )
-    const drawingParts = worksheetMetadata.flatMap((worksheet) => worksheet.drawingPartPaths)
     const fidelity = buildFidelityRecords({
       packagePaths: archive.entries.map((entry) => entry.path),
       worksheetParts: worksheetDescriptors.map((sheet) => sheet.partPath),
       worksheetInfo,
       definedNameCount: definedNames.length,
-      tableParts,
-      drawingParts,
+      tableParts: resolvedTableParts,
       numberFormatCount,
       externalTargets: relationships.externalTargets,
+      hasHiddenSheets: worksheetDescriptors.some((sheet) => sheet.state !== 'visible'),
     })
 
     return {
