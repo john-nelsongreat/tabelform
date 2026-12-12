@@ -198,6 +198,13 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
                     struct.pack_into("<I", raw, offset + 24, 1024)
                 cursor = name_start + name_length + extra_length + comment_length
             destination.write_bytes(raw)
+        elif kind == "shared-strings-dtd":
+            # A DTD in a non-metadata XML part must still be rejected before the
+            # cell-data parser is invoked.
+            dst.writestr(
+                "xl/sharedStrings.xml",
+                b'<!DOCTYPE sst [<!ENTITY probe "TABELFORM_SHARED_STRING_DTD">]><sst>&probe;</sst>',
+            )
         elif kind == "aggregate-underdeclared":
             # Five individually valid 45 MiB parts exceed the 200 MiB aggregate
             # expansion ceiling. Local and central headers understate each part,
@@ -291,7 +298,7 @@ def main() -> None:
         write_feature_fixture(drawings, include_drawings=True, include_comments=False)
         write_feature_fixture(worker_fixture, include_drawings=False, include_comments=False, worker_payload_bytes=5 * 1024 * 1024)
         variants = {}
-        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "underdeclared", "aggregate-underdeclared", "entries"):
+        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "shared-strings-dtd", "oversized", "underdeclared", "aggregate-underdeclared", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
             write_variant(baseline, path, kind)
             variants[kind] = str(path)
