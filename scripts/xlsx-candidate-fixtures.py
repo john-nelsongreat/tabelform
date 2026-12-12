@@ -121,7 +121,7 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             rels = src.read("xl/worksheets/_rels/sheet1.xml.rels").decode("utf-8")
             rels = rels.replace(
                 "</Relationships>",
-                '<Relationship Id="rId999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="http://127.0.0.1:9/never" TargetMode="External"/></Relationships>',
+                '<Relationship Id="rId999" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="http://127.0.0.1:8765/never" TargetMode="External"/></Relationships>',
             )
             # Replace the just-copied relationship part in a second pass below.
             entries = [(x, src.read(x)) for x in src.namelist() if x != "xl/worksheets/_rels/sheet1.xml.rels"]
@@ -130,15 +130,20 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
                 for name, data in entries:
                     rebuilt.writestr(name, data)
                 rebuilt.writestr("xl/worksheets/_rels/sheet1.xml.rels", rels.encode("utf-8"))
-        elif kind == "dtd":
+        elif kind in ("dtd", "external-entity"):
             entries = [(x, src.read(x)) for x in src.namelist()]
             dst.close()
+            marker_file = OUT / "external-entity-marker.txt"
+            marker_file.write_text("TABELFORM_EXTERNAL_ENTITY_SHOULD_NOT_BE_READ", encoding="utf-8")
             with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as rebuilt:
                 for name, data in entries:
                     if name == "xl/worksheets/sheet1.xml":
                         xml = data.decode("utf-8")
                         marker = "<worksheet"
-                        declaration = '<!DOCTYPE worksheet [<!ENTITY probe "TABELFORM_DTD_SENTINEL">]>'
+                        if kind == "dtd":
+                            declaration = '<!DOCTYPE worksheet [<!ENTITY probe "TABELFORM_DTD_SENTINEL">]>'
+                        else:
+                            declaration = '<!DOCTYPE worksheet [<!ENTITY probe SYSTEM "file://' + str(marker_file) + '">]>'
                         xml = xml.replace(marker, declaration + marker, 1)
                         xml = xml.replace("Merged heading", "&probe;")
                         data = xml.encode("utf-8")
@@ -205,7 +210,7 @@ def main() -> None:
         write_feature_fixture(comments, include_drawings=False, include_comments=True)
         write_feature_fixture(drawings, include_drawings=True, include_comments=False)
         variants = {}
-        for kind in ("ratio", "traversal", "external", "dtd", "oversized", "entries"):
+        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
             write_variant(baseline, path, kind)
             variants[kind] = str(path)
