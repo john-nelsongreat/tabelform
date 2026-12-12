@@ -471,9 +471,9 @@ test.describe('project CSV export and original download', () => {
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
-      const transaction = database.transaction('versions', 'readonly')
+      const transaction = database.transaction('datasetVersions', 'readonly')
       const records = await new Promise<Array<{ projectId: string; datasetId: string }>>((resolve, reject) => {
-        const request = transaction.objectStore('versions').getAll()
+        const request = transaction.objectStore('datasetVersions').getAll()
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
       })
