@@ -1,33 +1,23 @@
-declare global {
-  interface Window {
-    __xlsxWorkerCount: number
-  }
-}
-
-const NativeWorker = window.Worker
-window.__xlsxWorkerCount = 0
-window.Worker = class extends NativeWorker {
-  constructor(scriptURL: string | URL, options?: WorkerOptions) {
-    super(scriptURL, options)
-    window.__xlsxWorkerCount += 1
-  }
-}
-
 async function main() {
-  const { default: readExcelFile } = await import('read-excel-file/browser')
   const response = await fetch(`${import.meta.env.BASE_URL}feature-rich.xlsx`)
   if (!response.ok) throw new Error(`fixture request failed: ${response.status}`)
-  const file = await response.blob()
-  const sheets = await readExcelFile(file, { trim: false, worker: true })
-  const result = {
-    workerCount: window.__xlsxWorkerCount,
-    sheets: sheets.map(({ sheet, data }) => ({
-      name: sheet,
-      rowCount: data.length,
-      firstId: data[1]?.[0] ?? null,
-      cachedFormulaValue: data[1]?.[2] ?? null,
-    })),
-  }
+  const blob = await response.blob()
+  const file = new File([blob], 'feature-rich.xlsx', {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  })
+  const worker = new Worker(new URL('./xlsx-reader.worker.ts', import.meta.url), { type: 'module' })
+  const result = await new Promise((resolve, reject) => {
+    worker.onmessage = (event) => {
+      worker.terminate()
+      if (event.data.error) reject(new Error(event.data.error))
+      else resolve(event.data)
+    }
+    worker.onerror = (event) => {
+      worker.terminate()
+      reject(new Error(event.message || 'XLSX reader worker failed'))
+    }
+    worker.postMessage(file)
+  })
   document.body.dataset.result = JSON.stringify(result)
   document.body.dataset.ready = 'true'
   document.querySelector('#app')!.textContent = 'XLSX worker probe passed'
