@@ -8,6 +8,9 @@ on:
       - "scripts/xlsx-browser-probe/**"
       - "scripts/xlsx-candidate-fixtures.py"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
+      - "src/core/excel/ooxml-metadata-reader.ts"
+      - "src/core/import/detect-format.ts"
+      - "src/types/saxen.d.ts"
       - ".github/workflows/xlsx-candidate-probes.yml"
 
 permissions:
