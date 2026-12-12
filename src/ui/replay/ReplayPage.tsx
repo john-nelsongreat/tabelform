@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { columnDisplayNames } from '../../core/import/dataset'
 import { MAX_FILE_BYTES, WARN_FILE_BYTES } from '../../core/import/limits'
@@ -12,6 +12,7 @@ import { FileChooser } from '../FileChooser'
 import { useImportSession, type SessionSettings } from '../import-session-context'
 import { PagedTable } from '../PagedTable'
 import { useRecipeStore } from '../recipes/recipe-store-context'
+import { useOptionalProjectStore } from '../projects/project-store-context'
 import {
   DELIMITER_LABELS,
   ENCODING_LABELS,
@@ -200,14 +201,38 @@ function UnknownRecipe({ listError }: { listError: string | null }) {
 
 type TableView = 'imported' | 'projected'
 
-function ReplayScreen({ recipe }: { recipe: Recipe }) {
+function ReplayScreen({ recipe, projectId }: { recipe: Recipe; projectId: string | null }) {
   const navigate = useNavigate()
+  const projectStore = useOptionalProjectStore()
   const importSession = useImportSession()
   const session = useReplaySession(recipe, {
-    onAdopted: (file: ReplayFile) => {
-      navigate('/clean', {
-        state: { replayNotice: { recipeName: recipe.name, fileName: file.fileName } },
+    onAdopted: async (file, result) => {
+      const notice = { replayNotice: { recipeName: recipe.name, fileName: file.fileName } }
+      if (projectId === null) {
+        navigate('/clean', { state: notice })
+        return
+      }
+      const repository = projectStore?.repository
+      if (repository === null || repository === undefined) {
+        throw new Error('Project storage is unavailable. The replay result remains in this session but was not saved to the project.')
+      }
+      const added = await repository.addImportedDataset({
+        projectId,
+        fileName: file.fileName,
+        mediaType: 'text/csv',
+        detectedFormat: 'csv',
+        importSettings: result.settingsUsed,
+        rowCount: result.dataset.rows.length,
+        columnCount: result.dataset.columns.length,
+        bytes: new Blob([new Uint8Array(file.bytes).buffer], { type: 'text/csv' }),
       })
+      await projectStore?.refresh()
+      const params = new URLSearchParams({
+        projectId,
+        datasetId: added.dataset.id,
+        versionId: added.dataset.currentVersionId ?? '',
+      })
+      navigate(`/clean?${params.toString()}`, { state: notice })
     },
   })
 
@@ -704,10 +729,57 @@ function ReplayScreen({ recipe }: { recipe: Recipe }) {
 
 export function ReplayPage() {
   const { recipeId } = useParams()
+  const location = useLocation()
+  const projectStore = useOptionalProjectStore()
   const { recipes, listError } = useRecipeStore()
-  const recipe =
+  const projectId = new URLSearchParams(location.search).get('projectId')
+  const globalRecipe =
     recipeId === undefined ? null : recipes.find((candidate) => candidate.id === recipeId) ?? null
+  const [projectRecipe, setProjectRecipe] = useState<Recipe | null>(null)
+  const [projectRecipeLoading, setProjectRecipeLoading] = useState(projectId !== null)
+  const [projectRecipeError, setProjectRecipeError] = useState<string | null>(null)
 
-  if (recipe === null) return <UnknownRecipe listError={listError} />
-  return <ReplayScreen key={recipe.id} recipe={recipe} />
+  useEffect(() => {
+    if (projectId === null || recipeId === undefined) {
+      setProjectRecipe(null)
+      setProjectRecipeLoading(false)
+      setProjectRecipeError(null)
+      return
+    }
+    const repository = projectStore?.repository
+    if (repository === null || repository === undefined) {
+      setProjectRecipe(null)
+      setProjectRecipeLoading(false)
+      setProjectRecipeError('Project storage is unavailable.')
+      return
+    }
+    let active = true
+    setProjectRecipeLoading(true)
+    void repository.getProjectRecipe(projectId, recipeId)
+      .then((record) => {
+        if (!active) return
+        setProjectRecipe(record?.recipe ?? null)
+        setProjectRecipeError(record === null ? 'This recipe does not belong to the selected project or no longer exists.' : null)
+      })
+      .catch((cause: unknown) => {
+        if (!active) return
+        setProjectRecipe(null)
+        setProjectRecipeError(cause instanceof Error ? cause.message : 'The project recipe could not be loaded.')
+      })
+      .finally(() => {
+        if (active) setProjectRecipeLoading(false)
+      })
+    return () => { active = false }
+  }, [projectId, recipeId, projectStore?.repository])
+
+  if (projectId !== null) {
+    if (projectRecipeLoading) {
+      return <section className="flex flex-col gap-3"><h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">Loading project recipe…</h1></section>
+    }
+    if (projectRecipe === null) return <UnknownRecipe listError={projectRecipeError} />
+    return <ReplayScreen key={projectRecipe.id} recipe={projectRecipe} projectId={projectId} />
+  }
+
+  if (globalRecipe === null) return <UnknownRecipe listError={listError} />
+  return <ReplayScreen key={globalRecipe.id} recipe={globalRecipe} projectId={null} />
 }
