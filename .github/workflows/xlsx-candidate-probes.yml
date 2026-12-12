@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - "scripts/xlsx-candidate-probes.mjs"
+      - "scripts/xlsx-browser-probe/**"
       - "scripts/xlsx-candidate-fixtures.py"
       - ".github/workflows/xlsx-candidate-probes.yml"
       - "docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md"
