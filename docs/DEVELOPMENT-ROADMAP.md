@@ -515,11 +515,13 @@ Keep the current cleaning operation semantics but apply approved operations to a
 **Required verification:** Existing cleaning suite plus version/lineage tests, preview-staleness tests, worker tests and no-source-mutation assertions.
 
 ### B4.4 — Migrate and preserve existing recipe behavior
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
 Integrate saved CSV recipes with projects and the new workflow foundations without breaking existing recipe compatibility. Design an explicit migration for current local recipe keys/schema if required. Never silently discard recipes or change replay semantics.
 
 **Required verification:** Existing recipe/replay tests, migration tests from legacy storage fixtures, invalid recipe tests and project-scoped replay tests.
+
+**Execution started (2026-12-12):** B4.3 owner sign-off is complete. B4.4 is being implemented on branch `b44-project-scoped-recipes`. Initial source inspection confirms that existing v1 recipes are stored in namespaced localStorage keys, with strict schema validation, corruption isolation, quota handling and deterministic replay. The project repository is IndexedDB database version 2 and currently has no recipe object store. The implementation must preserve existing local recipes and replay semantics, provide project-scoped recipe persistence, and make migration/recovery explicit rather than deleting legacy data on an unverified copy. Detailed implementation evidence will be added in `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`.
 
 ### B4.5 — Verify CSV export and original download in project context
 [ ] **NOT STARTED**
