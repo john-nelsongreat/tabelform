@@ -292,9 +292,9 @@ Specify reliable detection using file signatures/content where possible, with ex
 
 Compare viable browser-compatible XLSX libraries and, if relevant, calculation engines. Evaluate active maintenance, license compatibility with this MIT project, security advisories, formula preservation vs recalculation, styles, merged cells, hidden sheets, tables, charts, validations, comments, names, macros, external links, file size, memory use and round-trip fidelity. Do not select based only on popularity or a simple read/write demo.
 
-**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` delivered the Route A vs Route B comparison synthesized from `docs/E0.1-XLSX-FEASIBILITY-RESULTS.md` and `docs/E0.2-ROUTE-B-FEASIBILITY-RESULTS.md`; full data-workbook reassessment delivered identifying fidelity gaps (merged cells, formula text, styles, hidden sheets, tables, charts, validations, comments, names, macros, external links, read/write round-trip); `console.log` findings documented; valid-workbook security probes not yet run; no production dependency added.
+**Evidence:** `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md` contains the Route A vs Route B comparison, full data-workbook fidelity gap analysis, `console.log` findings and the 2026-12-12 reassessment of `exceljs-community@5.3.0`, `exceljs-hardened@5.1.1`, `read-excel-file@9.3.25`, upstream ExcelJS and SheetJS CE. The two ExcelJS forks remain scratch candidates only; valid-workbook security and round-trip probes are not yet run; no production dependency added.
 
-**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** comparison and recommendation delivered. **Remaining:** full workbook fidelity investigation, `console.log` resolution, valid-workbook security probes, browser floor and Excel scope decisions. These remain gates before Batch 5/6 Excel implementation; they are not Batch 2 project-foundation tasks.
+**Required verification:** Reproducible comparison using representative workbooks and a written recommendation with limitations, license references, bundle/performance measurements and a fallback. **Delivered:** route comparison, full-scope fidelity gap analysis and current candidate reassessment. **Owner decisions recorded:** Excel scope is full data-workbook support. **Remaining:** valid-workbook security probes, actual round-trip fidelity, `console.log` disposition, browser floor and final library approval. These remain gates before Batch 5/6 Excel implementation; they are not Batch 2 project-foundation tasks.
 
 ### B1.5 — Research persistence and local database options
 [P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
@@ -541,6 +541,8 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 **Purpose:** Add a genuinely independent Excel workbook engine.
 
 **Dependencies:** Batches 1–3 owner verified; B1.4 library decision approved.
+
+**Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full; development priority = parallel. Batch 5 remains blocked until the B1.4 security/fidelity probes and library approval are complete, along with the recorded Batches 1–3 owner-verification dependency.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
 [ ] **NOT STARTED**
