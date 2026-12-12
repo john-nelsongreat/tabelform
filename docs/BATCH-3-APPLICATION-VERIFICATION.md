@@ -168,13 +168,13 @@ The following Batch 4 tasks must be completed before cleaned results persist thr
 
 | Batch 4 task | Status (2026-12-12) | Current evidence |
 |--------------|--------------------|-----------------|
-| B4.1 — Route CSV import into selected project | IMPLEMENTED — AWAITING OWNER VERIFICATION | Project-scoped import, original Blob/hash and initial v1 persistence; see the B4.1 section in `docs/DEVELOPMENT-ROADMAP.md`. |
-| B4.2 — Reopen persisted CSV dataset | IMPLEMENTED — AWAITING OWNER VERIFICATION | Source-reference and snapshot reopening, hash checks and import-settings restoration; see the B4.2 section in `docs/DEVELOPMENT-ROADMAP.md`. |
+| B4.1 — Route CSV import into selected project | OWNER VERIFIED / COMPLETED | Project-scoped import, original Blob/hash and initial v1 persistence; owner accepted 2026-12-12. See the B4.1 section in `docs/DEVELOPMENT-ROADMAP.md` and `docs/verification/batch-4-owner-acceptance/BATCH-4-OWNER-ACCEPTANCE-REPORT.md`. |
+| B4.2 — Reopen persisted CSV dataset | OWNER VERIFIED / COMPLETED | Source-reference and snapshot reopening, hash checks and import-settings restoration; owner accepted 2026-12-12. See the B4.2 section in `docs/DEVELOPMENT-ROADMAP.md` and the acceptance report. |
 | B4.3 — Adapt cleaning operations to create dataset versions | OWNER VERIFIED / COMPLETED | Explicit save-as-version flow, lineage and source preservation; see `docs/B4.3-CLEANING-VERSION-INTEGRATION.md`. |
-| B4.4 — Integrate saved CSV recipes with projects | IMPLEMENTED — AWAITING OWNER VERIFICATION | Project-scoped recipes, replay into project datasets and backup compatibility; see `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`. |
-| B4.5 — Verify CSV export and original download in project context | IMPLEMENTED — AWAITING OWNER VERIFICATION | Byte-level original downloads and cleaned CSV defaults in project context; see `docs/B4.5-PROJECT-CSV-EXPORT-VERIFICATION.md`. |
+| B4.4 — Integrate saved CSV recipes with projects | OWNER VERIFIED / COMPLETED | Project-scoped recipes, replay into project datasets and backup compatibility; owner accepted 2026-12-12. See `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md` and the acceptance report. |
+| B4.5 — Verify CSV export and original download in project context | OWNER VERIFIED / COMPLETED | Byte-level original downloads and cleaned CSV defaults in project context; owner accepted 2026-12-12. See `docs/B4.5-PROJECT-CSV-EXPORT-VERIFICATION.md` and the acceptance report. |
 
-**B4.3 is now implemented and owner-verified.** B4.1, B4.2, B4.4 and B4.5 remain pending owner workflow verification; automated CI evidence does not substitute for that sign-off. The current authoritative task status is maintained in `docs/DEVELOPMENT-ROADMAP.md`.
+**All five Batch 4 tasks are owner-verified as of 2026-12-12.** Batch 4 is complete. The authoritative task status and exit record are maintained in `docs/DEVELOPMENT-ROADMAP.md`; the permanent manual evidence is in `docs/verification/batch-4-owner-acceptance/`.
 
 ---
 
@@ -196,7 +196,7 @@ The original verification branch was pushed. The earlier statements claiming tha
 
 1. **B3.1–B3.6 owner verification: APPROVED (2026-12-11).** The owner reviewed this report and explicitly authorized the six roadmap status changes. The approval is based on the documented application-level evidence; it does not claim the owner personally reran the tests.
 2. **Batch 2 and Batch 3 owner verification are complete.** B2.1–B2.6 are owner-verified in `docs/BATCH-2-OWNER-VERIFICATION.md`; B3.1–B3.6 are owner-approved in this report. The former Batch 2 validation deferrals were executed and documented, with manual screen-reader review still outstanding and not claimed.
-3. **Do not claim cleaned results are persisted.** The cleaning workflow (`/clean`) operates in-session only; `createDatasetVersion()` is not called from the UI. This remains the B4.3 integration gap. The cross-batch audit on merge commit `e521170a0d1365e344cea26190bc9e4b0b2d53af` is published in `docs/CROSS-BATCH-2-3-AUDIT.md`; exact-commit CI run `48868387063` passed. B4.1 and B4.2 implementations were found already present and are recorded as `[P]` in the roadmap, pending owner verification.
+3. **Cleaned results are now persisted through B4.3.** At the time of this Batch 3 verification, the cleaning workflow (`/clean`) operated in-session only and `createDatasetVersion()` was not called from the UI. B4.3 subsequently added the explicit save-as-version flow and is owner-verified. The cross-batch audit on merge commit `e521170a0d1365e344cea26190bc9e4b0b2d53af` is published in `docs/CROSS-BATCH-2-3-AUDIT.md`; exact-commit CI run `48868387063` passed. B4.1 and B4.2 were subsequently owner-verified on 2026-12-12; see `docs/verification/batch-4-owner-acceptance/BATCH-4-OWNER-ACCEPTANCE-REPORT.md`.
 
 ## Verification command results (full)
 

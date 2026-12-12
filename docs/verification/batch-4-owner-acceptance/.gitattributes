@@ -1,0 +1,5 @@
+# Batch 4 acceptance evidence is byte-level evidence. Never apply end-of-line
+# conversion or text normalization when checking these files out.
+*.csv -text
+*.tfbackup -text
+*.json -text
