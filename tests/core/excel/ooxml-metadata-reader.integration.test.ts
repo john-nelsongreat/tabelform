@@ -91,9 +91,9 @@ describe.skipIf(!enabled)('B5.3 concrete OOXML metadata reader', () => {
     expect(result.worksheets).not.toHaveProperty('rows')
   })
 
-  test('rejects underdeclared actual expansion even when ZIP metadata preflight passes', async () => {
+  test('rejects underdeclared actual expansion in full archive preflight', async () => {
     const result = await inspect('adversarial-underdeclared.xlsx')
-    expect(result).toMatchObject({ ok: false, errors: [{ code: 'workbook-metadata-invalid' }] })
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'entry-size-limit' }] })
   })
 
   test.each(['adversarial-dtd.xlsx', 'adversarial-external-entity.xlsx'])(
