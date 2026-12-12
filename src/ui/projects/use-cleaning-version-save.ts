@@ -147,7 +147,7 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
     hasProjectContext && target !== null && disabledReason === null && !isSaving
 
   const save = useCallback(async () => {
-    if (savingRef.current) return
+    if (savingRef.current || requiresReopen) return
     if (target === null || repository === null || imported === null || applied === null) return
     if (
       cleaningSession.isApplying
@@ -268,6 +268,7 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
     operationsKey,
     refresh,
     repository,
+    requiresReopen,
     revision,
     setSearchParams,
     target,
