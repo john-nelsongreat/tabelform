@@ -550,6 +550,7 @@ export interface ZipArchiveEntrySummary {
   compressedBytes: number
   expandedBytes: number
   compressionMethod: number
+  crc32: number
   encrypted: boolean
 }
 
@@ -577,6 +578,7 @@ export function inspectZipArchive(bytes: Uint8Array): ZipArchiveInspection {
     compressedBytes: entry.compressedSize,
     expandedBytes: entry.uncompressedSize,
     compressionMethod: entry.method,
+    crc32: entry.crc32,
     encrypted: entry.encrypted,
   }))
   return {
