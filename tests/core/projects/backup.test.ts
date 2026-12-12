@@ -414,4 +414,39 @@ describe('project backup archive', () => {
     })).rejects.toThrow('duplicate record identifiers')
   })
 
+  it('reads pre-recipe project backups without inventing or losing other records', async () => {
+    const input = await fixture()
+    const backup = await createProjectBackup(input)
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as Record<string, unknown>
+    delete manifest.recipes
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const legacyBackup = new Blob([
+      magic,
+      nextLength,
+      manifestBytes,
+      backup.slice(headerBytes + manifestLength),
+    ], { type: backup.type })
+
+    const restored = await parseProjectBackup(legacyBackup)
+    expect(restored.recipes).toEqual([])
+    expect(restored.project).toEqual(input.project)
+    expect(restored.versions).toHaveLength(2)
+  })
+
+  it('rejects project recipes that claim another project in a backup', async () => {
+    const input = await fixture()
+    const recipes = input.recipes ?? []
+    await expect(createProjectBackup({
+      ...input,
+      recipes: recipes.map((record) => ({ ...record, projectId: 'another-project' })),
+    })).rejects.toThrow('different project')
+  })
+
+
 })
