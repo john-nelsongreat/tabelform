@@ -12,6 +12,16 @@ function write32(bytes: Uint8Array, offset: number, value: number) {
   bytes[offset + 2] = (value >>> 16) & 0xff
   bytes[offset + 3] = (value >>> 24) & 0xff
 }
+function crc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff
+  for (const byte of bytes) {
+    crc ^= byte
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1))
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
 function concat(parts: Uint8Array[]) {
   const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
   let offset = 0
@@ -34,11 +44,12 @@ function validXlsx(): Uint8Array {
   for (const [name, source] of entries) {
     const nameBytes = new TextEncoder().encode(name)
     const data = new TextEncoder().encode(source)
+    const checksum = crc32(data)
     const header = new Uint8Array(30)
     write32(header, 0, 0x04034b50)
     write16(header, 4, 20)
     write16(header, 8, 0)
-    write32(header, 14, 0)
+    write32(header, 14, checksum)
     write32(header, 18, data.length)
     write32(header, 22, data.length)
     write16(header, 26, nameBytes.length)
@@ -49,7 +60,7 @@ function validXlsx(): Uint8Array {
     write16(cd, 4, 20)
     write16(cd, 6, 20)
     write16(cd, 10, 0)
-    write32(cd, 16, 0)
+    write32(cd, 16, checksum)
     write32(cd, 20, data.length)
     write32(cd, 24, data.length)
     write16(cd, 28, nameBytes.length)
