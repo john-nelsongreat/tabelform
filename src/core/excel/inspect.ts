@@ -48,7 +48,7 @@ export type ExcelWorkbookInspectionResult =
     }
 
 function metadataError(message: string): ExcelValidationError {
-  return { code: 'corrupt-archive', message }
+  return { code: 'workbook-metadata-invalid', message }
 }
 
 /**
@@ -67,7 +67,7 @@ export async function inspectExcelWorkbook(
 
   let metadata: ExcelWorkbookMetadata
   try {
-    metadata = await reader.inspectWorkbook(input.bytes, {
+    metadata = await reader.inspectWorkbook(input.bytes.slice(), {
       workbookId: input.workbookId,
       sourceFileId: input.sourceFileId,
       fileName: input.fileName,
