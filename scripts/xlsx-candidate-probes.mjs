@@ -217,13 +217,18 @@ async function evaluateReadExcelFile(candidate) {
       const parsed = await readModule(readFileSync(path))
       const first = Array.isArray(parsed) ? parsed[0] : null
       const rows = first?.data || []
+      const cellValue = rows[4]?.[0] ?? null
+      const allStrings = Array.isArray(parsed)
+        ? parsed.flatMap((sheet) => (sheet?.data || []).flat()).filter((value) => typeof value === 'string')
+        : []
       adversarial.push({
         kind,
         accepted: true,
         durationMs: Math.round((performance.now() - probeStart) * 100) / 100,
-        fifthRowFirstCell: rows[4]?.[0] ?? null,
-        externalEntityMarkerObserved: JSON.stringify(parsed).includes('TABELFORM_EXTERNAL_ENTITY_SHOULD_NOT_BE_READ'),
-        internalEntityExpanded: JSON.stringify(parsed).includes('TABELFORM_DTD_SENTINEL'),
+        fifthRowFirstCellPreview: typeof cellValue === 'string' ? cellValue.slice(0, 80) : cellValue,
+        fifthRowFirstCellLength: typeof cellValue === 'string' ? cellValue.length : null,
+        externalEntityMarkerObserved: allStrings.some((value) => value.includes('TABELFORM_EXTERNAL_ENTITY_SHOULD_NOT_BE_READ')),
+        internalEntityExpanded: allStrings.some((value) => value.includes('TABELFORM_DTD_SENTINEL')),
         firstSheetCount: Array.isArray(parsed) ? parsed.length : null,
       })
     } catch (error) {
