@@ -1,4 +1,4 @@
-import { readSheet } from 'read-excel-file/browser'
+import readExcelFile from 'read-excel-file/browser'
 
 declare global {
   interface Window {
@@ -19,7 +19,7 @@ async function main() {
   const response = await fetch(`${import.meta.env.BASE_URL}feature-rich.xlsx`)
   if (!response.ok) throw new Error(`fixture request failed: ${response.status}`)
   const file = await response.blob()
-  const sheets = await readSheet(file, { trim: false })
+  const sheets = await readExcelFile(file, { trim: false })
   const result = {
     workerCount: window.__xlsxWorkerCount,
     sheets: sheets.map(({ sheet, data }) => ({
