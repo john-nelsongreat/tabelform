@@ -1438,7 +1438,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
     await expect(page.getByRole('status', { name: 'Version save status' })).toHaveText('Saved version 2.')
 
-    const storedRecipes = await page.evaluate(async () => {
+    const storedRecipes = await page.evaluate(async (id) => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open('tabelform:projects')
         request.onsuccess = () => resolve(request.result)
