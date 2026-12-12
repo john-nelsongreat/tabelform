@@ -4,7 +4,7 @@ declare module 'saxen' {
     attributes: Record<string, string>
   }
 
-  export default class SAXParser {
+  export class Parser {
     on(event: 'opentag', listener: (tag: SaxenTag) => void): void
     on(event: 'text', listener: (value: string) => void): void
     on(event: 'closetag', listener: (tag: { name: string }) => void): void
