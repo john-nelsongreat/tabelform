@@ -171,7 +171,7 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             target = b"xl/worksheets/sheet1.xml"
             cursor = 0
             while True:
-                offset = raw.find(b"PK\\x03\\x04", cursor)
+                offset = raw.find(b"PK\x03\x04", cursor)
                 if offset < 0:
                     break
                 name_length = struct.unpack_from("<H", raw, offset + 26)[0]
@@ -183,7 +183,7 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
                 cursor = name_start + name_length + extra_length
             cursor = 0
             while True:
-                offset = raw.find(b"PK\\x01\\x02", cursor)
+                offset = raw.find(b"PK\x01\x02", cursor)
                 if offset < 0:
                     break
                 name_length = struct.unpack_from("<H", raw, offset + 28)[0]
