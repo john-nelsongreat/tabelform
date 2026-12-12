@@ -655,7 +655,9 @@ export function createProjectRepository(
         || activity.some((value) => value.projectId !== sourceProjectId)
         || recipes.some((value) => value.projectId !== sourceProjectId)
         || new Set(recipes.map((value) => value.id)).size !== recipes.length
+        || recipes.length > MAX_RECIPES
         || new Set(recipes.map((value) => value.recipe.name.toLowerCase())).size !== recipes.length
+        || recipes.some((value) => new TextEncoder().encode(JSON.stringify(value.recipe)).byteLength > MAX_RECIPE_BYTES)
         || sourceProject.datasetIds.some((value) => !datasetIds.has(value))
         || sourceProject.sourceFileIds.some((value) => !sourceIds.has(value))
         || datasets.some((value) => (
