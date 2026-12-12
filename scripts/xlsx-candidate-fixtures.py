@@ -165,7 +165,7 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED) as rebuilt:
                 for name, data in entries:
                     if name == "xl/worksheets/sheet1.xml":
-                        data = data + (b" " * (51 * 1024 * 1024))
+                        data = data.replace(b"Merged heading", b"Merged heading" + (b" " * (51 * 1024 * 1024)), 1)
                     rebuilt.writestr(name, data)
             raw = bytearray(destination.read_bytes())
             target = b"xl/worksheets/sheet1.xml"
