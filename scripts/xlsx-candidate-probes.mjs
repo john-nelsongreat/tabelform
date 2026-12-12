@@ -4,6 +4,7 @@
  * /tmp prefixes by the workflow. This never changes the application manifest or lockfile.
  */
 import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,7 +16,8 @@ const reportPath = join(outDir, 'candidate-report.json')
 const fixturePath = join(outDir, 'feature-rich.xlsx')
 const drawingsFixturePath = join(outDir, 'feature-rich-drawings.xlsx')
 const commentsFixturePath = join(outDir, 'feature-rich-comments.xlsx')
-const variants = ['ratio', 'traversal', 'external', 'dtd', 'oversized', 'entries']
+const variants = ['ratio', 'traversal', 'external', 'external-entity', 'dtd', 'oversized', 'entries']
+let externalRelationshipRequests = 0
 const candidates = [
   { id: 'exceljs-community', packageName: 'exceljs-community', version: '5.3.0', writable: true },
   { id: 'exceljs-hardened', packageName: 'exceljs-hardened', version: '5.1.1', writable: true },
@@ -196,6 +198,7 @@ async function evaluateReadExcelFile(candidate) {
         accepted: true,
         durationMs: Math.round((performance.now() - probeStart) * 100) / 100,
         fifthRowFirstCell: rows[4]?.[0] ?? null,
+        externalEntityMarkerObserved: JSON.stringify(parsed).includes('TABELFORM_EXTERNAL_ENTITY_SHOULD_NOT_BE_READ'),
         firstSheetCount: Array.isArray(parsed) ? parsed.length : null,
       })
     } catch (error) {
@@ -225,6 +228,12 @@ async function evaluateReadExcelFile(candidate) {
 
 async function main() {
   if (!existsSync(fixturePath)) runPython(['build'])
+  const trap = createServer((request, response) => {
+    externalRelationshipRequests += 1
+    response.writeHead(200, { 'content-type': 'text/plain' })
+    response.end('external relationship should not be fetched')
+  })
+  await new Promise((resolveListen) => trap.listen(8765, '127.0.0.1', resolveListen))
   const report = {
     generatedAt: new Date().toISOString(),
     node: process.version,
@@ -251,6 +260,8 @@ async function main() {
       console.error(candidate.id + ': failed to evaluate: ' + String(error?.message || error))
     }
   }
+  await new Promise((resolveClose) => trap.close(resolveClose))
+  report.externalRelationshipRequests = externalRelationshipRequests
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
   console.log('Candidate report: ' + reportPath)
   console.log('Evaluated ' + report.candidates.length + '/' + candidates.length + ' candidates; ' + report.errors.length + ' evaluation error(s).')
