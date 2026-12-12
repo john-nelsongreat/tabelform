@@ -31,6 +31,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install application test dependencies
+        run: npm ci
+
       - name: Install independent fixture tools
         run: python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
 
@@ -59,6 +62,11 @@ jobs:
 
       - name: Generate independent feature-rich and adversarial workbooks
         run: python scripts/xlsx-candidate-fixtures.py build
+
+      - name: Run application-owned preflight against real OOXML fixtures
+        run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts
+        env:
+          XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 
       - name: Evaluate candidate readers and round-trip writers
         run: node scripts/xlsx-candidate-probes.mjs
