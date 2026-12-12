@@ -198,6 +198,41 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
                     struct.pack_into("<I", raw, offset + 24, 1024)
                 cursor = name_start + name_length + extra_length + comment_length
             destination.write_bytes(raw)
+        elif kind == "aggregate-underdeclared":
+            # Five individually valid 45 MiB parts exceed the 200 MiB aggregate
+            # expansion ceiling. Local and central headers understate each part,
+            # so metadata-only preflight cannot trust the declared aggregate size.
+            import random
+            import struct
+            seed = random.Random(20261212).randbytes(1024 * 1024)
+            targets = []
+            for index in range(5):
+                name = f"xl/media/aggregate-{index}.bin"
+                targets.append(name.encode("utf-8"))
+                dst.writestr(name, seed * 45)
+            dst.close()
+            raw = bytearray(destination.read_bytes())
+            for signature, name_length_offset, extra_length_offset, name_start_offset, size_offset, extra_comment_offset in [
+                (b"PK\\x03\\x04", 26, 28, 30, 22, None),
+                (b"PK\\x01\\x02", 28, 30, 46, 24, 32),
+            ]:
+                cursor = 0
+                while True:
+                    offset = raw.find(signature, cursor)
+                    if offset < 0:
+                        break
+                    name_length = struct.unpack_from("<H", raw, offset + name_length_offset)[0]
+                    extra_length = struct.unpack_from("<H", raw, offset + extra_length_offset)[0]
+                    name_start = offset + name_start_offset
+                    name = bytes(raw[name_start:name_start + name_length])
+                    if name in targets:
+                        struct.pack_into("<I", raw, offset + size_offset, 1024)
+                    if extra_comment_offset is None:
+                        cursor = name_start + name_length + extra_length
+                    else:
+                        comment_length = struct.unpack_from("<H", raw, offset + extra_comment_offset)[0]
+                        cursor = name_start + name_length + extra_length + comment_length
+            destination.write_bytes(raw)
         elif kind == "entries":
             # More than the application's 10,000-entry ceiling, while retaining
             # the complete valid workbook package.
@@ -255,7 +290,7 @@ def main() -> None:
         write_feature_fixture(drawings, include_drawings=True, include_comments=False)
         write_feature_fixture(worker_fixture, include_drawings=False, include_comments=False, worker_payload_bytes=5 * 1024 * 1024)
         variants = {}
-        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "underdeclared", "entries"):
+        for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "underdeclared", "aggregate-underdeclared", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
             write_variant(baseline, path, kind)
             variants[kind] = str(path)
