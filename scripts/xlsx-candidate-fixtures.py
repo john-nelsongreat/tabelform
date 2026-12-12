@@ -37,7 +37,7 @@ def make_png() -> bytes:
     return stream.getvalue()
 
 
-def write_feature_fixture(path: Path, include_drawings: bool = False, include_comments: bool = False) -> None:
+def write_feature_fixture(path: Path, include_drawings: bool = False, include_comments: bool = False, worker_payload_bytes: int = 0) -> None:
     wb = Workbook()
     ws = wb.active
     ws.title = "Data"
@@ -246,9 +246,11 @@ def main() -> None:
         baseline = OUT / "feature-rich.xlsx"
         comments = OUT / "feature-rich-comments.xlsx"
         drawings = OUT / "feature-rich-drawings.xlsx"
+        worker_fixture = OUT / "feature-rich-worker.xlsx"
         write_feature_fixture(baseline, include_drawings=False, include_comments=False)
         write_feature_fixture(comments, include_drawings=False, include_comments=True)
         write_feature_fixture(drawings, include_drawings=True, include_comments=False)
+        write_feature_fixture(worker_fixture, include_drawings=False, include_comments=False, worker_payload_bytes=5 * 1024 * 1024)
         variants = {}
         for kind in ("ratio", "traversal", "external", "external-entity", "dtd", "oversized", "underdeclared", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
@@ -258,6 +260,8 @@ def main() -> None:
             "fixture": str(baseline),
             "commentsFixture": str(comments),
             "drawingsFixture": str(drawings),
+            "workerFixture": str(worker_fixture),
+            "workerFixtureInspection": inspect_workbook(worker_fixture),
             "variants": variants,
             "fixtureInspection": inspect_workbook(baseline),
             "commentsInspection": inspect_workbook(comments),
