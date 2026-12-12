@@ -213,8 +213,8 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             dst.close()
             raw = bytearray(destination.read_bytes())
             for signature, name_length_offset, extra_length_offset, name_start_offset, size_offset, extra_comment_offset in [
-                (b"PK\\x03\\x04", 26, 28, 30, 22, None),
-                (b"PK\\x01\\x02", 28, 30, 46, 24, 32),
+                (b"PK\x03\x04", 26, 28, 30, 22, None),
+                (b"PK\x01\x02", 28, 30, 46, 24, 32),
             ]:
                 cursor = 0
                 while True:
