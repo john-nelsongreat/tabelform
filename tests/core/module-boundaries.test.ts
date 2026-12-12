@@ -74,9 +74,9 @@ describe('application module boundaries', () => {
     const allowedExternal = new Set(['fflate', 'saxen', 'zod'])
     const allowedInternal = [
       'core/excel',
-      'core/types.ts',
-      'core/import/detect-format.ts',
-      'core/import/limits.ts',
+      'core/types',
+      'core/import/detect-format',
+      'core/import/limits',
     ]
     const violations: string[] = []
 
