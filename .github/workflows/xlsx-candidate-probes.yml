@@ -75,7 +75,7 @@ jobs:
           cp /tmp/tabelform-lo-roundtrip/feature-rich.xlsx /tmp/tabelform-xlsx-probes/feature-rich-libreoffice.xlsx
 
       - name: Run application-owned preflight against real OOXML fixtures
-        run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts
+        run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts tests/core/excel/ooxml-metadata-reader.integration.test.ts
         env:
           XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 
