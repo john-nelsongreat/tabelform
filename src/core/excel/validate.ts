@@ -160,7 +160,7 @@ function validateActualArchiveExpansion(
           file.terminate()
           return
         }
-        xmlTail = scan.tail
+        xmlTail = new Uint8Array(scan.tail)
       }
 
       crc = updateCrc32(crc, chunk)
