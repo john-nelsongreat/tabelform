@@ -84,12 +84,6 @@ jobs:
         env:
           XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 
-      - name: Link the isolated read-excel-file package for the scratch browser build
-        run: |
-          test ! -e node_modules/read-excel-file
-          ln -s "$CANDIDATE_READ_EXCEL_FILE/node_modules/read-excel-file" node_modules/read-excel-file
-          git diff --exit-code -- package.json package-lock.json
-
       - name: Build the browser-worker probe and enforce the distribution guard
         run: |
           set -euo pipefail
