@@ -551,6 +551,11 @@ The store's 50-recipe and 100 KiB limits, case-insensitive unique names, item-th
 writes and typed errors are described under "Recipes (core)". Recipe names and step
 descriptions render as plain text; nothing from a file is executed or inserted as HTML.
 
+
+### Project recipes
+
+Recipes saved while cleaning a project dataset belong to that project and appear in its **Project recipes** section. They remain separate from the existing browser-wide recipes, so the established global v1 localStorage keys and replay behavior are preserved. Replaying a project recipe previews the selected CSV first; confirming saves that original file as a new dataset in the project, then loads the recipe steps into the cleaning workspace. Saving the cleaned result as a new dataset version is still a separate explicit action. Project backups include project recipes, and restoring an older backup without a recipes section remains supported.
+
 ## Replay screen
 
 `/replay/:recipeId` (`src/ui/replay/ReplayPage.tsx` and `src/ui/replay/replay-session.ts`)
