@@ -838,6 +838,7 @@ test.describe('persistent projects', () => {
     // A reopened snapshot is the base for the next child; its provenance is a singular delta.
     await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByLabel('Operation').selectOption('removeDuplicates')
+    await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
     await expect(page.getByRole('status', { name: 'Version save status' }))
       .toHaveText('Saved version 3.')
