@@ -1433,7 +1433,7 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Apply to my workspace' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await expect(page.getByRole('heading', { name: 'Cleaning workspace' })).toBeVisible()
-    await expect(page.getByText('recipe-target.csv')).toBeVisible()
+    await expect(page.getByText('recipe-target.csv', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeEnabled()
     await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
     await expect(page.getByRole('status', { name: 'Version save status' })).toHaveText('Saved version 2.')
