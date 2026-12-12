@@ -178,8 +178,8 @@ describe('B5.1 Excel workbook domain model', () => {
       { sheetId: 'sheet-1', row: 1, column: 2 },
     ])
     expect(projection.rowOrigins).toEqual([
-      { sheetId: 'sheet-1', row: 2, column: 1 },
-      { sheetId: 'sheet-1', row: 3, column: 1 },
+      { sheetId: 'sheet-1', row: 2 },
+      { sheetId: 'sheet-1', row: 3 },
     ])
     expect(projection.cellOrigins[1]).toEqual([
       { sheetId: 'sheet-1', row: 3, column: 1 },
