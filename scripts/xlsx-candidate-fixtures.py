@@ -54,6 +54,8 @@ def write_feature_fixture(path: Path, include_drawings: bool = False, include_co
     ws["A2"].hyperlink = "https://example.invalid/no-network"
     ws.merge_cells("A5:B5")
     ws["A5"] = "Merged heading"
+    if worker_payload_bytes:
+        ws["E2"] = "".join(chr(65 + (value & 0x0F)) for value in random.Random(12345).randbytes(worker_payload_bytes))
     table = Table(displayName="SalesTable", ref="A1:D3")
     table.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
     ws.add_table(table)
