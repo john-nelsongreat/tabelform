@@ -141,6 +141,11 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             rng = random.Random(20261212)
             payload = rng.randbytes(51 * 1024 * 1024)
             dst.writestr("xl/media/oversized-probe.bin", payload)
+        elif kind == "entries":
+            # More than the application's 10,000-entry ceiling, while retaining
+            # the complete valid workbook package.
+            for index in range(10_001):
+                dst.writestr("customXml/probe-" + str(index) + ".xml", b"<probe/>")
 
 
 def archive_summary(path: Path) -> dict:
@@ -187,7 +192,7 @@ def main() -> None:
         baseline = OUT / "feature-rich.xlsx"
         write_feature_fixture(baseline)
         variants = {}
-        for kind in ("ratio", "traversal", "external", "dtd", "oversized"):
+        for kind in ("ratio", "traversal", "external", "dtd", "oversized", "entries"):
             path = OUT / f"adversarial-{kind}.xlsx"
             write_variant(baseline, path, kind)
             variants[kind] = str(path)
