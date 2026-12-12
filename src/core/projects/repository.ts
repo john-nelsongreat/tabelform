@@ -575,7 +575,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -588,16 +588,19 @@ export function createProjectRepository(
         const sources = transaction.objectStore(SOURCES)
         const activity = transaction.objectStore(ACTIVITY)
         const versions = transaction.objectStore(VERSIONS)
-        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+        const recipes = transaction.objectStore(RECIPES)
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
           requestResult(datasets.index('projectId').getAllKeys(projectId)),
           requestResult(sources.index('projectId').getAllKeys(projectId)),
           requestResult(versions.index('projectId').getAllKeys(projectId)),
           requestResult(activity.index('projectId').getAllKeys(projectId)),
+          requestResult(recipes.index('projectId').getAllKeys(projectId)),
         ])
         for (const key of datasetRows) datasets.delete(key)
         for (const key of sourceRows) sources.delete(key)
         for (const key of versionRows) versions.delete(key)
         for (const key of activityRows) activity.delete(key)
+        for (const key of recipeRows) recipes.delete(key)
         projects.delete(projectId)
         await done
         return true
@@ -606,7 +609,7 @@ export function createProjectRepository(
 
     async createProjectBackup(projectId) {
       const data = await withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readonly')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readonly')
         const done = transactionResult(transaction)
         const projectValue: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
         if (projectValue === undefined) {
@@ -614,11 +617,12 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('not-found', 'The project to back up no longer exists.')
         }
         const project = requireProject(projectValue, projectId)
-        const [datasetRows, sourceRows, versionRows, activityRows] = await Promise.all([
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
           requestResult(transaction.objectStore(DATASETS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(SOURCES).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(VERSIONS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(RECIPES).index('projectId').getAll(projectId)),
         ])
         await done
         return {
@@ -627,6 +631,7 @@ export function createProjectRepository(
           sources: sourceRows.map((value) => requireSourceFile(value, (value as { id: string }).id)),
           versions: versionRows.map((value) => projectDatasetVersionSchema.parse(value)),
           activity: activityRows.map((value) => requireActivity(value)),
+          recipes: recipeRows.map((value) => projectRecipeSchema.parse(value)),
         }
       })
       return buildProjectBackup(data)
@@ -638,6 +643,7 @@ export function createProjectRepository(
       const sources = input.sources.map((value) => projectSourceFileSchema.parse(value))
       const versions = input.versions.map((value) => projectDatasetVersionSchema.parse(value))
       const activity = input.activity.map((value) => projectActivitySchema.parse(value))
+      const recipes = (input.recipes ?? []).map((value) => projectRecipeSchema.parse(value))
       const sourceProjectId = sourceProject.id
       const datasetIds = new Set(datasets.map((value) => value.id))
       const sourceIds = new Set(sources.map((value) => value.id))
@@ -647,6 +653,9 @@ export function createProjectRepository(
         || sources.some((value) => value.projectId !== sourceProjectId)
         || versions.some((value) => value.projectId !== sourceProjectId)
         || activity.some((value) => value.projectId !== sourceProjectId)
+        || recipes.some((value) => value.projectId !== sourceProjectId)
+        || new Set(recipes.map((value) => value.id)).size !== recipes.length
+        || new Set(recipes.map((value) => value.recipe.name.toLowerCase())).size !== recipes.length
         || sourceProject.datasetIds.some((value) => !datasetIds.has(value))
         || sourceProject.sourceFileIds.some((value) => !sourceIds.has(value))
         || datasets.some((value) => (
@@ -692,6 +701,7 @@ export function createProjectRepository(
       const sourceIdMap = new Map(sources.map((value) => [value.id, id()]))
       const versionIdMap = new Map(versions.map((value) => [value.id, id()]))
       const activityIdMap = new Map(activity.map((value) => [value.id, id()]))
+      const recipeIdMap = new Map(recipes.map((value) => [value.id, id()]))
       const restoredSources = sources.map((source) => projectSourceFileSchema.parse({
         ...source,
         id: sourceIdMap.get(source.id),
@@ -721,6 +731,12 @@ export function createProjectRepository(
         projectId: newProjectId,
         datasetId: item.datasetId === null ? null : datasetIdMap.get(item.datasetId) ?? null,
       }))
+      const restoredRecipes = recipes.map((record) => projectRecipeSchema.parse({
+        ...record,
+        id: recipeIdMap.get(record.id),
+        projectId: newProjectId,
+        recipe: { ...record.recipe, id: recipeIdMap.get(record.id) },
+      }))
       const restoredProject = projectSchema.parse({
         ...sourceProject,
         id: newProjectId,
@@ -733,18 +749,20 @@ export function createProjectRepository(
       })
 
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const datasetStore = transaction.objectStore(DATASETS)
         const sourceStore = transaction.objectStore(SOURCES)
         const versionStore = transaction.objectStore(VERSIONS)
         const activityStore = transaction.objectStore(ACTIVITY)
+        const recipeStore = transaction.objectStore(RECIPES)
         projects.add(restoredProject)
         for (const source of restoredSources) sourceStore.add(source)
         for (const dataset of restoredDatasets) datasetStore.add(dataset)
         for (const version of restoredVersions) versionStore.add(version)
         for (const item of restoredActivity) activityStore.add(item)
+        for (const recipe of restoredRecipes) recipeStore.add(recipe)
         activityStore.add({
           id: id(),
           projectId: newProjectId,
