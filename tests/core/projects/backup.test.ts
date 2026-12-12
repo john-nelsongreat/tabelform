@@ -78,8 +78,19 @@ async function fixture(): Promise<ProjectBackupData> {
     }],
     restoredFromVersionId: null,
   }
+  const recipe = {
+    schemaVersion: 1 as const,
+    id: 'recipe-0001',
+    name: 'Trim names',
+    importSettings: { delimiter: ',', encoding: 'utf-8', headerRecordIndex: 1 },
+    operations: [{ type: 'trim' as const, scope: { kind: 'all' as const } }],
+    sourceColumns: [{ name: 'name', occurrence: 1 }],
+    createdAt: now,
+    updatedAt: now,
+  }
   return {
     project,
+    recipes: [{ id: recipe.id, projectId: project.id, recipe }],
     datasets: [dataset],
     activity: [{
       id: 'activity-1',
@@ -117,6 +128,7 @@ describe('project backup archive', () => {
     expect(restored.datasets).toEqual(input.datasets)
     expect(restored.sources[0]?.contentHash).toBe(input.sources[0]?.contentHash)
     expect(await restored.sources[0]?.bytes.text()).toBe(await input.sources[0]?.bytes.text())
+    expect(restored.recipes).toEqual(input.recipes)
     expect(restored.versions).toHaveLength(2)
     expect(restored.versions[0]?.storageKind).toBe('source-reference')
     expect(await restored.versions[1]?.payload?.text()).toBe('derived snapshot')
