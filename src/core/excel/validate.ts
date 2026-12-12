@@ -71,6 +71,46 @@ function updateCrc32(crc: number, bytes: Uint8Array): number {
   return value
 }
 
+const XML_DECLARATION_PATTERNS = ['<!DOCTYPE', '<!ENTITY'].flatMap((word) => {
+  const codes = [...word].map((character) => character.charCodeAt(0))
+  return [
+    new TextEncoder().encode(word),
+    Uint8Array.from(codes.flatMap((code) => [code, 0])),
+    Uint8Array.from(codes.flatMap((code) => [0, code])),
+  ]
+})
+const XML_DECLARATION_SCAN_TAIL = 17
+
+function containsBytePattern(bytes: Uint8Array, pattern: Uint8Array): boolean {
+  for (let offset = 0; offset <= bytes.length - pattern.length; offset += 1) {
+    let matches = true
+    for (let index = 0; index < pattern.length; index += 1) {
+      const value = bytes[offset + index]!
+      const upper = value >= 0x61 && value <= 0x7a ? value - 0x20 : value
+      if (upper !== pattern[index]) {
+        matches = false
+        break
+      }
+    }
+    if (matches) return true
+  }
+  return false
+}
+
+function scanXmlDeclaration(tail: Uint8Array, chunk: Uint8Array): {
+  found: boolean
+  tail: Uint8Array
+} {
+  const combined = new Uint8Array(tail.length + chunk.length)
+  combined.set(tail)
+  combined.set(chunk, tail.length)
+  const found = XML_DECLARATION_PATTERNS.some((pattern) => containsBytePattern(combined, pattern))
+  return {
+    found,
+    tail: combined.slice(Math.max(0, combined.length - XML_DECLARATION_SCAN_TAIL)),
+  }
+}
+
 function validateActualArchiveExpansion(
   bytes: Uint8Array,
   archive: ReturnType<typeof inspectZipArchive>,
@@ -90,6 +130,8 @@ function validateActualArchiveExpansion(
 
     let actualEntryBytes = 0
     let crc = 0xffffffff
+    let xmlTail = new Uint8Array(0)
+    const isXmlPart = /\\.(?:xml|rels)$/i.test(file.name)
     file.ondata = (error, chunk, final) => {
       if (failure) return
       if (error) {
@@ -109,6 +151,15 @@ function validateActualArchiveExpansion(
         failure = { code: 'expanded-size-limit', message: 'The workbook exceeded the 200 MiB actual aggregate expansion limit.' }
         file.terminate()
         return
+      }
+      if (isXmlPart) {
+        const scan = scanXmlDeclaration(xmlTail, chunk)
+        if (scan.found) {
+          failure = { code: 'workbook-metadata-invalid', message: 'DTD and entity declarations are not accepted in workbook XML.' }
+          file.terminate()
+          return
+        }
+        xmlTail = scan.tail
       }
 
       crc = updateCrc32(crc, chunk)
