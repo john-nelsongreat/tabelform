@@ -827,7 +827,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByText('2 version record(s)')).toBeVisible()
     await page.getByText('Version history').click()
     await expect(page.getByText('Version 2 · Current')).toBeVisible()
-    await expect(page.getByText('Delimiter: comma, encoding: utf-8, header row: 1')).toBeVisible()
+    await expect(page.getByText('Delimiter: comma, encoding: utf-8, header row: 1')).toHaveCount(2)
     await page.getByRole('button', { name: 'Open saved dataset' }).click()
     await expect(page.getByRole('region', { name: 'Reopened project dataset' })).toBeVisible()
     await expect(page.getByText('2 records', { exact: true })).toBeVisible()
