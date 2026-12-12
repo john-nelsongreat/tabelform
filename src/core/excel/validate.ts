@@ -118,6 +118,7 @@ function validateActualArchiveExpansion(
   const entriesByPath = new Map(archive.entries.map((entry) => [entry.path, entry]))
   const pending = new Set(entriesByPath.keys())
   let totalExpandedBytes = 0
+  let hasDeclaredSizeMismatch = false
   let failure: ExcelValidationError | null = null
 
   const unzip = new Unzip((file: UnzipFile) => {
@@ -167,8 +168,9 @@ function validateActualArchiveExpansion(
       if (!final) return
 
       const actualCrc = (crc ^ 0xffffffff) >>> 0
-      if (actualEntryBytes !== entry.expandedBytes || actualCrc !== (entry.crc32 >>> 0)) {
-        failure = { code: 'corrupt-archive', message: 'A workbook package part did not match its declared size or CRC.' }
+      if (actualEntryBytes !== entry.expandedBytes) hasDeclaredSizeMismatch = true
+      if (actualCrc !== (entry.crc32 >>> 0)) {
+        failure = { code: 'corrupt-archive', message: 'A workbook package part did not match its declared CRC.' }
         return
       }
       pending.delete(file.name)
@@ -192,6 +194,9 @@ function validateActualArchiveExpansion(
   if (failure) return failure
   if (pending.size > 0) {
     return { code: 'corrupt-archive', message: 'One or more workbook package parts were not fully expanded and verified.' }
+  }
+  if (hasDeclaredSizeMismatch) {
+    return { code: 'corrupt-archive', message: 'A workbook package part did not match its declared expanded size.' }
   }
   return null
 }
