@@ -201,7 +201,7 @@ function operationErrorMessage(result: Extract<ApplyOperationsResult, { ok: fals
 }
 
 export interface ReplaySessionOptions {
-  onAdopted?: (file: ReplayFile) => void
+  onAdopted?: (file: ReplayFile, result: SuccessfulImportResult, settings: SessionSettings) => void
   onCancelled?: () => void
 }
 
@@ -469,7 +469,7 @@ export function useReplaySession(
         revision: usedRevision,
       })
       cleaningSession.adoptSteps(currentRecipe.operations, usedRevision)
-      optionsRef.current.onAdopted?.(file)
+      optionsRef.current.onAdopted?.(file, usedResult, settingsRef.current)
     })
   }
 
