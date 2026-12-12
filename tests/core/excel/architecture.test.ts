@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 
-const moduleFiles = ['model.ts', 'validate.ts', 'inspect.ts'] as const
+const moduleFiles = ['model.ts', 'validate.ts', 'inspect.ts', 'ooxml-metadata-reader.ts'] as const
 
 function sourceFor(file: string): string {
   const path = fileURLToPath(new URL('../../../src/core/excel/' + file, import.meta.url))
