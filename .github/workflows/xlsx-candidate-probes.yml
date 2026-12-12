@@ -84,9 +84,10 @@ jobs:
         env:
           XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 
-      - name: Install read-excel-file only into the scratch node_modules tree
+      - name: Link the isolated read-excel-file package for the scratch browser build
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund read-excel-file@9.3.25
+          test ! -e node_modules/read-excel-file
+          ln -s "$CANDIDATE_READ_EXCEL_FILE/node_modules/read-excel-file" node_modules/read-excel-file
           git diff --exit-code -- package.json package-lock.json
 
       - name: Build the browser-worker probe and enforce the distribution guard
