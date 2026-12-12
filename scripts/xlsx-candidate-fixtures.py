@@ -6,7 +6,6 @@ by the JavaScript harness, not by openpyxl. No workbook is opened in Excel or ma
 """
 from __future__ import annotations
 
-import base64
 import hashlib
 import json
 import os
