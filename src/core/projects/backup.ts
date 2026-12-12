@@ -127,7 +127,14 @@ const manifestSchema = z.object({
   versions: z.array(versionMetadataSchema).max(MAX_PROJECTS_RESOURCES),
   recipes: z.array(projectRecipeSchema).max(MAX_PROJECTS_RESOURCES).optional(),
   payloads: z.array(payloadDescriptorSchema).max(MAX_PROJECTS_RESOURCES * 2),
-}).strict()
+}).strict().superRefine((manifest, context) => {
+  if (manifest.schemaVersion === 2 && manifest.recipes === undefined) {
+    context.addIssue({ code: 'custom', message: 'Version 2 project backups must include the recipes collection.' })
+  }
+  if (manifest.schemaVersion === 1 && manifest.recipes !== undefined) {
+    context.addIssue({ code: 'custom', message: 'Version 1 project backups cannot contain project recipes.' })
+  }
+})
 
 type Manifest = z.infer<typeof manifestSchema>
 
@@ -158,7 +165,7 @@ function assertRelationships(manifest: Manifest): void {
     || versionIds.size !== manifest.versions.length
     || payloadIds.size !== manifest.payloads.length
     || activityIds.size !== manifest.activity.length
-    || recipeIds.size !== manifest.recipes.length
+    || recipeIds.size !== recipes.length
     || projectDatasetIds.size !== manifest.project.datasetIds.length
     || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
