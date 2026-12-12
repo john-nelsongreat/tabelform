@@ -16,6 +16,7 @@ const reportPath = join(outDir, 'candidate-report.json')
 const fixturePath = join(outDir, 'feature-rich.xlsx')
 const drawingsFixturePath = join(outDir, 'feature-rich-drawings.xlsx')
 const commentsFixturePath = join(outDir, 'feature-rich-comments.xlsx')
+const libreOfficeFixturePath = join(outDir, 'feature-rich-libreoffice.xlsx')
 const variants = ['ratio', 'traversal', 'external', 'external-entity', 'dtd', 'oversized', 'entries']
 let externalRelationshipRequests = 0
 const candidates = [
@@ -124,9 +125,17 @@ async function evaluateExcelJs(candidate) {
   const started = performance.now()
   const loaded = loadCandidate(candidate)
   const Workbook = getWorkbookConstructor(loaded.moduleValue)
-  const input = readFileSync(fixturePath)
-  const workbook = new Workbook()
-  await workbook.xlsx.load(input)
+  let sourcePath = fixturePath
+  let coreLoadError = null
+  let workbook = new Workbook()
+  try {
+    await workbook.xlsx.load(readFileSync(sourcePath))
+  } catch (error) {
+    coreLoadError = String(error?.message || error).slice(0, 700)
+    sourcePath = libreOfficeFixturePath
+    workbook = new Workbook()
+    await workbook.xlsx.load(readFileSync(sourcePath))
+  }
   const readMs = performance.now() - started
   const before = readFeatures(workbook)
   const outputBuffer = await workbook.xlsx.writeBuffer()
@@ -135,7 +144,7 @@ async function evaluateExcelJs(candidate) {
   const reopened = new Workbook()
   await reopened.xlsx.load(readFileSync(outputPath))
   const after = readFeatures(reopened)
-  const packageComparison = JSON.parse(runPython(['compare', fixturePath, outputPath]))
+  const packageComparison = JSON.parse(runPython(['compare', sourcePath, outputPath]))
   const optionalFixtures = {}
   for (const entry of [['comments', commentsFixturePath], ['drawings', drawingsFixturePath]]) {
     try {
@@ -149,6 +158,8 @@ async function evaluateExcelJs(candidate) {
   return {
     package: candidate.packageName,
     version: candidate.version,
+    sourceFixture: sourcePath,
+    coreLoadError,
     readMs: Math.round(readMs * 100) / 100,
     outputBytes: Buffer.byteLength(outputBuffer),
     outputSha256: createHash('sha256').update(outputBuffer).digest('hex'),
