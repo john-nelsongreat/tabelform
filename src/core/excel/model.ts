@@ -231,7 +231,7 @@ export interface ExcelWorksheetDatasetProjection {
   worksheetId: string
   worksheetName: string
   columnOrigins: readonly ExcelCellAddress[]
-  rowOrigins: readonly ExcelCellAddress[]
+  rowOrigins: readonly { sheetId: string; row: number }[]
   cellOrigins: readonly (readonly ExcelCellAddress[])[]
 }
 
@@ -262,7 +262,6 @@ export function createExcelWorksheetDatasetProjection(
   const rowOrigins = parsed.sourceRowIndexes.map((row) => ({
     sheetId: parsed.worksheetId,
     row,
-    column: 1,
   }))
   const cellOrigins = parsed.sourceRowIndexes.map((row) =>
     parsed.sourceColumnIndexes.map((column) => ({
