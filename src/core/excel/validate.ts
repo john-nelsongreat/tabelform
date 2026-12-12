@@ -28,7 +28,7 @@ export interface ExcelValidationError {
   message: string
 }
 
-export interface ExcelValidationResult {
+export type ExcelValidationResult = {
   ok: true
   archive: ReturnType<typeof inspectZipArchive>
   warnings: string[]
