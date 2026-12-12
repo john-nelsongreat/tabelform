@@ -15,7 +15,7 @@ export default defineConfig({
         if (matches.length === 0) return null
         strippedProfilingLogs += matches.length
         return {
-          code: code.replace(/console\.log\s*\([^;]*\);?/g, 'void 0;'),
+          code: code.replace(/console\.log\s*\([^\r\n]*\);?/g, 'void 0;'),
           map: null,
         }
       },
