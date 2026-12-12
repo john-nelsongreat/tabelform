@@ -13,6 +13,7 @@ const root = resolve(process.cwd())
 const outDir = process.env.XLSX_PROBE_DIR || '/tmp/tabelform-xlsx-probes'
 const reportPath = join(outDir, 'candidate-report.json')
 const fixturePath = join(outDir, 'feature-rich.xlsx')
+const drawingsFixturePath = join(outDir, 'feature-rich-drawings.xlsx')
 const variants = ['ratio', 'traversal', 'external', 'dtd', 'oversized', 'entries']
 const candidates = [
   { id: 'exceljs-community', packageName: 'exceljs-community', version: '5.3.0', writable: true },
@@ -132,6 +133,14 @@ async function evaluateExcelJs(candidate) {
   await reopened.xlsx.load(readFileSync(outputPath))
   const after = readFeatures(reopened)
   const packageComparison = JSON.parse(runPython(['compare', fixturePath, outputPath]))
+  let drawingsRead = null
+  try {
+    const drawingsWorkbook = new Workbook()
+    await drawingsWorkbook.xlsx.load(readFileSync(drawingsFixturePath))
+    drawingsRead = { accepted: true, features: readFeatures(drawingsWorkbook) }
+  } catch (error) {
+    drawingsRead = { accepted: false, errorName: error?.name || 'Error', error: String(error?.message || error).slice(0, 700) }
+  }
   return {
     package: candidate.packageName,
     version: candidate.version,
@@ -141,6 +150,7 @@ async function evaluateExcelJs(candidate) {
     before,
     afterReopen: after,
     packageComparison,
+    drawingsRead,
     adversarial: await probeAdversarial(Workbook),
     unsafeNoteSerialization: await probeUnsafeNote(Workbook),
   }
@@ -162,13 +172,27 @@ async function evaluateReadExcelFile(candidate) {
   } catch (error) {
     allSheetsError = String(error?.message || error).slice(0, 500)
   }
+  let drawingsRead = null
+  try {
+    drawingsRead = await readModule(readFileSync(drawingsFixturePath), { getSheets: true })
+  } catch (error) {
+    drawingsRead = { error: String(error?.message || error).slice(0, 500) }
+  }
   const adversarial = []
   for (const kind of variants) {
     const path = join(outDir, 'adversarial-' + kind + '.xlsx')
     const probeStart = performance.now()
     try {
-      await readModule(readFileSync(path))
-      adversarial.push({ kind, accepted: true, durationMs: Math.round((performance.now() - probeStart) * 100) / 100 })
+      const parsed = await readModule(readFileSync(path))
+      const first = Array.isArray(parsed) ? parsed[0] : null
+      const rows = first?.data || []
+      adversarial.push({
+        kind,
+        accepted: true,
+        durationMs: Math.round((performance.now() - probeStart) * 100) / 100,
+        fifthRowFirstCell: rows[4]?.[0] ?? null,
+        firstSheetCount: Array.isArray(parsed) ? parsed.length : null,
+      })
     } catch (error) {
       adversarial.push({
         kind,
@@ -187,6 +211,7 @@ async function evaluateReadExcelFile(candidate) {
     firstSheetFirstRows: Array.isArray(firstSheet) ? firstSheet.slice(0, 4) : null,
     allSheetsResult: allSheets,
     allSheetsError,
+    drawingsRead,
     adversarial,
     writeSupport: false,
     note: 'Read-only candidate; no write/round-trip claim is possible.',
