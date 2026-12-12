@@ -70,9 +70,14 @@ describe.skipIf(!enabled)('B1.4 real OOXML fixtures through the application pref
       fileName: 'adversarial-dtd.xlsx',
       bytes: fixture('adversarial-dtd.xlsx'),
     })
+    const externalEntity = validateXlsxFile({
+      fileName: 'adversarial-external-entity.xlsx',
+      bytes: fixture('adversarial-external-entity.xlsx'),
+    })
     // ZIP metadata preflight is not an XML or relationship parser. These fixtures must
     // reach the candidate-parser security probe, not be misrepresented as rejected here.
     expect(external.ok).toBe(true)
     expect(dtd.ok).toBe(true)
+    expect(externalEntity.ok).toBe(true)
   })
 })
