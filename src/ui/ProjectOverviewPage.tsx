@@ -472,7 +472,11 @@ export function ProjectOverviewPage() {
                         <p className="mt-1 text-sm text-ink-muted">{record.recipe.operations.length} cleaning steps · Updated {new Date(record.recipe.updatedAt).toLocaleDateString()}</p>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <Link to={`/replay/${encodeURIComponent(record.id)}?projectId=${encodeURIComponent(project.id)}`} className={LINK}>Replay recipe</Link>
+                        {project.archivedAt === null ? (
+                          <Link to={`/replay/${encodeURIComponent(record.id)}?projectId=${encodeURIComponent(project.id)}`} className={LINK}>Replay recipe</Link>
+                        ) : (
+                          <span className="text-sm text-ink-muted">Archived project</span>
+                        )}
                         <button type="button" disabled={project.archivedAt !== null} onClick={() => void removeProjectRecipe(record.id, record.recipe.name)} className={BTN_DANGER}>Delete</button>
                       </div>
                     </div>
