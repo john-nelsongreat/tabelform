@@ -11,6 +11,7 @@ export function createProjectRepositoryStub(
 ): ProjectRepository {
   const methods: Partial<ProjectRepository> = {
     listProjects: vi.fn(async () => []),
+    listProjectRecipes: vi.fn(async () => []),
     listActivity: vi.fn(async () => []),
     ...overrides,
   }
