@@ -95,6 +95,9 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
   const [isSaving, setIsSaving] = useState(false)
   const [saved, setSaved] = useState<SavedVersion | null>(null)
   const [failure, setFailure] = useState<SaveError | null>(null)
+  // After a snapshot is committed, this in-memory import still represents its previous
+  // parent. Require reopening the committed snapshot before another save can be made.
+  const [requiresReopen, setRequiresReopen] = useState(false)
 
   const matchesCurrent = useCallback((identity: SaveIdentity): boolean => {
     return cleaningSession.isCurrentResult(identity.revision, identity.operationsKey)
@@ -114,6 +117,8 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
   let disabledReason: string | null = null
   if (contextIncomplete) {
     disabledReason = 'This project dataset link is incomplete. Reopen the dataset from its project page.'
+  } else if (requiresReopen) {
+    disabledReason = 'This version was saved. Reopen the latest version from project history before saving further changes.'
   } else if (repository === null) {
     disabledReason = 'Project storage is unavailable in this browser session.'
   } else if (importSession.engineError !== null) {
@@ -219,6 +224,11 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
         next.set('versionId', committedVersion!.id)
         return next
       }, { replace: true })
+
+      // The in-memory import remains based on the old parent even after this commit.
+      // Do not let another save apply its cumulative operations to that old data while
+      // claiming the newly committed snapshot as parent. Reopen the saved version first.
+      setRequiresReopen(true)
 
       // A changed session must not receive a success message for work it no longer
       // represents, but the committed version pointer above still has to be reconciled.
