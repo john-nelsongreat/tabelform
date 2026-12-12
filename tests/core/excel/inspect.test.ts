@@ -155,7 +155,7 @@ describe('B5.3 workbook metadata inspection boundary', () => {
 
   test('gives the parser an isolated byte copy so source bytes remain immutable', async () => {
     const original = input.bytes.slice()
-    const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async (bytes) => { bytes[0] = 0; return metadata() }) }
+    const reader: ExcelWorkbookMetadataReader = { inspectWorkbook: vi.fn(async (bytes: Uint8Array) => { bytes[0] = 0; return metadata() }) }
     await inspectExcelWorkbook(input, reader)
     expect(input.bytes).toEqual(original)
   })
