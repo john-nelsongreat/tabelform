@@ -166,15 +166,15 @@ Batch 3 supplies the persistence foundation, but **Batch 4 is required to connec
 
 The following Batch 4 tasks must be completed before cleaned results persist through projects:
 
-| Batch 4 task | Status | Required for |
-|--------------|--------|--------------|
-| B4.1 — Route CSV import into selected project | IMPLEMENTED — AWAITING OWNER VERIFICATION | Project-scoped import, original Blob/hash and initial v1 persistence are present and covered by the project import E2E test. |
-| B4.2 — Reopen persisted CSV dataset | IMPLEMENTED — AWAITING OWNER VERIFICATION | Source-reference and snapshot reopening, hash checks and import-settings restoration are present and covered by project E2E tests. |
-| B4.3 — Adapt cleaning operations to create dataset versions | NOT STARTED | **Critical:** persist cleaning results as dataset versions |
-| B4.4 — Recipe migration | NOT STARTED | Preserve existing recipes |
-| B4.5 — CSV export in project context | NOT STARTED | Export from project context |
+| Batch 4 task | Status (2026-12-12) | Current evidence |
+|--------------|--------------------|-----------------|
+| B4.1 — Route CSV import into selected project | IMPLEMENTED — AWAITING OWNER VERIFICATION | Project-scoped import, original Blob/hash and initial v1 persistence; see the B4.1 section in `docs/DEVELOPMENT-ROADMAP.md`. |
+| B4.2 — Reopen persisted CSV dataset | IMPLEMENTED — AWAITING OWNER VERIFICATION | Source-reference and snapshot reopening, hash checks and import-settings restoration; see the B4.2 section in `docs/DEVELOPMENT-ROADMAP.md`. |
+| B4.3 — Adapt cleaning operations to create dataset versions | OWNER VERIFIED / COMPLETED | Explicit save-as-version flow, lineage and source preservation; see `docs/B4.3-CLEANING-VERSION-INTEGRATION.md`. |
+| B4.4 — Integrate saved CSV recipes with projects | IMPLEMENTED — AWAITING OWNER VERIFICATION | Project-scoped recipes, replay into project datasets and backup compatibility; see `docs/B4.4-RECIPE-PROJECT-INTEGRATION.md`. |
+| B4.5 — Verify CSV export and original download in project context | IMPLEMENTED — AWAITING OWNER VERIFICATION | Byte-level original downloads and cleaned CSV defaults in project context; see `docs/B4.5-PROJECT-CSV-EXPORT-VERIFICATION.md`. |
 
-**Do not claim cleaned results are persisted until B4.3 is implemented and verified.** This is explicitly stated in the roadmap (line 480) and confirmed by source inspection.
+**B4.3 is now implemented and owner-verified.** B4.1, B4.2, B4.4 and B4.5 remain pending owner workflow verification; automated CI evidence does not substitute for that sign-off. The current authoritative task status is maintained in `docs/DEVELOPMENT-ROADMAP.md`.
 
 ---
 
