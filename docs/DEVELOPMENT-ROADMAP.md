@@ -422,42 +422,42 @@ Record meaningful project events (import, derived dataset created, operation app
 **Dependencies and start-gate record:** The original Batch 3 gate was satisfied before Batch 3 implementation. Batch 2 is now merged as `e521170a0d1365e344cea26190bc9e4b0b2d53af`; B2.1–B2.6 owner verification is recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The post-merge cross-batch audit is `docs/CROSS-BATCH-2-3-AUDIT.md`, and fresh CI/security run `48868387063` passed on that exact merge commit. B3.1–B3.6 implementation and verification evidence were completed on 2026-12-11, with Excel-specific workbook lineage explicitly deferred to the Excel engine work in B5/B6.
 
 ### B3.1 — Implement immutable source-file storage
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Store original imported bytes separately from project metadata and derived datasets. Record filename, detected format, size, import timestamp, content hash and project relationship. Treat originals as read-only. Handle duplicate imports deliberately without confusing identity and content equality.
 
 **Required verification:** Binary integrity/hash tests, reload/reopen tests, duplicate-file behavior, quota failure tests and proof that transformations never mutate original bytes.
 
 ### B3.2 — Implement dataset version model
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Represent imported and transformed datasets as identifiable versions with parent/source references, schema, engine type, creation metadata and transformation provenance. Define retention and deletion semantics. Avoid copying full datasets unnecessarily where a safe operation log or storage strategy is more efficient, but never trade away recoverability.
 
 **Required verification:** Version graph tests, branching tests, stable identity tests and recovery tests for a previous version.
 
 ### B3.3 — Implement transformation provenance and data lineage
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Record the source dataset/version and ordered operations that produced a derived dataset. Track operation parameters and software/schema version without storing secrets. The Batch 3 foundation is engine-neutral and verified for the existing CSV project/version path. Excel workbook, worksheet, cell and range references are a follow-on to the Excel workbook model and adapters in B5.1/B5.3/B5.5; do not claim Excel-specific lineage until those fields and tests exist.
 
 **Required verification:** Deterministic lineage reconstruction tests and UI/domain tests proving a user can trace a CSV-derived dataset back to its source and ordered operations. Excel-specific lineage is verified with the Excel engine in Batch 5/6.
 
 ### B3.4 — Implement autosave and safe project reopening
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Persist project changes at safe transaction boundaries. Restore the last consistent project state after reload or browser restart. Detect incomplete writes and present recovery choices where needed. Do not autosave destructive operations before preview/approval.
 
 **Required verification:** Reload/restart tests, simulated interrupted-write tests, recovery tests and proof that unapproved previews are not committed.
 
 ### B3.5 — Implement version comparison and restoration foundation
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Allow users to inspect available dataset versions and restore or branch from a prior version without destroying newer work. Clearly distinguish restore, duplicate/branch and permanent deletion.
 
 **Required verification:** Version transition tests, restore correctness, branch independence and UI confirmation tests.
 
 ### B3.6 — Implement local project backup and restore
-[x] **IMPLEMENTED — OWNER VERIFIED (2026-12-11)**
+[x] **IMPLEMENTED**
 
 Define an exportable project backup format with manifest, versioning, integrity hashes and safe handling of source files and derived artifacts. Import must validate content before changing existing projects and must not overwrite a project silently.
 
