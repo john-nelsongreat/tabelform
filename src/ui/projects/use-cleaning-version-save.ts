@@ -60,8 +60,9 @@ function readTarget(params: URLSearchParams): CleaningVersionTarget | null {
 
 /**
  * Persists an explicitly approved cleaning result. Previewing and editing steps remain
- * session-local; only `save()` writes a version. A synchronous ref blocks overlapping clicks
- * and the captured revision/step key keeps a late completion from claiming newer work.
+ * session-local; only `save()` writes a version. A synchronous ref blocks overlapping clicks.
+ * A stale result is rejected before persistence; after the repository commits, its version
+ * pointer is reconciled even if the editing session changes or the workspace unmounts.
  */
 export function useCleaningVersionSave(): CleaningVersionSaveValue {
   const engine = useComputeEngine()
@@ -154,6 +155,7 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
     const operations = [...cleaningSession.operations]
     const rowCount = applied.dataset.rows.length
     const columnCount = applied.dataset.columns.length
+    let committedVersion: ProjectDatasetVersion | null = null
 
     savingRef.current = true
     setIsSaving(true)
@@ -190,7 +192,7 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
       const payloadBytes = new Uint8Array(exported.bytes.byteLength)
       payloadBytes.set(exported.bytes)
       const payload = new Blob([payloadBytes.buffer], { type: 'text/csv;charset=utf-8' })
-      const version = await repository.createDatasetVersion({
+      committedVersion = await repository.createDatasetVersion({
         projectId: target.projectId,
         datasetId: target.datasetId,
         parentVersionId: target.versionId,
@@ -202,19 +204,39 @@ export function useCleaningVersionSave(): CleaningVersionSaveValue {
         operationLog: cleaningOperationLog(operations),
       })
 
-      if (!matchesCurrent(captured)) return
-
-      setSaved({ ...captured, version })
-      // The repository accepted this parent. The next save starts from the new version,
-      // while the URL remains shareable and reopening continues to work.
+      // The transaction has committed. Never discard this version merely because the
+      // workspace changed while IndexedDB was completing the write. Update the URL only
+      // if it still points at the exact dataset parent used by this transaction; this
+      // avoids overwriting navigation to another dataset or a newer version.
       setSearchParams((previous) => {
+        if (
+          previous.get('projectId') !== target.projectId
+          || previous.get('datasetId') !== target.datasetId
+          || previous.get('versionId') !== target.versionId
+        ) return previous
+
         const next = new URLSearchParams(previous)
-        next.set('versionId', version.id)
+        next.set('versionId', committedVersion!.id)
         return next
       }, { replace: true })
-      await refresh?.()
+
+      // A changed session must not receive a success message for work it no longer
+      // represents, but the committed version pointer above still has to be reconciled.
+      if (matchesCurrent(captured)) {
+        setSaved({ ...captured, version: committedVersion })
+      }
+
+      // A refresh failure cannot undo an already committed IndexedDB transaction and
+      // must not be reported as though the version save itself failed.
+      try {
+        await refresh?.()
+      } catch {
+        // The URL now identifies the committed version; a later project reload can refresh it.
+      }
     } catch (cause) {
-      if (!matchesCurrent(captured)) return
+      // Once committed, downstream UI/store failures must never turn success into a
+      // misleading "not saved" error. Repository rejection is the only write failure.
+      if (committedVersion !== null || !matchesCurrent(captured)) return
       setFailure({
         ...captured,
         message: cause instanceof Error
