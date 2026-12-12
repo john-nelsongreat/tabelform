@@ -35,7 +35,10 @@ jobs:
         run: npm ci
 
       - name: Install independent fixture tools
-        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+        run: |
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
 
       - name: Install isolated candidate packages
         shell: bash
@@ -62,6 +65,14 @@ jobs:
 
       - name: Generate independent feature-rich and adversarial workbooks
         run: python scripts/xlsx-candidate-fixtures.py build
+
+      - name: Independently open and normalize the fixture with LibreOffice
+        run: |
+          mkdir -p /tmp/tabelform-lo-roundtrip
+          soffice --version | tee /tmp/tabelform-xlsx-probes/libreoffice-version.txt
+          soffice --headless --convert-to xlsx --outdir /tmp/tabelform-lo-roundtrip /tmp/tabelform-xlsx-probes/feature-rich.xlsx
+          test -s /tmp/tabelform-lo-roundtrip/feature-rich.xlsx
+          cp /tmp/tabelform-lo-roundtrip/feature-rich.xlsx /tmp/tabelform-xlsx-probes/feature-rich-libreoffice.xlsx
 
       - name: Run application-owned preflight against real OOXML fixtures
         run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts
