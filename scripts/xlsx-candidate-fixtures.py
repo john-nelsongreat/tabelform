@@ -204,12 +204,13 @@ def write_variant(source: Path, destination: Path, kind: str) -> None:
             # so metadata-only preflight cannot trust the declared aggregate size.
             import random
             import struct
-            seed = random.Random(20261212).randbytes(1024 * 1024)
             targets = []
             for index in range(5):
                 name = f"xl/media/aggregate-{index}.bin"
                 targets.append(name.encode("utf-8"))
-                dst.writestr(name, seed * 45)
+                incompressible = random.Random(20261212 + index).randbytes(8 * 1024 * 1024)
+                payload = incompressible + (b"\\0" * (37 * 1024 * 1024))
+                dst.writestr(name, payload)
             dst.close()
             raw = bytearray(destination.read_bytes())
             for signature, name_length_offset, extra_length_offset, name_start_offset, size_offset, extra_comment_offset in [
