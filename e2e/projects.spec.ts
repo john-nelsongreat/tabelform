@@ -1332,7 +1332,7 @@ test.describe('persistent projects', () => {
 
     await page.evaluate(async () => {
       const database = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('tabelform:projects', 3)
+        const request = indexedDB.open('tabelform:projects', 4)
         request.onupgradeneeded = () => { /* schema upgrade is simulated without changing stores */ }
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
