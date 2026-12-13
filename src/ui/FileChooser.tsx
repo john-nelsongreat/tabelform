@@ -9,9 +9,25 @@ interface FileChooserProps {
   /** Lets the parent trigger the picker (for example from a recovery button). */
   inputRef?: RefObject<HTMLInputElement | null>
   disabled?: boolean
+  /** Input id, used by the visible label's `htmlFor`. */
+  inputId?: string
+  label?: string
+  accept?: string
+  dropLabel?: string
 }
 
-export function FileChooser({ fileName, onFile, inputRef, disabled = false }: FileChooserProps) {
+const DEFAULT_ACCEPT = '.csv,.txt,text/csv'
+
+export function FileChooser({
+  fileName,
+  onFile,
+  inputRef,
+  disabled = false,
+  inputId = 'csv-file',
+  label = 'Choose a CSV file',
+  accept = DEFAULT_ACCEPT,
+  dropLabel = 'Drop a CSV file here, or press Enter to choose a file',
+}: FileChooserProps) {
   const ownInput = useRef<HTMLInputElement>(null)
   const fileInput = inputRef ?? ownInput
   const [isDragging, setIsDragging] = useState(false)
@@ -57,18 +73,18 @@ export function FileChooser({ fileName, onFile, inputRef, disabled = false }: Fi
           isDragging ? 'border-control-border bg-surface-muted' : 'border-line-strong'
         }`}
       >
-        <p className={`text-sm ${PROSE}`}>Drop a CSV file here, or press Enter to choose a file</p>
+        <p className={`text-sm ${PROSE}`}>{dropLabel}</p>
         {fileName !== null && <p className="text-sm font-medium text-ink">{fileName}</p>}
       </div>
 
-      <label htmlFor="csv-file" className="text-sm font-medium text-ink">
-        Choose a CSV file
+      <label htmlFor={inputId} className="text-sm font-medium text-ink">
+        {label}
       </label>
       <input
-        id="csv-file"
+        id={inputId}
         ref={fileInput}
         type="file"
-        accept=".csv,.txt,text/csv"
+        accept={accept}
         onChange={onFileChange}
         disabled={disabled}
         className={`block min-h-[var(--cs-control-h-compact)] w-full text-sm text-ink file:mr-3 file:rounded-md file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-sm file:text-on-brand ${FOCUS_RING}`}

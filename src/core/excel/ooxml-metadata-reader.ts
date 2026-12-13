@@ -554,7 +554,17 @@ function buildFidelityRecords(input: {
   const cachedValues = worksheetXml.reduce((count, sheet) => count + sheet.cachedValueCount, 0)
   const validations = worksheetXml.reduce((count, sheet) => count + sheet.validationCount, 0)
   const hyperlinks = worksheetXml.reduce((count, sheet) => count + sheet.hyperlinkCount, 0)
-  const merged = worksheetXml.some((sheet) => sheet.mergedReferences.length > 0)
+  const partsWhere = (predicate: (sheet: WorksheetXmlInfo) => boolean) =>
+    input.worksheetParts.filter((_, index) => {
+      const sheet = worksheetXml[index]
+      return sheet !== undefined && predicate(sheet)
+    })
+  const formulaParts = partsWhere((sheet) => sheet.formulaCount > 0)
+  const cachedValueParts = partsWhere((sheet) => sheet.cachedValueCount > 0)
+  const mergedParts = partsWhere((sheet) => sheet.mergedReferences.length > 0)
+  const validationParts = partsWhere((sheet) => sheet.validationCount > 0)
+  const hyperlinkParts = partsWhere((sheet) => sheet.hyperlinkCount > 0)
+  const merged = mergedParts.length > 0
   const hiddenSheets = input.hasHiddenSheets
   const pathsMatching = (predicate: (path: string) => boolean) => all.filter(predicate)
   const styleParts = pathsMatching((path) => path === 'xl/styles.xml')
@@ -587,18 +597,18 @@ function buildFidelityRecords(input: {
   const unknownParts = all.filter((path) => !knownPath(path))
 
   return [
-    fidelityRecord('formulas', formulas > 0 ? input.worksheetParts : [], formulas > 0 ? formulas + ' formula cells detected; original OOXML parts are retained unchanged.' : 'No formula cells detected; original OOXML parts are retained unchanged.'),
-    fidelityRecord('cached-values', cachedValues > 0 ? input.worksheetParts : [], cachedValues > 0 ? cachedValues + ' cached value elements detected; values are not recalculated.' : 'No cached value elements detected.'),
+    fidelityRecord('formulas', formulaParts, formulas > 0 ? formulas + ' formula cells detected; original OOXML parts are retained unchanged.' : 'No formula cells detected; original OOXML parts are retained unchanged.'),
+    fidelityRecord('cached-values', cachedValueParts, cachedValues > 0 ? cachedValues + ' cached value elements detected; values are not recalculated.' : 'No cached value elements detected.'),
     fidelityRecord('styles', styleParts, styleParts.length ? 'The workbook style part is retained unchanged.' : 'No workbook style part detected.'),
     fidelityRecord('number-formats', input.numberFormatCount > 0 ? styleParts : [], input.numberFormatCount + ' custom number format declarations detected.'),
-    fidelityRecord('merged-cells', merged ? input.worksheetParts : [], merged ? 'Merged-cell references were extracted; original worksheet XML is retained unchanged.' : 'No merged-cell references detected.'),
+    fidelityRecord('merged-cells', mergedParts, merged ? 'Merged-cell references were extracted; original worksheet XML is retained unchanged.' : 'No merged-cell references detected.'),
     fidelityRecord('hidden-sheets', hiddenSheets ? ['xl/workbook.xml'] : [], hiddenSheets ? 'Hidden and very-hidden worksheet states are read from workbook.xml; the original package is retained unchanged.' : 'No hidden or very-hidden worksheets detected.'),
     fidelityRecord('tables', input.tableParts, input.tableParts.length + ' table parts were resolved from worksheet relationships.'),
     fidelityRecord('charts', chartParts, chartParts.length + ' chart parts detected; original chart parts are retained unchanged.'),
-    fidelityRecord('validations', validations > 0 ? input.worksheetParts : [], validations + ' data-validation declarations detected.'),
+    fidelityRecord('validations', validationParts, validations + ' data-validation declarations detected.'),
     fidelityRecord('comments', commentParts, commentParts.length + ' comment-related package parts detected.'),
     fidelityRecord('defined-names', input.definedNameCount > 0 ? ['xl/workbook.xml'] : [], input.definedNameCount + ' defined names detected.'),
-    fidelityRecord('hyperlinks', hyperlinks > 0 ? input.worksheetParts : [], hyperlinks + ' worksheet hyperlink declarations detected.'),
+    fidelityRecord('hyperlinks', hyperlinkParts, hyperlinks + ' worksheet hyperlink declarations detected.'),
     fidelityRecord('images', imageParts, imageParts.length + ' image parts detected.'),
     fidelityRecord('macros', macroParts, macroParts.length ? 'Macro project parts are present but macro-enabled workbooks are not accepted.' : 'No VBA project part detected.', macroParts.length ? 'unsupported' : 'not-inspected'),
     fidelityRecord('external-links', externalParts.length || input.externalTargets.length ? [...externalParts, 'xl/workbook.xml'] : [], (externalParts.length + input.externalTargets.length) + ' external-link package parts or relationships detected; no target was fetched.'),

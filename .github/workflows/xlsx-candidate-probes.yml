@@ -9,10 +9,23 @@ on:
       - "scripts/xlsx-candidate-fixtures.py"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
       - "tests/core/excel/real-workbook-preflight.test.ts"
+      - "tests/core/excel/worksheet-extraction.integration.test.ts"
+      - "tests/support/xlsx-fixture.ts"
+      - "tests/worker/excel-handler.test.ts"
+      - "e2e/excel.spec.ts"
+      - "src/core/excel/extract.ts"
       - "src/core/excel/inspect.ts"
       - "src/core/excel/validate.ts"
       - "src/core/excel/ooxml-metadata-reader.ts"
       - "src/core/import/detect-format.ts"
+      - "src/compute/excel-engine.ts"
+      - "src/compute/excel-protocol.ts"
+      - "src/compute/ExcelWorkerEngine.ts"
+      - "src/worker/excel-handler.ts"
+      - "src/worker/excel-reader.ts"
+      - "src/worker/excel.worker.ts"
+      - "src/ui/ExcelImportPage.tsx"
+      - "src/ui/excel/**"
       - "src/types/saxen.d.ts"
       - ".github/workflows/xlsx-candidate-probes.yml"
 
@@ -82,7 +95,7 @@ jobs:
           cp /tmp/tabelform-lo-roundtrip/feature-rich.xlsx /tmp/tabelform-xlsx-probes/feature-rich-libreoffice.xlsx
 
       - name: Run application-owned preflight against real OOXML fixtures
-        run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts tests/core/excel/ooxml-metadata-reader.integration.test.ts
+        run: npm run test -- tests/core/excel/real-workbook-preflight.test.ts tests/core/excel/ooxml-metadata-reader.integration.test.ts tests/core/excel/worksheet-extraction.integration.test.ts
         env:
           XLSX_PROBE_DIR: /tmp/tabelform-xlsx-probes
 

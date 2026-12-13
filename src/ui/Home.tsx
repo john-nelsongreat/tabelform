@@ -60,6 +60,14 @@ export function Home() {
       </p>
       <p className="text-ink-muted">
         <Link
+          to="/excel"
+          className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        >
+          Preview an Excel worksheet
+        </Link>
+      </p>
+      <p className="text-ink-muted">
+        <Link
           to="/recipes"
           className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
