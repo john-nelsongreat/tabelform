@@ -266,7 +266,7 @@ export function ExcelImportPage() {
             Worksheet and header
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor="excel-worksheet" className="text-sm font-medium text-ink">
                 Worksheet
               </label>
@@ -275,7 +275,7 @@ export function ExcelImportPage() {
                 value={selectedWorksheetId ?? ''}
                 onChange={(event) => selectWorksheet(event.target.value)}
                 disabled={phase === 'inspecting'}
-                className={FIELD}
+                className={`${FIELD} w-full`}
               >
                 {worksheets.map((worksheet) => (
                   <option key={worksheet.id} value={worksheet.id}>
@@ -285,7 +285,7 @@ export function ExcelImportPage() {
               </select>
             </div>
             <form
-              className="flex flex-col gap-1"
+              className="flex min-w-0 flex-col gap-1"
               onSubmit={(event) => {
                 event.preventDefault()
                 applyHeaderRow()

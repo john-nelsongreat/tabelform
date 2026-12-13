@@ -115,6 +115,21 @@ test.describe('Excel worksheet preview', () => {
     await expect(page.getByRole('table')).toHaveCount(0)
   })
 
+  test('keeps the loaded worksheet controls inside a 340 px viewport', async ({ page }) => {
+    // The select's intrinsic width follows its longest option label. On Linux font metrics that
+    // width pushed the page to 400 px at a 375 px viewport; 340 px reproduces it on every platform.
+    await page.setViewportSize({ width: 340, height: 900 })
+    await openExcelScreen(page)
+    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
+
+    const sizes = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }))
+    expect(sizes.scrollWidth).toBeLessThanOrEqual(sizes.clientWidth)
+  })
+
   test('reports a missing Worker without reading any worksheet on the main thread', async ({
     page,
   }) => {
