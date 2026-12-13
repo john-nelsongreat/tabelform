@@ -93,15 +93,15 @@ def write_feature_fixture(path: Path, include_drawings: bool = False, include_co
                 xml = data.decode("utf-8")
                 import re
                 xml = re.sub(
-                    r'(<c[^>]*r="C2"[^>]*>.*?<f>.*?</f>).*?<v\s*/>',
-                    r'\1<v>191.34</v>',
+                    r'(<c[^>]*r="C2"[^>]*>.*?<f>.*?</f>).*?</c>',
+                    r'\1<v>191.34</v></c>',
                     xml,
                     count=1,
                     flags=re.DOTALL,
                 )
                 xml = re.sub(
-                    r'(<c[^>]*r="C3"[^>]*>.*?<f>.*?</f>).*?<v\s*/>',
-                    r'\1<v>191.34</v>',
+                    r'(<c[^>]*r="C3"[^>]*>.*?<f>.*?</f>).*?</c>',
+                    r'\1<v>191.34</v></c>',
                     xml,
                     count=1,
                     flags=re.DOTALL,

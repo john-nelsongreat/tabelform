@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('application shell navigation', () => {
-  it('exposes exactly one navigation landmark and the five workspace links', () => {
+  it('exposes exactly one navigation landmark and the six workspace links', () => {
     renderApp()
 
     const navigation = screen.getAllByRole('navigation')
@@ -41,10 +41,14 @@ describe('application shell navigation', () => {
       'href',
       '/import',
     )
+    expect(within(main).getByRole('link', { name: 'Import Excel' })).toHaveAttribute(
+      'href',
+      '/excel',
+    )
     expect(within(main).getByRole('link', { name: 'Cleaning' })).toHaveAttribute('href', '/clean')
     expect(within(main).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes')
     expect(within(main).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
-    expect(within(main).getAllByRole('link')).toHaveLength(5)
+    expect(within(main).getAllByRole('link')).toHaveLength(6)
   })
 
   it('keeps the skip link as the first focusable element and points it at the main content', () => {
@@ -69,7 +73,7 @@ describe('application shell navigation', () => {
   })
 
   it('renders exactly one h1 per route with the shell in place', () => {
-    for (const path of ['/', '/import', '/clean', '/recipes', '/replay/missing', '/no-such-page']) {
+    for (const path of ['/', '/import', '/excel', '/clean', '/recipes', '/replay/missing', '/no-such-page']) {
       const { container, unmount } = renderApp(path)
       expect(container.querySelectorAll('h1')).toHaveLength(1)
       unmount()

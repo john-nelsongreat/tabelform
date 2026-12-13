@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   BookOpen,
+  FileSpreadsheet,
   FileUp,
   FolderOpen,
   House,
@@ -20,6 +21,9 @@ import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
 import { ComputeEngineProvider } from './compute/ComputeEngineProvider'
 import { ErrorBoundary } from './ErrorBoundary'
+import { ExcelImportPage } from './ExcelImportPage'
+import { ExcelEngineProvider } from './excel/ExcelEngineProvider'
+import { ExcelSessionProvider } from './excel/excel-session'
 import { Home } from './Home'
 import { ImportPage } from './ImportPage'
 import { ImportSessionProvider } from './import-session'
@@ -41,6 +45,7 @@ const DOCUMENTATION_URL = 'https://github.com/john-nelsongreat/tabelform#readme'
 const ROUTE_TITLES: Record<string, string> = {
   '/': 'Tabelform',
   '/import': 'Import - Tabelform',
+  '/excel': 'Import Excel - Tabelform',
   '/clean': 'Cleaning - Tabelform',
   '/recipes': 'Recipes - Tabelform',
   '/projects': 'Projects - Tabelform',
@@ -82,6 +87,7 @@ const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/import', label: 'Import CSV', icon: FileUp, end: false },
+  { to: '/excel', label: 'Import Excel', icon: FileSpreadsheet, end: false },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
@@ -98,6 +104,16 @@ function RoutedContent() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/import" element={<ImportPage />} />
+        <Route
+          path="/excel"
+          element={
+            <ExcelEngineProvider>
+              <ExcelSessionProvider>
+                <ExcelImportPage />
+              </ExcelSessionProvider>
+            </ExcelEngineProvider>
+          }
+        />
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />

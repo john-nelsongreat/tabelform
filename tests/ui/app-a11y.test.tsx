@@ -9,7 +9,7 @@ import { App } from '../../src/ui/App'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-const ROUTES = ['/', '/import', '/clean', '/recipes', '/replay/missing', '/no-such-page']
+const ROUTES = ['/', '/import', '/excel', '/clean', '/recipes', '/replay/missing', '/no-such-page']
 
 function renderAt(path: string) {
   return render(
@@ -51,6 +51,7 @@ describe('app accessibility shell', () => {
   it.each([
     ['/', 'Tabelform'],
     ['/import', 'Import - Tabelform'],
+    ['/excel', 'Import Excel - Tabelform'],
     ['/clean', 'Cleaning - Tabelform'],
     ['/recipes', 'Recipes - Tabelform'],
     ['/replay/missing', 'Replay - Tabelform'],

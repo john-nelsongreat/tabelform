@@ -1,12 +1,19 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { at } from '../mount-path'
+import { buildWorksheetFixture } from '../tests/support/xlsx-fixture'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const FIXTURE_DIR = join(ROOT, 'fixtures')
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
+
+const EXCEL_FIXTURE_DIR = join(ROOT, '.cache', 'excel-a11y')
+const EXCEL_FIXTURE = join(EXCEL_FIXTURE_DIR, 'worksheet.xlsx')
+mkdirSync(EXCEL_FIXTURE_DIR, { recursive: true })
+writeFileSync(EXCEL_FIXTURE, buildWorksheetFixture())
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 
@@ -149,6 +156,30 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await expect(page.getByRole('table')).toBeVisible()
       await failOnSeriousViolations(page, `import loaded at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `import loaded at ${width}`)
+    })
+
+    test('Excel screen with no file', async ({ page }) => {
+      await page.goto(at('/excel'))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Preview an Excel worksheet',
+      )
+      await failOnSeriousViolations(page, `excel empty at ${width}`)
+      if (width <= 640) await expectNoPageSidewaysScroll(page, `excel empty at ${width}`)
+    })
+
+    test('Excel screen with a worksheet loaded', async ({ page }) => {
+      await page.goto(at('/excel'))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Preview an Excel worksheet',
+      )
+      await page.setInputFiles('#excel-file', EXCEL_FIXTURE)
+      await expect(page.getByRole('table')).toBeVisible()
+      await expect(page.getByRole('checkbox', { name: /^Data / })).toBeChecked()
+      await expect(page.getByLabel('Header row for Data')).toBeVisible()
+      await page.getByRole('checkbox', { name: /^Hidden / }).check()
+      await expect(page.getByText(/This worksheet is marked hidden in the workbook/)).toBeVisible()
+      await failOnSeriousViolations(page, `excel loaded at ${width}`)
+      if (width <= 640) await expectNoPageSidewaysScroll(page, `excel loaded at ${width}`)
     })
 
     test('import screen with the sample loaded', async ({ page }) => {
