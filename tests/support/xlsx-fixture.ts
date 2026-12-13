@@ -243,6 +243,32 @@ export function buildWorksheetFixture(): Uint8Array {
   ])
 }
 
+/** A workbook with several independent data sheets, hidden sheets and one empty sheet. */
+export function buildMultiWorksheetFixture(): Uint8Array {
+  return buildPackage([
+    {
+      name: 'Sales',
+      rows: [
+        ['Code', 'Amount', 'Note'],
+        ['00123', 10, 'first'],
+        ['00007', 20, 'second'],
+      ],
+    },
+    {
+      name: 'Customers',
+      rows: [
+        ['Customer report'],
+        ['Customer ID', 'Name', 'Active'],
+        ['C-1', 'Ada', true],
+        ['C-2', 'Grace', false],
+      ],
+    },
+    { name: 'Hidden', state: 'hidden', rows: [['Month', 'Total'], ['Jan', 5]] },
+    { name: 'VeryHidden', state: 'veryHidden', rows: [['Secret'], ['hidden-value']] },
+    { name: 'Empty', rows: [] },
+  ])
+}
+
 export function buildWorksheetFixtureWithSharedStringsXml(xml: string): Uint8Array {
   return buildPackage(
     [

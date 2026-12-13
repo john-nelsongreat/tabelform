@@ -7,12 +7,16 @@ import { readFileBytes } from '../core/import/read-file'
 import type { Column, Dataset, DatasetView } from '../core/types'
 import { downloadBytes, releaseDownload } from './download'
 import { FileChooser } from './FileChooser'
-import { useExcelSession } from './excel/excel-session-context'
+import {
+  useExcelSession,
+  type ExcelWorksheetExtractionStatus,
+} from './excel/excel-session-context'
 import { PagedTable } from './PagedTable'
 import {
   ALERT_CARD,
   BTN_DANGER,
   BTN_SECONDARY,
+  BTN_TOGGLE,
   CARD,
   FIELD,
   PANEL_STACK,
@@ -30,6 +34,12 @@ const VISIBILITY_LABELS: Record<ExcelWorksheet['visibility'], string> = {
   visible: 'visible',
   hidden: 'hidden',
   'very-hidden': 'very hidden',
+}
+
+const EXTRACTION_STATUS_LABELS: Record<ExcelWorksheetExtractionStatus, string> = {
+  extracting: 'Reading…',
+  ready: 'Ready',
+  failed: 'Needs attention',
 }
 
 const WARNING_TITLES: Record<ExcelExtractionWarningCode, string> = {
@@ -74,8 +84,10 @@ function groupWarnings(
   return [...byCode.entries()].map(([code, items]) => ({ code, items }))
 }
 
-function worksheetLabel(worksheet: ExcelWorksheet): string {
-  return `${worksheet.name} — ${VISIBILITY_LABELS[worksheet.visibility]} (${worksheet.rowCount.toLocaleString('en-US')} rows × ${worksheet.columnCount.toLocaleString('en-US')} columns)`
+function worksheetSummary(worksheet: ExcelWorksheet): string {
+  return `${VISIBILITY_LABELS[worksheet.visibility]} · ${worksheet.rowCount.toLocaleString(
+    'en-US',
+  )} rows × ${worksheet.columnCount.toLocaleString('en-US')} columns`
 }
 
 export function ExcelImportPage() {
@@ -87,14 +99,15 @@ export function ExcelImportPage() {
     workbook,
     worksheets,
     inspectionWarnings,
-    selectedWorksheetId,
-    headerRowIndex,
-    extraction,
+    selectedWorksheets,
+    activeWorksheet,
     error,
     isBusy,
     openFile,
     selectWorksheet,
+    previewWorksheet,
     setHeaderRowIndex,
+    retryWorksheet,
     retryInspection,
   } = useExcelSession()
 
@@ -106,13 +119,17 @@ export function ExcelImportPage() {
 
   useEffect(() => releaseDownload, [])
 
-  const selectedWorksheet =
-    worksheets.find((worksheet) => worksheet.id === selectedWorksheetId) ?? null
-  const preview = extraction !== null && extraction.ok ? extraction : null
-
+  const selectedWorksheetIds = useMemo(
+    () => new Set(selectedWorksheets.map((selection) => selection.worksheet.id)),
+    [selectedWorksheets],
+  )
+  const extractingWorksheets = selectedWorksheets.filter(
+    (selection) => selection.status === 'extracting',
+  )
+  const preview = activeWorksheet?.extraction ?? null
   const previewDataset = useMemo(
-    () => (preview === null ? null : datasetFromView(preview.projection.view)),
-    [preview],
+    () => (activeWorksheet?.dataset == null ? null : datasetFromView(activeWorksheet.dataset)),
+    [activeWorksheet],
   )
 
   async function readAndOpen(file: File): Promise<void> {
@@ -134,15 +151,19 @@ export function ExcelImportPage() {
   }
 
   function applyHeaderRow(): void {
+    if (activeWorksheet === null) return
     const next = Number(headerRowInput.current?.value ?? '')
     if (!Number.isInteger(next) || next < 1) {
       if (headerRowInput.current !== null) {
-        headerRowInput.current.value = String(headerRowIndex)
+        headerRowInput.current.value = String(activeWorksheet.headerRowIndex)
       }
       return
     }
-    if (next === headerRowIndex) return
-    setHeaderRowIndex(next)
+    if (next === activeWorksheet.headerRowIndex) {
+      if (activeWorksheet.status === 'failed') retryWorksheet(activeWorksheet.worksheet.id)
+      return
+    }
+    setHeaderRowIndex(activeWorksheet.worksheet.id, next)
   }
 
   function downloadOriginal(): void {
@@ -157,9 +178,11 @@ export function ExcelImportPage() {
   const status =
     phase === 'inspecting'
       ? `Inspecting ${fileName} in the background Worker…`
-      : phase === 'extracting'
-        ? `Reading ${selectedWorksheet?.name ?? 'the selected worksheet'} cells in the background Worker…`
-        : ''
+      : extractingWorksheets.length === 1
+        ? `Reading ${extractingWorksheets[0]!.worksheet.name} cells in the background Worker…`
+        : extractingWorksheets.length > 1
+          ? `Reading cells from ${extractingWorksheets.length} selected worksheets in the background Worker…`
+          : ''
 
   return (
     <div className={PANEL_STACK}>
@@ -172,8 +195,9 @@ export function ExcelImportPage() {
           About Excel preview
         </h2>
         <p className={PROSE}>
-          Tabelform inspects the workbook and reads one selected worksheet in a dedicated
-          background Worker, then shows that worksheet as a table.
+          Tabelform inspects the workbook and reads one or more selected worksheets in a
+          dedicated background Worker. Each selected worksheet becomes its own table and dataset;
+          worksheets are never combined.
         </p>
         <p className={PROSE}>
           Only <strong>.xlsx</strong> workbooks are accepted. Legacy .xls files, macro-enabled
@@ -221,9 +245,7 @@ export function ExcelImportPage() {
           <h2 id="excel-error-heading" className="text-lg font-semibold text-danger">
             {error.kind === 'inspection'
               ? 'The workbook could not be inspected safely.'
-              : error.kind === 'extraction'
-                ? 'The selected worksheet could not be previewed.'
-                : 'The Excel background Worker failed.'}
+              : 'The Excel background Worker failed.'}
           </h2>
           <p className="mt-1 text-sm text-danger">{error.message}</p>
           {error.details.length > 0 && (
@@ -260,69 +282,226 @@ export function ExcelImportPage() {
         </section>
       )}
 
-      {workbook !== null && worksheets.length > 0 && selectedWorksheet !== null && (
+      {workbook !== null && worksheets.length > 0 && (
         <section aria-labelledby="excel-settings-heading" className="flex flex-col gap-3">
           <h2 id="excel-settings-heading" className={SECTION_TITLE}>
-            Worksheet and header
+            Worksheets and headers
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex min-w-0 flex-col gap-1">
-              <label htmlFor="excel-worksheet" className="text-sm font-medium text-ink">
-                Worksheet
-              </label>
-              <select
-                id="excel-worksheet"
-                value={selectedWorksheetId ?? ''}
-                onChange={(event) => selectWorksheet(event.target.value)}
-                disabled={phase === 'inspecting'}
-                className={`${FIELD} w-full`}
-              >
-                {worksheets.map((worksheet) => (
-                  <option key={worksheet.id} value={worksheet.id}>
-                    {worksheetLabel(worksheet)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <form
-              className="flex min-w-0 flex-col gap-1"
-              onSubmit={(event) => {
-                event.preventDefault()
-                applyHeaderRow()
-              }}
-            >
-              <label htmlFor="excel-header-row" className="text-sm font-medium text-ink">
-                Header row
-              </label>
-              <div className="flex gap-2">
-                <input
-                  key={`${selectedWorksheetId ?? ''}:${headerRowIndex}`}
-                  id="excel-header-row"
-                  ref={headerRowInput}
-                  type="number"
-                  min={1}
-                  max={Math.max(1, selectedWorksheet.dimension?.endRow ?? selectedWorksheet.rowCount)}
-                  defaultValue={String(headerRowIndex)}
-                  disabled={phase === 'inspecting'}
-                  className={`${FIELD} w-28`}
-                />
-                <button type="submit" className={BTN_SECONDARY} disabled={isBusy}>
-                  Use header row
-                </button>
-              </div>
-            </form>
-          </div>
+          <p className={PROSE_SMALL}>
+            Select one or more worksheets. Each selected worksheet keeps its own header row and
+            independent dataset. Hidden and very-hidden worksheets can be selected explicitly.
+          </p>
 
-          {selectedWorksheet.visibility !== 'visible' && (
+          <fieldset className="flex min-w-0 flex-col gap-2">
+            <legend className="text-sm font-medium text-ink">Worksheets for data work</legend>
+            <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+              {worksheets.map((worksheet) => {
+                const checked = selectedWorksheetIds.has(worksheet.id)
+                return (
+                  <label
+                    key={worksheet.id}
+                    htmlFor={`excel-worksheet-${worksheet.index}`}
+                    className="flex min-w-0 cursor-pointer items-start gap-3 rounded-lg border border-line bg-surface p-3"
+                  >
+                    <input
+                      id={`excel-worksheet-${worksheet.index}`}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(event) =>
+                        selectWorksheet(worksheet.id, event.target.checked)
+                      }
+                      disabled={phase === 'inspecting'}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                    />
+                    <span className="min-w-0">
+                      <span className="block break-words text-sm font-medium text-ink">
+                        {worksheet.name}
+                      </span>
+                      <span className="block break-words text-xs text-ink-muted">
+                        {worksheetSummary(worksheet)}
+                      </span>
+                      <span className="block text-xs font-medium text-ink-muted">
+                        {checked ? 'Selected' : 'Not selected'}
+                      </span>
+                    </span>
+                  </label>
+                )
+              })}
+            </div>
+          </fieldset>
+
+          {selectedWorksheets.length === 0 ? (
             <div className={CARD}>
-              <p className="font-medium text-ink">
-                This worksheet is marked {VISIBILITY_LABELS[selectedWorksheet.visibility]} in the
-                workbook.
+              <p className="text-sm text-ink">
+                Select one or more worksheets to read and preview their data.
               </p>
-              <p className={`mt-1 ${PROSE_SMALL}`}>
-                Tabelform can preview it because you selected it explicitly; the workbook itself is
-                not changed.
-              </p>
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-col gap-3">
+              <div
+                role="group"
+                aria-label="Selected worksheet previews"
+                className="flex min-w-0 flex-wrap gap-2"
+              >
+                {selectedWorksheets.map((selection) => {
+                  const active = selection.worksheet.id === activeWorksheet?.worksheet.id
+                  return (
+                    <button
+                      key={selection.worksheet.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => previewWorksheet(selection.worksheet.id)}
+                      className={`${BTN_TOGGLE} min-w-0 max-w-full flex-col items-start justify-start px-3 py-2 text-left`}
+                    >
+                      <span className="block max-w-full break-words font-medium">
+                        Preview {selection.worksheet.name}
+                      </span>
+                      <span className="block text-xs font-normal opacity-90">
+                        {EXTRACTION_STATUS_LABELS[selection.status]} · header row{' '}
+                        {selection.headerRowIndex}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {activeWorksheet !== null && (
+                <div className={`${CARD} flex min-w-0 flex-col gap-3`}>
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-base font-semibold text-ink">
+                        {activeWorksheet.worksheet.name}
+                      </h3>
+                      <p className="text-sm text-ink-muted">
+                        {WORKSHEET_VISIBILITY_TEXT[activeWorksheet.worksheet.visibility]}
+                      </p>
+                    </div>
+                    <span className="text-sm font-medium text-ink-muted">
+                      {EXTRACTION_STATUS_LABELS[activeWorksheet.status]}
+                    </span>
+                  </div>
+
+                  <form
+                    className="flex min-w-0 flex-col gap-1"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      applyHeaderRow()
+                    }}
+                  >
+                    <label htmlFor="excel-header-row" className="text-sm font-medium text-ink">
+                      Header row for {activeWorksheet.worksheet.name}
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        key={`${activeWorksheet.worksheet.id}:${activeWorksheet.headerRowIndex}`}
+                        id="excel-header-row"
+                        ref={headerRowInput}
+                        type="number"
+                        min={1}
+                        max={Math.max(
+                          1,
+                          activeWorksheet.worksheet.dimension?.endRow ??
+                            activeWorksheet.worksheet.rowCount,
+                        )}
+                        defaultValue={String(activeWorksheet.headerRowIndex)}
+                        disabled={
+                          phase === 'inspecting' ||
+                          activeWorksheet.status === 'extracting'
+                        }
+                        className={`${FIELD} w-28`}
+                      />
+                      <button
+                        type="submit"
+                        className={BTN_SECONDARY}
+                        disabled={
+                          isBusy || activeWorksheet.status === 'extracting'
+                        }
+                      >
+                        Use header row
+                      </button>
+                    </div>
+                  </form>
+
+                  {activeWorksheet.worksheet.visibility !== 'visible' && (
+                    <div className="rounded-md border border-line bg-surface p-3">
+                      <p className="font-medium text-ink">
+                        This worksheet is marked{' '}
+                        {VISIBILITY_LABELS[activeWorksheet.worksheet.visibility]} in the
+                        workbook.
+                      </p>
+                      <p className={`mt-1 ${PROSE_SMALL}`}>
+                        Tabelform can preview it because you selected it explicitly; the workbook
+                        itself is not changed.
+                      </p>
+                    </div>
+                  )}
+
+                  {activeWorksheet.status === 'extracting' && (
+                    <p className="text-sm text-ink-muted">
+                      Reading this worksheet's cells in the background Worker…
+                    </p>
+                  )}
+
+                  {activeWorksheet.error !== null && (
+                    <section
+                      role="alert"
+                      aria-labelledby="excel-worksheet-error-heading"
+                      className={ALERT_CARD}
+                    >
+                      <h3
+                        id="excel-worksheet-error-heading"
+                        className="text-base font-semibold text-danger"
+                      >
+                        {activeWorksheet.error.message}
+                      </h3>
+                      {activeWorksheet.error.details.length > 0 && (
+                        <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
+                          {activeWorksheet.error.details.map((detail, index) => (
+                            <li key={index}>{detail}</li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="mt-3">
+                        {activeWorksheet.error.kind === 'engine' ? (
+                          <button
+                            type="button"
+                            onClick={retryInspection}
+                            className={BTN_DANGER}
+                          >
+                            Inspect this workbook again
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => retryWorksheet(activeWorksheet.worksheet.id)}
+                            className={BTN_DANGER}
+                          >
+                            Try this worksheet again
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
+                  {preview !== null && (
+                    <ul className={`flex flex-col gap-1 text-sm ${PROSE}`}>
+                      <li>
+                        {preview.projection.view.rowCount.toLocaleString('en-US')} data rows
+                      </li>
+                      <li>
+                        {preview.projection.view.columns.length.toLocaleString('en-US')}{' '}
+                        previewed columns
+                      </li>
+                      {preview.ignoredRowCount > 0 && (
+                        <li>
+                          {preview.ignoredRowCount.toLocaleString('en-US')} row(s) above the
+                          header were ignored
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -330,27 +509,23 @@ export function ExcelImportPage() {
             <ul className={`flex flex-col gap-1 text-sm ${PROSE}`}>
               <li>File: {fileName}</li>
               <li>
-                Size: {sizeBytes.toLocaleString('en-US')} bytes ({(sizeBytes / MiB).toFixed(2)} MiB)
+                Size: {sizeBytes.toLocaleString('en-US')} bytes ({(sizeBytes / MiB).toFixed(2)}{' '}
+                MiB)
               </li>
               <li>Workbook worksheets: {worksheets.length.toLocaleString('en-US')}</li>
               <li>
-                Selected worksheet: {selectedWorksheet.name} (
-                {VISIBILITY_LABELS[selectedWorksheet.visibility]})
+                Selected worksheets: {selectedWorksheets.length.toLocaleString('en-US')}
               </li>
-              <li>Header row: {headerRowIndex}</li>
-              {preview !== null && (
+              {activeWorksheet !== null && (
                 <>
-                  <li>{preview.projection.view.rowCount.toLocaleString('en-US')} data rows</li>
                   <li>
-                    {preview.projection.view.columns.length.toLocaleString('en-US')} previewed
-                    columns
+                    Previewing: {activeWorksheet.worksheet.name} (
+                    {VISIBILITY_LABELS[activeWorksheet.worksheet.visibility]})
                   </li>
-                  {preview.ignoredRowCount > 0 && (
-                    <li>
-                      {preview.ignoredRowCount.toLocaleString('en-US')} row(s) above the header were
-                      ignored
-                    </li>
-                  )}
+                  <li>
+                    Header row for {activeWorksheet.worksheet.name}:{' '}
+                    {activeWorksheet.headerRowIndex}
+                  </li>
                 </>
               )}
             </ul>
@@ -424,15 +599,16 @@ export function ExcelImportPage() {
         </section>
       )}
 
-      {preview !== null && previewDataset !== null && (
+      {preview !== null && previewDataset !== null && activeWorksheet !== null && (
         <section aria-labelledby="excel-preview-heading" className="flex flex-col gap-3">
           <h2 id="excel-preview-heading" className={SECTION_TITLE}>
             Worksheet preview
           </h2>
           <PagedTable
+            key={activeWorksheet.worksheet.id}
             dataset={previewDataset}
             caption={`${fileName} — ${preview.projection.worksheetName} — cells are shown as imported text, never as markup.`}
-            regionLabel="Worksheet preview rows"
+            regionLabel={`Preview rows for worksheet ${preview.projection.worksheetName}`}
             emptyMessage="The selected header row has no data rows under it."
             showHidden={false}
           />
@@ -448,4 +624,10 @@ export function ExcelImportPage() {
       )}
     </div>
   )
+}
+
+const WORKSHEET_VISIBILITY_TEXT: Record<ExcelWorksheet['visibility'], string> = {
+  visible: 'Visible in the workbook',
+  hidden: 'Hidden in the workbook',
+  'very-hidden': 'Very hidden in the workbook',
 }

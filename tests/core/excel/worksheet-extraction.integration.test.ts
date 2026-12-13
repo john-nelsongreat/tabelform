@@ -13,6 +13,7 @@ import { OoxmlExcelWorkbookMetadataReader } from '../../../src/core/excel/ooxml-
 import type { ExcelWorksheet } from '../../../src/core/excel/model'
 import { ReadExcelFileWorksheetReader } from '../../../src/worker/excel-reader'
 import {
+  buildMultiWorksheetFixture,
   buildWorksheetFixture,
   buildWorksheetFixtureWithWorksheetXml,
 } from '../../support/xlsx-fixture'
@@ -50,16 +51,17 @@ function extract(
   inspection: Extract<ExcelWorkbookInspectionResult, { ok: true }>,
   data: Awaited<ReturnType<ExcelWorksheetDataReader['readWorksheet']>>,
   worksheet: ExcelWorksheet,
+  overrides: { datasetId?: string; headerRowIndex?: number } = {},
 ) {
   const formulaParts =
     inspection.workbook.fidelity.find((record) => record.feature === 'formulas')
       ?.affectedPartPaths ?? []
   return extractExcelWorksheet({
-    datasetId: 'dataset-1',
+    datasetId: overrides.datasetId ?? 'dataset-1',
     workbookId: inspection.workbook.id,
     fileName: inspection.workbook.fileName,
     revision: 3,
-    headerRowIndex: 1,
+    headerRowIndex: overrides.headerRowIndex ?? 1,
     worksheet: selection(worksheet),
     data,
     hasFormulaCells: formulaParts.includes(worksheet.partPath),
@@ -163,6 +165,78 @@ describe('approved reader to DatasetView worksheet extraction', () => {
       )
       expect(result.valueSemantics.formulaValues).toBe('not-present')
     }
+  })
+
+  test('multiple worksheets produce independent DatasetViews with distinct identities and origins', async () => {
+    const bytes = buildMultiWorksheetFixture()
+    const inspection = await inspect(bytes)
+    expect(inspection.worksheets.map((sheet) => [sheet.name, sheet.visibility])).toEqual([
+      ['Sales', 'visible'],
+      ['Customers', 'visible'],
+      ['Hidden', 'hidden'],
+      ['VeryHidden', 'very-hidden'],
+      ['Empty', 'visible'],
+    ])
+
+    const successful = new Map<
+      string,
+      Extract<ReturnType<typeof extractExcelWorksheet>, { ok: true }>
+    >()
+    for (const name of ['Sales', 'Customers', 'Hidden', 'VeryHidden'] as const) {
+      const worksheet = inspection.worksheets.find((sheet) => sheet.name === name)!
+      const data = await reader.readWorksheet(bytes, name)
+      const result = extract(inspection, data, worksheet, {
+        datasetId: `dataset-${worksheet.index}`,
+        headerRowIndex: name === 'Customers' ? 2 : 1,
+      })
+      expect(result.ok).toBe(true)
+      if (result.ok) successful.set(name, result)
+    }
+
+    expect([...successful.keys()]).toEqual(['Sales', 'Customers', 'Hidden', 'VeryHidden'])
+    expect(new Set([...successful.values()].map((result) => result.projection.worksheetId)).size).toBe(4)
+    expect(new Set([...successful.values()].map((result) => result.projection.view.id)).size).toBe(4)
+    for (const result of successful.values()) {
+      expect(result.projection.workbookId).toBe(inspection.workbook.id)
+      expect(result.projection.view.provenance).toEqual({
+        workspace: 'excel',
+        fileName: inspection.workbook.fileName,
+        revision: 3,
+      })
+      expect(
+        new Set(result.projection.rowOrigins.map((origin) => origin.sheetId)),
+      ).toEqual(new Set([result.projection.worksheetId]))
+      expect(
+        new Set(result.projection.cellOrigins.flat().map((origin) => origin.sheetId)),
+      ).toEqual(new Set([result.projection.worksheetId]))
+    }
+
+    expect(successful.get('Sales')?.projection.view).toMatchObject({
+      id: 'dataset-0',
+      columns: ['Code', 'Amount', 'Note'],
+      rows: [
+        ['00123', '10', 'first'],
+        ['00007', '20', 'second'],
+      ],
+    })
+    expect(successful.get('Customers')?.projection.view).toMatchObject({
+      id: 'dataset-1',
+      columns: ['Customer ID', 'Name', 'Active'],
+      rows: [
+        ['C-1', 'Ada', 'TRUE'],
+        ['C-2', 'Grace', 'FALSE'],
+      ],
+    })
+    expect(successful.get('Customers')?.ignoredRowCount).toBe(1)
+    expect(successful.get('Hidden')?.projection.worksheetName).toBe('Hidden')
+    expect(successful.get('VeryHidden')?.projection.worksheetName).toBe('VeryHidden')
+
+    const emptyWorksheet = inspection.worksheets.find((sheet) => sheet.name === 'Empty')!
+    const emptyData = await reader.readWorksheet(bytes, 'Empty')
+    expect(extract(inspection, emptyData, emptyWorksheet)).toMatchObject({
+      ok: false,
+      errors: [{ code: 'empty-worksheet' }],
+    })
   })
 
   test('an empty worksheet is reported without inventing a dataset', async () => {

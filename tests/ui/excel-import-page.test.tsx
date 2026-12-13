@@ -4,11 +4,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 
-import type {
-  ExcelExtractInput,
-  ExcelExtractionOutcome,
-  ExcelEngine,
-  ExcelInspectInput,
+import {
+  ExcelRequestCancelledError,
+  type ExcelExtractInput,
+  type ExcelExtractionOutcome,
+  type ExcelEngine,
+  type ExcelInspectInput,
 } from '../../src/compute/excel-engine'
 import { extractExcelWorksheet } from '../../src/core/excel/extract'
 import type { ExcelWorkbookInspectionResult } from '../../src/core/excel/inspect'
@@ -61,15 +62,15 @@ function inspection(worksheets: ExcelWorksheet[]): ExcelWorkbookInspectionResult
 
 function extractionFor(
   sheet: ExcelWorksheet,
-  rows: readonly (readonly string[])[],
-  headerRowIndex = 1,
+  rows: readonly (readonly (string | number | boolean | null)[])[],
+  input: ExcelExtractInput,
 ): ExcelExtractionOutcome {
   return extractExcelWorksheet({
-    datasetId: 'dataset-1',
-    workbookId: 'workbook-1',
+    datasetId: input.datasetId,
+    workbookId: input.workbookId,
     fileName: FILE_NAME,
-    revision: 2,
-    headerRowIndex,
+    revision: input.revision,
+    headerRowIndex: input.headerRowIndex,
     worksheet: {
       id: sheet.id,
       name: sheet.name,
@@ -85,7 +86,6 @@ function extractionFor(
 interface FakeEngine extends ExcelEngine {
   inspectInputs: ExcelInspectInput[]
   extractInputs: ExcelExtractInput[]
-  inspections: ExcelWorkbookInspectionResult[]
   onInspect: (input: ExcelInspectInput) => Promise<ExcelWorkbookInspectionResult>
   onExtract: (input: ExcelExtractInput) => Promise<ExcelExtractionOutcome>
 }
@@ -94,18 +94,19 @@ function fakeEngine(): FakeEngine {
   const engine: FakeEngine = {
     inspectInputs: [],
     extractInputs: [],
-    inspections: [],
-    onInspect: async () => inspection([worksheet()]),
+    onInspect: async () => inspection([DATA]),
     onExtract: async (input) =>
-      extractionFor(worksheet(), [
-        ['Code', 'Amount'],
-        ['00123', '10'],
-      ], input.headerRowIndex),
+      extractionFor(
+        DATA,
+        [
+          ['Code', 'Amount'],
+          ['00123', '10'],
+        ],
+        input,
+      ),
     async inspect(input) {
       engine.inspectInputs.push(input)
-      const result = await engine.onInspect(input)
-      engine.inspections.push(result)
-      return result
+      return engine.onInspect(input)
     },
     async extract(input) {
       engine.extractInputs.push(input)
@@ -118,7 +119,7 @@ function fakeEngine(): FakeEngine {
 }
 
 function setup(engine: ExcelEngine) {
-  render(
+  return render(
     <MemoryRouter>
       <ExcelEngineProvider engine={engine}>
         <ExcelSessionProvider>
@@ -138,10 +139,26 @@ async function upload(fileName = FILE_NAME): Promise<void> {
   })
 }
 
-function optionLabels(): string[] {
-  return Array.from(screen.getByLabelText('Worksheet').querySelectorAll('option')).map(
-    (option) => option.textContent ?? '',
-  )
+function worksheetCheckbox(name: string): HTMLElement {
+  return screen.getByRole('checkbox', { name: new RegExp(name) })
+}
+
+function previewButton(name: string): HTMLElement {
+  return screen.getByRole('button', { name: new RegExp(`Preview ${name}`) })
+}
+
+function deferred<T>(): {
+  promise: Promise<T>
+  resolve: (value: T) => void
+  reject: (error: unknown) => void
+} {
+  let resolve!: (value: T) => void
+  let reject!: (error: unknown) => void
+  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
+    resolve = resolvePromise
+    reject = rejectPromise
+  })
+  return { promise, resolve, reject }
 }
 
 const DATA = worksheet({
@@ -152,15 +169,53 @@ const DATA = worksheet({
   rowCount: 2,
   columnCount: 2,
 })
-const SECRET = worksheet({
+const CUSTOMERS = worksheet({
   id: '2',
-  name: 'Secret',
+  name: 'Customers',
   index: 1,
-  visibility: 'very-hidden',
   partPath: 'xl/worksheets/sheet2.xml',
+  rowCount: 4,
+  columnCount: 3,
+})
+const SECRET = worksheet({
+  id: '3',
+  name: 'Secret',
+  index: 2,
+  visibility: 'very-hidden',
+  partPath: 'xl/worksheets/sheet3.xml',
   rowCount: 2,
   columnCount: 1,
 })
+const EMPTY = worksheet({
+  id: '4',
+  name: 'Empty',
+  index: 3,
+  partPath: 'xl/worksheets/sheet4.xml',
+  rowCount: 0,
+  columnCount: 0,
+})
+
+const ROWS: Record<string, readonly (readonly (string | number | boolean | null)[])[]> = {
+  Data: [
+    ['Code', 'Amount'],
+    ['00123', '10'],
+  ],
+  Customers: [
+    ['Customer report'],
+    ['Customer ID', 'Name', 'Active'],
+    ['C-1', 'Ada', true],
+    ['C-2', 'Grace', false],
+  ],
+  Secret: [['Value'], ['very-hidden-value']],
+  Empty: [],
+}
+
+function extractFromRows(input: ExcelExtractInput): Promise<ExcelExtractionOutcome> {
+  const sheet = [DATA, CUSTOMERS, SECRET, EMPTY].find(
+    (candidate) => candidate.id === input.worksheetId,
+  )!
+  return Promise.resolve(extractionFor(sheet, ROWS[sheet.name] ?? [], input))
+}
 
 describe('Excel import screen', () => {
   it('states the XLSX-only limits and accept list before a file is chosen', () => {
@@ -183,39 +238,114 @@ describe('Excel import screen', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('lists visible and very-hidden worksheets and previews the explicitly selected one', async () => {
+  it('auto-selects and previews the first visible worksheet as one independent dataset', async () => {
     const engine = fakeEngine()
     engine.onInspect = async () => inspection([DATA, SECRET])
-    engine.onExtract = async (input) => {
-      const sheet = input.worksheetId === '1' ? DATA : SECRET
-      return extractionFor(
-        sheet,
-        sheet.id === '1'
-          ? [
-              ['Code', 'Amount'],
-              ['00123', '10'],
-            ]
-          : [['Value'], ['very-hidden-value']],
-      )
-    }
+    engine.onExtract = extractFromRows
     setup(engine)
     await upload()
 
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
-    expect(optionLabels()).toEqual([
-      'Data — visible (2 rows × 2 columns)',
-      'Secret — very hidden (2 rows × 1 columns)',
-    ])
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    expect(worksheetCheckbox('Data')).toBeChecked()
+    expect(worksheetCheckbox('Secret')).not.toBeChecked()
+    expect(previewButton('Data')).toHaveAttribute('aria-pressed', 'true')
+    expect(engine.extractInputs).toHaveLength(1)
+    expect(engine.extractInputs[0]).toMatchObject({
+      worksheetId: '1',
+      headerRowIndex: 1,
+      workbookId: engine.inspectInputs[0]!.workbookId,
+    })
+    expect(engine.extractInputs[0]!.datasetId).toBe(
+      `excel-dataset-${engine.inspectInputs[0]!.revision}-0`,
+    )
+  })
+
+  it('selects multiple worksheets, keeps each header row and switches previews independently', async () => {
+    const engine = fakeEngine()
+    engine.onInspect = async () => inspection([DATA, CUSTOMERS, SECRET])
+    engine.onExtract = extractFromRows
+    setup(engine)
+    await upload()
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+
+    fireEvent.click(worksheetCheckbox('Customers'))
+    await waitFor(() =>
+      expect(screen.getByLabelText('Header row for Customers')).toBeInTheDocument(),
+    )
+    expect(worksheetCheckbox('Data')).toBeChecked()
+    expect(worksheetCheckbox('Customers')).toBeChecked()
+    expect(previewButton('Customers')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Customer ID'))
+    expect(engine.extractInputs).toHaveLength(2)
+    expect(engine.extractInputs.at(-1)).toMatchObject({
+      worksheetId: '2',
+      headerRowIndex: 1,
+    })
+
+    fireEvent.change(screen.getByLabelText('Header row for Customers'), {
+      target: { value: '2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Use header row' }))
+    await waitFor(() => expect(engine.extractInputs).toHaveLength(3))
+    expect(engine.extractInputs.at(-1)).toMatchObject({
+      worksheetId: '2',
+      headerRowIndex: 2,
+    })
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Ada'))
+    expect(
+      screen.getByRole('columnheader', { name: 'Name' }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(previewButton('Data'))
     expect(screen.getByRole('table')).toHaveTextContent('00123')
-    expect(engine.extractInputs[0]).toMatchObject({ worksheetId: '1', headerRowIndex: 1 })
+    expect(screen.getByLabelText('Header row for Data')).toHaveValue(1)
+    expect(engine.extractInputs).toHaveLength(3)
 
-    fireEvent.change(screen.getByLabelText('Worksheet'), { target: { value: '2' } })
+    fireEvent.click(previewButton('Customers'))
+    expect(screen.getByRole('table')).toHaveTextContent('Ada')
+    expect(screen.getByLabelText('Header row for Customers')).toHaveValue(2)
 
+    fireEvent.click(worksheetCheckbox('Secret'))
     await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('very-hidden-value'))
-    expect(engine.extractInputs.at(-1)).toMatchObject({ worksheetId: '2', headerRowIndex: 1 })
     expect(
       screen.getByText(/This worksheet is marked very hidden in the workbook/),
     ).toBeInTheDocument()
+    expect(screen.getByLabelText('Header row for Secret')).toHaveValue(1)
+
+    const inputs = engine.extractInputs
+    expect(inputs.map((input) => input.worksheetId)).toEqual(['1', '2', '2', '3'])
+    expect(new Set(inputs.map((input) => input.datasetId)).size).toBe(3)
+    expect(new Set(inputs.map((input) => input.workbookId))).toEqual(
+      new Set([engine.inspectInputs[0]!.workbookId]),
+    )
+  })
+
+  it('adds and removes worksheets without discarding other successful selections', async () => {
+    const engine = fakeEngine()
+    engine.onInspect = async () => inspection([DATA, CUSTOMERS, SECRET])
+    engine.onExtract = extractFromRows
+    setup(engine)
+    await upload()
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+
+    fireEvent.click(worksheetCheckbox('Customers'))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Ada'))
+    expect(worksheetCheckbox('Data')).toBeChecked()
+
+    fireEvent.click(worksheetCheckbox('Customers'))
+    expect(screen.queryByRole('button', { name: /Preview Customers/ })).not.toBeInTheDocument()
+    expect(worksheetCheckbox('Customers')).not.toBeChecked()
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    expect(worksheetCheckbox('Data')).toBeChecked()
+
+    fireEvent.click(worksheetCheckbox('Data'))
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.getByText(/Select one or more worksheets to read/)).toBeInTheDocument()
+    expect(worksheetCheckbox('Data')).not.toBeChecked()
+
+    fireEvent.click(worksheetCheckbox('Secret'))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('very-hidden-value'))
+    expect(worksheetCheckbox('Secret')).toBeChecked()
   })
 
   it('rejects a malformed workbook before any worksheet data is read', async () => {
@@ -245,6 +375,7 @@ describe('Excel import screen', () => {
       if (attempts === 1) throw new Error('The Excel background worker stopped unexpectedly.')
       return inspection([DATA])
     }
+    engine.onExtract = extractFromRows
     setup(engine)
     await upload()
 
@@ -261,86 +392,115 @@ describe('Excel import screen', () => {
     expect(engine.extractInputs.length).toBeGreaterThan(0)
   })
 
-  it('shows an empty-worksheet error without hiding the worksheet controls', async () => {
+  it('keeps an empty worksheet error local and preserves the other selected preview', async () => {
     const engine = fakeEngine()
-    engine.onExtract = async () => ({
-      ok: false,
-      errors: [
-        {
-          code: 'empty-worksheet',
-          message: 'Worksheet "Data" contains no cells to preview.',
-        },
-      ],
-    })
+    engine.onInspect = async () => inspection([DATA, EMPTY])
+    engine.onExtract = async (input) => {
+      if (input.worksheetId === EMPTY.id) {
+        return {
+          ok: false,
+          errors: [
+            {
+              code: 'empty-worksheet',
+              message: 'Worksheet "Empty" contains no cells to preview.',
+            },
+          ],
+        }
+      }
+      return extractFromRows(input)
+    }
     setup(engine)
     await upload()
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
 
+    fireEvent.click(worksheetCheckbox('Empty'))
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'The selected worksheet could not be previewed.',
+        'Worksheet "Empty" could not be previewed safely.',
       ),
     )
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Worksheet "Data" contains no cells to preview.',
+      'Worksheet "Empty" contains no cells to preview.',
     )
-    expect(screen.getByLabelText('Worksheet')).toBeEnabled()
-    expect(screen.getByLabelText('Header row')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(worksheetCheckbox('Data')).toBeChecked()
+    expect(previewButton('Empty')).toHaveTextContent('Needs attention')
+
+    fireEvent.click(previewButton('Data'))
+    expect(screen.getByRole('table')).toHaveTextContent('00123')
+
+    fireEvent.click(previewButton('Empty'))
+    engine.onExtract = async (input) => {
+      if (input.worksheetId !== EMPTY.id) return extractFromRows(input)
+      return extractionFor(EMPTY, [['Value'], ['now-present']], input)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Try this worksheet again' }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('now-present'))
+    expect(previewButton('Empty')).toHaveTextContent('Ready')
   })
 
-  it('applies an explicit header row and keeps a stale response from replacing the current one', async () => {
+  it('ignores stale and cancelled responses instead of replacing a newer selection result', async () => {
     const engine = fakeEngine()
-    const pending: {
-      input: ExcelExtractInput
-      resolve: (outcome: ExcelExtractionOutcome) => void
-    }[] = []
-    engine.onInspect = async () => inspection([DATA, SECRET])
-    engine.onExtract = async (input) =>
-      new Promise<ExcelExtractionOutcome>((resolve) => {
-        pending.push({ input, resolve })
-      })
+    engine.onInspect = async () => inspection([DATA])
+    const pending: ReturnType<typeof deferred<ExcelExtractionOutcome>>[] = []
+    engine.onExtract = () => {
+      const result = deferred<ExcelExtractionOutcome>()
+      pending.push(result)
+      return result.promise
+    }
     setup(engine)
     await upload()
-
     await waitFor(() => expect(pending).toHaveLength(1))
-    fireEvent.change(screen.getByLabelText('Worksheet'), { target: { value: '2' } })
+
+    fireEvent.click(worksheetCheckbox('Data'))
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    fireEvent.click(worksheetCheckbox('Data'))
     await waitFor(() => expect(pending).toHaveLength(2))
 
     await act(async () => {
-      pending[1]!.resolve(
-        extractionFor(SECRET, [['Value'], ['current-secret']]),
-      )
-    })
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('current-secret'))
-
-    await act(async () => {
       pending[0]!.resolve(
-        extractionFor(DATA, [
-          ['Code', 'Amount'],
-          ['stale-data', '10'],
-        ]),
-      )
-    })
-    expect(screen.getByRole('table')).toHaveTextContent('current-secret')
-    expect(screen.getByRole('table')).not.toHaveTextContent('stale-data')
-
-    fireEvent.change(screen.getByLabelText('Header row'), { target: { value: '2' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Use header row' }))
-    await waitFor(() => expect(engine.extractInputs.at(-1)).toMatchObject({ headerRowIndex: 2 }))
-    expect(engine.extractInputs.at(-1)).toMatchObject({ worksheetId: '2' })
-
-    await act(async () => {
-      pending[2]!.resolve(
         extractionFor(
-          SECRET,
-          [['Title'], ['Value'], ['header-applied']],
-          2,
+          DATA,
+          [
+            ['Code'],
+            ['stale-data'],
+          ],
+          engine.extractInputs[0]!,
         ),
       )
     })
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('header-applied'))
-    const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent)
-    expect(headers).toEqual(['Value'])
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    await act(async () => {
+      pending[1]!.resolve(
+        extractionFor(
+          DATA,
+          [
+            ['Code'],
+            ['current-data'],
+          ],
+          engine.extractInputs[1]!,
+        ),
+      )
+    })
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('current-data'))
+    expect(screen.getByRole('table')).not.toHaveTextContent('stale-data')
+
+    fireEvent.click(worksheetCheckbox('Data'))
+    await waitFor(() =>
+      expect(screen.getByText(/Select one or more worksheets to read/)).toBeInTheDocument(),
+    )
+    fireEvent.click(worksheetCheckbox('Data'))
+    await waitFor(() => expect(pending).toHaveLength(3))
+    await act(async () => {
+      pending[2]!.reject(new ExcelRequestCancelledError())
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Reading worksheet "Data" was cancelled before it completed.',
+      ),
+    )
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('renders worksheet selection, warnings and fidelity notes as accessible text', async () => {
@@ -349,13 +509,13 @@ describe('Excel import screen', () => {
       ...inspection([DATA]),
       warnings: ['The file contents are XLSX, but the filename does not use the .xlsx extension.'],
     })
-    engine.onExtract = async () =>
+    engine.onExtract = async (input) =>
       extractExcelWorksheet({
-        datasetId: 'dataset-1',
-        workbookId: 'workbook-1',
+        datasetId: input.datasetId,
+        workbookId: input.workbookId,
         fileName: FILE_NAME,
-        revision: 2,
-        headerRowIndex: 1,
+        revision: input.revision,
+        headerRowIndex: input.headerRowIndex,
         worksheet: {
           id: DATA.id,
           name: DATA.name,

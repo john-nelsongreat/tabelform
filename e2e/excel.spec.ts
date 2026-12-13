@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { at } from '../mount-path'
-import { buildWorksheetFixture } from '../tests/support/xlsx-fixture'
+import { buildMultiWorksheetFixture, buildWorksheetFixture } from '../tests/support/xlsx-fixture'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -15,11 +15,12 @@ async function openExcelScreen(page: Page): Promise<void> {
   )
 }
 
-function fixturePath(name: string): string {
+function fixturePath(name: string, bytes?: Uint8Array): string {
   const directory = join(ROOT, '.cache', 'excel-e2e')
   mkdirSync(directory, { recursive: true })
   const path = join(directory, `${test.info().testId}-${name}`)
-  if (name.endsWith('.xlsx')) writeFileSync(path, buildWorksheetFixture())
+  if (bytes !== undefined) writeFileSync(path, bytes)
+  else if (name.endsWith('.xlsx')) writeFileSync(path, buildWorksheetFixture())
   else writeFileSync(path, 'this is not an XLSX workbook\n')
   return path
 }
@@ -65,39 +66,92 @@ test.describe('Excel worksheet preview', () => {
     ).toBeVisible()
     expect(await table.locator('a').count()).toBe(0)
 
-    const options = await page
-      .locator('#excel-worksheet option')
-      .evaluateAll((nodes) => nodes.map((node) => node.textContent ?? ''))
-    expect(options).toEqual([
-      'Data — visible (5 rows × 7 columns)',
-      'Hidden — hidden (1 rows × 2 columns)',
-      'VeryHidden — very hidden (1 rows × 1 columns)',
-      'Empty — visible (0 rows × 0 columns)',
-    ])
+    const dataCheckbox = page.getByRole('checkbox', { name: /^Data / })
+    const hiddenCheckbox = page.getByRole('checkbox', { name: /^Hidden / })
+    const veryHiddenCheckbox = page.getByRole('checkbox', { name: /^VeryHidden / })
+    const emptyCheckbox = page.getByRole('checkbox', { name: /^Empty / })
+    await expect(dataCheckbox).toBeChecked()
+    await expect(hiddenCheckbox).not.toBeChecked()
 
-    await page.selectOption('#excel-worksheet', '2')
+    await hiddenCheckbox.check()
     await expect(table).toContainText('hidden-value')
     await expect(page.getByText(/This worksheet is marked hidden in the workbook/)).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: /Preview Hidden/ }),
+    ).toHaveAttribute('aria-pressed', 'true')
 
-    await page.selectOption('#excel-worksheet', '3')
+    await veryHiddenCheckbox.check()
     await expect(table).toContainText('very-hidden-value')
     await expect(
       page.getByText(/This worksheet is marked very hidden in the workbook/),
     ).toBeVisible()
 
-    await page.selectOption('#excel-worksheet', '4')
+    await emptyCheckbox.check()
     await expect(page.getByRole('alert')).toContainText(
-      'The selected worksheet could not be previewed.',
+      'Worksheet "Empty" could not be previewed safely.',
     )
     await expect(page.getByRole('alert')).toContainText('contains no cells to preview')
-    await expect(page.locator('#excel-worksheet')).toBeEnabled()
+    await expect(dataCheckbox).toBeChecked()
     await expect(page.getByRole('table')).toHaveCount(0)
+
+    await page.getByRole('button', { name: /Preview Data/ }).click()
+    await expect(table).toContainText('00123')
+    await expect(page.getByLabel('Header row for Data')).toHaveValue('1')
 
     expect(
       await page.evaluate(
         () => (window as Window & { __excelWorkerCount?: number }).__excelWorkerCount,
       ),
     ).toBe(1)
+  })
+
+  test('selects multiple worksheets with independent previews and header rows', async ({
+    page,
+  }) => {
+    await openExcelScreen(page)
+    await page.setInputFiles(
+      '#excel-file',
+      fixturePath('multi.xlsx', buildMultiWorksheetFixture()),
+    )
+
+    const table = page.getByRole('table')
+    await expect(table).toContainText('00123')
+    await expect(page.getByRole('checkbox', { name: /^Sales / })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: /^Customers / })).not.toBeChecked()
+
+    await page.getByRole('checkbox', { name: /^Customers / }).check()
+    await expect(page.getByLabel('Header row for Customers')).toBeVisible()
+    await expect(table).toContainText('Customer report')
+    await page.getByLabel('Header row for Customers').fill('2')
+    await page.getByRole('button', { name: 'Use header row' }).click()
+    await expect(table).toContainText('Ada')
+    await expect(table.getByRole('columnheader', { name: 'Name' })).toBeVisible()
+
+    await page.getByRole('button', { name: /Preview Sales/ }).click()
+    await expect(table).toContainText('00123')
+    await expect(page.getByLabel('Header row for Sales')).toHaveValue('1')
+
+    await page.getByRole('button', { name: /Preview Customers/ }).click()
+    await expect(table).toContainText('Ada')
+    await expect(page.getByLabel('Header row for Customers')).toHaveValue('2')
+
+    await page.getByRole('checkbox', { name: /^Hidden / }).check()
+    await expect(table).toContainText('Jan')
+    await expect(page.getByText(/This worksheet is marked hidden in the workbook/)).toBeVisible()
+    await expect(page.getByRole('button', { name: /Preview Sales/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Preview Customers/ })).toBeVisible()
+
+    await page.getByRole('checkbox', { name: /^Customers / }).uncheck()
+    await expect(page.getByRole('button', { name: /Preview Customers/ })).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: /^Sales / })).toBeChecked()
+
+    await page.getByRole('checkbox', { name: /^Empty / }).check()
+    await expect(page.getByRole('alert')).toContainText('contains no cells to preview')
+    await page.getByRole('button', { name: /Preview Sales/ }).click()
+    await expect(table).toContainText('00123')
+    await expect(page.getByRole('button', { name: /Preview Empty/ })).toContainText(
+      'Needs attention',
+    )
   })
 
   test('rejects a non-XLSX file in the Worker and never falls back to the main thread', async ({

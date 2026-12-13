@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react'
 
 import { isExcelRequestCancelled } from '../../compute/excel-engine'
 import { nextRevision } from '../../compute/revisions'
@@ -8,11 +8,23 @@ import type { ExcelWorkbook, ExcelWorksheet } from '../../core/excel/model'
 import { useExcelEngine } from './excel-engine-context'
 import {
   ExcelSessionContext,
+  type ExcelSelectedWorksheet,
   type ExcelSessionError,
   type ExcelSessionValue,
+  type ExcelWorksheetExtractionStatus,
 } from './excel-session-context'
 
 type Inspection = Extract<ExcelWorkbookInspectionResult, { ok: true }>
+type SuccessfulExtraction = Extract<ExcelWorksheetExtractionResult, { ok: true }>
+
+interface WorksheetSelectionState {
+  worksheetId: string
+  headerRowIndex: number
+  status: ExcelWorksheetExtractionStatus
+  requestRevision: number
+  extraction: SuccessfulExtraction | null
+  error: ExcelSessionError | null
+}
 
 interface State {
   phase: ExcelSessionValue['phase']
@@ -25,10 +37,8 @@ interface State {
   workbook: ExcelWorkbook | null
   worksheets: readonly ExcelWorksheet[]
   inspectionWarnings: readonly string[]
-  selectedWorksheetId: string | null
-  headerRowIndex: number
-  selectionRevision: number | null
-  extraction: ExcelWorksheetExtractionResult | null
+  selections: readonly WorksheetSelectionState[]
+  activeWorksheetId: string | null
   error: ExcelSessionError | null
 }
 
@@ -43,10 +53,8 @@ const INITIAL_STATE: State = {
   workbook: null,
   worksheets: [],
   inspectionWarnings: [],
-  selectedWorksheetId: null,
-  headerRowIndex: 1,
-  selectionRevision: null,
-  extraction: null,
+  selections: [],
+  activeWorksheetId: null,
   error: null,
 }
 
@@ -71,35 +79,69 @@ type Action =
       message: string
       details: readonly string[]
     }
-  | { type: 'select-worksheet'; worksheetId: string; extractionRevision: number }
-  | { type: 'set-header-row'; headerRowIndex: number; extractionRevision: number }
+  | {
+      type: 'select-worksheet'
+      worksheetId: string
+      selected: boolean
+      extractionRevision: number
+    }
+  | { type: 'preview-worksheet'; worksheetId: string }
+  | {
+      type: 'set-header-row'
+      worksheetId: string
+      headerRowIndex: number
+      extractionRevision: number
+    }
+  | {
+      type: 'retry-extraction'
+      worksheetId: string
+      extractionRevision: number
+    }
   | {
       type: 'extract-complete'
+      workbookRevision: number
+      worksheetId: string
       revision: number
       result: ExcelWorksheetExtractionResult
     }
   | {
       type: 'extract-failed'
+      workbookRevision: number
+      worksheetId: string
       revision: number
       kind: 'extraction' | 'engine'
       message: string
       details: readonly string[]
     }
 
-function beginExtraction(
-  state: State,
-  selection: { worksheetId: string; headerRowIndex: number },
-  extractionRevision: number,
-): State {
+function newSelection(
+  worksheetId: string,
+  headerRowIndex: number,
+  requestRevision: number,
+): WorksheetSelectionState {
   return {
-    ...state,
-    phase: 'extracting',
-    selectedWorksheetId: selection.worksheetId,
-    headerRowIndex: selection.headerRowIndex,
-    selectionRevision: extractionRevision,
+    worksheetId,
+    headerRowIndex,
+    status: 'extracting',
+    requestRevision,
     extraction: null,
     error: null,
   }
+}
+
+function replaceSelection(
+  state: State,
+  worksheetId: string,
+  update: (selection: WorksheetSelectionState) => WorksheetSelectionState,
+): State {
+  let changed = false
+  const selections = state.selections.map((selection) => {
+    if (selection.worksheetId !== worksheetId) return selection
+    const next = update(selection)
+    if (next !== selection) changed = true
+    return next
+  })
+  return changed ? { ...state, selections } : state
 }
 
 function reducer(state: State, action: Action): State {
@@ -126,6 +168,11 @@ function reducer(state: State, action: Action): State {
         return {
           ...state,
           phase: 'failed',
+          workbook: action.outcome.workbook,
+          worksheets: [],
+          inspectionWarnings: action.outcome.warnings,
+          selections: [],
+          activeWorksheetId: null,
           error: {
             kind: 'inspection',
             message: 'The workbook contains no worksheets that can be previewed.',
@@ -133,16 +180,18 @@ function reducer(state: State, action: Action): State {
           },
         }
       }
-      return beginExtraction(
-        {
-          ...state,
-          workbook: action.outcome.workbook,
-          worksheets: action.outcome.worksheets,
-          inspectionWarnings: action.outcome.warnings,
-        },
-        { worksheetId: firstSelected.id, headerRowIndex: 1 },
-        action.extractionRevision,
-      )
+      return {
+        ...state,
+        phase: 'ready',
+        workbook: action.outcome.workbook,
+        worksheets: action.outcome.worksheets,
+        inspectionWarnings: action.outcome.warnings,
+        selections: [
+          newSelection(firstSelected.id, 1, action.extractionRevision),
+        ],
+        activeWorksheetId: firstSelected.id,
+        error: null,
+      }
     }
 
     case 'inspect-failed':
@@ -153,9 +202,8 @@ function reducer(state: State, action: Action): State {
         workbook: null,
         worksheets: [],
         inspectionWarnings: [],
-        selectedWorksheetId: null,
-        selectionRevision: null,
-        extraction: null,
+        selections: [],
+        activeWorksheetId: null,
         error: {
           kind: action.kind,
           message: action.message,
@@ -163,66 +211,121 @@ function reducer(state: State, action: Action): State {
         },
       }
 
-    case 'select-worksheet':
+    case 'select-worksheet': {
       if (state.worksheets.every((worksheet) => worksheet.id !== action.worksheetId)) {
         return state
       }
-      return beginExtraction(
-        state,
-        { worksheetId: action.worksheetId, headerRowIndex: 1 },
-        action.extractionRevision,
+      const index = state.selections.findIndex(
+        (selection) => selection.worksheetId === action.worksheetId,
       )
-
-    case 'set-header-row':
-      if (
-        state.selectedWorksheetId === null ||
-        !Number.isInteger(action.headerRowIndex) ||
-        action.headerRowIndex < 1
-      ) {
-        return state
-      }
-      return beginExtraction(
-        state,
-        {
-          worksheetId: state.selectedWorksheetId,
-          headerRowIndex: action.headerRowIndex,
-        },
-        action.extractionRevision,
-      )
-
-    case 'extract-complete':
-      if (action.revision !== state.selectionRevision) return state
-      if (action.result.ok) {
+      if (action.selected) {
+        if (index >= 0) return state
         return {
           ...state,
           phase: 'ready',
-          extraction: action.result,
-          error: null,
+          selections: [
+            ...state.selections,
+            newSelection(action.worksheetId, 1, action.extractionRevision),
+          ],
+          activeWorksheetId: action.worksheetId,
         }
       }
-      return {
-        ...state,
-        phase: 'failed',
-        extraction: null,
-        error: {
-          kind: 'extraction',
-          message: 'The selected worksheet could not be previewed safely.',
-          details: action.result.errors.map((error) => error.message),
-        },
+      if (index < 0) return state
+      const selections = state.selections.filter(
+        (selection) => selection.worksheetId !== action.worksheetId,
+      )
+      if (state.activeWorksheetId !== action.worksheetId) {
+        return { ...state, selections }
       }
+      const nextActive =
+        selections[Math.min(index, selections.length - 1)]?.worksheetId ?? null
+      return { ...state, selections, activeWorksheetId: nextActive }
+    }
 
-    case 'extract-failed':
-      if (action.revision !== state.selectionRevision) return state
-      return {
-        ...state,
-        phase: 'failed',
-        extraction: null,
-        error: {
-          kind: action.kind,
-          message: action.message,
-          details: action.details,
-        },
+    case 'preview-worksheet':
+      if (
+        state.selections.every((selection) => selection.worksheetId !== action.worksheetId)
+      ) {
+        return state
       }
+      return { ...state, activeWorksheetId: action.worksheetId }
+
+    case 'set-header-row': {
+      if (!Number.isInteger(action.headerRowIndex) || action.headerRowIndex < 1) return state
+      const selection = state.selections.find(
+        (candidate) => candidate.worksheetId === action.worksheetId,
+      )
+      if (selection === undefined || selection.headerRowIndex === action.headerRowIndex) {
+        return state
+      }
+      return replaceSelection(state, action.worksheetId, (current) => ({
+        ...current,
+        headerRowIndex: action.headerRowIndex,
+        status: 'extracting',
+        requestRevision: action.extractionRevision,
+        extraction: null,
+        error: null,
+      }))
+    }
+
+    case 'retry-extraction': {
+      const selection = state.selections.find(
+        (candidate) => candidate.worksheetId === action.worksheetId,
+      )
+      if (selection === undefined) return state
+      return replaceSelection(state, action.worksheetId, (current) => ({
+        ...current,
+        status: 'extracting',
+        requestRevision: action.extractionRevision,
+        extraction: null,
+        error: null,
+      }))
+    }
+
+    case 'extract-complete': {
+      if (action.workbookRevision !== state.workbookRevision) return state
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        if (selection.requestRevision !== action.revision) return selection
+        if (action.result.ok) {
+          return {
+            ...selection,
+            status: 'ready',
+            extraction: action.result,
+            error: null,
+          }
+        }
+        const worksheetName =
+          state.worksheets.find((worksheet) => worksheet.id === action.worksheetId)?.name ??
+          'the selected worksheet'
+        return {
+          ...selection,
+          status: 'failed',
+          extraction: null,
+          error: {
+            kind: 'extraction',
+            message: `Worksheet "${worksheetName}" could not be previewed safely.`,
+            details: action.result.errors.map((error) => error.message),
+          },
+        }
+      })
+    }
+
+    case 'extract-failed': {
+      if (action.workbookRevision !== state.workbookRevision) return state
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        if (selection.requestRevision !== action.revision) return selection
+        return {
+          ...selection,
+          status: 'failed',
+          extraction: null,
+          error: {
+            kind: action.kind,
+            message: action.message,
+            details: action.details,
+          },
+        }
+      })
+    }
   }
 }
 
@@ -233,6 +336,7 @@ function errorMessage(error: unknown): string {
 export function ExcelSessionProvider({ children }: { children: ReactNode }) {
   const engine = useExcelEngine()
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE)
+  const startedExtractions = useRef(new Set<string>())
   const {
     phase,
     bytes,
@@ -240,9 +344,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     workbookId,
     sourceFileId,
     fileName,
-    selectedWorksheetId,
-    headerRowIndex,
-    selectionRevision,
+    selections,
   } = state
 
   // Inspection always runs in the dedicated Worker. A macrotask lets the status paint.
@@ -304,57 +406,64 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     }
   }, [bytes, engine, fileName, phase, sourceFileId, workbookId, workbookRevision])
 
-  // Extraction is a separate Worker request after inspection. Its selection revision
-  // makes a late response from an older sheet or header choice unstateable.
+  // Every selected worksheet has its own sequential Worker request and request revision.
+  // A late result can only update the selection revision it was started for, so changing
+  // a header, removing a worksheet, or starting a different workbook cannot replace newer
+  // data. The shared Worker executes extraction requests one at a time.
   useEffect(() => {
-    if (
-      phase !== 'extracting' ||
-      selectionRevision === null ||
-      workbookRevision === null ||
-      workbookId === null ||
-      selectedWorksheetId === null
-    ) {
-      return
-    }
-    let cancelled = false
-    const timer = window.setTimeout(() => {
-      void engine
-        .extract({
-          workbookRevision,
-          revision: selectionRevision,
-          workbookId,
-          datasetId: `excel-dataset-${selectionRevision}`,
-          worksheetId: selectedWorksheetId,
-          headerRowIndex,
-        })
-        .then(
-          (result) => {
-            if (!cancelled) {
-              dispatch({ type: 'extract-complete', revision: selectionRevision, result })
-            }
-          },
-          (error: unknown) => {
-            if (cancelled || isExcelRequestCancelled(error)) return
-            dispatch({
-              type: 'extract-failed',
-              revision: selectionRevision,
-              kind: 'engine',
-              message: 'The Excel background worker could not preview the selected worksheet.',
-              details: [errorMessage(error)],
-            })
-          },
-        )
-    }, 0)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
+    if (phase !== 'ready' || workbookRevision === null || workbookId === null) return
+    for (const selection of selections) {
+      if (selection.status !== 'extracting') continue
+      const worksheet = state.worksheets.find(
+        (candidate) => candidate.id === selection.worksheetId,
+      )
+      if (worksheet === undefined) continue
+      const key = `${selection.worksheetId}:${selection.requestRevision}`
+      if (startedExtractions.current.has(key)) continue
+      startedExtractions.current.add(key)
+
+      const requestRevision = selection.requestRevision
+      const worksheetId = selection.worksheetId
+      const datasetId = `excel-dataset-${workbookRevision}-${worksheet.index}`
+      void (async () => {
+        try {
+          const result = await engine.extract({
+            workbookRevision,
+            revision: requestRevision,
+            workbookId,
+            datasetId,
+            worksheetId,
+            headerRowIndex: selection.headerRowIndex,
+          })
+          startedExtractions.current.delete(key)
+          dispatch({
+            type: 'extract-complete',
+            workbookRevision,
+            worksheetId,
+            revision: requestRevision,
+            result,
+          })
+        } catch (error) {
+          startedExtractions.current.delete(key)
+          dispatch({
+            type: 'extract-failed',
+            workbookRevision,
+            worksheetId,
+            revision: requestRevision,
+            kind: 'engine',
+            message: isExcelRequestCancelled(error)
+              ? `Reading worksheet "${worksheet.name}" was cancelled before it completed.`
+              : `The Excel background worker could not read worksheet "${worksheet.name}".`,
+            details: isExcelRequestCancelled(error) ? [] : [errorMessage(error)],
+          })
+        }
+      })()
     }
   }, [
     engine,
-    headerRowIndex,
     phase,
-    selectedWorksheetId,
-    selectionRevision,
+    selections,
+    state.worksheets,
     workbookId,
     workbookRevision,
   ])
@@ -365,6 +474,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
   const openFile = useCallback(
     (nextFileName: string, fileBytes: Uint8Array) => {
       engine.cancelPending()
+      startedExtractions.current.clear()
       dispatch({
         type: 'inspect-start',
         fileName: nextFileName,
@@ -379,6 +489,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
   const retryInspection = useCallback(() => {
     if (state.bytes === null) return
     engine.cancelPending()
+    startedExtractions.current.clear()
     dispatch({
       type: 'inspect-start',
       fileName: state.fileName,
@@ -388,21 +499,65 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     })
   }, [engine, state.bytes, state.fileName, state.sizeBytes])
 
-  const selectWorksheet = useCallback((worksheetId: string) => {
+  const selectWorksheet = useCallback((worksheetId: string, selected: boolean) => {
     dispatch({
       type: 'select-worksheet',
+      worksheetId,
+      selected,
+      extractionRevision: nextRevision(),
+    })
+  }, [])
+
+  const previewWorksheet = useCallback((worksheetId: string) => {
+    dispatch({ type: 'preview-worksheet', worksheetId })
+  }, [])
+
+  const setHeaderRowIndex = useCallback(
+    (worksheetId: string, headerRowIndex: number) => {
+      dispatch({
+        type: 'set-header-row',
+        worksheetId,
+        headerRowIndex,
+        extractionRevision: nextRevision(),
+      })
+    },
+    [],
+  )
+
+  const retryWorksheet = useCallback((worksheetId: string) => {
+    dispatch({
+      type: 'retry-extraction',
       worksheetId,
       extractionRevision: nextRevision(),
     })
   }, [])
 
-  const setHeaderRowIndex = useCallback((nextHeaderRowIndex: number) => {
-    dispatch({
-      type: 'set-header-row',
-      headerRowIndex: nextHeaderRowIndex,
-      extractionRevision: nextRevision(),
+  const selectedWorksheets = useMemo<ExcelSelectedWorksheet[]>(() => {
+    const worksheetsById = new Map(
+      state.worksheets.map((worksheet) => [worksheet.id, worksheet]),
+    )
+    return state.selections.flatMap((selection) => {
+      const worksheet = worksheetsById.get(selection.worksheetId)
+      if (worksheet === undefined) return []
+      return [
+        {
+          worksheet,
+          headerRowIndex: selection.headerRowIndex,
+          status: selection.status,
+          extraction: selection.extraction,
+          dataset: selection.extraction?.projection.view ?? null,
+          error: selection.error,
+        },
+      ]
     })
-  }, [])
+  }, [state.selections, state.worksheets])
+
+  const activeWorksheet =
+    selectedWorksheets.find(
+      (selection) => selection.worksheet.id === state.activeWorksheetId,
+    ) ??
+    selectedWorksheets[0] ??
+    null
 
   const value = useMemo<ExcelSessionValue>(
     () => ({
@@ -413,29 +568,33 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
       workbook: state.workbook,
       worksheets: state.worksheets,
       inspectionWarnings: state.inspectionWarnings,
-      selectedWorksheetId: state.selectedWorksheetId,
-      headerRowIndex: state.headerRowIndex,
-      extraction: state.extraction,
+      selectedWorksheets,
+      activeWorksheet,
       error: state.error,
-      isBusy: state.phase === 'inspecting' || state.phase === 'extracting',
+      isBusy:
+        state.phase === 'inspecting' ||
+        selectedWorksheets.some((selection) => selection.status === 'extracting'),
       openFile,
       selectWorksheet,
+      previewWorksheet,
       setHeaderRowIndex,
+      retryWorksheet,
       retryInspection,
     }),
     [
+      activeWorksheet,
       openFile,
+      previewWorksheet,
       retryInspection,
+      retryWorksheet,
       selectWorksheet,
+      selectedWorksheets,
       setHeaderRowIndex,
       state.bytes,
       state.error,
-      state.extraction,
       state.fileName,
-      state.headerRowIndex,
       state.inspectionWarnings,
       state.phase,
-      state.selectedWorksheetId,
       state.sizeBytes,
       state.workbook,
       state.worksheets,

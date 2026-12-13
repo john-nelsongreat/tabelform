@@ -14,6 +14,7 @@ import {
   type ExcelWorkerState,
 } from '../../src/worker/excel-handler'
 import {
+  buildMultiWorksheetFixture,
   buildWorksheetFixture,
   buildWorksheetFixtureWithSharedStringsXml,
 } from '../support/xlsx-fixture'
@@ -120,6 +121,111 @@ describe('Excel worker request handling', () => {
         },
       },
     })
+  })
+
+  test('multiple worksheets use the same inspection gate and retain distinct identities', async () => {
+    const log: string[] = []
+    const rowsBySheet: Record<string, readonly (readonly string[])[]> = {
+      Sales: [
+        ['Code', 'Amount'],
+        ['00123', '10'],
+      ],
+      Customers: [
+        ['Customer report'],
+        ['Customer ID', 'Name'],
+        ['C-1', 'Ada'],
+      ],
+      Hidden: [['Month'], ['Jan']],
+    }
+    const readWorksheet = vi.fn(async (_bytes: Uint8Array, sheetName: string) => ({
+      sheetName,
+      rows: rowsBySheet[sheetName] ?? [],
+    }))
+    const deps = dependencies(log, { readWorksheet })
+    const inspected = await handleExcelRequest(
+      initialExcelWorkerState,
+      inspectRequest(buildMultiWorksheetFixture()),
+      deps,
+    )
+    const worksheets = inspected.state.workbook?.inspection.worksheets ?? []
+    const idFor = (name: string) => worksheets.find((sheet) => sheet.name === name)!.id
+    expect(log).toEqual(['inspect'])
+
+    const sales = await handleExcelRequest(
+      inspected.state,
+      extractRequest({
+        id: 20,
+        revision: 20,
+        datasetId: 'dataset-sales',
+        worksheetId: idFor('Sales'),
+      }),
+      deps,
+    )
+    const customers = await handleExcelRequest(
+      sales.state,
+      extractRequest({
+        id: 21,
+        revision: 21,
+        datasetId: 'dataset-customers',
+        worksheetId: idFor('Customers'),
+        headerRowIndex: 2,
+      }),
+      deps,
+    )
+    const hidden = await handleExcelRequest(
+      customers.state,
+      extractRequest({
+        id: 22,
+        revision: 22,
+        datasetId: 'dataset-hidden',
+        worksheetId: idFor('Hidden'),
+      }),
+      deps,
+    )
+
+    expect(log).toEqual(['inspect', 'read:Sales', 'read:Customers', 'read:Hidden'])
+    const results = [sales, customers, hidden].map((outcome) => {
+      expect(outcome.response).toMatchObject({ type: 'excelExtractResult', result: { ok: true } })
+      if (outcome.response.type !== 'excelExtractResult' || !outcome.response.result.ok) {
+        throw new Error('Expected a successful extraction response.')
+      }
+      return outcome.response.result
+    })
+    expect(results.map((result) => result.projection.worksheetName)).toEqual([
+      'Sales',
+      'Customers',
+      'Hidden',
+    ])
+    expect(results.map((result) => result.projection.view.id)).toEqual([
+      'dataset-sales',
+      'dataset-customers',
+      'dataset-hidden',
+    ])
+    expect(new Set(results.map((result) => result.projection.worksheetId)).size).toBe(3)
+    expect(new Set(results.map((result) => result.projection.workbookId))).toEqual(
+      new Set(['workbook-10']),
+    )
+    for (const result of results) {
+      expect(
+        new Set(result.projection.rowOrigins.map((origin) => origin.sheetId)),
+      ).toEqual(new Set([result.projection.worksheetId]))
+    }
+
+    const readCount = readWorksheet.mock.calls.length
+    const stale = await handleExcelRequest(
+      hidden.state,
+      extractRequest({
+        id: 23,
+        revision: 23,
+        workbookRevision: 9,
+        worksheetId: idFor('Sales'),
+      }),
+      deps,
+    )
+    expect(stale.response).toMatchObject({
+      result: { ok: false, errors: [{ code: 'workbook-not-inspected' }] },
+    })
+    expect(readWorksheet).toHaveBeenCalledTimes(readCount)
   })
 
   test('extraction is structurally impossible before a successful inspection in this worker', async () => {
