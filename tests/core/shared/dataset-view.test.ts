@@ -212,6 +212,17 @@ describe('shared DatasetView service intake', () => {
     ])
   })
 
+  test('accepts the exact Excel worksheet column ceiling', () => {
+    const columns = Array.from({ length: MAX_EXCEL_COLUMN }, (_, index) => `Column ${index + 1}`)
+    const source = view({
+      columns,
+      rows: [],
+      kinds: columns.map((_, index) => kind(`col${index + 1}`, 'text')),
+      rowCount: 0,
+    })
+    expect(acceptDatasetView(excelInput(source)).ok).toBe(true)
+  })
+
   test('does not impose the Excel worksheet column ceiling on CSV views', () => {
     const columns = Array.from(
       { length: MAX_EXCEL_COLUMN + 1 },
