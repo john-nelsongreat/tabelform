@@ -264,6 +264,17 @@ describe('shared DatasetView service intake', () => {
       view: { ...missingProvenance.view, provenance: null as unknown as DatasetView['provenance'] },
     }))).toContain('invalid-shape')
 
+    const malformedKind = excelInput()
+    expect(errorCodes(acceptDatasetView({
+      ...malformedKind,
+      view: {
+        ...malformedKind.view,
+        kinds: malformedKind.view.kinds.map((item, index) =>
+          index === 0 ? { ...item, sampleUnparsed: [null] as unknown as ColumnKind['sampleUnparsed'] } : item,
+        ),
+      },
+    }))).toContain('invalid-kind')
+
     const malformedLineage = excelInput()
     expect(malformedLineage.lineage).not.toBeNull()
     expect(errorCodes(acceptDatasetView({
