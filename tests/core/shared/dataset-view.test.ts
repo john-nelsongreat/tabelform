@@ -254,6 +254,65 @@ describe('shared DatasetView service intake', () => {
     expect(errorCodes(badSheet)).toContain('invalid-lineage')
   })
 
+  test('returns structured errors for malformed runtime inputs instead of throwing', () => {
+    expect(() => acceptDatasetView(null as unknown as SharedDatasetView)).not.toThrow()
+    expect(errorCodes(acceptDatasetView(null as unknown as SharedDatasetView))).toContain('invalid-view')
+
+    const missingProvenance = excelInput()
+    expect(errorCodes(acceptDatasetView({
+      ...missingProvenance,
+      view: { ...missingProvenance.view, provenance: null as unknown as DatasetView['provenance'] },
+    }))).toContain('invalid-shape')
+
+    const malformedLineage = excelInput()
+    expect(malformedLineage.lineage).not.toBeNull()
+    expect(errorCodes(acceptDatasetView({
+      ...malformedLineage,
+      lineage: { ...malformedLineage.lineage!, rowOrigins: [null] as unknown as DatasetViewLineage['rowOrigins'] },
+    }))).toContain('invalid-lineage')
+  })
+
+  test('rejects duplicated, reordered and cross-column source origins', () => {
+    const input = excelInput()
+    const lineage = input.lineage
+    if (lineage === null) throw new Error('Expected lineage')
+
+    const duplicateRows = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        rowOrigins: lineage.rowOrigins.map((origin, index) =>
+          index === 1 ? { ...origin, row: lineage.rowOrigins[0]!.row } : origin,
+        ),
+      },
+    })
+    expect(errorCodes(duplicateRows)).toContain('invalid-lineage')
+
+    const reorderedRows = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        rowOrigins: [...lineage.rowOrigins].reverse(),
+      },
+    })
+    expect(errorCodes(reorderedRows)).toContain('invalid-lineage')
+
+    const wrongColumn = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        cellOrigins: lineage.cellOrigins.map((row, rowIndex) =>
+          rowIndex === 1
+            ? row.map((cell, columnIndex) =>
+                columnIndex === 1 ? { ...cell, column: 3 } : cell,
+              )
+            : row,
+        ),
+      },
+    })
+    expect(errorCodes(wrongColumn)).toContain('invalid-lineage')
+  })
+
   test('rejects value semantics that claim unavailable displayed values', () => {
     const input = excelInput()
     if (input.valueSemantics === null) throw new Error('Expected value semantics')
