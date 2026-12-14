@@ -96,8 +96,11 @@ function assessAcceptedDatasetView(input: SharedDatasetView): DatasetViewQuality
   }
 
   if (scan.emptyRowIndexes.length > 0) {
+    // A Set avoids repeated linear searches when mapping many empty rows back to
+    // worksheet origins. The lookup remains linear overall for large sheets.
+    const emptyRowIndexes = new Set(scan.emptyRowIndexes)
     const rowSources = lineage?.rowOrigins
-      .filter((_, index) => scan.emptyRowIndexes.includes(index))
+      .filter((_, index) => emptyRowIndexes.has(index))
       .map((origin) => origin.row)
     issues.push({
       code: 'empty-rows',
