@@ -289,12 +289,13 @@ function validateLineage(
     )
   }
 
-  const validOrigin = (origin: DatasetViewCellOrigin): boolean =>
+  const validOrigin = (origin: unknown): origin is DatasetViewCellOrigin =>
+    isRecord(origin) &&
     origin.sheetId === lineage.worksheetId &&
-    isPositiveInteger(origin.row) &&
-    origin.row <= MAX_EXCEL_ROW &&
-    isPositiveInteger(origin.column) &&
-    origin.column <= MAX_EXCEL_COLUMN
+    isPositiveInteger(origin.row as number) &&
+    (origin.row as number) <= MAX_EXCEL_ROW &&
+    isPositiveInteger(origin.column as number) &&
+    (origin.column as number) <= MAX_EXCEL_COLUMN
 
   let previousColumn = 0
   let headerRow: number | null = null
@@ -319,9 +320,10 @@ function validateLineage(
   let previousRow = 0
   for (const [index, origin] of lineage.rowOrigins.entries()) {
     if (
+      !isRecord(origin) ||
       origin.sheetId !== lineage.worksheetId ||
-      !isPositiveInteger(origin.row) ||
-      origin.row > MAX_EXCEL_ROW
+      !isPositiveInteger(origin.row as number) ||
+      (origin.row as number) > MAX_EXCEL_ROW
     ) {
       errors.push(
         serviceError(
