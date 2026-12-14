@@ -10,7 +10,6 @@ import type { ColumnKind, DatasetView, LogicalKind } from '../types.ts'
  * parser-neutral: it imports the shared contract and existing import limits only.
  */
 
-export const MAX_SHARED_DATASET_COLUMNS = 16_384
 export const MAX_EXCEL_ROW = 1_048_576
 export const MAX_EXCEL_COLUMN = 16_384
 
@@ -386,11 +385,11 @@ export function acceptDatasetView(input: SharedDatasetView): SharedDatasetViewRe
     )
   }
 
-  if (view.columns.length > MAX_SHARED_DATASET_COLUMNS) {
+  if (view.provenance.workspace === 'excel' && view.columns.length > MAX_EXCEL_COLUMN) {
     errors.push(
       serviceError(
         'column-limit-exceeded',
-        `This dataset has ${view.columns.length.toLocaleString('en-US')} columns, above the ${MAX_SHARED_DATASET_COLUMNS.toLocaleString('en-US')}-column service limit.`,
+        `This Excel worksheet has ${view.columns.length.toLocaleString('en-US')} columns, above the ${MAX_EXCEL_COLUMN.toLocaleString('en-US')}-column worksheet limit.`,
       ),
     )
   }
