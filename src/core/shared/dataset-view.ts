@@ -322,8 +322,9 @@ function validateLineage(
     if (
       !isRecord(origin) ||
       origin.sheetId !== lineage.worksheetId ||
-      !isPositiveInteger(origin.row as number) ||
-      (origin.row as number) > MAX_EXCEL_ROW
+      typeof origin.row !== 'number' ||
+      !isPositiveInteger(origin.row) ||
+      origin.row > MAX_EXCEL_ROW
     ) {
       errors.push(
         serviceError(
