@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import { analyzeDatasetView } from '../../../src/core/shared/analysis'
 import {
-  MAX_SHARED_DATASET_COLUMNS,
+  MAX_EXCEL_COLUMN,
   sharedDatasetViewFromCsv,
   sharedDatasetViewFromExcelProjection,
   type DatasetViewLineage,
@@ -263,7 +263,7 @@ describe('shared DatasetView analytics', () => {
 
     const oversized = excelInput(
       view({
-        columns: Array.from({ length: MAX_SHARED_DATASET_COLUMNS + 1 }, (_, index) => `C${index}`),
+        columns: Array.from({ length: MAX_EXCEL_COLUMN + 1 }, (_, index) => `C${index}`),
         rows: [],
         kinds: [],
         rowCount: 0,
