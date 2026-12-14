@@ -182,7 +182,7 @@ function validateKinds(
       continue
     }
     for (const sample of kind.sampleUnparsed) {
-      if (!isPositiveInteger(sample.rowSource) || typeof sample.value !== 'string') {
+      if (!isRecord(sample) || !isPositiveInteger(sample.rowSource as number) || typeof sample.value !== 'string') {
         errors.push(
           serviceError(
             'invalid-kind',
@@ -333,7 +333,7 @@ function validateLineage(
       )
       break
     }
-    if (origin.row <= previousRow) {
+    if (origin.row <= previousRow || (headerRow !== null && origin.row <= headerRow)) {
       errors.push(serviceError('invalid-lineage', `Row origin ${index + 1} is duplicated or out of worksheet order.`))
       break
     }
