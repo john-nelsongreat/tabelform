@@ -15,7 +15,7 @@ const PHONE_LIKE = /^\+[\d\s().-]{5,}$/
 const EXAMPLE_LIMIT = 20
 
 export interface FormulaExample {
-  /** 1-based imported record index; null for headers and when no row sources were given. */
+  /** 1-based worksheet row for Excel data cells; null for CSV data cells and headers. */
   rowSource: number | null
   columnId: string
   value: Cell
