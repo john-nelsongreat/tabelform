@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 
 import {
   acceptDatasetView,
-  MAX_SHARED_DATASET_COLUMNS,
+  MAX_EXCEL_COLUMN,
   sharedDatasetViewFromCsv,
   sharedDatasetViewFromExcelProjection,
   type DatasetViewCellOrigin,
@@ -191,14 +191,14 @@ describe('shared DatasetView service intake', () => {
     )
   })
 
-  test('refuses oversized row and column counts before walking the grid', () => {
+  test('refuses oversized row and Excel column counts before walking the grid', () => {
     const oversizedRows = view({ rowCount: MAX_RECORD_COUNT + 1, rows: [] })
     expect(errorCodes(acceptDatasetView(excelInput(oversizedRows)))).toEqual([
       'row-limit-exceeded',
     ])
 
     const columns = Array.from(
-      { length: MAX_SHARED_DATASET_COLUMNS + 1 },
+      { length: MAX_EXCEL_COLUMN + 1 },
       (_, index) => `Column ${index + 1}`,
     )
     const oversizedColumns = view({
@@ -210,6 +210,26 @@ describe('shared DatasetView service intake', () => {
     expect(errorCodes(acceptDatasetView(excelInput(oversizedColumns)))).toEqual([
       'column-limit-exceeded',
     ])
+  })
+
+  test('does not impose the Excel worksheet column ceiling on CSV views', () => {
+    const columns = Array.from(
+      { length: MAX_EXCEL_COLUMN + 1 },
+      (_, index) => `Column ${index + 1}`,
+    )
+    const csvView = view({
+      id: 'csv-wide-dataset',
+      columns,
+      rows: [],
+      kinds: columns.map((_, index) => kind(`col${index + 1}`, 'text')),
+      rowCount: 0,
+      provenance: { workspace: 'csv', fileName: 'wide.csv', revision: 1 },
+    })
+
+    expect(acceptDatasetView(sharedDatasetViewFromCsv(csvView))).toEqual({
+      ok: true,
+      value: sharedDatasetViewFromCsv(csvView),
+    })
   })
 
   test('rejects lineage that does not match the projected grid', () => {
