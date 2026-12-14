@@ -104,7 +104,6 @@ describe('shared DatasetView analytics', () => {
       rowCount: 3,
       columnCount: 4,
       emptyCellCount: 5,
-      emptyHeaderCount: 0,
       nonAsciiCellCount: 1,
     })
     expect(result.analysis.formula).toMatchObject({
