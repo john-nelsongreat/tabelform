@@ -855,11 +855,40 @@ jobs:
             /tmp/tabelform-opc-preflight \
             > /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
 
+      - name: Verify composed SheetPatch and rxls writers in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-rust-writer-probes/browser-smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/chromium-writer-worker-smoke.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-sheetpatch-verify.json
+          python scripts/xlsx-writer-raw-record-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-opc-preflight/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
+
       - name: Upload Chromium worker evidence
         if: always()
         uses: actions/upload-artifact@v6
         with:
           name: b6-6-opc-preflight-chromium
-          path: /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+          path: |
+            /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+            /tmp/tabelform-opc-preflight/chromium-writer-worker-smoke.json
+            /tmp/tabelform-opc-preflight/browser-sheetpatch-verify.json
+            /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
+            /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
+            /tmp/tabelform-xlsx-writer-research/browser-*-roundtrip.xlsx
           if-no-files-found: error
           retention-days: 30
