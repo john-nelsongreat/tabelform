@@ -586,3 +586,59 @@ export function applyExcelWorksheetOperation(
     },
   }
 }
+
+
+export interface ExcelWorksheetOperationPreview {
+  operation: ExcelWorksheetOperation
+  sourceRevision: number
+  candidateProjection: ExcelWorksheetDatasetProjection
+  report: ExcelWorksheetOperationReport
+  requiresConfirmation: boolean
+}
+
+export type ExcelWorksheetOperationPreviewResult =
+  | { ok: true; preview: ExcelWorksheetOperationPreview }
+  | { ok: false; errors: readonly ExcelWorksheetOperationError[] }
+
+export function isDestructiveExcelWorksheetOperation(
+  operation: ExcelWorksheetOperation,
+): boolean {
+  return operation.type === 'selectRows'
+    || operation.type === 'removeRows'
+    || operation.type === 'selectColumns'
+    || operation.type === 'removeColumns'
+    || operation.type === 'removeDuplicates'
+    || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
+}
+
+/**
+ * Produce a candidate projection without changing the supplied projection.
+ * B6.5's workspace must require explicit confirmation before adopting a plan
+ * whose requiresConfirmation flag is true.
+ */
+export function previewExcelWorksheetOperation(
+  projection: ExcelWorksheetDatasetProjection,
+  operation: unknown,
+  workbook: ExcelWorkbook,
+  worksheet: ExcelWorksheet,
+): ExcelWorksheetOperationPreviewResult {
+  const parsed = excelWorksheetOperationSchema.safeParse(operation)
+  if (!parsed.success) {
+    return {
+      ok: false,
+      errors: [{ code: 'invalid-operation', message: 'The worksheet operation is invalid. Review its parameters and try again.' }],
+    }
+  }
+  const result = applyExcelWorksheetOperation(projection, parsed.data, workbook, worksheet)
+  if (!result.ok) return result
+  return {
+    ok: true,
+    preview: {
+      operation: parsed.data,
+      sourceRevision: projection.view.provenance.revision,
+      candidateProjection: result.projection,
+      report: result.report,
+      requiresConfirmation: isDestructiveExcelWorksheetOperation(parsed.data),
+    },
+  }
+}

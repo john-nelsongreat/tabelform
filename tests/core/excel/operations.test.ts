@@ -6,7 +6,10 @@ import {
   type ExcelWorkbook,
   type ExcelWorksheet,
 } from '../../../src/core/excel/model'
-import { applyExcelWorksheetOperation } from '../../../src/core/excel/operations'
+import {
+  applyExcelWorksheetOperation,
+  previewExcelWorksheetOperation,
+} from '../../../src/core/excel/operations'
 
 function makeWorkbook(overrides: Partial<ExcelWorkbook> = {}): ExcelWorkbook {
   return {
@@ -410,6 +413,24 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     expect(columns.ok).toBe(true)
     if (!columns.ok) throw new Error('Expected column operation to succeed.')
     expect(columns.projection.cellSemantics[0]).toEqual(projection.cellSemantics[0]?.slice(0, 2))
+  })
+
+  test('previews destructive missing and duplicate operations without mutating the source projection', () => {
+    const projection = makeSemanticProjection()
+    const before = JSON.stringify(projection)
+    const preview = previewExcelWorksheetOperation(projection, {
+      type: 'removeDuplicates',
+      columnIds: ['amount', 'region'],
+      keep: 'first',
+      caseSensitive: false,
+      trimValues: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected duplicate preview to succeed.')
+    expect(preview.preview.requiresConfirmation).toBe(true)
+    expect(preview.preview.candidateProjection.rowOrigins.map((origin) => origin.row)).toEqual([2, 3, 4])
+    expect(JSON.stringify(projection)).toBe(before)
   })
 
   test('returns an actionable error for malformed operations and projections', () => {

@@ -636,12 +636,13 @@ Implement supported row/column selection, removal, rename and reorder operations
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E. Owner review remains required; no XLSX write-back or formula/reference rewriting is claimed.
 ### B6.2 — Implement missing-value and duplicate handling for worksheets
-[ ] **NOT STARTED**
+[P] ENGINE IMPLEMENTED — AWAITING OWNER VERIFICATION AND B6.5 WORKSPACE CONFIRMATION GATE
 
-Implement explicit missing-value policies and duplicate detection with configurable comparison columns and keep-first/keep-last behavior where appropriate. Distinguish blank cells, empty strings, whitespace and formula cells. Require preview before applying destructive removal.
+Implement blank, empty-string, whitespace and formula-aware missing-value handling. Support filling selected cells, dropping rows by any/all selected-column policy, and removing duplicates by selected key columns with keep-first/last, case and trimming controls. Formula cells are excluded by default; including cached formula values is explicit. Blank, empty-string and whitespace duplicate keys remain distinct.
 
-**Required verification:** Fixtures covering blanks, whitespace, formulas, duplicate keys, case/space rules and multi-sheet scope; regression and preview tests.
+**Evidence:** The OOXML reader indexes formula and explicit empty-string addresses, including inline strings and shared-string entries. Each projected cell carries formula identity plus blank/empty-string/whitespace/value classification. The bounded index is capped at 250,000 addresses per category per worksheet; truncated or unavailable metadata marks the projection incomplete and operations refuse to guess. The index is transient and is reconstructed from the immutable source XLSX rather than persisted in the workbook record. The engine implements fill, drop-rows, duplicate removal and immutable preview plans with source revision and an explicit requires-confirmation flag. Focused tests cover the OOXML cell classes, formula policies, missing policies, duplicate key semantics, keep-first/last, lineage and preview immutability.
 
+**Required verification:** Exact-head GitHub Actions typecheck, lint, focused/full unit tests, build, security/scope guards, dev smoke and Chromium E2E. B6.5 must wire the confirmation flag into the workspace and only adopt destructive candidates after explicit user confirmation. Original workbook bytes and formula expressions remain unchanged.
 ### B6.3 — Implement data type and value transformations
 [ ] **NOT STARTED**
 
