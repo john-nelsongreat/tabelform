@@ -1,0 +1,16 @@
+[package]
+name = "tabelform-opc-preflight"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "tabelform-opc-preflight"
+path = "src/main.rs"
+
+[dependencies]
+betteroffice-opc = { git = "https://github.com/openooxml/betteroffice", rev = "9655353dcf94b46db8abf4072d326a2b236fbbf8" }
+wasm-bindgen = "0.2"
