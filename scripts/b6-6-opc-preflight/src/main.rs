@@ -10,8 +10,9 @@ fn main() {
         process::exit(66);
     });
     match tabelform_opc_preflight::validate(&bytes) {
-        Ok((parts, expanded)) => println!(
-            "{{\"valid\":true,\"parts\":{parts},\"expandedBytes\":{expanded}}}"
+        Ok(report) => println!(
+            "{{\"valid\":true,\"parts\":{},\"expandedBytes\":{},\"zip64\":{}}}",
+            report.entries, report.expanded_bytes, report.zip64
         ),
         Err(error) => {
             eprintln!("{{\"valid\":false,\"error\":{}}}", serde_escape(&error));
