@@ -28,9 +28,9 @@ try {
   page.on('console', message => console.log('BROWSER_CONSOLE', message.type(), message.text()));
   page.on('pageerror', error => console.log('BROWSER_PAGE_ERROR', error.stack || error.message));
   page.on('requestfailed', request => console.log('BROWSER_REQUEST_FAILED', request.url(), request.failure()?.errorText));
-  await page.goto(baseUrl + '/prototypes/xlsx-hybrid/security-harness.html');
+  await page.goto(baseUrl + '/security-harness.html');
   const results = await page.evaluate(async () => {
-    const worker = new Worker('/prototypes/xlsx-hybrid/security-worker.mjs', { type: 'module' });
+    const worker = new Worker('/security-worker.mjs', { type: 'module' });
     const waitFor = (name, timeoutMs = 30000) => new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         cleanup();
