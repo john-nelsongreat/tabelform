@@ -275,3 +275,53 @@ jobs:
           path: /tmp/tabelform-hucre-prototype/**
           if-no-files-found: error
           retention-days: 30
+
+
+  streaming-writer-boundaries:
+    name: XLSX cell-text limits and sheet rollover
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install independent workbook oracle
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+      - name: Install both pinned writer candidates
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-boundaries/hucre /tmp/tabelform-xlsx-boundaries/xlsxflow
+          printf '{"name":"xlsx-boundaries","version":"1.0.0","private":true}\n' > /tmp/tabelform-xlsx-boundaries/hucre/package.json
+          printf '{"name":"xlsx-boundaries","version":"1.0.0","private":true}\n' > /tmp/tabelform-xlsx-boundaries/xlsxflow/package.json
+          npm install --prefix /tmp/tabelform-xlsx-boundaries/hucre \
+            --ignore-scripts --no-audit --no-fund hucre@1.4.0
+          npm install --prefix /tmp/tabelform-xlsx-boundaries/xlsxflow \
+            --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm audit --prefix /tmp/tabelform-xlsx-boundaries/hucre --audit-level=high --json \
+            > /tmp/tabelform-xlsx-boundaries/hucre-audit.json
+          npm audit --prefix /tmp/tabelform-xlsx-boundaries/xlsxflow --audit-level=high --json \
+            > /tmp/tabelform-xlsx-boundaries/xlsxflow-audit.json
+          mkdir -p scripts/xlsx-writer-boundary-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-xlsx-boundaries/hucre/node_modules/hucre \
+            scripts/xlsx-writer-boundary-prototype/node_modules/hucre
+          ln -s /tmp/tabelform-xlsx-boundaries/xlsxflow/node_modules/@xlsxflow/core \
+            scripts/xlsx-writer-boundary-prototype/node_modules/@xlsxflow/core
+      - name: Exercise maximum text, overflow refusal and sheet rollover
+        run: |
+          node scripts/xlsx-writer-boundary-prototype/boundary-probe.mjs \
+            > /tmp/tabelform-xlsx-boundaries/boundary-report.json
+          python scripts/xlsx-writer-boundary-prototype/verify.py \
+            /tmp/tabelform-xlsx-boundaries \
+            > /tmp/tabelform-xlsx-boundaries/verify.json
+      - name: Upload boundary evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xlsx-writer-boundary-prototype
+          path: /tmp/tabelform-xlsx-boundaries/**
+          if-no-files-found: error
+          retention-days: 30
