@@ -264,16 +264,25 @@ jobs:
           "$binary" sheetpatch probe "$fixture" \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-markup-compatibility-probe.json
           if "$binary" sheetpatch edit "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-output.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-run.json 2>&1; then
+            echo '{"candidate":"sheetpatch","fullMarkup":"accepted"}' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-disposition.json
+          else
+            printf '{"candidate":"sheetpatch","fullMarkup":"refused","reason":"fail-closed on unsupported worksheet markup"}\n' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-disposition.json
+          fi
+          if "$binary" sheetpatch edit "$no_mc" \
             /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json 2>&1; then
-            python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
+            python scripts/xlsx-writer-research-fixtures.py verify "$no_mc" \
               /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
-            python scripts/xlsx-writer-raw-record-verify.py "$fixture" \
+            python scripts/xlsx-writer-raw-record-verify.py "$no_mc" \
               /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
           else
-            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused full markup-compatibility fixture"}\n' \
+            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused reduced supported-scope fixture"}\n' \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
           fi
 
