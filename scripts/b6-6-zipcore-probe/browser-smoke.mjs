@@ -23,7 +23,8 @@ const routes = new Map([
   ['/fixtures/duplicate.xlsx', join(writerDir, 'security', 'duplicate.xlsx')],
   ['/fixtures/duplicate-critical.xlsx', join(writerDir, 'security', 'duplicate-critical.xlsx')],
   ['/fixtures/traversal.xlsx', join(writerDir, 'security', 'traversal.xlsx')],
-  ['/fixtures/oversized.xlsx', join(writerDir, 'security', 'oversized.xlsx')]
+  ['/fixtures/oversized.xlsx', join(writerDir, 'security', 'oversized.xlsx')],
+  ['/fixtures/zip64-eocd-flood.xlsx', join(writerDir, 'security', 'zip64-eocd-flood.xlsx')]
 ]);
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
