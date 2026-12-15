@@ -410,6 +410,12 @@ jobs:
               /tmp/tabelform-xlsx-writer-research/ironsheet-opaque-roundtrip.xlsx \
               > /tmp/tabelform-xlsx-writer-research/ironsheet-raw-record-verify.json
           fi
+          if [ -f /tmp/tabelform-xlsx-writer-research/sheetkit-opaque-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-raw-record-verify.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              /tmp/tabelform-xlsx-writer-research/sheetkit-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetkit-raw-record-verify.json
+          fi
           run_candidate office-kit
           run_candidate xlsxflow
           run_candidate hucre
