@@ -340,7 +340,7 @@ function parseNumericValue(
   const exponentIndex = value.search(/[eE]/)
   if (exponentIndex >= 0) {
     const exponentText = value.slice(exponentIndex + 1)
-    if (!/^[+-]?\\d+$/.test(exponentText)) return null
+    if (!/^[+-]?\d+$/.test(exponentText)) return null
     exponent = 'e' + exponentText
     value = value.slice(0, exponentIndex)
   }
@@ -363,19 +363,19 @@ function parseNumericValue(
       groups.length < 2
       || groups[0]!.length < 1
       || groups[0]!.length > 3
-      || !/^\\d+$/.test(groups[0]!)
-      || groups.slice(1).some((group) => group.length !== 3 || !/^\\d{3}$/.test(group))
+      || !/^\d+$/.test(groups[0]!)
+      || groups.slice(1).some((group) => group.length !== 3 || !/^\d{3}$/.test(group))
     ) {
       return null
     }
     integerPart = groups.join('')
   }
 
-  if (integerPart !== '' && !/^\\d+$/.test(integerPart)) return null
-  if (fractionPart !== '' && !/^\\d+$/.test(fractionPart)) return null
+  if (integerPart !== '' && !/^\d+$/.test(integerPart)) return null
+  if (fractionPart !== '' && !/^\d+$/.test(fractionPart)) return null
   if (integerPart === '' && fractionPart === '') return null
   if (integerPart === '') integerPart = '0'
-  integerPart = integerPart.replace(/^0+(?=\\d)/, '')
+  integerPart = integerPart.replace(/^0+(?=\d)/, '')
 
   return sign + integerPart
     + (parts.length === 2 ? '.' + fractionPart : '')
@@ -398,7 +398,7 @@ function formatDateParts(year: number, month: number, day: number): string | nul
 }
 
 function parseTimePart(value: string): string | null {
-  const match = /^(\\d{1,2}):(\\d{2})(?::(\\d{2})(?:\\.(\\d{1,3}))?)?$/.exec(value)
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\\.(\d{1,3}))?)?$/.exec(value)
   if (!match) return null
   const hour = Number(match[1])
   const minute = Number(match[2])
@@ -433,11 +433,11 @@ function parseDateValue(
   if (timePart !== undefined && time === null) return null
 
   let date: string | null = null
-  const iso = /^(\\d{4})-(\\d{1,2})-(\\d{1,2})$/.exec(datePart)
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(datePart)
   if (iso) {
     date = formatDateParts(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   } else {
-    const locale = /^(\\d{1,4})[./-](\\d{1,2})[./-](\\d{1,4})$/.exec(datePart)
+    const locale = /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$/.exec(datePart)
     if (locale) {
       const first = Number(locale[1])
       const second = Number(locale[2])
