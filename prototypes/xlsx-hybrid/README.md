@@ -94,3 +94,9 @@ Prototype 10 expands XML entity-declaration defenses with UTF-16LE and UTF-16BE
 BOM-encoded parts, lowercase declaration spellings, and a DOCTYPE marker positioned
 across a decompression chunk boundary. Each must be rejected as
 `workbook-metadata-invalid` by the real Worker preflight before SheetPatch.
+
+
+Prototype 11 adds percent-encoded package-path attacks: encoded dot segments,
+backslashes, leading slashes, NUL bytes, double-encoded traversal, encoded
+drive prefixes, and encoded URI schemes. Every path must be refused by the
+production preflight before the writer is reached.

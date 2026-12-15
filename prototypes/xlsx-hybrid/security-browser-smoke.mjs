@@ -80,7 +80,14 @@ try {
         { name: 'dtd-utf16le', fileName: 'dtd-utf16le.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
         { name: 'dtd-utf16be', fileName: 'dtd-utf16be.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
         { name: 'dtd-lowercase', fileName: 'dtd-lowercase.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
-        { name: 'dtd-chunk-boundary', fileName: 'dtd-chunk-boundary.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' }
+        { name: 'dtd-chunk-boundary', fileName: 'dtd-chunk-boundary.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
+        { name: 'encoded-traversal', fileName: 'encoded-traversal.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'encoded-backslash', fileName: 'encoded-backslash.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'encoded-absolute', fileName: 'encoded-absolute.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'encoded-null', fileName: 'encoded-null.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'double-encoded-traversal', fileName: 'double-encoded-traversal.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'encoded-drive', fileName: 'encoded-drive.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' },
+        { name: 'encoded-scheme', fileName: 'encoded-scheme.xlsx', preflight: false, patch: false, code: 'unsafe-package-path' }
       ];
       const results = [];
       for (const test of cases) {
