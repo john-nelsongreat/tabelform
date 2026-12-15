@@ -20,6 +20,8 @@ def count_rows(archive: zipfile.ZipFile, part: str) -> tuple[int, str | None, st
                 cells = element.findall("main:c", NS)
                 if cells:
                     value = cells[0].findtext("main:v", namespaces=NS)
+                    if value is None:
+                        value = cells[0].findtext(".//main:t", namespaces=NS)
                     if count == 1:
                         first = value
                     last = value
@@ -40,7 +42,7 @@ def verify(path: Path) -> dict:
         "sheetNames": sheets,
         "firstSheet": {"rowCount": first[0], "firstValue": first[1], "lastValue": first[2]},
         "secondSheet": {"rowCount": second[0], "firstValue": second[1], "lastValue": second[2]},
-        "pass": crc and sheets == ["Data", "Data_2"] and first == (1_048_576, "ID", "1048575") and second == (2, "ID", "1048577")
+        "pass": crc and sheets == ["Data", "Data_2"] and first == (1_048_576, "ID", "1048575") and second == (3, "ID", "1048577")
     }
 
 
