@@ -13,12 +13,20 @@ with zipfile.ZipFile(path) as z:
     table_xml = z.read("xl/tables/table1.xml").decode("utf-8") if "xl/tables/table1.xml" in names else ""
 wb = load_workbook(path, read_only=True, data_only=True)
 ws = wb["Data"]
+row_count = 0
+first_account = None
+last_account = None
+for (value,) in ws.iter_rows(min_col=2, max_col=2, values_only=True):
+    row_count += 1
+    if row_count == 2: first_account = value
+    last_account = value
+
 result = {
     "path": str(path), "zipCrcTest": crc,
     "duplicateEntryNames": len(names) != len(set(names)),
-    "rowCount": ws.max_row,
-    "firstAccount": ws["B2"].value,
-    "lastAccount": ws["B100001"].value,
+    "rowCount": row_count,
+    "firstAccount": first_account,
+    "lastAccount": last_account,
     "auditState": wb["Audit"].sheet_state,
     "tablePartPresent": bool(table_xml),
     "dataValidationXmlPresent": "<dataValidations" in sheet_xml
