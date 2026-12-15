@@ -617,16 +617,21 @@ jobs:
       - name: Independent LibreOffice reopen oracle
         if: always()
         run: |
-          set +e
+          set -euo pipefail
           mkdir -p /tmp/tabelform-xlsx-writer-research/libreoffice
           cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
           cp /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
-          for f in /tmp/tabelform-xlsx-writer-research/feature-rich*.xlsx /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx /tmp/tabelform-xlsx-writer-research/*-new-workbook.xlsx; do
-            [ -f "$f" ] || continue
-            soffice --headless --convert-to xlsx --outdir /tmp/tabelform-xlsx-writer-research/libreoffice "$f" \
-              > "/tmp/tabelform-xlsx-writer-research/libreoffice/$(basename "$f").log" 2>&1
-          done
-          soffice --version > /tmp/tabelform-xlsx-writer-research/libreoffice/version.txt
+          if ! command -v soffice >/dev/null 2>&1; then
+            echo "LibreOffice unavailable in this runner; independent reopen oracle not executed." \
+              > /tmp/tabelform-xlsx-writer-research/libreoffice/version.txt
+          else
+            soffice --version > /tmp/tabelform-xlsx-writer-research/libreoffice/version.txt
+            for f in /tmp/tabelform-xlsx-writer-research/feature-rich*.xlsx /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx /tmp/tabelform-xlsx-writer-research/*-new-workbook.xlsx; do
+              [ -f "$f" ] || continue
+              soffice --headless --convert-to xlsx --outdir /tmp/tabelform-xlsx-writer-research/libreoffice "$f" \
+                > "/tmp/tabelform-xlsx-writer-research/libreoffice/$(basename "$f").log" 2>&1 || true
+            done
+          fi
 
       - name: Collect provenance and upload research evidence
         if: always()
