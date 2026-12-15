@@ -100,7 +100,10 @@ mod tests {
         let output = patch_text_cell_impl(&source, "Data", "A1", "prototype & verified")
             .expect("supported text edit succeeds");
 
-        assert_eq!(source, source_copy, "the caller's original bytes stay immutable");
+        assert_eq!(
+            source, source_copy,
+            "the caller's original bytes stay immutable"
+        );
         assert_eq!(opaque_before, OPAQUE_PART);
         assert_eq!(
             read_part(&output, "customXml/tabelform-sentinel.bin"),
@@ -128,7 +131,10 @@ mod tests {
         );
         let source = fixture_with_worksheet(&unsupported_sheet);
         let result = patch_text_cell_impl(&source, "Data", "A1", "must not write");
-        assert!(result.is_err(), "unsupported worksheet markup must fail closed");
+        assert!(
+            result.is_err(),
+            "unsupported worksheet markup must fail closed"
+        );
         assert_eq!(
             read_part(&source, "xl/worksheets/sheet1.xml"),
             unsupported_sheet.as_bytes(),
