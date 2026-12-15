@@ -15,6 +15,7 @@ on:
       - "scripts/xlsx-writer-new-*"
       - "scripts/xlsx-writer-security-*"
       - "scripts/xlsx-writer-large-*"
+      - "scripts/xlsx-writer-streaming-*"
       - "scripts/b6-6-opc-preflight/**"
       - "docs/B6.6-XLSX-WRITER-RESEARCH.md"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
