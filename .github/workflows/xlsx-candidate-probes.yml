@@ -1,7 +1,7 @@
 name: XLSX candidate evaluation
 
 concurrency:
-  group: b6-6-xlsx-candidate-${{ github.event.pull_request.head.ref || github.ref }}
+  group: b6-6-xlsx-candidate-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
