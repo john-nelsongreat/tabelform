@@ -17,6 +17,9 @@ on:
       - "scripts/xlsx-writer-large-*"
       - "scripts/xlsx-writer-streaming-*"
       - "scripts/b6-6-opc-preflight/**"
+      - "scripts/b6-6-rust-writer-probes/**"
+      - "scripts/b6-6-zipcore-probe/**"
+      - "scripts/b6-6-ironsheet-browser-probe/**"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
       - "tests/core/excel/real-workbook-preflight.test.ts"
       - "tests/core/excel/worksheet-extraction.integration.test.ts"
@@ -126,7 +129,7 @@ jobs:
       - name: Verify browser worker in Chromium
         run: |
           set -euo pipefail
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           npx vite preview scripts/xlsx-browser-probe --config scripts/xlsx-browser-probe/vite.config.ts --outDir /tmp/xlsx-reader-browser-dist --host 127.0.0.1 --port 4174 --strictPort > /tmp/xlsx-reader-preview.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
