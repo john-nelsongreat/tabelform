@@ -325,3 +325,76 @@ jobs:
           path: /tmp/tabelform-xlsx-boundaries/**
           if-no-files-found: error
           retention-days: 30
+
+
+  hucre-cell-limit-browser-guard:
+    name: Hucre cell-text guard in Chromium Worker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tabelform browser tooling and workbook oracle
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5
+      - name: Install Hucre in isolated prefix
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-hucre-browser-guard
+          printf '{"name":"hucre-browser-guard","version":"1.0.0","private":true}\n' \
+            > /tmp/tabelform-hucre-browser-guard/package.json
+          npm view hucre@1.4.0 dist.tarball dist.integrity license engines dependencies --json \
+            > /tmp/tabelform-hucre-browser-guard/package-provenance.json
+          npm install --prefix /tmp/tabelform-hucre-browser-guard \
+            --ignore-scripts --no-audit --no-fund hucre@1.4.0
+          npm audit --prefix /tmp/tabelform-hucre-browser-guard --audit-level=high --json \
+            > /tmp/tabelform-hucre-browser-guard/audit.json
+          mkdir -p scripts/xlsx-writer-boundary-prototype/node_modules
+          ln -s /tmp/tabelform-hucre-browser-guard/node_modules/hucre \
+            scripts/xlsx-writer-boundary-prototype/node_modules/hucre
+      - name: Build the boundary-guard browser Worker
+        run: |
+          npx vite build scripts/xlsx-writer-boundary-prototype/browser \
+            --config scripts/xlsx-writer-boundary-prototype/browser/vite.config.ts \
+            --outDir /tmp/tabelform-hucre-browser-guard/dist --emptyOutDir
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/tabelform-hucre-browser-playwright \
+            --no-audit --no-fund playwright@1.57.0
+          npx --prefix /tmp/tabelform-hucre-browser-playwright playwright install chromium
+      - name: Run exact-limit and oversized-cell cases in Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx vite preview scripts/xlsx-writer-boundary-prototype/browser \
+            --config scripts/xlsx-writer-boundary-prototype/browser/vite.config.ts \
+            --outDir /tmp/tabelform-hucre-browser-guard/dist \
+            --host 127.0.0.1 --port 4175 --strictPort \
+            > /tmp/tabelform-hucre-browser-guard/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4175/ >/dev/null; then break; fi
+            sleep 1
+          done
+          PLAYWRIGHT_MODULE=/tmp/tabelform-hucre-browser-playwright/node_modules/playwright/index.mjs \
+            node scripts/xlsx-writer-boundary-prototype/browser/browser-smoke.mjs \
+            /tmp/tabelform-hucre-browser-guard/hucre-valid-max-cell.xlsx \
+            > /tmp/tabelform-hucre-browser-guard/browser-report.json
+          python scripts/xlsx-writer-boundary-prototype/browser/verify.py \
+            /tmp/tabelform-hucre-browser-guard/hucre-valid-max-cell.xlsx \
+            > /tmp/tabelform-hucre-browser-guard/verify.json
+      - name: Upload browser guard evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hucre-cell-limit-browser-guard
+          path: /tmp/tabelform-hucre-browser-guard/**
+          if-no-files-found: error
+          retention-days: 30
