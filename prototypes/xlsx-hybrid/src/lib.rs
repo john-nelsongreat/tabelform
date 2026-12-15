@@ -226,4 +226,82 @@ mod tests {
             "the source worksheet remains untouched after refusal"
         );
     }
+
+    fn read_u16(bytes: &[u8], at: usize) -> usize {
+        u16::from_le_bytes([bytes[at], bytes[at + 1]]) as usize
+    }
+
+    fn read_u32(bytes: &[u8], at: usize) -> usize {
+        u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]) as usize
+    }
+
+    fn write_u16(bytes: &mut [u8], at: usize, value: usize) {
+        bytes[at..at + 2].copy_from_slice(&(value as u16).to_le_bytes());
+    }
+
+    fn write_u32(bytes: &mut [u8], at: usize, value: usize) {
+        bytes[at..at + 4].copy_from_slice(&(value as u32).to_le_bytes());
+    }
+
+    // Add deliberately different valid extra fields to one member's local
+    // header and central-directory record. ZIP permits these to differ.
+    fn fixture_with_distinct_extra_fields() -> Vec<u8> {
+        let mut bytes = fixture();
+        let eocd = bytes.windows(4).rposition(|w| w == b"PK\x05\x06").unwrap();
+        let count = read_u16(&bytes, eocd + 10);
+        let mut central = read_u32(&bytes, eocd + 16);
+        let wanted = "customXml/tabelform-sentinel.bin";
+        let mut target = None;
+        for _ in 0..count {
+            assert_eq!(&bytes[central..central + 4], b"PK\x01\x02");
+            let name_len = read_u16(&bytes, central + 28);
+            let extra_len = read_u16(&bytes, central + 30);
+            let comment_len = read_u16(&bytes, central + 32);
+            let name = std::str::from_utf8(&bytes[central + 46..central + 46 + name_len]).unwrap();
+            if name == wanted {
+                target = Some((central, read_u32(&bytes, central + 42)));
+                break;
+            }
+            central += 46 + name_len + extra_len + comment_len;
+        }
+        let (central_at, local_at) = target.expect("sentinel central entry");
+        let local_name_len = read_u16(&bytes, local_at + 26);
+        let local_extra_len = read_u16(&bytes, local_at + 28);
+        assert_eq!(local_extra_len, 0);
+        let local_insert_at = local_at + 30 + local_name_len;
+        let local_extra = [0xef, 0xbe, 4, 0, 0x11, 0x22, 0x33, 0x44];
+        bytes.splice(local_insert_at..local_insert_at, local_extra);
+        write_u16(&mut bytes, local_at + 28, local_extra.len());
+        let shifted_eocd = eocd + local_extra.len();
+        write_u32(&mut bytes, shifted_eocd + 16, read_u32(&bytes, shifted_eocd + 16) + local_extra.len());
+
+        let central_at = central_at + local_extra.len();
+        let central_name_len = read_u16(&bytes, central_at + 28);
+        let central_extra_len = read_u16(&bytes, central_at + 30);
+        assert_eq!(central_extra_len, 0);
+        let central_insert_at = central_at + 46 + central_name_len;
+        let central_extra = [0xef, 0xbe, 4, 0, 0x55, 0x66, 0x77, 0x88];
+        bytes.splice(central_insert_at..central_insert_at, central_extra);
+        write_u16(&mut bytes, central_at + 30, central_extra.len());
+        let final_eocd = shifted_eocd + central_extra.len();
+        write_u32(&mut bytes, final_eocd + 12, read_u32(&bytes, final_eocd + 12) + central_extra.len());
+        bytes
+    }
+
+    #[test]
+    fn local_and_central_extra_fields_are_preserved_independently() {
+        let source = fixture_with_distinct_extra_fields();
+        let before = raw_member_records(&source, "customXml/tabelform-sentinel.bin");
+        assert!(before.0.windows(8).any(|w| w == [0xef, 0xbe, 4, 0, 0x11, 0x22, 0x33, 0x44]));
+        assert!(before.1.windows(8).any(|w| w == [0xef, 0xbe, 4, 0, 0x55, 0x66, 0x77, 0x88]));
+
+        let output = patch_text_cell_impl(&source, "Data", "A1", "ZIP metadata probe")
+            .expect("supported edit should succeed");
+        let after = raw_member_records(&output, "customXml/tabelform-sentinel.bin");
+        assert_eq!(after.0, before.0, "local header and local extra field must be byte-identical");
+        assert_eq!(after.1, before.1, "central entry and central extra field must be byte-identical");
+        assert_eq!(read_part(&source, "customXml/tabelform-sentinel.bin"), OPAQUE_PART);
+        assert_eq!(read_part(&output, "customXml/tabelform-sentinel.bin"), OPAQUE_PART);
+    }
+
 }
