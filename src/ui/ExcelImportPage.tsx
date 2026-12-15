@@ -716,7 +716,7 @@ export function ExcelImportPage() {
 
       {activeWorksheet !== null && activeWorksheet.operations.projection !== null && workbook !== null && (
         <ExcelWorksheetOperationsPanel
-          key={activeWorksheet.worksheet.id}
+          key={activeWorksheet.worksheet.id + ':' + activeWorksheet.operations.version}
           projection={activeWorksheet.operations.projection}
           workbook={workbook}
           worksheet={activeWorksheet.worksheet}

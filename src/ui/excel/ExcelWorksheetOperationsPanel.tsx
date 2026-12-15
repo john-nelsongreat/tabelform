@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { ExcelWorksheetDatasetProjection, ExcelWorkbook, ExcelWorksheet } from '../../core/excel/model'
 import {
@@ -132,17 +132,7 @@ export function ExcelWorksheetOperationsPanel({
   const [error, setError] = useState<string | null>(null)
   const [previewMessage, setPreviewMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    const available = new Set(projection.view.kinds.map((kind) => kind.columnId))
-    setForm((current) => ({
-      ...current,
-      columnId: available.has(current.columnId) ? current.columnId : (projection.view.kinds[0]?.columnId ?? ''),
-      columnIds: current.columnIds.filter((id) => available.has(id)),
-      sourceRows: projection.rowOrigins.map((origin) => origin.row).join(', '),
-      orderRows: projection.rowOrigins.map((origin) => origin.row).join(', '),
-      orderColumns: projection.view.kinds.map((_, index) => index + 1).join(', '),
-    }))
-  }, [projection])
+
 
   const columnOptions = useMemo(
     () => projection.view.kinds.map((kind, index) => ({
