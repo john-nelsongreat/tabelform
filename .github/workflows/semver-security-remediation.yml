@@ -1,0 +1,45 @@
+name: Semver security remediation
+on:
+  push:
+    branches:
+      - b66-security-semver-remediation
+    paths:
+      - "package-lock.json"
+      - ".github/workflows/semver-security-remediation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remediate-and-verify:
+    name: Patch vulnerable transitive semver and verify app
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Update compatible lockfile dependencies
+        run: |
+          set -euo pipefail
+          npm audit fix --package-lock-only --ignore-scripts
+          npm audit --audit-level=moderate --json > /tmp/semver-audit.json
+          npm ls semver --all > /tmp/semver-tree.txt
+          node -e "const p=require('./package-lock.json'); const v=p.packages['node_modules/semver']?.version; if(v !== '6.3.2') throw new Error('Expected patched semver 6.3.2, found '+v); console.log('patched semver',v)"
+      - name: Install from updated lockfile
+        run: npm ci
+      - name: Run full repository verification
+        run: npm run verify
+      - name: Upload lockfile remediation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: semver-security-remediation
+          path: |
+            package-lock.json
+            /tmp/semver-audit.json
+            /tmp/semver-tree.txt
+          if-no-files-found: error
+          retention-days: 30
