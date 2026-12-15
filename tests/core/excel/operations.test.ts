@@ -687,3 +687,163 @@ describe('B6.3 explicit type and value conversions', () => {
     expect(included.projection.formulaCellAddresses).toEqual([])
   })
 })
+
+
+describe('B6.4 text and conditional transformations', () => {
+  test('trims and collapses whitespace across selected columns without mutating the source', () => {
+    const projection = makeSingleColumnProjection(['  Ada  Lovelace  ', ' Grace   Hopper ', '   '])
+    const before = JSON.stringify(projection)
+    const result = apply({
+      type: 'transformText',
+      columnIds: ['value'],
+      formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'trim', mode: 'both', collapseWhitespace: true },
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected trim transformation to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['Ada Lovelace', 'Grace Hopper', ''])
+    expect(JSON.stringify(projection)).toBe(before)
+    expect(result.report.columnsAffected).toBe(1)
+  })
+
+  test('supports Unicode-aware case conversion and literal find/replace', () => {
+    const projection = makeSingleColumnProjection(['élan vital', 'a+b a+b', 'Straße'])
+    const upper = apply({
+      type: 'transformText', columnIds: ['value'], formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'case', mode: 'upper' },
+    }, projection)
+    expect(upper.ok).toBe(true)
+    if (!upper.ok) throw new Error('Expected uppercase transformation to succeed.')
+    expect(upper.projection.view.rows.map((row) => row[0])).toEqual(['ÉLAN VITAL', 'A+B A+B', 'STRASSE'])
+
+    const replaced = apply({
+      type: 'transformText', columnIds: ['value'], formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'replace', find: 'a+b', replace: 'x', caseSensitive: true, replaceAll: false },
+    }, makeSingleColumnProjection(['a+b a+b']))
+    expect(replaced.ok).toBe(true)
+    if (!replaced.ok) throw new Error('Expected literal replacement to succeed.')
+    expect(replaced.projection.view.rows[0]?.[0]).toBe('x a+b')
+  })
+
+  test('conditional rules distinguish blank, empty-string and whitespace cells', () => {
+    const projection = makeSingleColumnProjection(['', '', '   ', 'north', 'North'], {
+      emptyStringCellAddresses: ['A3'],
+    })
+    const result = apply({
+      type: 'conditionalTransform', columnId: 'value', formulaPolicy: 'exclude-formula-cells',
+      condition: { kind: 'is-empty-string' },
+      action: { kind: 'set-value', value: 'EMPTY' },
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected empty-string conditional rule to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['', 'EMPTY', '   ', 'north', 'North'])
+  })
+
+  test('conditional matching is explicit about case and formula cells', () => {
+    const projection = makeSingleColumnProjection(['North', 'North', 'South'], {
+      formulaCellAddresses: ['A2'],
+    })
+    const excluded = apply({
+      type: 'conditionalTransform', columnId: 'value', formulaPolicy: 'exclude-formula-cells',
+      condition: { kind: 'equals', value: 'north', caseSensitive: false },
+      action: { kind: 'set-value', value: 'N' },
+    }, projection)
+    expect(excluded.ok).toBe(true)
+    if (!excluded.ok) throw new Error('Expected formula-excluding rule to succeed.')
+    expect(excluded.projection.view.rows.map((row) => row[0])).toEqual(['North', 'N', 'South'])
+    expect(excluded.projection.formulaCellAddresses).toEqual(['A2'])
+  })
+
+  test('splits a column into adjacent derived fields and preserves worksheet lineage', () => {
+    const projection = makeSingleColumnProjection(['Ada Lovelace', 'Grace Hopper'])
+    const result = apply({
+      type: 'splitColumn', columnId: 'value', delimiter: ' ',
+      outputColumnNames: ['First name', 'Last name'], remainder: 'last',
+      keepSourceColumn: true, formulaPolicy: 'exclude-formula-cells',
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected split operation to succeed.')
+    expect(result.projection.view.columns).toEqual(['Value', 'First name', 'Last name'])
+    expect(result.projection.view.rows).toEqual([
+      ['Ada Lovelace', 'Ada', 'Lovelace'],
+      ['Grace Hopper', 'Grace', 'Hopper'],
+    ])
+    expect(result.projection.columnSourceIndexes).toEqual([[1], [1], [1]])
+    expect(result.projection.cellOrigins[1]?.[2]).toEqual({ sheetId: 'sheet-1', row: 3, column: 1 })
+    expect(result.report.columnsAdded).toBe(2)
+  })
+
+  test('split with include-cached-values only removes formula identity when the source is dropped', () => {
+    const projection = makeSingleColumnProjection(['A-B', 'C-D'], { formulaCellAddresses: ['A2'] })
+    const result = apply({
+      type: 'splitColumn', columnId: 'value', delimiter: '-',
+      outputColumnNames: ['Left', 'Right'], remainder: 'last',
+      keepSourceColumn: false, formulaPolicy: 'include-cached-values',
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected cached-value split to succeed.')
+    expect(result.projection.view.rows).toEqual([['A', 'B'], ['C', 'D']])
+    expect(result.projection.formulaCellAddresses).toEqual([])
+    expect(createExcelCellSemanticsLookup(result.projection)(0, 0).formula).toBe(false)
+  })
+
+  test('combines columns with deterministic trimming and empty-value handling', () => {
+    const result = apply({
+      type: 'combineColumns', columnIds: ['account-id', 'region'],
+      outputColumnName: 'Account / Region', delimiter: ' — ',
+      trimValues: true, skipEmptyValues: true, keepSourceColumns: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeProjection({ cellSemanticsComplete: true }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected combine operation to succeed.')
+    expect(result.projection.view.columns).toEqual(['Account ID', 'Account / Region', 'Amount', 'Region'])
+    expect(result.projection.view.rows[0]).toEqual(['00123', '00123 — North', '12.50', 'North'])
+    expect(result.projection.columnSourceIndexes[1]).toEqual([1, 3])
+    expect(result.report.columnsAdded).toBe(1)
+  })
+
+  test('excludes formula cached values from combined output and preserves source formula identity', () => {
+    const result = apply({
+      type: 'combineColumns', columnIds: ['account-id', 'region'],
+      outputColumnName: 'Combined', delimiter: '|',
+      trimValues: false, skipEmptyValues: false, keepSourceColumns: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeProjection({ formulaCellAddresses: ['A2'], cellSemanticsComplete: true }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected formula-excluding combine to succeed.')
+    expect(result.projection.view.rows[0]?.[1]).toBe('')
+    expect(result.projection.formulaCellAddresses).toContain('A2')
+  })
+
+
+  test('rejects cached formula conversion when split output shares source lineage', () => {
+    const source = makeSingleColumnProjection(['A-B', 'C-D'], { formulaCellAddresses: ['A2'] })
+    const split = apply({
+      type: 'splitColumn', columnId: 'value', delimiter: '-',
+      outputColumnNames: ['Left', 'Right'], remainder: 'last',
+      keepSourceColumn: true, formulaPolicy: 'exclude-formula-cells',
+    }, source)
+    expect(split.ok).toBe(true)
+    if (!split.ok) throw new Error('Expected formula-excluding split to succeed.')
+    const converted = apply({
+      type: 'convertColumn', columnId: 'derived-left', targetKind: 'text',
+      formulaPolicy: 'include-cached-values', onInvalid: 'keep-original',
+    }, split.projection)
+    expect(converted).toMatchObject({
+      ok: false,
+      errors: [{ code: 'formula-transform-unsupported' }],
+    })
+  })
+
+  test('requires confirmation for split and combine preview plans', () => {
+    const split = previewExcelWorksheetOperation(makeSingleColumnProjection(['a-b']), {
+      type: 'splitColumn', columnId: 'value', delimiter: '-',
+      outputColumnNames: ['Left', 'Right'], remainder: 'last',
+      keepSourceColumn: false, formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(split.ok).toBe(true)
+    if (!split.ok) throw new Error('Expected split preview to succeed.')
+    expect(split.preview.requiresConfirmation).toBe(true)
+    expect(split.preview.candidateProjection.view.rows).toEqual([['a', 'b']])
+  })
+})

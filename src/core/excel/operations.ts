@@ -11,6 +11,7 @@ import {
   createExcelCellSemanticsLookup,
   excelCellReference,
 } from './model'
+import type { ColumnKind } from '../types'
 import type {
   ExcelProjectedCellSemantics,
   ExcelWorkbook,
@@ -80,6 +81,71 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
     dateOrder: z.enum(['ymd', 'mdy', 'dmy']).optional().default('ymd'),
     allowExcelSerial: z.boolean().optional().default(false),
   }).strict(),
+  z.object({
+    type: z.literal('transformText'),
+    columnIds: columnIdsSchema,
+    formulaPolicy: formulaPolicySchema,
+    action: z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('trim'),
+        mode: z.enum(['both', 'start', 'end']),
+        collapseWhitespace: z.boolean(),
+      }).strict(),
+      z.object({ kind: z.literal('case'), mode: z.enum(['upper', 'lower', 'title']) }).strict(),
+      z.object({
+        kind: z.literal('replace'),
+        find: z.string().min(1).max(1_000),
+        replace: z.string().max(32_767),
+        caseSensitive: z.boolean(),
+        replaceAll: z.boolean(),
+      }).strict(),
+    ]),
+  }).strict(),
+  z.object({
+    type: z.literal('conditionalTransform'),
+    columnId: z.string().min(1).max(128),
+    formulaPolicy: formulaPolicySchema,
+    condition: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('equals'), value: z.string(), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('contains'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('starts-with'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('ends-with'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('is-blank') }).strict(),
+      z.object({ kind: z.literal('is-empty-string') }).strict(),
+      z.object({ kind: z.literal('is-whitespace') }).strict(),
+    ]),
+    action: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('set-value'), value: z.string().max(32_767) }).strict(),
+      z.object({
+        kind: z.literal('replace-text'),
+        find: z.string().min(1).max(1_000),
+        replace: z.string().max(32_767),
+        caseSensitive: z.boolean(),
+        replaceAll: z.boolean(),
+      }).strict(),
+    ]),
+  }).strict(),
+  z.object({
+    type: z.literal('splitColumn'),
+    columnId: z.string().min(1).max(128),
+    delimiter: z.string().min(1).max(128),
+    outputColumnNames: z.array(z.string().trim().min(1).max(255)).min(2).max(50)
+      .refine((names) => new Set(names.map((name) => name.toLocaleLowerCase('en-US'))).size === names.length),
+    remainder: z.enum(['last', 'discard']),
+    keepSourceColumn: z.boolean(),
+    formulaPolicy: formulaPolicySchema,
+  }).strict(),
+  z.object({
+    type: z.literal('combineColumns'),
+    columnIds: z.array(z.string().min(1).max(128)).min(2).max(16_384)
+      .refine((ids) => new Set(ids).size === ids.length),
+    outputColumnName: z.string().trim().min(1).max(255),
+    delimiter: z.string().max(128),
+    trimValues: z.boolean(),
+    skipEmptyValues: z.boolean(),
+    keepSourceColumns: z.boolean(),
+    formulaPolicy: formulaPolicySchema,
+  }).strict(),
 ])
 
 export type ExcelWorksheetOperation = z.infer<typeof excelWorksheetOperationSchema>
@@ -96,6 +162,7 @@ export type ExcelWorksheetOperationErrorCode =
   | 'duplicate-column-name'
   | 'cell-semantics-incomplete'
   | 'invalid-conversion'
+  | 'formula-transform-unsupported'
 
 export interface ExcelWorksheetOperationError {
   code: ExcelWorksheetOperationErrorCode
@@ -110,6 +177,7 @@ export interface ExcelWorksheetOperationReport {
   columnsAfter: number
   rowsRemoved: number
   columnsRemoved: number
+  columnsAdded: number
   rowsAffected: number
   columnsAffected: number
   cellsAffected: number
@@ -156,6 +224,12 @@ function validateProjection(
     || projection.view.rowCount !== rowCount
     || projection.view.kinds.length !== columnCount
     || projection.columnOrigins.length !== columnCount
+    || projection.columnSourceIndexes.length !== columnCount
+    || projection.columnSourceIndexes.some((indexes) =>
+      indexes.length === 0
+      || new Set(indexes).size !== indexes.length
+      || indexes.some((index) => !Number.isInteger(index) || index < 1 || index > 16_384),
+    )
     || projection.rowOrigins.length !== rowCount
     || projection.cellOrigins.length !== rowCount
     || projection.view.rows.some((row) => row.length !== columnCount)
@@ -231,11 +305,18 @@ function impactWarnings(
     || operation.type === 'reorderRows'
     || operation.type === 'reorderColumns'
     || operation.type === 'removeDuplicates'
+    || operation.type === 'splitColumn'
+    || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
   let includesFormulaCachedValues = false
   if (operation.type === 'handleMissingValues') {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
-  } else if (operation.type === 'removeDuplicates' || operation.type === 'convertColumn') {
+  } else if (
+    operation.type === 'removeDuplicates'
+    || operation.type === 'convertColumn'
+    || operation.type === 'transformText'
+    || operation.type === 'conditionalTransform'
+  ) {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
 
@@ -312,6 +393,7 @@ function withColumns(
       rows: projection.view.rows.map((row) => indexes.map((index) => row[index]!)),
     },
     columnOrigins: indexes.map((index) => projection.columnOrigins[index]!),
+    columnSourceIndexes: indexes.map((index) => projection.columnSourceIndexes[index]!),
     cellOrigins: projection.cellOrigins.map((row) => indexes.map((index) => row[index]!)),
   }
 }
@@ -502,6 +584,177 @@ function parseBooleanValue(raw: string): string | null {
   return null
 }
 
+function removeSourceSemanticsForCell(
+  projection: ExcelWorksheetDatasetProjection,
+  rowIndex: number,
+  columnIndex: number,
+  formulaAddresses: Set<string>,
+  emptyStringAddresses: Set<string>,
+): void {
+  const origin = projection.cellOrigins[rowIndex]![columnIndex]!
+  const sourceColumns = projection.columnSourceIndexes[columnIndex] ?? [origin.column]
+  for (const sourceColumn of sourceColumns) {
+    const reference = excelCellReference(origin.row, sourceColumn)
+    formulaAddresses.delete(reference)
+    emptyStringAddresses.delete(reference)
+  }
+}
+
+function createDerivedColumnId(name: string, existingIds: readonly string[]): string {
+  const slug = name.toLocaleLowerCase('en-US')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64) || 'column'
+  const used = new Set(existingIds)
+  let candidate = 'derived-' + slug
+  let suffix = 2
+  while (used.has(candidate)) {
+    candidate = 'derived-' + slug + '-' + suffix
+    suffix += 1
+  }
+  return candidate
+}
+
+function hasColumnNameCollision(
+  existingNames: readonly string[],
+  newNames: readonly string[],
+): boolean {
+  const names = [...existingNames, ...newNames].map((name) => name.toLocaleLowerCase('en-US'))
+  return new Set(names).size !== names.length
+}
+
+function splitLiteral(
+  value: string,
+  delimiter: string,
+  outputCount: number,
+  remainder: 'last' | 'discard',
+): string[] {
+  const parts: string[] = []
+  let cursor = 0
+  for (let index = 0; index < outputCount - 1; index += 1) {
+    const delimiterIndex = value.indexOf(delimiter, cursor)
+    if (delimiterIndex < 0) {
+      parts.push(value.slice(cursor))
+      cursor = value.length
+      while (parts.length < outputCount - 1) parts.push('')
+      break
+    }
+    parts.push(value.slice(cursor, delimiterIndex))
+    cursor = delimiterIndex + delimiter.length
+  }
+  let finalPart = value.slice(cursor)
+  if (remainder === 'discard') {
+    const nextDelimiter = finalPart.indexOf(delimiter)
+    if (nextDelimiter >= 0) finalPart = finalPart.slice(0, nextDelimiter)
+  }
+  parts.push(finalPart)
+  return parts
+}
+
+function replaceLiteral(
+  value: string,
+  find: string,
+  replacement: string,
+  caseSensitive: boolean,
+  replaceAll: boolean,
+): string {
+  const source = caseSensitive ? value : value.toLocaleLowerCase('en-US')
+  const needle = caseSensitive ? find : find.toLocaleLowerCase('en-US')
+  let cursor = 0
+  let result = ''
+  while (cursor <= value.length) {
+    const index = source.indexOf(needle, cursor)
+    if (index < 0) break
+    result += value.slice(cursor, index) + replacement
+    cursor = index + needle.length
+    if (!replaceAll) break
+  }
+  return result + value.slice(cursor)
+}
+
+type TextTransformAction = Extract<ExcelWorksheetOperation, { type: 'transformText' }>['action']
+
+function collapseWhitespace(value: string): string {
+  let result = ''
+  let inWhitespace = false
+  for (const character of value) {
+    if (character.trim() === '') {
+      if (!inWhitespace) result += ' '
+      inWhitespace = true
+    } else {
+      result += character
+      inWhitespace = false
+    }
+  }
+  return result
+}
+
+function transformTextValue(value: string, action: TextTransformAction): string {
+  if (action.kind === 'trim') {
+    let result = action.mode === 'both'
+      ? value.trim()
+      : action.mode === 'start'
+        ? value.trimStart()
+        : value.trimEnd()
+    if (action.collapseWhitespace) result = collapseWhitespace(result)
+    return result
+  }
+  if (action.kind === 'replace') {
+    return replaceLiteral(value, action.find, action.replace, action.caseSensitive, action.replaceAll)
+  }
+  if (action.mode === 'upper') return value.toLocaleUpperCase('en-US')
+  if (action.mode === 'lower') return value.toLocaleLowerCase('en-US')
+  let capitalizeNext = true
+  let result = ''
+  for (const character of value.toLocaleLowerCase('en-US')) {
+    if (character === ' ' || character === '-' || character === '\t' || character === '\n') {
+      result += character
+      capitalizeNext = true
+    } else if (capitalizeNext) {
+      result += character.toLocaleUpperCase('en-US')
+      capitalizeNext = false
+    } else {
+      result += character
+    }
+  }
+  return result
+}
+
+type ConditionalCondition = Extract<ExcelWorksheetOperation, { type: 'conditionalTransform' }>['condition']
+
+function matchesConditional(
+  value: string,
+  semantics: ExcelProjectedCellSemantics,
+  condition: ConditionalCondition,
+): boolean {
+  if (condition.kind === 'is-blank') return semantics.valueKind === 'blank'
+  if (condition.kind === 'is-empty-string') return semantics.valueKind === 'empty-string'
+  if (condition.kind === 'is-whitespace') return semantics.valueKind === 'whitespace'
+  const candidate = condition.caseSensitive ? value : value.toLocaleLowerCase('en-US')
+  const expected = condition.caseSensitive ? condition.value : condition.value.toLocaleLowerCase('en-US')
+  if (condition.kind === 'equals') return candidate === expected
+  if (condition.kind === 'contains') return candidate.includes(expected)
+  if (condition.kind === 'starts-with') return candidate.startsWith(expected)
+  return candidate.endsWith(expected)
+}
+
+type ConditionalAction = Extract<ExcelWorksheetOperation, { type: 'conditionalTransform' }>['action']
+
+function applyConditionalAction(value: string, action: ConditionalAction): string {
+  if (action.kind === 'set-value') return action.value
+  return replaceLiteral(value, action.find, action.replace, action.caseSensitive, action.replaceAll)
+}
+
+function createDerivedKind(columnId: string) {
+  return {
+    columnId,
+    kind: 'text' as const,
+    source: 'user-declared' as const,
+    unparsedCount: 0,
+    sampleUnparsed: [],
+  }
+}
+
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
@@ -528,6 +781,19 @@ function permutationIndexes<T>(
  * Apply one validated structural operation without mutating the input projection.
  * Selection preserves current order; explicit reorder operations control ordering.
  */
+function hasSharedSourceLineage(
+  projection: ExcelWorksheetDatasetProjection,
+  selectedColumnIndexes: readonly number[],
+  retainedColumnIndexes: readonly number[],
+): boolean {
+  const selectedSources = new Set(selectedColumnIndexes.flatMap((index) =>
+    projection.columnSourceIndexes[index] ?? [],
+  ))
+  return retainedColumnIndexes.some((index) =>
+    (projection.columnSourceIndexes[index] ?? []).some((sourceIndex) => selectedSources.has(sourceIndex)),
+  )
+}
+
 export function applyExcelWorksheetOperation(
   projection: ExcelWorksheetDatasetProjection,
   operation: unknown,
@@ -544,7 +810,11 @@ export function applyExcelWorksheetOperation(
   if (
     (parsed.data.type === 'handleMissingValues'
       || parsed.data.type === 'removeDuplicates'
-      || parsed.data.type === 'convertColumn')
+      || parsed.data.type === 'convertColumn'
+      || parsed.data.type === 'transformText'
+      || parsed.data.type === 'conditionalTransform'
+      || parsed.data.type === 'splitColumn'
+      || parsed.data.type === 'combineColumns')
     && !projection.cellSemanticsComplete
   ) {
     return missingSemanticsError()
@@ -558,6 +828,7 @@ export function applyExcelWorksheetOperation(
   let next = projection
   let rowsAffected = 0
   let columnsAffected = 0
+  let columnsAdded = 0
   let cellsAffected = 0
   let missingCellsDetected = 0
   let filledCells = 0
@@ -728,6 +999,16 @@ export function applyExcelWorksheetOperation(
       if (columnIndex < 0) {
         return failure('unknown-column', 'The column selected for conversion no longer belongs to this worksheet projection.')
       }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        cellSemanticsAt(rowIndex, columnIndex).formula ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => index === columnIndex ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [columnIndex], retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be converted when another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
+      }
       const rows = projection.view.rows.map((row) => [...row])
       const kinds = [...projection.view.kinds]
       const formulaAddresses = new Set(projection.formulaCellAddresses)
@@ -772,10 +1053,7 @@ export function applyExcelWorksheetOperation(
         convertedCells += 1
         affectedRows.add(rowIndex)
         if (semantics.formula && operation.formulaPolicy === 'include-cached-values') {
-          const origin = projection.cellOrigins[rowIndex]![columnIndex]!
-          const reference = excelCellReference(origin.row, origin.column)
-          formulaAddresses.delete(reference)
-          emptyStringAddresses.delete(reference)
+          removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
         }
       }
 
@@ -806,6 +1084,306 @@ export function applyExcelWorksheetOperation(
       columnsAffected = 1
       rowsAffected = affectedRows.size
       cellsAffected = convertedCells
+      break
+    }
+
+    case 'transformText': {
+      const operation = parsed.data
+      const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
+      if (indexes.some((index) => index < 0)) {
+        return failure('unknown-column', 'One or more text-transformation columns no longer belong to this worksheet projection.')
+      }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        indexes.some((columnIndex) => cellSemanticsAt(rowIndex, columnIndex).formula) ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => indexes.includes(index) ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, indexes, retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be transformed while another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
+      }
+      const rows = projection.view.rows.map((row) => [...row])
+      const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+      const affectedRows = new Set<number>()
+      for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+        for (const columnIndex of indexes) {
+          const semantics = cellSemanticsAt(rowIndex, columnIndex)
+          if (semantics.valueKind === 'blank' || semantics.valueKind === 'empty-string') continue
+          if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') continue
+          const before = rows[rowIndex]![columnIndex]!
+          const after = transformTextValue(before, operation.action)
+          if (after === before) continue
+          rows[rowIndex]![columnIndex] = after
+          removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
+          cellsAffected += 1
+          affectedRows.add(rowIndex)
+        }
+      }
+      next = {
+        ...projection,
+        view: { ...projection.view, rows },
+        formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
+      }
+      columnsAffected = indexes.length
+      rowsAffected = affectedRows.size
+      break
+    }
+
+    case 'conditionalTransform': {
+      const operation = parsed.data
+      const columnIndex = currentColumnIds.indexOf(operation.columnId)
+      if (columnIndex < 0) {
+        return failure('unknown-column', 'The conditional-transformation column no longer belongs to this worksheet projection.')
+      }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        cellSemanticsAt(rowIndex, columnIndex).formula ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => index === columnIndex ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [columnIndex], retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be transformed while another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
+      }
+      const rows = projection.view.rows.map((row) => [...row])
+      const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+      const affectedRows = new Set<number>()
+      for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+        const semantics = cellSemanticsAt(rowIndex, columnIndex)
+        if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') continue
+        const before = rows[rowIndex]![columnIndex]!
+        if (!matchesConditional(before, semantics, operation.condition)) continue
+        const after = applyConditionalAction(before, operation.action)
+        if (after === before) continue
+        rows[rowIndex]![columnIndex] = after
+        removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
+        cellsAffected += 1
+        affectedRows.add(rowIndex)
+      }
+      next = {
+        ...projection,
+        view: { ...projection.view, rows },
+        formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
+      }
+      columnsAffected = 1
+      rowsAffected = affectedRows.size
+      break
+    }
+
+    case 'splitColumn': {
+      const operation = parsed.data
+      const sourceIndex = currentColumnIds.indexOf(operation.columnId)
+      if (sourceIndex < 0) {
+        return failure('unknown-column', 'The column selected for splitting no longer belongs to this worksheet projection.')
+      }
+      const names = operation.outputColumnNames
+      const retainedNames = projection.view.columns.filter((_, index) =>
+        operation.keepSourceColumn || index !== sourceIndex)
+      if (hasColumnNameCollision(retainedNames, names)) {
+        return failure('duplicate-column-name', 'One or more split output names already exist. Choose unique names.')
+      }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        cellSemanticsAt(rowIndex, sourceIndex).formula ? [rowIndex] : [])
+      const formulaRowSet = new Set(formulaRows)
+      const retainedSplitColumns = currentColumnIds.flatMap((_, index) =>
+        index === sourceIndex && !operation.keepSourceColumn ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [sourceIndex], retainedSplitColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be split while another projected column shares the same source cells. Remove overlapping derived columns first.')
+      }
+      if (operation.formulaPolicy === 'include-cached-values' && operation.keepSourceColumn && formulaRows.length > 0) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be split while retaining the formula source column. Exclude formula cells or remove the source column in the derived result.')
+      }
+      const rows = projection.view.rows.map((row, rowIndex) => {
+        const sourceValue = row[sourceIndex] ?? ''
+        if (formulaRowSet.has(rowIndex) && operation.formulaPolicy === 'exclude-formula-cells') {
+          return operation.keepSourceColumn
+            ? [...row.slice(0, sourceIndex + 1), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
+            : [...row.slice(0, sourceIndex), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
+        }
+        const values = splitLiteral(sourceValue, operation.delimiter, names.length, operation.remainder)
+        return operation.keepSourceColumn
+          ? [...row.slice(0, sourceIndex + 1), ...values, ...row.slice(sourceIndex + 1)]
+          : [...row.slice(0, sourceIndex), ...values, ...row.slice(sourceIndex + 1)]
+      })
+      const retainedIds = currentColumnIds.filter((_, index) =>
+        operation.keepSourceColumn || index !== sourceIndex)
+      const newIds: string[] = []
+      for (const name of names) {
+        const id = createDerivedColumnId(name, [...retainedIds, ...newIds])
+        newIds.push(id)
+      }
+      if (new Set([...currentColumnIds.filter((_, index) => operation.keepSourceColumn || index !== sourceIndex), ...newIds]).size
+        !== currentColumnIds.length - (operation.keepSourceColumn ? 0 : 1) + newIds.length) {
+        return failure('duplicate-column-name', 'The split operation would create duplicate column identities.')
+      }
+      const insertionIndex = sourceIndex + (operation.keepSourceColumn ? 1 : 0)
+      const columns = operation.keepSourceColumn
+        ? [...projection.view.columns.slice(0, insertionIndex), ...names, ...projection.view.columns.slice(insertionIndex)]
+        : [...projection.view.columns.slice(0, sourceIndex), ...names, ...projection.view.columns.slice(sourceIndex + 1)]
+      const kinds: ColumnKind[] = operation.keepSourceColumn
+        ? [...projection.view.kinds.slice(0, insertionIndex), ...names.map((_, index) =>
+            createDerivedKind(newIds[index]!)), ...projection.view.kinds.slice(insertionIndex)]
+        : [...projection.view.kinds.slice(0, sourceIndex), ...names.map((_, index) =>
+            createDerivedKind(newIds[index]!)), ...projection.view.kinds.slice(sourceIndex + 1)]
+      const sourceColumnIndexes = projection.columnSourceIndexes[sourceIndex]!
+      const sourceColumnOrigin = projection.columnOrigins[sourceIndex]!
+      const columnSourceIndexes = operation.keepSourceColumn
+        ? [...projection.columnSourceIndexes.slice(0, insertionIndex), ...names.map(() => sourceColumnIndexes), ...projection.columnSourceIndexes.slice(insertionIndex)]
+        : [...projection.columnSourceIndexes.slice(0, sourceIndex), ...names.map(() => sourceColumnIndexes), ...projection.columnSourceIndexes.slice(sourceIndex + 1)]
+      const columnOrigins = operation.keepSourceColumn
+        ? [...projection.columnOrigins.slice(0, insertionIndex), ...names.map(() => sourceColumnOrigin), ...projection.columnOrigins.slice(insertionIndex)]
+        : [...projection.columnOrigins.slice(0, sourceIndex), ...names.map(() => sourceColumnOrigin), ...projection.columnOrigins.slice(sourceIndex + 1)]
+      const cellOrigins = projection.cellOrigins.map((row) => {
+        const origin = row[sourceIndex]!
+        return operation.keepSourceColumn
+          ? [...row.slice(0, insertionIndex), ...names.map(() => origin), ...row.slice(insertionIndex)]
+          : [...row.slice(0, sourceIndex), ...names.map(() => origin), ...row.slice(sourceIndex + 1)]
+      })
+      const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+      if (operation.formulaPolicy === 'include-cached-values' && !operation.keepSourceColumn) {
+        for (const rowIndex of formulaRows) {
+          removeSourceSemanticsForCell(projection, rowIndex, sourceIndex, formulaAddresses, emptyStringAddresses)
+        }
+      }
+      next = {
+        ...projection,
+        view: { ...projection.view, columns, rows, kinds, rowCount: rows.length },
+        columnOrigins,
+        columnSourceIndexes,
+        cellOrigins,
+        formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
+      }
+      columnsAffected = operation.keepSourceColumn ? 0 : 1
+      columnsAdded = names.length
+      cellsAffected = rowsBefore * names.length - formulaRows.length * names.length
+      rowsAffected = rowsBefore
+      break
+    }
+
+    case 'combineColumns': {
+      const operation = parsed.data
+      const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
+      if (indexes.some((index) => index < 0)) {
+        return failure('unknown-column', 'One or more columns selected for combining no longer belong to this worksheet projection.')
+      }
+      if (indexes.length < 2) return failure('invalid-operation', 'Select at least two columns to combine.')
+      const insertionIndex = Math.min(...indexes) + (operation.keepSourceColumns ? 1 : 0)
+      const sortedIndexes = [...indexes].sort((a, b) => a - b)
+      const retainedNames = projection.view.columns.filter((_, index) =>
+        operation.keepSourceColumns || !indexes.includes(index))
+      if (hasColumnNameCollision(retainedNames, [operation.outputColumnName])) {
+        return failure('duplicate-column-name', 'The combined output name already exists. Choose a unique name.')
+      }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        indexes.some((columnIndex) => cellSemanticsAt(rowIndex, columnIndex).formula) ? [rowIndex] : [])
+      const retainedCombineColumns = currentColumnIds.flatMap((_, index) =>
+        indexes.includes(index) && !operation.keepSourceColumns ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, indexes, retainedCombineColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be combined while another projected column shares the same source cells. Remove overlapping derived columns first.')
+      }
+      if (operation.formulaPolicy === 'include-cached-values' && operation.keepSourceColumns && formulaRows.length > 0) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be combined while retaining the formula source columns. Exclude formula cells or remove the source columns in the derived result.')
+      }
+      const rows = projection.view.rows.map((row, rowIndex) => {
+        const hasFormula = indexes.some((columnIndex) => cellSemanticsAt(rowIndex, columnIndex).formula)
+        const values = sortedIndexes.map((columnIndex) => {
+          let value = row[columnIndex] ?? ''
+          if (operation.trimValues) value = value.trim()
+          return value
+        }).filter((value) => !(operation.skipEmptyValues && value === ''))
+        const combined = hasFormula && operation.formulaPolicy === 'exclude-formula-cells'
+          ? ''
+          : values.join(operation.delimiter)
+        return operation.keepSourceColumns
+          ? [...row.slice(0, insertionIndex), combined, ...row.slice(insertionIndex)]
+          : [...row.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+              combined,
+              ...row.filter((_, index) => !indexes.includes(index)).slice(insertionIndex)]
+      })
+      const retainedIds = currentColumnIds.filter((_, index) => operation.keepSourceColumns || !indexes.includes(index))
+      const outputId = createDerivedColumnId(operation.outputColumnName, retainedIds)
+      const columns = operation.keepSourceColumns
+        ? [...projection.view.columns.slice(0, insertionIndex), operation.outputColumnName, ...projection.view.columns.slice(insertionIndex)]
+        : [
+            ...projection.view.columns.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+            operation.outputColumnName,
+            ...projection.view.columns.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
+          ]
+      const outputKind = createDerivedKind(outputId)
+      const kinds = operation.keepSourceColumns
+        ? [...projection.view.kinds.slice(0, insertionIndex), outputKind, ...projection.view.kinds.slice(insertionIndex)]
+        : [
+            ...projection.view.kinds.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+            outputKind,
+            ...projection.view.kinds.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
+          ]
+      const sourceIndexes = sortedIndexes.flatMap((index) => projection.columnSourceIndexes[index]!)
+      const uniqueSourceIndexes = [...new Set(sourceIndexes)]
+      if (uniqueSourceIndexes.length === 0) {
+        return failure('invalid-operation', 'The selected columns do not retain source worksheet coordinates.')
+      }
+      const outputOrigin = projection.columnOrigins[sortedIndexes[0]!]!
+      const columnSourceIndexes = operation.keepSourceColumns
+        ? [...projection.columnSourceIndexes.slice(0, insertionIndex), uniqueSourceIndexes, ...projection.columnSourceIndexes.slice(insertionIndex)]
+        : [
+            ...projection.columnSourceIndexes.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+            uniqueSourceIndexes,
+            ...projection.columnSourceIndexes.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
+          ]
+      const columnOrigins = operation.keepSourceColumns
+        ? [...projection.columnOrigins.slice(0, insertionIndex), outputOrigin, ...projection.columnOrigins.slice(insertionIndex)]
+        : [
+            ...projection.columnOrigins.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+            outputOrigin,
+            ...projection.columnOrigins.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
+          ]
+      const cellOrigins = projection.cellOrigins.map((row) => {
+        const origin = row[sortedIndexes[0]!]!
+        return operation.keepSourceColumns
+          ? [...row.slice(0, insertionIndex), origin, ...row.slice(insertionIndex)]
+          : [
+              ...row.filter((_, index) => !indexes.includes(index)).slice(0, insertionIndex),
+              origin,
+              ...row.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
+            ]
+      })
+      const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+      if (operation.formulaPolicy === 'include-cached-values' && !operation.keepSourceColumns) {
+        for (const rowIndex of formulaRows) {
+          for (const columnIndex of indexes) {
+            removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
+          }
+        }
+      }
+      next = {
+        ...projection,
+        view: { ...projection.view, columns, rows, kinds, rowCount: rows.length },
+        columnOrigins,
+        columnSourceIndexes,
+        cellOrigins,
+        formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
+      }
+      columnsAffected = operation.keepSourceColumns ? 0 : indexes.length
+      columnsAdded = 1
+      cellsAffected = rowsBefore
+      rowsAffected = rowsBefore
       break
     }
 
@@ -879,6 +1457,7 @@ export function applyExcelWorksheetOperation(
       convertedCells,
       conversionFailures,
       conversionSamples,
+      columnsAdded,
       warnings,
     },
   }
@@ -906,6 +1485,10 @@ export function isDestructiveExcelWorksheetOperation(
     || operation.type === 'removeColumns'
     || operation.type === 'removeDuplicates'
     || operation.type === 'convertColumn'
+    || operation.type === 'transformText'
+    || operation.type === 'conditionalTransform'
+    || operation.type === 'splitColumn'
+    || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
 }
 

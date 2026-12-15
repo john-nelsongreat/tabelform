@@ -652,12 +652,23 @@ Implement explicit conversions for numeric, date/time, boolean, text and identif
 
 **Required verification:** Numeric locale/grouping and precision cases, date-order/leap-year/time/Excel-serial edge cases, boolean tokens, invalid-conversion atomicity, leading-zero identifiers, formula policy, preview immutability and exact-head GitHub Actions checks. B6.5 must wire the confirmation flag into the workspace.
 ### B6.4 — Implement Excel text and conditional transformations
-[ ] **NOT STARTED**
+[P] ENGINE IMPLEMENTED — AWAITING B6.5 WORKSPACE INTEGRATION AND OWNER VERIFICATION
 
-Implement approved text normalization, find/replace, split/combine and rule-based transformations using the Excel engine's model. Preserve unaffected workbook structures and define behavior for formulas and formatted cells before implementation.
+Implement explicit text normalization, find/replace, split/combine and conditional transformations over the worksheet projection. All operations produce immutable derived projections; the original workbook package, formulas and source bytes are not rewritten.
 
-**Required verification:** Unit tests for every operation, boundary/Unicode cases, formula interaction tests and no-unintended-change assertions.
+**Evidence:** `src/core/excel/operations.ts` implements:
+- Trim from both ends, start or end, with optional whitespace collapsing.
+- Unicode-aware upper/lower/title case conversion.
+- Literal find/replace with explicit case sensitivity and first/all replacement.
+- Conditional matching for equals, contains, starts-with, ends-with, blank, explicit empty-string and whitespace cells; actions set a value or perform literal replacement.
+- Delimiter-based split into named derived columns, with explicit remainder handling and a keep/remove source-column choice.
+- Multi-column combine with explicit delimiter, trim/skip-empty controls and a keep/remove source-column choice.
 
+Derived columns receive stable identities and source-coordinate lineage. Formula cells are excluded by default. Cached formula values require explicit inclusion; when retained columns share source lineage, inclusion is rejected rather than changing formula identity for another projected column. Split/combine cached-value inclusion is only allowed when the source columns are removed from the derived projection. New derived fields are string projections; this does not claim cell-style recreation or XLSX write-back.
+
+The operation preview marks text, conditional, split and combine operations as requiring confirmation. B6.5 must enforce this before adopting candidate projections and add operation history/undo.
+
+**Verification:** Exact-head [GitHub Actions run #49536016145](https://github.com/john-nelsongreat/tabelform/actions/runs/49536016145) passed: dependency audit, typecheck, lint, 93 test files passed / 2 skipped, 1,175 tests passed / 21 skipped, production build, scope guard, dist guard, development-server smoke and Chromium E2E. Focused tests cover Unicode/literal behavior, blank-vs-empty-string semantics, formula policies, derived-column lineage, confirmation previews and source immutability.
 ### B6.5 — Implement Excel operation preview, history and undo foundation
 [ ] **NOT STARTED**
 
