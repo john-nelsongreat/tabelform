@@ -192,7 +192,7 @@ jobs:
             > /tmp/tabelform-hucre-prototype/dependencies.json
           npm audit --prefix /tmp/tabelform-hucre-prototype --audit-level=high --json \
             > /tmp/tabelform-hucre-prototype/audit.json
-          npm pack hucre@1.4.0 --pack-destination /tmp/tabelform-hucre-prototype >/dev/null
+          npm pack --ignore-scripts hucre@1.4.0 --pack-destination /tmp/tabelform-hucre-prototype >/dev/null
           (cd /tmp/tabelform-hucre-prototype && sha256sum ./*.tgz) \
             > /tmp/tabelform-hucre-prototype/tarball.sha256
           mkdir -p scripts/xlsx-hucre-prototype/node_modules
@@ -213,7 +213,7 @@ jobs:
           import re
           from pathlib import Path
           report = Path("/tmp/tabelform-hucre-prototype/node-time.txt").read_text()
-          match = re.search(r"Maximum resident set size \\(kbytes\\):\\s*(\\d+)", report)
+          match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", report)
           if not match:
               raise SystemExit("peak RSS was not recorded by /usr/bin/time")
           rss_kib = int(match.group(1))
