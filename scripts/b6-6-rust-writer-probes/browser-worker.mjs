@@ -20,7 +20,7 @@ self.onmessage = async (event) => {
       writer = 'rxls-zip64-fallback';
     } else {
       output = sheetpatch_set_text(input, 'Data', 'B2', 'TABELFORM_B66_EDITED_CELL_20261215');
-      writer = 'sheetpatch-byte-preserving';
+      writer = 'sheetpatch-patch';
     }
     const result = output instanceof Uint8Array ? output : new Uint8Array(output);
     self.postMessage({
