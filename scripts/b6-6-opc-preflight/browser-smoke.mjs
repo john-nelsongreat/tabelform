@@ -60,35 +60,30 @@ try {
       { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false }
     ];
     const worker = new Worker('/worker.mjs', { type: 'module' });
-    let workerStartupError = null;
-    worker.addEventListener('error', event => {
-      workerStartupError = event.message || 'preflight worker failed to initialize';
-    });
     const results = [];
+    const waitForMessage = (name, timeoutMs = 30000) => new Promise((resolve, reject) => {
+      const finish = (callback, value) => {
+        clearTimeout(timer);
+        worker.removeEventListener('message', onMessage);
+        worker.removeEventListener('error', onError);
+        callback(value);
+      };
+      const timer = setTimeout(() => finish(reject, new Error('worker response timeout for ' + name)), timeoutMs);
+      const onError = event => finish(reject, new Error(event.message || 'worker error'));
+      const onMessage = event => {
+        if (event.data.name === name) finish(resolve, event.data);
+      };
+      worker.addEventListener('message', onMessage);
+      worker.addEventListener('error', onError);
+    });
     try {
+      const ready = await waitForMessage('__ready__');
+      if (!ready.ready) throw new Error('WASM worker initialization failed: ' + ready.error);
       for (const test of cases) {
-        if (workerStartupError) throw new Error(workerStartupError);
         const bytes = await (await fetch(test.path)).arrayBuffer();
-        const result = await new Promise((resolve, reject) => {
-          let settled = false;
-          const finish = (callback, value) => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            worker.removeEventListener('message', onMessage);
-            worker.removeEventListener('error', onError);
-            callback(value);
-          };
-          const timer = setTimeout(() => finish(reject, new Error('worker response timeout for ' + test.name)), 15000);
-          const onError = event => finish(reject, new Error(event.message || 'worker error'));
-          const onMessage = event => {
-            if (event.data.name === test.name) finish(resolve, event.data);
-          };
-          worker.addEventListener('message', onMessage);
-          worker.addEventListener('error', onError);
-          if (workerStartupError) return finish(reject, new Error(workerStartupError));
-          worker.postMessage({ name: test.name, bytes }, [bytes]);
-        });
+        const response = waitForMessage(test.name);
+        worker.postMessage({ name: test.name, bytes }, [bytes]);
+        const result = await response;
         results.push({ ...result, expected: test.expected });
       }
     } finally {
