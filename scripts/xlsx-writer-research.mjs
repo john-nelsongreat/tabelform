@@ -68,6 +68,30 @@ try {
     cell.value = marker;
     output = api.writeXlsx(wb);
     editWriteMs = performance.now() - editStarted;
+  } else if (id === 'alosha') {
+    const { Workbook } = await import('@alosha/xlsx');
+    const wb = new Workbook();
+    await wb.xlsx.load(bytes);
+    readMs = performance.now() - started;
+    const ws = wb.getWorksheet('Data');
+    if (!ws) throw new Error('Data worksheet not found');
+    const cell = ws.getCell('B2');
+    before = cell.value ?? null;
+    const editStarted = performance.now();
+    cell.value = marker;
+    output = await wb.xlsx.writeBuffer();
+    editWriteMs = performance.now() - editStarted;
+  } else if (id === 'xlsx-format') {
+    const api = await import('xlsx-format');
+    const wb = await api.read(bytes, { type: 'array' });
+    readMs = performance.now() - started;
+    const ws = wb.Sheets.Data;
+    if (!ws) throw new Error('Data worksheet not found');
+    before = ws.B2?.v ?? null;
+    const editStarted = performance.now();
+    ws.B2 = { t: 's', v: marker };
+    output = await api.write(wb, { type: 'array', bookType: 'xlsx' });
+    editWriteMs = performance.now() - editStarted;
   } else if (id === 'betteroffice') {
     const api = await import('@betteroffice/xlsx');
     await api.initWasm();
