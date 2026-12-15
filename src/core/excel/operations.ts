@@ -1116,9 +1116,7 @@ export function applyExcelWorksheetOperation(
           const after = transformTextValue(before, operation.action)
           if (after === before) continue
           rows[rowIndex]![columnIndex] = after
-          const origin = projection.cellOrigins[rowIndex]![columnIndex]!
-          if (semantics.formula) formulaAddresses.delete(excelCellReference(origin.row, origin.column))
-          emptyStringAddresses.delete(excelCellReference(origin.row, origin.column))
+          removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
           cellsAffected += 1
           affectedRows.add(rowIndex)
         }
@@ -1268,9 +1266,8 @@ export function applyExcelWorksheetOperation(
       }
       columnsAffected = operation.keepSourceColumn ? 0 : 1
       columnsAdded = names.length
-      cellsAffected = formulaRows.length
-        ? rowsBefore * names.length - formulaRows.length * names.length
-        : rowsBefore * names.length
+      cellsAffected = rowsBefore * names.length - formulaRows.length * names.length
+      rowsAffected = rowsBefore
       break
     }
 
@@ -1386,6 +1383,7 @@ export function applyExcelWorksheetOperation(
       columnsAffected = operation.keepSourceColumns ? 0 : indexes.length
       columnsAdded = 1
       cellsAffected = rowsBefore
+      rowsAffected = rowsBefore
       break
     }
 
