@@ -2,6 +2,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeXlsxStreamSheets } from 'hucre';
+import { safeWriteXlsxStreamSheets } from './hucre-safe-adapter.mjs';
 import { SheetWriter } from '@xlsxflow/core';
 
 const out = process.env.XLSX_BOUNDARY_OUT || '/tmp/tabelform-xlsx-boundaries';
@@ -35,10 +36,28 @@ xlsxflowValidWriter.addSheet('Cell Limit', [['Text'], [maxText]]);
 const xlsxflowValid = await consume(xlsxflowValidWriter.write());
 await writeFile(join(out, 'xlsxflow-max-cell.xlsx'), new Uint8Array(xlsxflowValid));
 
-const hucreOversize = await oversizeRefused('hucre@1.4.0', () => writeXlsxStreamSheets([{
+const hucreOversize = await oversizeRefused('hucre@1.4.0 direct library', () => writeXlsxStreamSheets([{
   name: 'Too Long',
   columns: [{ header: 'Text' }],
   rows: [[overText]]
+}], { zip64: true, inlineStrings: true }));
+
+const hucreAdapterOversize = await oversizeRefused('Hucre adapter cell guard', () => safeWriteXlsxStreamSheets([{
+  name: 'Too Long',
+  columns: [{ header: 'Text' }],
+  rows: [[overText]]
+}], { zip64: true, inlineStrings: true }));
+
+const hucreAdapterRichTextOversize = await oversizeRefused('Hucre adapter rich-text guard', () => safeWriteXlsxStreamSheets([{
+  name: 'Rich Text',
+  columns: [{ header: 'Text' }],
+  rows: [[{ value: '', richText: [{ text: 'R'.repeat(16_384) }, { text: 'R'.repeat(16_384) }] }]]
+}], { zip64: true, inlineStrings: true }));
+
+const hucreAdapterHeaderOversize = await oversizeRefused('Hucre adapter header guard', () => safeWriteXlsxStreamSheets([{
+  name: 'Long Header',
+  columns: [{ header: overText }],
+  rows: []
 }], { zip64: true, inlineStrings: true }));
 
 const xlsxflowOversize = await oversizeRefused('@xlsxflow/core@1.2.1', () => {
@@ -63,13 +82,19 @@ const report = {
   validMaxLength: 32_767,
   oversizedLength: 32_768,
   hucreOversize,
+  hucreAdapterOversize,
+  hucreAdapterRichTextOversize,
+  hucreAdapterHeaderOversize,
   xlsxflowOversize,
   hucreRollover: {
     outputBytes: rollover.byteLength,
     maxRowsPerSheet: 3,
     expectedSheets: ['Data', 'Data_2', 'Data_3']
   },
-  pass: hucreOversize.refused && xlsxflowOversize.refused
+  pass: hucreAdapterOversize.refused
+    && hucreAdapterRichTextOversize.refused
+    && hucreAdapterHeaderOversize.refused
+    && xlsxflowOversize.refused
 };
 await writeFile(join(out, 'boundary-report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
