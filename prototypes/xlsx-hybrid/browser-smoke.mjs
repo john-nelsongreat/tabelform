@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global Worker */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -113,7 +114,11 @@ try {
     status: 'pass',
     browser: 'chromium',
     execution: 'dedicated module Worker',
-    cases: result.map(({ output, ...item }) => item),
+    cases: result.map(item => {
+      const summary = { ...item };
+      delete summary.output;
+      return summary;
+    }),
     outputBytes: valid.output.length
   }, null, 2));
 } finally {
