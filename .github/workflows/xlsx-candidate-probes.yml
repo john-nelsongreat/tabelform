@@ -854,7 +854,7 @@ jobs:
       - name: Install Playwright Chromium
         run: |
           npm install --prefix /tmp/tabelform-browser-test --no-audit --no-fund playwright@1.57.0
-          npx --prefix /tmp/tabelform-browser-test playwright install --with-deps chromium
+          npx --prefix /tmp/tabelform-browser-test playwright install chromium
 
       - name: Validate packages in Chromium Web Worker
         env:
