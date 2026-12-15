@@ -20,6 +20,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let input = args.next().ok_or("usage: probe <input.xlsx> <output.xlsx>")?;
     let output = args.next().ok_or("missing output path")?;
     let bytes = fs::read(&input)?;
+    tabelform_opc_preflight::validate(&bytes)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
     let mut source = Archive::new(Cursor::new(bytes))?;
     if source.len() > MAX_ENTRIES {
         return Err(format!("entry count exceeds {MAX_ENTRIES}").into());
