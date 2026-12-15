@@ -304,7 +304,7 @@ jobs:
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-new-workbook.mjs "$prefix/new-workbook.mjs"
             XLSX_WRITER_CANDIDATE="$id" XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
-              node "$prefix/new-workbook.mjs" > "/tmp/tabelform-xlsx-writer-research/$id-new-run.json"
+              node "$prefix/new-workbook.mjs" > "/tmp/tabelform-xlsx-writer-research/$id-new-run.json" 2>&1
             output="/tmp/tabelform-xlsx-writer-research/$id-new-workbook.xlsx"
             if [ -f "$output" ]; then
               python scripts/xlsx-writer-new-verify.py "$output" \
