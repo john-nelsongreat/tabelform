@@ -301,6 +301,40 @@ jobs:
             done
           done
 
+      - name: Verify ZIP64 edit routing candidates
+        shell: bash
+        run: |
+          set +e
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
+          python scripts/xlsx-writer-security-fixtures.py "$source" "$zip64" zip64
+          for id in betteroffice xlsxflow; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/zip64-evaluate.mjs"
+            XLSX_WRITER_CANDIDATE="$id" \
+            XLSX_WRITER_SCENARIO=zip64 \
+            XLSX_WRITER_FIXTURE="$zip64" \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              timeout 180 node "$prefix/zip64-evaluate.mjs" \
+              > "/tmp/tabelform-xlsx-writer-research/$id-zip64-run.json" 2>&1
+          done
+          better_output="/tmp/tabelform-xlsx-writer-research/betteroffice-zip64-roundtrip.xlsx"
+          if [ ! -f "$better_output" ]; then
+            echo "BetterOffice failed to round-trip the ZIP64 fixture" >&2
+            exit 1
+          fi
+          python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$better_output" \
+            > /tmp/tabelform-xlsx-writer-research/betteroffice-zip64-verify.json
+          xlsxflow_output="/tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-roundtrip.xlsx"
+          if [ -f "$xlsxflow_output" ]; then
+            echo "XlsxFlow accepted ZIP64; verify its output explicitly" >&2
+            python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$xlsxflow_output" \
+              > /tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-verify.json
+          else
+            echo '{"candidate":"xlsxflow","zip64":"refused"}' \
+              > /tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-verify.json
+          fi
+
       - name: Compare new-workbook authoring paths
         shell: bash
         run: |
