@@ -54,7 +54,13 @@ function isSafePackagePath(path: string): boolean {
   } catch {
     return false
   }
-  if (decoded.includes('\\') || decoded.includes('\0') || decoded.startsWith('/')) return false
+  if (
+    decoded.includes('\\') ||
+    decoded.includes('\0') ||
+    decoded.startsWith('/') ||
+    /^[a-zA-Z]:/.test(decoded) ||
+    /%[0-9a-f]{2}/i.test(decoded)
+  ) return false
   const segments = decoded.split('/')
   if (segments.some((segment) => segment === '.' || segment === '..')) return false
   return !decoded.includes('://')
