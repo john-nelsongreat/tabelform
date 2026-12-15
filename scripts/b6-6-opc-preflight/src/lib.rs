@@ -3,7 +3,6 @@ mod zip_directory;
 use std::io::{self, Cursor};
 use zip::{CompressionMethod, ZipArchive};
 
-const MAX_ENTRIES: usize = 5_000;
 const MAX_PART_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 
