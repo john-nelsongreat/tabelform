@@ -1,4 +1,4 @@
-use betteroffice_opc::{MAX_TOTAL_UNCOMPRESSED_BYTES, PackageBytes, RetainedPackage};
+use ooxml_opc::{MAX_TOTAL_UNCOMPRESSED_BYTES, PackageBytes, RetainedPackage};
 
 /// Validate the complete ZIP container before a writer sees untrusted XLSX bytes.
 /// Checks every entry name and normalized duplicate, enforces an aggregate
