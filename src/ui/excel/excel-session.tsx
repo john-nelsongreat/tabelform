@@ -410,6 +410,8 @@ function reducer(state: State, action: Action): State {
           },
         }
       })
+    }
+
     case 'set-operation-preview': {
       return replaceSelection(state, action.worksheetId, (selection) => {
         const current = selection.operations
@@ -527,7 +529,6 @@ function reducer(state: State, action: Action): State {
           },
         }
       })
-    }
     }
   }
 }
