@@ -64,7 +64,7 @@ try {
         { name: 'high-ratio', fileName: 'high-ratio.xlsx', preflight: false, patch: false, code: 'compression-ratio-limit' },
         { name: 'macro', fileName: 'macro.xlsm', preflight: false, patch: false, code: 'macro-enabled-not-yet-supported' },
         { name: 'dtd', fileName: 'dtd.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
-        { name: 'bzip2', fileName: 'bzip2.xlsx', preflight: false, patch: false, code: 'unsupported-compression' },
+        { name: 'unsupported-compression', fileName: 'unsupported-compression.xlsx', preflight: false, patch: false, code: 'unsupported-compression' },
         { name: 'zip64', fileName: 'zip64.xlsx', preflight: false, patch: false, code: 'unsupported-archive' },
         { name: 'too-many-entries', fileName: 'too-many-entries.xlsx', preflight: false, patch: false, code: 'too-many-entries' }
       ];
