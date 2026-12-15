@@ -6,8 +6,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 import openpyxl
 
-def verify(path: Path) -> dict:
-    report = {"candidate": path.stem, "output": str(path)}
+def verify(path: Path, profile: str = "standard") -> dict:
+    report = {"candidate": path.stem, "output": str(path), "profile": profile}
     try:
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
@@ -44,6 +44,7 @@ def verify(path: Path) -> dict:
         report["dataValidationCount"] = len(data.data_validations.dataValidation)
         cached = openpyxl.load_workbook(path, data_only=True)
         report["cachedB4"] = cached["Report"]["B4"].value
+        report["auditState"] = wb["Audit"].sheet_state if "Audit" in wb.sheetnames else None
     except Exception as exc:
         report["verificationError"] = str(exc)
     checks = {
@@ -57,16 +58,22 @@ def verify(path: Path) -> dict:
         "formulaPreserved": report.get("formulaB4") == "=SUM(B2:B3)",
         "headerBold": report.get("headerBold") is True,
         "tablePreserved": "ReportTable" in report.get("tableNames", []),
-        "dataValidationPresent": report.get("dataValidationCount", 0) > 0,
         "cachedFormulaCorrect": report.get("cachedB4") == 80.23,
     }
+    if profile == "standard":
+        checks["dataValidationPresent"] = report.get("dataValidationCount", 0) > 0
+    elif profile == "wasm-writer":
+        checks["freezePanes"] = report.get("freezePanes") == "A2"
+        checks["auditHidden"] = report.get("auditState") == "hidden"
+    else:
+        raise ValueError("unknown verification profile: " + profile)
     report["requiredChecks"] = checks
     report["researchPass"] = all(checks.values())
     return report
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        raise SystemExit("usage: xlsx-writer-new-verify.py OUTPUT.xlsx")
-    result = verify(Path(sys.argv[1]))
+    if len(sys.argv) not in (2, 3):
+        raise SystemExit("usage: xlsx-writer-new-verify.py OUTPUT.xlsx [standard|wasm-writer]")
+    result = verify(Path(sys.argv[1]), sys.argv[2] if len(sys.argv) == 3 else "standard")
     print(json.dumps(result, indent=2))
     raise SystemExit(0 if result["researchPass"] else 1)
