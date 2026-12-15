@@ -13,7 +13,8 @@ const cases = [
   { name: 'duplicate', path: securityDir + '/duplicate.xlsx', expected: false },
   { name: 'duplicate-critical', path: securityDir + '/duplicate-critical.xlsx', expected: false },
   { name: 'traversal', path: securityDir + '/traversal.xlsx', expected: false },
-  { name: 'oversized', path: securityDir + '/oversized.xlsx', expected: false }
+  { name: 'oversized', path: securityDir + '/oversized.xlsx', expected: false },
+  { name: 'zip64-eocd-flood', path: securityDir + '/zip64-eocd-flood.xlsx', expected: false }
 ];
 const worker = new Worker(new URL('./worker.mjs', import.meta.url), {
   workerData: { pkgDir }
