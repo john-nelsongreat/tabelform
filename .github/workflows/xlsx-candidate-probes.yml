@@ -372,7 +372,7 @@ jobs:
           cargo generate-lockfile --manifest-path "$manifest"
           if cargo install --locked --root /tmp/tabelform-cargo-audit cargo-audit \
             > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-install.log 2>&1; then
-            if /tmp/tabelform-cargo-audit/bin/cargo-audit audit \
+            if PATH="/tmp/tabelform-cargo-audit/bin:$PATH" cargo audit \
               --file scripts/b6-6-zipcore-probe/Cargo.lock --json \
               > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit.json; then
               echo '{"cargoAudit":"pass"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
