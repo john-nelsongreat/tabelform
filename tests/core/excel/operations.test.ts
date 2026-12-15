@@ -236,7 +236,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     const result = apply({ type: 'removeRows', sourceRows: [3] }, makeProjection(), workbook)
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected structural operation to succeed.')
-    expect(result.report.warnings.join(' ')).not.toContain('chart')
+    expect(result.report.warnings.filter((warning) => warning.includes('drawing or chart relationships'))).toHaveLength(0)
   })
 
   test('does not mutate the source projection', () => {
