@@ -224,7 +224,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/tabelform-xlsx-writer-research/rust
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust /tmp/tabelform-xlsx-writer-research/security
           manifest="scripts/b6-6-rust-writer-probes/Cargo.toml"
           cargo build --release --manifest-path "$manifest"
           cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/rust/cargo-tree.txt
@@ -234,7 +234,17 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/rust/Cargo.lock
           binary="scripts/b6-6-rust-writer-probes/target/release/tabelform-rust-writer-probes"
           fixture="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
-          mkdir -p /tmp/tabelform-xlsx-writer-research/security
+          no_mc="/tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx"
+          python - "$fixture" "$no_mc" <<'PY'
+          import re, sys, zipfile
+          source, target = sys.argv[1:3]
+          with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+              for info in zin.infolist():
+                  data = zin.read(info.filename)
+                  if info.filename == "xl/worksheets/sheet1.xml":
+                      data = re.sub(rb"<mc:AlternateContent\\b.*?</mc:AlternateContent>", b"", data, flags=re.S)
+                  zout.writestr(info, data)
+          PY
           for kind in crc duplicate duplicate-critical traversal oversized; do
             python scripts/xlsx-writer-security-fixtures.py "$fixture" \
               "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
@@ -243,23 +253,33 @@ jobs:
           python scripts/xlsx-writer-security-fixtures.py "$fixture" \
             /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx zip64 \
             > /tmp/tabelform-xlsx-writer-research/security/zip64-fixture.json
+
           "$binary" rxls edit "$fixture" \
             /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rxls-run.json
           python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
             /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rxls-verify.json
-          "$binary" sheetpatch edit "$fixture" \
+
+          "$binary" sheetpatch probe "$fixture" \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-markup-compatibility-probe.json
+          if "$binary" sheetpatch edit "$no_mc" \
             /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
-            > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json
-          python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
-            /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
-            > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json 2>&1; then
+            python scripts/xlsx-writer-research-fixtures.py verify "$no_mc" \
+              /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+          else
+            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused even after removing markup-compatibility branch"}\n' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+          fi
+
           "$binary" rxls new /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rxls-new-run.json
           python scripts/xlsx-writer-new-verify.py \
             /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rxls-new-verify.json
+
           zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
           "$binary" rxls edit "$zip64" \
             /tmp/tabelform-xlsx-writer-research/rxls-zip64-roundtrip.xlsx \
@@ -269,6 +289,7 @@ jobs:
             > /tmp/tabelform-xlsx-writer-research/rxls-zip64-verify.json
           "$binary" sheetpatch probe "$zip64" \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-zip64-probe.json
+
           for kind in crc duplicate duplicate-critical traversal oversized; do
             for candidate in rxls sheetpatch; do
               "$binary" "$candidate" probe \
@@ -276,19 +297,26 @@ jobs:
                 > "/tmp/tabelform-xlsx-writer-research/security/$candidate-$kind-probe.json"
             done
           done
+
           python scripts/xlsx-writer-large-fixture.py --rows 100000 \
             --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rust/large-fixture.json
           for candidate in rxls sheetpatch; do
-            /usr/bin/time -v -o "/tmp/tabelform-xlsx-writer-research/$candidate-large-time.txt" \
+            if timeout 180 /usr/bin/time -v \
+              -o "/tmp/tabelform-xlsx-writer-research/$candidate-large-time.txt" \
               "$binary" "$candidate" edit \
               /tmp/tabelform-xlsx-probes/large-100k.xlsx \
               "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
-              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-run.json"
-            python scripts/xlsx-writer-large-verify.py \
-              "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
-              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-run.json"; then
+              python scripts/xlsx-writer-large-verify.py \
+                "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
+                > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+            else
+              printf '{"candidate":"%s","pass":false,"reason":"large workbook edit refused or timed out"}\n' "$candidate" \
+                > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+            fi
           done
+
           set +e
           cargo build --release --target wasm32-unknown-unknown --lib \
             --manifest-path "$manifest" \
