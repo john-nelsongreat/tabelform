@@ -16,8 +16,8 @@ try {
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await page.goto('http://127.0.0.1:4174', { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Generate 100,000-row workbook' }).click();
-  await page.waitForFunction(() => window.__hucreResult !== undefined, null, { timeout: 180_000 });
-  const result = await page.evaluate(() => window.__hucreResult);
+  await page.waitForFunction('window.__hucreResult !== undefined', null, { timeout: 180_000 });
+  const result = await page.evaluate('window.__hucreResult');
   assert.equal(result.rows, 100_000);
   assert.equal(result.zip64, true);
   const [download] = await Promise.all([
