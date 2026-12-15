@@ -74,11 +74,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         {
             return Err(format!("entry metadata changed: {}", source_entry.name()).into());
         }
-        let mut before = Vec::new();
-        source.raw_reader(index)?.read_to_end(&mut before)?;
-        let mut after = Vec::new();
-        reopened.raw_reader(index)?.read_to_end(&mut after)?;
-        if before != after {
+        let mut before = source.raw_reader(index)?;
+        let mut after = reopened.raw_reader(index)?;
+        if !readers_equal(&mut before, &mut after)? {
             payloads_exact = false;
             return Err(format!("compressed payload changed: {}", source_entry.name()).into());
         }
@@ -99,4 +97,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         output_bytes.len()
     );
     Ok(())
+}
+
+fn readers_equal(left: &mut impl Read, right: &mut impl Read) -> io::Result<bool> {
+    let mut left_buffer = [0_u8; 64 * 1024];
+    let mut right_buffer = [0_u8; 64 * 1024];
+    loop {
+        let left_count = left.read(&mut left_buffer)?;
+        let right_count = right.read(&mut right_buffer)?;
+        if left_count != right_count || left_buffer[..left_count] != right_buffer[..right_count] {
+            return Ok(false);
+        }
+        if left_count == 0 {
+            return Ok(true);
+        }
+    }
 }
