@@ -84,6 +84,10 @@ try {
   });
   for (const result of results) {
     assert.equal(result.valid, result.expected, result.name + ': ' + (result.error || result.result));
+    if (result.valid) {
+      const report = JSON.parse(result.result);
+      assert.equal(report.zip64, result.name === 'zip64', result.name + ': ZIP64 classification mismatch');
+    }
   }
   console.log(JSON.stringify({ status: 'pass', browser: 'chromium', worker: true, results }, null, 2));
 } finally {
