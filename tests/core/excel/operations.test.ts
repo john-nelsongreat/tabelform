@@ -793,8 +793,8 @@ describe('B6.4 text and conditional transformations', () => {
       outputColumnName: 'Account / Region', delimiter: ' — ',
       trimValues: true, skipEmptyValues: true, keepSourceColumns: true,
       formulaPolicy: 'exclude-formula-cells',
-    })
-    expect(result.ok).toBe(true)
+    }, makeProjection({ cellSemanticsComplete: true }))
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true)
     if (!result.ok) throw new Error('Expected combine operation to succeed.')
     expect(result.projection.view.columns).toEqual(['Account ID', 'Account / Region', 'Amount', 'Region'])
     expect(result.projection.view.rows[0]).toEqual(['00123', '00123 — North', '12.50', 'North'])
@@ -803,7 +803,6 @@ describe('B6.4 text and conditional transformations', () => {
   })
 
   test('excludes formula cached values from combined output and preserves source formula identity', () => {
-    const projection = makeProjection({ formulaCellAddresses: ['A2'] })
     const result = apply({
       type: 'combineColumns', columnIds: ['account-id', 'region'],
       outputColumnName: 'Combined', delimiter: '|',
