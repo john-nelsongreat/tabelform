@@ -1183,7 +1183,6 @@ export function applyExcelWorksheetOperation(
       if (sourceIndex < 0) {
         return failure('unknown-column', 'The column selected for splitting no longer belongs to this worksheet projection.')
       }
-      const sourceId = currentColumnIds[sourceIndex]!
       const names = operation.outputColumnNames
       const retainedNames = projection.view.columns.filter((_, index) =>
         operation.keepSourceColumn || index !== sourceIndex)
@@ -1192,6 +1191,7 @@ export function applyExcelWorksheetOperation(
       }
       const formulaRows = currentRows.flatMap((_, rowIndex) =>
         cellSemanticsAt(rowIndex, sourceIndex).formula ? [rowIndex] : [])
+      const formulaRowSet = new Set(formulaRows)
       const retainedSplitColumns = currentColumnIds.flatMap((_, index) =>
         index === sourceIndex && !operation.keepSourceColumn ? [] : [index])
       if (
@@ -1206,7 +1206,7 @@ export function applyExcelWorksheetOperation(
       }
       const rows = projection.view.rows.map((row, rowIndex) => {
         const sourceValue = row[sourceIndex] ?? ''
-        if (formulaRows.includes(rowIndex) && operation.formulaPolicy === 'exclude-formula-cells') {
+        if (formulaRowSet.has(rowIndex) && operation.formulaPolicy === 'exclude-formula-cells') {
           return operation.keepSourceColumn
             ? [...row.slice(0, sourceIndex + 1), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
             : [...row.slice(0, sourceIndex), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
@@ -1218,13 +1218,11 @@ export function applyExcelWorksheetOperation(
       })
       const retainedIds = currentColumnIds.filter((_, index) =>
         operation.keepSourceColumn || index !== sourceIndex)
-      const newIds = names.map((name) => {
-        const id = createDerivedColumnId(name, retainedIds.concat(
-          names.slice(0, names.indexOf(name)).map((priorName) => createDerivedColumnId(priorName, retainedIds)),
-        ))
-        retainedIds.push(id)
-        return id
-      })
+      const newIds: string[] = []
+      for (const name of names) {
+        const id = createDerivedColumnId(name, [...retainedIds, ...newIds])
+        newIds.push(id)
+      }
       if (new Set([...currentColumnIds.filter((_, index) => operation.keepSourceColumn || index !== sourceIndex), ...newIds]).size
         !== currentColumnIds.length - (operation.keepSourceColumn ? 0 : 1) + newIds.length) {
         return failure('duplicate-column-name', 'The split operation would create duplicate column identities.')
@@ -1253,10 +1251,10 @@ export function applyExcelWorksheetOperation(
           : [...row.slice(0, sourceIndex), ...names.map(() => origin), ...row.slice(sourceIndex + 1)]
       })
       const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
       if (operation.formulaPolicy === 'include-cached-values' && !operation.keepSourceColumn) {
         for (const rowIndex of formulaRows) {
-          const origin = projection.cellOrigins[rowIndex]![sourceIndex]!
-          formulaAddresses.delete(excelCellReference(origin.row, origin.column))
+          removeSourceSemanticsForCell(projection, rowIndex, sourceIndex, formulaAddresses, emptyStringAddresses)
         }
       }
       next = {
@@ -1266,6 +1264,7 @@ export function applyExcelWorksheetOperation(
         columnSourceIndexes,
         cellOrigins,
         formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
       }
       columnsAffected = operation.keepSourceColumn ? 0 : 1
       columnsAdded = names.length
@@ -1284,10 +1283,9 @@ export function applyExcelWorksheetOperation(
       if (indexes.length < 2) return failure('invalid-operation', 'Select at least two columns to combine.')
       const insertionIndex = Math.min(...indexes)
       const sortedIndexes = [...indexes].sort((a, b) => a - b)
-      if (projection.view.columns.some((name, index) =>
-        (operation.keepSourceColumns || !indexes.includes(index))
-        && name.toLocaleLowerCase('en-US') === operation.outputColumnName.toLocaleLowerCase('en-US'),
-      )) {
+      const retainedNames = projection.view.columns.filter((_, index) =>
+        operation.keepSourceColumns || !indexes.includes(index))
+      if (hasColumnNameCollision(retainedNames, [operation.outputColumnName])) {
         return failure('duplicate-column-name', 'The combined output name already exists. Choose a unique name.')
       }
       const formulaRows = currentRows.flatMap((_, rowIndex) =>
@@ -1320,11 +1318,8 @@ export function applyExcelWorksheetOperation(
               combined,
               ...row.filter((_, index) => !indexes.includes(index)).slice(insertionIndex)]
       })
-      const outputId = ('derived:combine:' + insertionIndex + ':' + sortedIndexes.map((index) => currentColumnIds[index]).join(':')).slice(0, 128)
       const retainedIds = currentColumnIds.filter((_, index) => operation.keepSourceColumns || !indexes.includes(index))
-      if (retainedIds.includes(outputId)) {
-        return failure('duplicate-column-name', 'The combined output would collide with an existing column identity.')
-      }
+      const outputId = createDerivedColumnId(operation.outputColumnName, retainedIds)
       const columns = operation.keepSourceColumns
         ? [...projection.view.columns.slice(0, insertionIndex), operation.outputColumnName, ...projection.view.columns.slice(insertionIndex)]
         : [
@@ -1332,9 +1327,7 @@ export function applyExcelWorksheetOperation(
             operation.outputColumnName,
             ...projection.view.columns.filter((_, index) => !indexes.includes(index)).slice(insertionIndex),
           ]
-      const outputKind: ColumnKind = {
-        columnId: outputId, kind: 'text', source: 'user-declared', unparsedCount: 0, sampleUnparsed: [],
-      }
+      const outputKind = createDerivedKind(outputId)
       const kinds = operation.keepSourceColumns
         ? [...projection.view.kinds.slice(0, insertionIndex), outputKind, ...projection.view.kinds.slice(insertionIndex)]
         : [
@@ -1373,11 +1366,11 @@ export function applyExcelWorksheetOperation(
             ]
       })
       const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
       if (operation.formulaPolicy === 'include-cached-values' && !operation.keepSourceColumns) {
         for (const rowIndex of formulaRows) {
           for (const columnIndex of indexes) {
-            const origin = projection.cellOrigins[rowIndex]![columnIndex]!
-            formulaAddresses.delete(excelCellReference(origin.row, origin.column))
+            removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
           }
         }
       }
@@ -1388,6 +1381,7 @@ export function applyExcelWorksheetOperation(
         columnSourceIndexes,
         cellOrigins,
         formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
       }
       columnsAffected = operation.keepSourceColumns ? 0 : indexes.length
       columnsAdded = 1
