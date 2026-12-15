@@ -58,7 +58,8 @@ try {
       { name: 'duplicate', path: '/fixtures/duplicate.xlsx', expected: false },
       { name: 'duplicate-critical', path: '/fixtures/duplicate-critical.xlsx', expected: false },
       { name: 'traversal', path: '/fixtures/traversal.xlsx', expected: false },
-      { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false }
+      { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false },
+      { name: 'zip64-eocd-flood', path: '/fixtures/zip64-eocd-flood.xlsx', expected: false }
     ];
     const worker = new Worker('/worker.mjs', { type: 'module' });
     const results = [];
