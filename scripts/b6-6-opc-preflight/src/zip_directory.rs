@@ -16,6 +16,16 @@ pub struct DirectorySummary {
 /// name lookup. Some ZIP APIs collapse duplicate names before exposing them.
 pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, String> {
     let eocd = find_eocd(bytes)?;
+    let comment_len = usize::from(u16_at(bytes, eocd + 20)?);
+    let comment_start = eocd.checked_add(22).ok_or("EOCD comment offset overflow")?;
+    let comment_end = comment_start.checked_add(comment_len).ok_or("EOCD comment length overflow")?;
+    if comment_end != bytes.len() {
+        return Err("EOCD comment does not terminate at end of ZIP".into());
+    }
+    let comment = &bytes[comment_start..comment_end];
+    if [EOCD, ZIP64_LOCATOR, ZIP64_EOCD].iter().any(|signature| comment.windows(4).any(|window| window == *signature)) {
+        return Err("ZIP archive comment contains structural ZIP signatures".into());
+    }
     let disk = u16_at(bytes, eocd + 4)?;
     let cd_disk = u16_at(bytes, eocd + 6)?;
     let entries_disk_16 = u16_at(bytes, eocd + 8)?;
@@ -46,8 +56,9 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         let full_record_end = z64.checked_add(12)
             .and_then(|v| v.checked_add(usize::try_from(record_size).ok()?))
             .ok_or("ZIP64 record size overflow")?;
-        if full_record_end > bytes.len() {
-            return Err("ZIP64 record extends beyond the ZIP file".into());
+        let locator_pos = eocd.checked_sub(20).ok_or("ZIP64 locator position underflow")?;
+        if full_record_end != locator_pos {
+            return Err("ZIP64 end record is not immediately followed by its locator".into());
         }
         let z64_disk = u32_at(bytes, z64 + 16)?;
         let z64_cd_disk = u32_at(bytes, z64 + 20)?;
@@ -56,13 +67,24 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         if z64_disk != 0 || z64_cd_disk != 0 || entries_disk != entries_total {
             return Err("multi-disk ZIP64 archives are not supported".into());
         }
-        (entries_total, u64_at(bytes, z64 + 40)?, u64_at(bytes, z64 + 48)?)
+        let cd_size = u64_at(bytes, z64 + 40)?;
+        let cd_offset = u64_at(bytes, z64 + 48)?;
+        let cd_end = cd_offset.checked_add(cd_size).ok_or("ZIP64 central-directory range overflow")?;
+        if cd_end != zip64_offset {
+            return Err("ZIP64 central directory does not end at its end record".into());
+        }
+        (entries_total, cd_size, cd_offset)
     } else {
         if entries_disk_16 != entries_total_16 {
             return Err("multi-disk ZIP archives are not supported".into());
         }
         if entries_total_16 == u16::MAX || cd_size_32 == u32::MAX || cd_offset_32 == u32::MAX {
             return Err("ZIP64 end record is missing".into());
+        }
+        let cd_end = u64::from(cd_offset_32).checked_add(u64::from(cd_size_32))
+            .ok_or("central-directory range overflow")?;
+        if cd_end != eocd as u64 {
+            return Err("central directory does not end at the EOCD record".into());
         }
         (u64::from(entries_total_16), u64::from(cd_size_32), u64::from(cd_offset_32))
     };
@@ -88,8 +110,12 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         let extra_len = usize::from(u16_at(bytes, pos + 30)?);
         let comment_len = usize::from(u16_at(bytes, pos + 32)?);
         let disk_start = u16_at(bytes, pos + 34)?;
-        if flags & 0x0001 != 0 {
+        if flags & (0x0001 | 0x0040 | 0x2000) != 0 {
             return Err("encrypted ZIP entries are not supported".into());
+        }
+        let method = u16_at(bytes, pos + 10)?;
+        if method != 0 && method != 8 {
+            return Err("only Stored and Deflate ZIP entries are supported".into());
         }
         if disk_start != 0 {
             return Err("multi-disk ZIP entries are not supported".into());
@@ -106,6 +132,32 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         }
         let raw_name = std::str::from_utf8(&bytes[name_start..name_end])
             .map_err(|_| "ZIP entry name is not valid UTF-8")?;
+        let extra_start = name_end;
+        let extra_end = extra_start.checked_add(extra_len).ok_or("ZIP extra-field range overflow")?;
+        let mut extra_pos = extra_start;
+        let mut saw_zip64 = false;
+        while extra_pos < extra_end {
+            if extra_pos + 4 > extra_end {
+                return Err("truncated ZIP extra-field header".into());
+            }
+            let extra_id = u16_at(bytes, extra_pos)?;
+            let extra_size = usize::from(u16_at(bytes, extra_pos + 2)?);
+            let extra_next = extra_pos.checked_add(4).and_then(|v| v.checked_add(extra_size))
+                .ok_or("ZIP extra-field range overflow")?;
+            if extra_next > extra_end {
+                return Err("ZIP extra field extends beyond its entry".into());
+            }
+            if extra_id == 0x7075 {
+                return Err("Unicode Path extra fields are not allowed for OPC part names".into());
+            }
+            if extra_id == 0x0001 {
+                if saw_zip64 {
+                    return Err("duplicate ZIP64 extra field".into());
+                }
+                saw_zip64 = true;
+            }
+            extra_pos = extra_next;
+        }
         let normalized = normalize_name(raw_name)?;
         if !seen.insert(normalized.clone()) {
             return Err(format!("duplicate normalized ZIP entry path: {normalized}"));
