@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global Worker */
 import assert from 'node:assert/strict';
 import { createServer as createViteServer } from 'vite';
 import { pathToFileURL } from 'node:url';
@@ -103,7 +104,11 @@ try {
     browser: 'chromium',
     execution: 'dedicated module Worker',
     preflight: 'src/core/excel/validate.ts::validateXlsxArchiveContent',
-    cases: results.map(({ output, ...item }) => item),
+    cases: results.map(item => {
+      const summary = { ...item };
+      delete summary.output;
+      return summary;
+    }),
     outputBytes: valid.output.length
   }, null, 2));
 } finally {
