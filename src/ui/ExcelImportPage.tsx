@@ -721,6 +721,7 @@ export function ExcelImportPage() {
           workbook={workbook}
           worksheet={activeWorksheet.worksheet}
           version={activeWorksheet.operations.version}
+          history={activeWorksheet.operations.history}
           historyLength={activeWorksheet.operations.history.length}
           historyCursor={activeWorksheet.operations.historyCursor}
           pendingPreview={activeWorksheet.operations.pendingPreview}

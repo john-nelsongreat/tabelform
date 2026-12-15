@@ -7,6 +7,7 @@ import {
   type ExcelWorksheetOperationPreview,
 } from '../../core/excel/operations'
 import { BTN_SECONDARY, CARD, FIELD, PROSE, SECTION_TITLE } from '../styles'
+import type { ExcelWorksheetOperationHistoryEntry } from './excel-session-context'
 
 type OperationType = ExcelWorksheetOperation['type']
 type FormulaPolicy = Extract<ExcelWorksheetOperation, { type: 'convertColumn' }>['formulaPolicy']
@@ -55,6 +56,7 @@ interface Props {
   workbook: ExcelWorkbook
   worksheet: ExcelWorksheet
   version: number
+  history: readonly ExcelWorksheetOperationHistoryEntry[]
   historyLength: number
   historyCursor: number
   pendingPreview: ExcelWorksheetOperationPreview | null
@@ -118,6 +120,7 @@ export function ExcelWorksheetOperationsPanel({
   workbook,
   worksheet,
   version,
+  history,
   historyLength,
   historyCursor,
   pendingPreview,
@@ -523,6 +526,36 @@ export function ExcelWorksheetOperationsPanel({
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" className={BTN_SECONDARY} onClick={previewOperation}>Preview operation</button>
         <span className={PROSE}>History: {historyCursor} applied / {historyLength} recorded</span>
+      </div>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <h3 className="font-semibold">Operation history</h3>
+        <p className={PROSE}>History is held in this open session. Reopening the workbook starts a new operation history; it does not change or rewrite the source XLSX.</p>
+        {history.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No operations applied yet.</p>
+        ) : (
+          <ol className="mt-2 flex flex-col gap-2" aria-label="Applied worksheet operation history">
+            {history.map((entry, index) => (
+              <li key={index} className="rounded-md border border-line p-2 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong>{entry.operation.type}</strong>
+                  <span className={index < historyCursor ? 'text-success' : 'text-muted'}>
+                    {index < historyCursor ? 'Applied' : 'Undone'}
+                  </span>
+                </div>
+                <p className={PROSE}>
+                  {entry.report.rowsBefore.toLocaleString('en-US')} → {entry.report.rowsAfter.toLocaleString('en-US')} rows;{' '}
+                  {entry.report.columnsBefore.toLocaleString('en-US')} → {entry.report.columnsAfter.toLocaleString('en-US')} columns;{' '}
+                  {entry.report.cellsAffected.toLocaleString('en-US')} affected cells.
+                </p>
+                <details className="mt-1">
+                  <summary className="cursor-pointer">Operation parameters</summary>
+                  <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(entry.operation, null, 2)}</pre>
+                </details>
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
 
       {error !== null && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
