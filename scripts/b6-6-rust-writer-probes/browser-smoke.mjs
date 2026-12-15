@@ -111,7 +111,9 @@ try {
       await writeFile(join(writerDir, 'browser-rxls-zip64-roundtrip.xlsx'), Buffer.from(result.output));
     }
   }
-  const summary = results.map(({ output, ...rest }) => rest);
+  const summary = results.map(result => Object.fromEntries(
+    Object.entries(result).filter(([key]) => key !== 'output')
+  ));
   assert.equal(summary.find(x => x.name === 'valid')?.writer, 'sheetpatch-byte-preserving');
   assert.equal(summary.find(x => x.name === 'zip64')?.writer, 'rxls-zip64-fallback');
   console.log(JSON.stringify({
