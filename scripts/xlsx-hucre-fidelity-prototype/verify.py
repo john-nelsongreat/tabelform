@@ -52,7 +52,9 @@ def verify(path: Path) -> dict:
     report["formulaTwo"] = sheet["F3"].value == "=2*3"
     rich = sheet["G2"].value
     report["richTextValue"] = (
-        "".join(run.text for run in rich) if hasattr(rich, "__iter__") and not isinstance(rich, str) else rich
+        "".join(getattr(run, "text", str(run)) for run in rich)
+        if hasattr(rich, "__iter__") and not isinstance(rich, str)
+        else rich
     )
     report["whitespace"] = sheet["H2"].value == " leading and trailing "
     report["unicode"] = sheet["A3"].value == "Unicode: Καλημέρα — 日本語 — العربية — 😀"
