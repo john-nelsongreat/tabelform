@@ -12,7 +12,7 @@ name = "tabelform-opc-preflight"
 path = "src/main.rs"
 
 [dependencies]
-betteroffice-opc = { git = "https://github.com/openooxml/betteroffice", rev = "9655353dcf94b46db8abf4072d326a2b236fbbf8" }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
