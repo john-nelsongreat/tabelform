@@ -2,7 +2,7 @@ name: XLSX hybrid prototype
 
 on:
   push:
-    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker, b66-prototype-5-libreoffice]
+    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker, b66-prototype-5-libreoffice, b66-prototype-6-security-preflight]
     paths:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
@@ -90,6 +90,45 @@ jobs:
           path: /tmp/tabelform-xlsx-browser/browser-worker-output.xlsx
           if-no-files-found: error
           retention-days: 1
+      - name: Upload generated WebAssembly package for security preflight
+        uses: actions/upload-artifact@v4
+        with:
+          name: prototype-wasm-package
+          path: /tmp/tabelform-xlsx-browser/pkg/*
+          if-no-files-found: error
+          retention-days: 1
+
+  security-preflight-worker:
+    name: Production XLSX preflight in Chromium Worker
+    needs: browser-worker-smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install application dependencies
+        run: npm ci
+      - name: Download generated WebAssembly package
+        uses: actions/download-artifact@v4
+        with:
+          name: prototype-wasm-package
+          path: public/prototype-wasm
+      - name: Generate adversarial ZIP fixtures
+        run: python3 prototypes/xlsx-hybrid/create-security-fixtures.py public/prototype-fixtures
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+      - name: Run production preflight before SheetPatch in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright/index.mjs
+        run: |
+          node prototypes/xlsx-hybrid/security-browser-smoke.mjs \
+            /tmp/tabelform-security-preflight-output.xlsx
+      - name: Independently verify preflight-gated output
+        run: |
+          python3 prototypes/xlsx-hybrid/verify-browser-output.py \
+            public/prototype-fixtures/valid.xlsx \
+            /tmp/tabelform-security-preflight-output.xlsx
 
   libreoffice-reopen:
     name: Independent LibreOffice XLSX reopen
