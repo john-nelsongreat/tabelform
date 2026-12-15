@@ -212,6 +212,17 @@ describe('shared DatasetView service intake', () => {
     ])
   })
 
+  test('accepts the exact Excel worksheet column ceiling', () => {
+    const columns = Array.from({ length: MAX_EXCEL_COLUMN }, (_, index) => `Column ${index + 1}`)
+    const source = view({
+      columns,
+      rows: [],
+      kinds: columns.map((_, index) => kind(`col${index + 1}`, 'text')),
+      rowCount: 0,
+    })
+    expect(acceptDatasetView(excelInput(source)).ok).toBe(true)
+  })
+
   test('does not impose the Excel worksheet column ceiling on CSV views', () => {
     const columns = Array.from(
       { length: MAX_EXCEL_COLUMN + 1 },
@@ -252,6 +263,76 @@ describe('shared DatasetView service intake', () => {
       },
     })
     expect(errorCodes(badSheet)).toContain('invalid-lineage')
+  })
+
+  test('returns structured errors for malformed runtime inputs instead of throwing', () => {
+    expect(() => acceptDatasetView(null as unknown as SharedDatasetView)).not.toThrow()
+    expect(errorCodes(acceptDatasetView(null as unknown as SharedDatasetView))).toContain('invalid-view')
+
+    const missingProvenance = excelInput()
+    expect(errorCodes(acceptDatasetView({
+      ...missingProvenance,
+      view: { ...missingProvenance.view, provenance: null as unknown as DatasetView['provenance'] },
+    }))).toContain('invalid-shape')
+
+    const malformedKind = excelInput()
+    expect(errorCodes(acceptDatasetView({
+      ...malformedKind,
+      view: {
+        ...malformedKind.view,
+        kinds: malformedKind.view.kinds.map((item, index) =>
+          index === 0 ? { ...item, sampleUnparsed: [null] as unknown as ColumnKind['sampleUnparsed'] } : item,
+        ),
+      },
+    }))).toContain('invalid-kind')
+
+    const malformedLineage = excelInput()
+    expect(malformedLineage.lineage).not.toBeNull()
+    expect(errorCodes(acceptDatasetView({
+      ...malformedLineage,
+      lineage: { ...malformedLineage.lineage!, rowOrigins: [null] as unknown as DatasetViewLineage['rowOrigins'] },
+    }))).toContain('invalid-lineage')
+  })
+
+  test('rejects duplicated, reordered and cross-column source origins', () => {
+    const input = excelInput()
+    const lineage = input.lineage
+    if (lineage === null) throw new Error('Expected lineage')
+
+    const duplicateRows = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        rowOrigins: lineage.rowOrigins.map((origin, index) =>
+          index === 1 ? { ...origin, row: lineage.rowOrigins[0]!.row } : origin,
+        ),
+      },
+    })
+    expect(errorCodes(duplicateRows)).toContain('invalid-lineage')
+
+    const reorderedRows = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        rowOrigins: [...lineage.rowOrigins].reverse(),
+      },
+    })
+    expect(errorCodes(reorderedRows)).toContain('invalid-lineage')
+
+    const wrongColumn = acceptDatasetView({
+      ...input,
+      lineage: {
+        ...lineage,
+        cellOrigins: lineage.cellOrigins.map((row, rowIndex) =>
+          rowIndex === 1
+            ? row.map((cell, columnIndex) =>
+                columnIndex === 1 ? { ...cell, column: 3 } : cell,
+              )
+            : row,
+        ),
+      },
+    })
+    expect(errorCodes(wrongColumn)).toContain('invalid-lineage')
   })
 
   test('rejects value semantics that claim unavailable displayed values', () => {
