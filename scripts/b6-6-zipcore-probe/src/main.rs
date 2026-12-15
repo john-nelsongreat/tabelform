@@ -62,7 +62,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if reopened.len() != entry_count {
         return Err("entry count changed after raw copy".into());
     }
-    let mut payloads_exact = true;
     for index in 0..entry_count {
         let source_entry = source.entries()[index].clone();
         let output_entry = &reopened.entries()[index];
@@ -74,17 +73,18 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         {
             return Err(format!("entry metadata changed: {}", source_entry.name()).into());
         }
-        let mut before = source.raw_reader(index)?;
-        let mut after = reopened.raw_reader(index)?;
-        if !readers_equal(&mut before, &mut after)? {
-            payloads_exact = false;
+        let payload_equal = {
+            let mut before = source.raw_reader(index)?;
+            let mut after = reopened.raw_reader(index)?;
+            readers_equal(&mut before, &mut after)?
+        };
+        if !payload_equal {
             return Err(format!("compressed payload changed: {}", source_entry.name()).into());
         }
-        let mut member = reopened.by_index(index)?;
-        io::copy(&mut member, &mut io::sink())?;
-    }
-    if !payloads_exact {
-        return Err("raw compressed payload copy was not exact".into());
+        {
+            let mut member = reopened.by_index(index)?;
+            io::copy(&mut member, &mut io::sink())?;
+        }
     }
     fs::write(&output, &output_bytes)?;
     println!(
