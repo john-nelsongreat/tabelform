@@ -359,7 +359,22 @@ def main() -> None:
     with ZipFile(boundary_dtd, "a", compression=ZIP_DEFLATED) as archive:
         archive.writestr("customXml/boundary.xml", boundary_xml)
 
-    print(f"created twenty-four security fixtures in {out}")
+    encoded_paths = [
+        ("encoded-traversal", "%2e%2e/encoded-escape.bin"),
+        ("encoded-backslash", "safe%5c..%5cescape.bin"),
+        ("encoded-absolute", "%2frooted.bin"),
+        ("encoded-null", "customXml/%00nul.bin"),
+        ("double-encoded-traversal", "%252e%252e/double-escape.bin"),
+        ("encoded-drive", "C%3a/drive-escape.bin"),
+        ("encoded-scheme", "http%3a%2f%2fevil/remote.bin"),
+    ]
+    for fixture_name, package_path in encoded_paths:
+        fixture = out / f"{fixture_name}.xlsx"
+        write_base(fixture)
+        with ZipFile(fixture, "a", compression=ZIP_DEFLATED) as archive:
+            archive.writestr(package_path, b"unsafe path must be refused")
+
+    print(f"created thirty-one security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
