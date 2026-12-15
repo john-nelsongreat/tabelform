@@ -297,7 +297,7 @@ export function createExcelCellSemanticsLookup(
     const hasSingleSourceEmptyString = references.length === 1 && emptyStringAddresses.has(references[0]!)
     return {
       formula: references.some((reference) => formulaAddresses.has(reference)),
-      valueKind: hasSingleSourceEmptyString
+      valueKind: hasSingleSourceEmptyString && value === ''
         ? 'empty-string'
         : value === ''
           ? 'blank'
