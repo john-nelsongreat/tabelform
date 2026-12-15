@@ -794,7 +794,7 @@ describe('B6.4 text and conditional transformations', () => {
       trimValues: true, skipEmptyValues: true, keepSourceColumns: true,
       formulaPolicy: 'exclude-formula-cells',
     }, makeProjection({ cellSemanticsComplete: true }))
-    expect(result.ok, JSON.stringify(result.errors)).toBe(true)
+    expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected combine operation to succeed.')
     expect(result.projection.view.columns).toEqual(['Account ID', 'Account / Region', 'Amount', 'Region'])
     expect(result.projection.view.rows[0]).toEqual(['00123', '00123 — North', '12.50', 'North'])
@@ -809,7 +809,7 @@ describe('B6.4 text and conditional transformations', () => {
       trimValues: false, skipEmptyValues: false, keepSourceColumns: true,
       formulaPolicy: 'exclude-formula-cells',
     }, makeProjection({ formulaCellAddresses: ['A2'], cellSemanticsComplete: true }))
-    expect(result.ok, JSON.stringify(result.errors)).toBe(true)
+    expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected formula-excluding combine to succeed.')
     expect(result.projection.view.rows[0]?.[1]).toBe('')
     expect(result.projection.formulaCellAddresses).toContain('A2')
