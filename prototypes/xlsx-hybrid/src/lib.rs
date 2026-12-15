@@ -321,4 +321,48 @@ mod tests {
         assert_eq!(read_part(&output, "customXml/tabelform-sentinel.bin"), OPAQUE_PART);
     }
 
+
+    #[test]
+    fn every_untouched_ooxml_package_member_keeps_its_raw_zip_records() {
+        let source = fixture();
+        let untouched = [
+            "[Content_Types].xml",
+            "_rels/.rels",
+            "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels",
+            "customXml/tabelform-sentinel.bin",
+        ];
+        let before: Vec<_> = untouched
+            .iter()
+            .map(|name| (*name, raw_member_records(&source, name)))
+            .collect();
+
+        let output = patch_text_cell_impl(&source, "Data", "A1", "package-wide preservation")
+            .expect("supported text edit succeeds");
+
+        for (name, records) in before {
+            assert_eq!(
+                raw_member_records(&output, name),
+                records,
+                "untouched ZIP records must remain byte-identical for {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn empty_and_non_zip_inputs_fail_closed() {
+        assert!(patch_text_cell_impl(&[], "Data", "A1", "value").is_err());
+        assert!(patch_text_cell_impl(b"not a zip archive", "Data", "A1", "value").is_err());
+    }
+
+    #[test]
+    fn formula_like_input_is_stored_as_literal_text() {
+        let source = fixture();
+        let output = patch_text_cell_impl(&source, "Data", "A1", "=SUM(1,1)")
+            .expect("literal text edit succeeds");
+        let reopened = Workbook::from_bytes(output).expect("patched workbook reopens");
+        let value = reopened.get_cell("Data", "A1").expect("patched cell reads");
+        assert_eq!(value.value.to_string(), "=SUM(1,1)");
+    }
+
 }
