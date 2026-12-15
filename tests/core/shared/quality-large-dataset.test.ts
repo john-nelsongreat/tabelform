@@ -5,7 +5,7 @@ import { sharedDatasetViewFromExcelProjection } from '../../../src/core/shared/d
 import type { ColumnKind, DatasetView } from '../../../src/core/types'
 
 describe('shared DatasetView quality on large empty-row runs', () => {
-  test('maps every empty row to its source worksheet row without losing order', () => {
+  test('maps a large run of empty rows to source worksheet rows without losing order', () => {
     const rowCount = 12_000
     const rows = Array.from({ length: rowCount }, () => [''])
     const view: DatasetView = {
