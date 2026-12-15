@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.88.0
+          toolchain: 1.89.0
       - name: Run isolated prototype tests
         run: cargo test --manifest-path prototypes/xlsx-hybrid/Cargo.toml
 
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: 1.88.0
+          toolchain: 1.89.0
           targets: wasm32-unknown-unknown
       - name: Compile the browser module
         run: cargo check --manifest-path prototypes/xlsx-hybrid/Cargo.toml --target wasm32-unknown-unknown
