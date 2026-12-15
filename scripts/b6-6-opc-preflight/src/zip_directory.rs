@@ -24,7 +24,7 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         return Err("EOCD comment does not terminate at end of ZIP".into());
     }
     let comment = &bytes[comment_start..comment_end];
-    if comment.windows(4).any(|window| window == EOCD || window == ZIP64_LOCATOR || window == ZIP64_EOCD) {
+    if comment.windows(4).any(|window| window == &EOCD[..] || window == &ZIP64_LOCATOR[..] || window == &ZIP64_EOCD[..]) {
         return Err("ZIP archive comment contains structural ZIP signatures".into());
     }
     let disk = u16_at(bytes, eocd + 4)?;
@@ -136,7 +136,7 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
         }
         let raw_name = std::str::from_utf8(&bytes[name_start..name_end])
             .map_err(|_| "ZIP entry name is not valid UTF-8")?;
-        if bytes[name_start..next].windows(4).any(|window| window == EOCD || window == ZIP64_LOCATOR || window == ZIP64_EOCD) {
+        if bytes[name_start..next].windows(4).any(|window| window == &EOCD[..] || window == &ZIP64_LOCATOR[..] || window == &ZIP64_EOCD[..]) {
             return Err("central-directory metadata contains structural ZIP signatures".into());
         }
         let extra_start = name_end;
