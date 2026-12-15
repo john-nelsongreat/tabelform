@@ -381,6 +381,23 @@ jobs:
           "$binary" /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
             /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.xlsx \
             > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.json
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/zipcore/large-peak-rss-kb.txt \
+            "$binary" /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-copy.json
+          if cargo build --release --target wasm32-unknown-unknown --lib \
+            --manifest-path "$manifest" \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.log 2>&1; then
+            wasm_path="scripts/b6-6-zipcore-probe/target/wasm32-unknown-unknown/release/tabelform_zipcore_probe.wasm"
+            mkdir -p /tmp/tabelform-xlsx-writer-research/zipcore/wasm
+            wasm-bindgen --target web --out-name zipcore_probe \
+              --out-dir /tmp/tabelform-xlsx-writer-research/zipcore/wasm "$wasm_path"
+            stat -c '%n %s bytes' "$wasm_path" \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-size.txt
+            echo '{"wasmBuild":"pass"}' > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.json
+          else
+            echo '{"wasmBuild":"fail"}' > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.json
+          fi
           for kind in crc duplicate duplicate-critical traversal oversized; do
             if "$binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
               "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-should-not-exist.xlsx" \
