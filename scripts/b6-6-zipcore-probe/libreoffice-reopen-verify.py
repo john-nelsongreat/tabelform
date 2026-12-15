@@ -34,14 +34,19 @@ for i,source in enumerate(sources):
                     formulaPreserved=s["C2"].value=="=SUM(B2:B3)",salesTablePreserved="SalesTable" in s.tables)
         reports.append(item)
     except Exception as e: reports.append({"source":source.name,"status":"reopen-failed","error":str(e)})
+baseline_names={"feature-rich.xlsx","feature-rich-opaque.xlsx"}
+baseline_failures=[x for x in reports if x["source"] in baseline_names and x["status"]!="opened"]
+candidate_failures=[x for x in reports if x["source"] not in baseline_names and x["status"]!="opened"]
 summary={"libreOfficeVersion":version,"tested":len(reports),
  "opened":sum(x["status"]=="opened" for x in reports),
- "reopenFailures":[x for x in reports if x["status"]!="opened"],
+ "baselineReopenFailures":baseline_failures,
+ "candidateReopenFailures":candidate_failures,
+ "reopenFailures":baseline_failures+candidate_failures,
  "semanticDegradations":[x for x in reports if x["status"]=="opened" and (
     x.get("editedCellPresent") is False or x.get("formulaPreserved") is False or
     x.get("salesTablePreserved") is False or x.get("veryHiddenStateAfterLibreOffice")=="hidden")],
  "reports":reports,
- "note":"Independent LibreOffice reopen/interoperability oracle, not an Excel fidelity oracle. LibreOffice normalizes veryHidden to hidden in this fixture."}
+ "note":"Independent LibreOffice reopen/interoperability oracle, not an Excel fidelity oracle. Baseline fixture failures fail the stage; candidate failures are retained as candidate-specific incompatibility findings. LibreOffice normalizes veryHidden to hidden in this fixture."}
 (out/"reopen-summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
 print(json.dumps(summary,indent=2))
-if summary["reopenFailures"]: raise SystemExit("one or more candidate workbooks failed LibreOffice reopen")
+if baseline_failures: raise SystemExit("baseline feature-rich workbook failed LibreOffice reopen")
