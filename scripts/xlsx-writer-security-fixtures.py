@@ -54,7 +54,7 @@ def build(source: Path, target: Path, kind: str):
             "<4sQHHIIQQQQ", b"PK\x06\x06", 44, 45, 45, 0, 0,
             total_entries, total_entries, cd_size, cd_offset
         )
-        locator = struct.pack("<4sIQI", b"PK\x06\\x07", 0, zip64_record_offset, 1)
+        locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, zip64_record_offset, 1)
         standard_eocd = bytearray(raw[eocd:])
         struct.pack_into("<HHII", standard_eocd, 8, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
         target.write_bytes(raw[:eocd] + zip64_eocd + locator + standard_eocd)
