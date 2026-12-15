@@ -559,6 +559,9 @@ export function ExcelWorksheetOperationsPanel({
                   </span>
                 </div>
                 <p className={PROSE}>
+                  Dataset version {entry.resultingVersion} · source revision {entry.sourceRevision} · worksheet {entry.worksheetId}.
+                </p>
+                <p className={PROSE}>
                   {entry.report.rowsBefore.toLocaleString('en-US')} → {entry.report.rowsAfter.toLocaleString('en-US')} rows;{' '}
                   {entry.report.columnsBefore.toLocaleString('en-US')} → {entry.report.columnsAfter.toLocaleString('en-US')} columns;{' '}
                   {entry.report.cellsAffected.toLocaleString('en-US')} affected cells.

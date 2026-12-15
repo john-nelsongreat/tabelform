@@ -42,6 +42,10 @@ export interface ExcelSelectedWorksheet {
 export interface ExcelWorksheetOperationHistoryEntry {
   operation: ExcelWorksheetOperation
   report: ExcelWorksheetOperationReport
+  workbookId: string
+  worksheetId: string
+  sourceRevision: number
+  resultingVersion: number
 }
 
 export interface ExcelSelectedWorksheetOperations {

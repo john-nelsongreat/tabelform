@@ -443,7 +443,14 @@ function reducer(state: State, action: Action): State {
         ) return selection
         const history = [
           ...current.history.slice(0, current.historyCursor),
-          { operation: preview.operation, report: preview.report },
+          {
+            operation: preview.operation,
+            report: preview.report,
+            workbookId: preview.candidateProjection.workbookId,
+            worksheetId: preview.candidateProjection.worksheetId,
+            sourceRevision: preview.sourceRevision,
+            resultingVersion: current.version + 1,
+          },
         ]
         return {
           ...selection,
