@@ -1,5 +1,9 @@
 name: XLSX candidate evaluation
 
+concurrency:
+  group: b6-6-xlsx-candidate-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
