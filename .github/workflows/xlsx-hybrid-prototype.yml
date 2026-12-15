@@ -275,3 +275,70 @@ jobs:
           path: /tmp/tabelform-hucre-prototype/**
           if-no-files-found: error
           retention-days: 30
+
+
+  streaming-writer-excel-row-ceiling:
+    name: Excel maximum worksheet row boundary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install both pinned writer candidates
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-row-ceiling/hucre /tmp/tabelform-row-ceiling/xlsxflow
+          printf '{"name":"row-ceiling","version":"1.0.0","private":true}\n' > /tmp/tabelform-row-ceiling/hucre/package.json
+          printf '{"name":"row-ceiling","version":"1.0.0","private":true}\n' > /tmp/tabelform-row-ceiling/xlsxflow/package.json
+          npm install --prefix /tmp/tabelform-row-ceiling/hucre \
+            --ignore-scripts --no-audit --no-fund hucre@1.4.0
+          npm install --prefix /tmp/tabelform-row-ceiling/xlsxflow \
+            --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm audit --prefix /tmp/tabelform-row-ceiling/hucre --audit-level=high --json \
+            > /tmp/tabelform-row-ceiling/hucre-audit.json
+          npm audit --prefix /tmp/tabelform-row-ceiling/xlsxflow --audit-level=high --json \
+            > /tmp/tabelform-row-ceiling/xlsxflow-audit.json
+          mkdir -p scripts/xlsx-row-ceiling-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-row-ceiling/hucre/node_modules/hucre \
+            scripts/xlsx-row-ceiling-prototype/node_modules/hucre
+          ln -s /tmp/tabelform-row-ceiling/xlsxflow/node_modules/@xlsxflow/core \
+            scripts/xlsx-row-ceiling-prototype/node_modules/@xlsxflow/core
+      - name: Roll Hucre output over at Excel's hard worksheet limit
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o /tmp/tabelform-row-ceiling/hucre-time.txt \
+            env XLSX_ROW_CEILING_OUT=/tmp/tabelform-row-ceiling \
+            node scripts/xlsx-row-ceiling-prototype/hucre-rollover.mjs \
+            > /tmp/tabelform-row-ceiling/hucre-run.json
+          python scripts/xlsx-row-ceiling-prototype/verify.py \
+            /tmp/tabelform-row-ceiling/hucre-row-ceiling.xlsx \
+            > /tmp/tabelform-row-ceiling/hucre-verify.json
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path("/tmp/tabelform-row-ceiling/hucre-time.txt").read_text()
+          m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p)
+          if not m: raise SystemExit("Hucre peak RSS unavailable")
+          rss = int(m.group(1))
+          Path("/tmp/tabelform-row-ceiling/hucre-peak-rss-kib.txt").write_text(str(rss))
+          if rss > 256 * 1024: raise SystemExit(f"Hucre peak RSS {rss} KiB exceeded 256 MiB")
+          print({"hucrePeakRssKiB": rss})
+          PY
+      - name: Verify XlsxFlow refuses the row beyond Excel's limit
+        run: |
+          /usr/bin/time -v -o /tmp/tabelform-row-ceiling/xlsxflow-time.txt \
+            node scripts/xlsx-row-ceiling-prototype/xlsxflow-refusal.mjs \
+            > /tmp/tabelform-row-ceiling/xlsxflow-refusal.json
+      - name: Upload row-ceiling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streaming-writer-excel-row-ceiling
+          path: /tmp/tabelform-row-ceiling/**
+          if-no-files-found: error
+          retention-days: 30
