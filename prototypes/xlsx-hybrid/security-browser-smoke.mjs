@@ -74,7 +74,9 @@ try {
         { name: 'duplicate-local-offset', fileName: 'duplicate-local-offset.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
         { name: 'eocd-count-mismatch', fileName: 'eocd-count-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
         { name: 'entry-size-limit', fileName: 'entry-size-limit.xlsx', preflight: false, patch: false, code: 'entry-size-limit' },
-        { name: 'aggregate-size-limit', fileName: 'aggregate-size-limit.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' }
+        { name: 'aggregate-size-limit', fileName: 'aggregate-size-limit.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' },
+        { name: 'descriptor-entry-underreported', fileName: 'descriptor-entry-underreported.xlsx', preflight: false, patch: false, code: 'entry-size-limit' },
+        { name: 'descriptor-aggregate-underreported', fileName: 'descriptor-aggregate-underreported.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' }
       ];
       const results = [];
       for (const test of cases) {
