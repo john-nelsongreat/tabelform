@@ -248,7 +248,7 @@ jobs:
                       data = re.sub(rb"<mc:AlternateContent\b.*?</mc:AlternateContent>", b"", data, flags=re.S)
                   zout.writestr(info, data)
           PY
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             python scripts/xlsx-writer-security-fixtures.py "$fixture" \
               "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
@@ -305,7 +305,7 @@ jobs:
           "$binary" sheetpatch probe "$zip64" \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-zip64-probe.json
 
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             for candidate in rxls sheetpatch; do
               "$binary" "$candidate" probe \
                 "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
@@ -443,7 +443,7 @@ jobs:
             "$zip_binary" /tmp/tabelform-xlsx-probes/large-100k.xlsx \
             /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.xlsx \
             > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.json
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             if "$zip_binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
               "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-should-not-exist.xlsx" \
               > "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-run.json" 2>&1; then
@@ -475,7 +475,7 @@ jobs:
           if not result["zipCratePreserved"]:
               raise SystemExit("zip 9.9.0 failed to preserve the custom extra field")
           PY
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             if "$binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
               "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-should-not-exist.xlsx" \
               > "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-run.json" 2>&1; then
@@ -571,7 +571,7 @@ jobs:
           set +e
           mkdir -p /tmp/tabelform-xlsx-writer-research/security
           source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             python scripts/xlsx-writer-security-fixtures.py "$source" \
               "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
@@ -580,7 +580,7 @@ jobs:
           for id in sheetkit opencalc ironsheet betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
-            for kind in crc duplicate duplicate-critical traversal oversized; do
+            for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
               scenario="security-$kind"
               XLSX_WRITER_CANDIDATE="$id" \
               XLSX_WRITER_SCENARIO="$scenario" \
@@ -897,7 +897,7 @@ jobs:
             /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
             /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
           mkdir -p /tmp/tabelform-opc-preflight
-          for kind in crc duplicate duplicate-critical traversal oversized zip64; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64 zip64-eocd-flood; do
             python scripts/xlsx-writer-security-fixtures.py \
               /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
               "/tmp/tabelform-opc-preflight/$kind.xlsx" "$kind"
@@ -918,7 +918,7 @@ jobs:
             > /tmp/tabelform-opc-preflight/zip64-valid.json 2>&1
           zip64_status=$?
           printf "zip64_fixture_exit=%s\n" "$zip64_status" >> /tmp/tabelform-opc-preflight/status.txt
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             cargo run --quiet --manifest-path "$manifest" -- \
               "/tmp/tabelform-opc-preflight/$kind.xlsx" \
               > "/tmp/tabelform-opc-preflight/$kind.json" 2>&1
@@ -926,7 +926,7 @@ jobs:
             printf "%s_exit=%s\n" "$kind" "$status" >> /tmp/tabelform-opc-preflight/status.txt
           done
           if [ "$valid_status" -ne 0 ] || [ "$zip64_status" -ne 0 ]; then exit 1; fi
-          for kind in crc duplicate duplicate-critical traversal oversized; do
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
             grep -q '"valid":false' "/tmp/tabelform-opc-preflight/$kind.json" || exit 1
           done
 
