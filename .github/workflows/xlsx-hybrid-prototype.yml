@@ -2,7 +2,7 @@ name: XLSX hybrid prototype
 
 on:
   push:
-    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity]
+    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker]
     paths:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
@@ -42,3 +42,43 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: Compile the browser module
         run: cargo check --manifest-path prototypes/xlsx-hybrid/Cargo.toml --target wasm32-unknown-unknown
+
+  browser-worker-smoke:
+    name: Chromium browser Worker smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.89.0
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build optimized WebAssembly module
+        run: cargo build --manifest-path prototypes/xlsx-hybrid/Cargo.toml --lib --target wasm32-unknown-unknown --release
+      - name: Install matching wasm-bindgen CLI
+        run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
+      - name: Generate browser bindings
+        run: |
+          mkdir -p /tmp/tabelform-xlsx-browser/pkg
+          wasm-bindgen --target web --out-dir /tmp/tabelform-xlsx-browser/pkg --out-name tabelform_xlsx_hybrid_prototype prototypes/xlsx-hybrid/target/wasm32-unknown-unknown/release/tabelform_xlsx_hybrid_prototype.wasm
+      - name: Generate XLSX fixtures
+        run: python3 prototypes/xlsx-hybrid/create-fixtures.py /tmp/tabelform-xlsx-browser/fixtures
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/tabelform-browser-test --no-audit --no-fund playwright@1.57.0
+          npx --prefix /tmp/tabelform-browser-test playwright install chromium
+      - name: Execute patch and refusal cases in a real browser Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          node prototypes/xlsx-hybrid/browser-smoke.mjs \
+            /tmp/tabelform-xlsx-browser/pkg \
+            /tmp/tabelform-xlsx-browser/fixtures \
+            /tmp/tabelform-xlsx-browser/browser-worker-output.xlsx
+      - name: Independently verify browser Worker output
+        run: |
+          python3 prototypes/xlsx-hybrid/verify-browser-output.py \
+            /tmp/tabelform-xlsx-browser/fixtures/valid.xlsx \
+            /tmp/tabelform-xlsx-browser/browser-worker-output.xlsx

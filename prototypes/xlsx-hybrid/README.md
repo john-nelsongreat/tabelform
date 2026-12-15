@@ -40,7 +40,15 @@ markers, custom package relationships and content-type declarations, shared stri
 an untouched formula cell and cached value, unchanged package-part inventory, and
 byte-exact opaque custom XML. The edited workbook is reopened through SheetPatch.
 
-CI runs native tests, strict Clippy, Rust formatting, and a WebAssembly compile check.
+Prototype 4 executes the generated WebAssembly bindings in a real Chromium module Worker.
+It patches a supported fixture, refuses a formula-cell target and an unsupported
+`mc:AlternateContent` worksheet fixture, and checks that caller-owned input bytes remain
+unchanged. A separate Python standard-library verifier reopens the output and checks ZIP
+CRCs, package inventory, byte-identical untouched package parts, the edited cell, and an
+untouched formula.
+
+CI runs native tests, strict Clippy, Rust formatting, WebAssembly compilation, and the
+Chromium Worker round-trip on a Playwright-supported Ubuntu 24.04 runner.
 
 A browser Worker smoke test and independent LibreOffice reopen checks remain separate
 integration gates; they are not claimed as completed by this isolated Rust CI.
