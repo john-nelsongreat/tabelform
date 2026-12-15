@@ -76,7 +76,11 @@ try {
         { name: 'entry-size-limit', fileName: 'entry-size-limit.xlsx', preflight: false, patch: false, code: 'entry-size-limit' },
         { name: 'aggregate-size-limit', fileName: 'aggregate-size-limit.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' },
         { name: 'descriptor-entry-underreported', fileName: 'descriptor-entry-underreported.xlsx', preflight: false, patch: false, code: 'entry-size-limit' },
-        { name: 'descriptor-aggregate-underreported', fileName: 'descriptor-aggregate-underreported.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' }
+        { name: 'descriptor-aggregate-underreported', fileName: 'descriptor-aggregate-underreported.xlsx', preflight: false, patch: false, code: 'expanded-size-limit' },
+        { name: 'dtd-utf16le', fileName: 'dtd-utf16le.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
+        { name: 'dtd-utf16be', fileName: 'dtd-utf16be.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
+        { name: 'dtd-lowercase', fileName: 'dtd-lowercase.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
+        { name: 'dtd-chunk-boundary', fileName: 'dtd-chunk-boundary.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' }
       ];
       const results = [];
       for (const test of cases) {

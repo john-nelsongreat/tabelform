@@ -88,3 +88,9 @@ entries whose CRC and compressed sizes remain truthful but whose uncompressed
 size is understated consistently in both the descriptor and central directory.
 The real Worker must still stop actual decompression at the 50 MiB per-entry
 and 200 MiB aggregate ceilings, before any parser or writer is invoked.
+
+
+Prototype 10 expands XML entity-declaration defenses with UTF-16LE and UTF-16BE
+BOM-encoded parts, lowercase declaration spellings, and a DOCTYPE marker positioned
+across a decompression chunk boundary. Each must be rejected as
+`workbook-metadata-invalid` by the real Worker preflight before SheetPatch.
