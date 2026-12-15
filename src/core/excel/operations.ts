@@ -1110,7 +1110,7 @@ export function applyExcelWorksheetOperation(
       for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
         for (const columnIndex of indexes) {
           const semantics = cellSemanticsAt(rowIndex, columnIndex)
-          if (semantics.valueKind !== 'value') continue
+          if (semantics.valueKind === 'blank' || semantics.valueKind === 'empty-string') continue
           if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') continue
           const before = rows[rowIndex]![columnIndex]!
           const after = transformTextValue(before, operation.action)

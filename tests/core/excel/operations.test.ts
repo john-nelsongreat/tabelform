@@ -691,7 +691,7 @@ describe('B6.3 explicit type and value conversions', () => {
 
 describe('B6.4 text and conditional transformations', () => {
   test('trims and collapses whitespace across selected columns without mutating the source', () => {
-    const projection = makeSingleColumnProjection(['  Ada  Lovelace  ', ' Grace   Hopper '])
+    const projection = makeSingleColumnProjection(['  Ada  Lovelace  ', ' Grace   Hopper ', '   '])
     const before = JSON.stringify(projection)
     const result = apply({
       type: 'transformText',
@@ -701,7 +701,7 @@ describe('B6.4 text and conditional transformations', () => {
     }, projection)
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected trim transformation to succeed.')
-    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['Ada Lovelace', 'Grace Hopper'])
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['Ada Lovelace', 'Grace Hopper', ''])
     expect(JSON.stringify(projection)).toBe(before)
     expect(result.report.columnsAffected).toBe(1)
   })
