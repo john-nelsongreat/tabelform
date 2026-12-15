@@ -115,7 +115,6 @@ if (id === 'office-kit') {
   });
 } else if (id === 'wasm-xlsxwriter') {
   const api = await import('wasm-xlsxwriter/nodejs');
-  await api.default();
   const wb = new api.Workbook();
   const ws = wb.addWorksheet();
   ws.setName('Report');
