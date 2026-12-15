@@ -23,7 +23,16 @@ let before = null;
 
 try {
   const started = performance.now();
-  if (id === 'ironsheet') {
+  if (id === 'opencalc') {
+    const api = await import('@opencalc/engine');
+    await api.default();
+    const editStarted = performance.now();
+    api.session_open(bytes);
+    api.session_set_cell(0, 1, 1, marker);
+    output = api.session_save_native();
+    editWriteMs = performance.now() - editStarted;
+    if (!(output instanceof Uint8Array)) output = new Uint8Array(output);
+  } else if (id === 'ironsheet') {
     const api = await import('@ironsheet/node');
     const wb = await api.openWorkbook(bytes);
     readMs = performance.now() - started;
