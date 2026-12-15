@@ -16,7 +16,8 @@ const bytes = new Uint8Array(readFileSync(fixture));
 const marker = 'TABELFORM_B66_EDITED_CELL_20261215';
 const hash = (v) => createHash('sha256').update(v).digest('hex');
 let output;
-let readMs = 0, editWriteMs = 0;
+let readMs = 0;
+let editWriteMs;
 let before = null;
 
 try {
