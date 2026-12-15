@@ -57,6 +57,17 @@ try {
     sheet.rows[1][1] = marker;
     output = await api.saveXlsx(wb);
     editWriteMs = performance.now() - editStarted;
+  } else if (id === 'ts-xlsx') {
+    const api = await import('@shbernal/ts-xlsx');
+    const wb = api.readXlsx(bytes);
+    readMs = performance.now() - started;
+    const sheet = wb.requireWorksheet('Data');
+    const cell = sheet.getCell('B2');
+    before = cell.value ?? null;
+    const editStarted = performance.now();
+    cell.value = marker;
+    output = api.writeXlsx(wb);
+    editWriteMs = performance.now() - editStarted;
   } else if (id === 'betteroffice') {
     const api = await import('@betteroffice/xlsx');
     await api.initWasm();
