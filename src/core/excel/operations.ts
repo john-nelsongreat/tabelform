@@ -133,6 +133,7 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
       .refine((names) => new Set(names.map((name) => name.toLocaleLowerCase('en-US'))).size === names.length),
     remainder: z.enum(['last', 'discard']),
     keepSourceColumn: z.boolean(),
+    formulaPolicy: formulaPolicySchema,
   }).strict(),
   z.object({
     type: z.literal('combineColumns'),
@@ -622,23 +623,6 @@ function hasColumnNameCollision(
   return new Set(names).size !== names.length
 }
 
-function replaceOrAppend<T>(
-  values: readonly T[],
-  selectedIndexes: readonly number[],
-  insertAt: number,
-  replacements: readonly T[],
-  keepOriginal: boolean,
-): T[] {
-  if (keepOriginal) return [...values, ...replacements]
-  const selected = new Set(selectedIndexes)
-  const result: T[] = []
-  for (let index = 0; index < values.length; index += 1) {
-    if (index === insertAt) result.push(...replacements)
-    if (!selected.has(index)) result.push(values[index]!)
-  }
-  return result
-}
-
 function splitLiteral(
   value: string,
   delimiter: string,
@@ -723,7 +707,7 @@ function transformTextValue(value: string, action: TextTransformAction): string 
   let capitalizeNext = true
   let result = ''
   for (const character of value.toLocaleLowerCase('en-US')) {
-    if (character === ' ' || character === '-' || character === '\\t' || character === '\\n') {
+    if (character === ' ' || character === '-' || character === '\t' || character === '\n') {
       result += character
       capitalizeNext = true
     } else if (capitalizeNext) {
@@ -759,19 +743,6 @@ type ConditionalAction = Extract<ExcelWorksheetOperation, { type: 'conditionalTr
 function applyConditionalAction(value: string, action: ConditionalAction): string {
   if (action.kind === 'set-value') return action.value
   return replaceLiteral(value, action.find, action.replace, action.caseSensitive, action.replaceAll)
-}
-
-function hasFormulaInColumns(
-  rowCount: number,
-  columnIndexes: readonly number[],
-  cellSemanticsAt: (rowIndex: number, columnIndex: number) => ExcelProjectedCellSemantics,
-): boolean {
-  for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
-    for (const columnIndex of columnIndexes) {
-      if (cellSemanticsAt(rowIndex, columnIndex).formula) return true
-    }
-  }
-  return false
 }
 
 function createDerivedKind(columnId: string) {
@@ -820,78 +791,6 @@ function hasSharedSourceLineage(
   ))
   return retainedColumnIndexes.some((index) =>
     (projection.columnSourceIndexes[index] ?? []).some((sourceIndex) => selectedSources.has(sourceIndex)),
-  )
-}
-
-function replaceLiteralText(
-  value: string,
-  find: string,
-  replacement: string,
-  caseSensitive: boolean,
-  replaceAll: boolean,
-): string {
-  const escaped = Array.from(find).map((character) =>
-    '.^$*+?()[]{}|\\'.includes(character) ? '\\' + character : character,
-  ).join('')
-  const expression = new RegExp(escaped, caseSensitive ? (replaceAll ? 'gu' : 'u') : (replaceAll ? 'giu' : 'iu'))
-  return value.replace(expression, () => replacement)
-}
-
-function textConditionMatches(
-  value: string,
-  semantics: ExcelProjectedCellSemantics,
-  condition: {
-    kind: string
-    value?: string
-    caseSensitive?: boolean
-  },
-): boolean {
-  if (condition.kind === 'is-blank') return semantics.valueKind === 'blank'
-  if (condition.kind === 'is-empty-string') return semantics.valueKind === 'empty-string'
-  if (condition.kind === 'is-whitespace') return semantics.valueKind === 'whitespace'
-  const expected = condition.value ?? ''
-  const left = condition.caseSensitive === false ? value.toLocaleLowerCase('en-US') : value
-  const right = condition.caseSensitive === false ? expected.toLocaleLowerCase('en-US') : expected
-  if (condition.kind === 'equals') return left === right
-  if (condition.kind === 'contains') return left.includes(right)
-  if (condition.kind === 'starts-with') return left.startsWith(right)
-  if (condition.kind === 'ends-with') return left.endsWith(right)
-  return false
-}
-
-function transformTextValue(
-  value: string,
-  action: {
-    kind: string
-    mode?: string
-    collapseWhitespace?: boolean
-    find?: string
-    replace?: string
-    caseSensitive?: boolean
-    replaceAll?: boolean
-  },
-): string {
-  if (action.kind === 'trim') {
-    let result = action.mode === 'start'
-      ? value.replace(/^\s+/u, '')
-      : action.mode === 'end'
-        ? value.replace(/\s+$/u, '')
-        : value.trim()
-    if (action.collapseWhitespace) result = result.replace(/\s+/gu, ' ')
-    return result
-  }
-  if (action.kind === 'case') {
-    if (action.mode === 'upper') return value.toLocaleUpperCase('en-US')
-    if (action.mode === 'lower') return value.toLocaleLowerCase('en-US')
-    return value.toLocaleLowerCase('en-US').replace(/(^|[\s\p{P}\p{S}])(\p{L})/gu,
-      (_match, boundary: string, letter: string) => boundary + letter.toLocaleUpperCase('en-US'))
-  }
-  return replaceLiteralText(
-    value,
-    action.find ?? '',
-    action.replace ?? '',
-    action.caseSensitive ?? true,
-    action.replaceAll ?? true,
   )
 }
 
@@ -1154,10 +1053,7 @@ export function applyExcelWorksheetOperation(
         convertedCells += 1
         affectedRows.add(rowIndex)
         if (semantics.formula && operation.formulaPolicy === 'include-cached-values') {
-          const origin = projection.cellOrigins[rowIndex]![columnIndex]!
-          const reference = excelCellReference(origin.row, origin.column)
-          formulaAddresses.delete(reference)
-          emptyStringAddresses.delete(reference)
+          removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
         }
       }
 
@@ -1262,17 +1158,11 @@ export function applyExcelWorksheetOperation(
         const semantics = cellSemanticsAt(rowIndex, columnIndex)
         if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') continue
         const before = rows[rowIndex]![columnIndex]!
-        if (!textConditionMatches(before, semantics, operation.condition)) continue
-        const after = operation.action.kind === 'set-value'
-          ? operation.action.value
-          : replaceLiteralText(before, operation.action.find, operation.action.replace,
-            operation.action.caseSensitive, operation.action.replaceAll)
+        if (!matchesConditional(before, semantics, operation.condition)) continue
+        const after = applyConditionalAction(before, operation.action)
         if (after === before) continue
         rows[rowIndex]![columnIndex] = after
-        const origin = projection.cellOrigins[rowIndex]![columnIndex]!
-        const reference = excelCellReference(origin.row, origin.column)
-        if (semantics.formula) formulaAddresses.delete(reference)
-        emptyStringAddresses.delete(reference)
+        removeSourceSemanticsForCell(projection, rowIndex, columnIndex, formulaAddresses, emptyStringAddresses)
         cellsAffected += 1
         affectedRows.add(rowIndex)
       }
@@ -1295,10 +1185,9 @@ export function applyExcelWorksheetOperation(
       }
       const sourceId = currentColumnIds[sourceIndex]!
       const names = operation.outputColumnNames
-      if (projection.view.columns.some((name, index) =>
-        (operation.keepSourceColumn || index !== sourceIndex)
-        && names.some((candidate) => candidate.toLocaleLowerCase('en-US') === name.toLocaleLowerCase('en-US')),
-      )) {
+      const retainedNames = projection.view.columns.filter((_, index) =>
+        operation.keepSourceColumn || index !== sourceIndex)
+      if (hasColumnNameCollision(retainedNames, names)) {
         return failure('duplicate-column-name', 'One or more split output names already exist. Choose unique names.')
       }
       const formulaRows = currentRows.flatMap((_, rowIndex) =>
@@ -1322,18 +1211,20 @@ export function applyExcelWorksheetOperation(
             ? [...row.slice(0, sourceIndex + 1), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
             : [...row.slice(0, sourceIndex), ...names.map(() => ''), ...row.slice(sourceIndex + 1)]
         }
-        const pieces = sourceValue.split(operation.delimiter)
-        const values = names.map((_, index) => {
-          if (index === names.length - 1 && operation.remainder === 'last') {
-            return pieces.slice(index).join(operation.delimiter)
-          }
-          return pieces[index] ?? ''
-        })
+        const values = splitLiteral(sourceValue, operation.delimiter, names.length, operation.remainder)
         return operation.keepSourceColumn
           ? [...row.slice(0, sourceIndex + 1), ...values, ...row.slice(sourceIndex + 1)]
           : [...row.slice(0, sourceIndex), ...values, ...row.slice(sourceIndex + 1)]
       })
-      const newIds = names.map((_, index) => ('derived:' + sourceId + ':split:' + (index + 1)).slice(0, 128))
+      const retainedIds = currentColumnIds.filter((_, index) =>
+        operation.keepSourceColumn || index !== sourceIndex)
+      const newIds = names.map((name) => {
+        const id = createDerivedColumnId(name, retainedIds.concat(
+          names.slice(0, names.indexOf(name)).map((priorName) => createDerivedColumnId(priorName, retainedIds)),
+        ))
+        retainedIds.push(id)
+        return id
+      })
       if (new Set([...currentColumnIds.filter((_, index) => operation.keepSourceColumn || index !== sourceIndex), ...newIds]).size
         !== currentColumnIds.length - (operation.keepSourceColumn ? 0 : 1) + newIds.length) {
         return failure('duplicate-column-name', 'The split operation would create duplicate column identities.')
@@ -1343,14 +1234,10 @@ export function applyExcelWorksheetOperation(
         ? [...projection.view.columns.slice(0, insertionIndex), ...names, ...projection.view.columns.slice(insertionIndex)]
         : [...projection.view.columns.slice(0, sourceIndex), ...names, ...projection.view.columns.slice(sourceIndex + 1)]
       const kinds: ColumnKind[] = operation.keepSourceColumn
-        ? [...projection.view.kinds.slice(0, insertionIndex), ...names.map((_, index) => ({
-            columnId: newIds[index]!, kind: 'text' as const, source: 'user-declared' as const,
-            unparsedCount: 0, sampleUnparsed: [],
-          })), ...projection.view.kinds.slice(insertionIndex)]
-        : [...projection.view.kinds.slice(0, sourceIndex), ...names.map((_, index) => ({
-            columnId: newIds[index]!, kind: 'text' as const, source: 'user-declared' as const,
-            unparsedCount: 0, sampleUnparsed: [],
-          })), ...projection.view.kinds.slice(sourceIndex + 1)]
+        ? [...projection.view.kinds.slice(0, insertionIndex), ...names.map((_, index) =>
+            createDerivedKind(newIds[index]!)), ...projection.view.kinds.slice(insertionIndex)]
+        : [...projection.view.kinds.slice(0, sourceIndex), ...names.map((_, index) =>
+            createDerivedKind(newIds[index]!)), ...projection.view.kinds.slice(sourceIndex + 1)]
       const sourceColumnIndexes = projection.columnSourceIndexes[sourceIndex]!
       const sourceColumnOrigin = projection.columnOrigins[sourceIndex]!
       const columnSourceIndexes = operation.keepSourceColumn
