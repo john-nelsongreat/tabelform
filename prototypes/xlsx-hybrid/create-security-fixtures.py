@@ -327,7 +327,39 @@ def main() -> None:
         [(f"customXml/descriptor-aggregate-{index}.bin", 2624) for index in range(5)],
     )
 
-    print(f"created twenty security fixtures in {out}")
+    utf16le = out / "dtd-utf16le.xlsx"
+    write_base(utf16le)
+    utf16_text = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE payload [<!ENTITY x "blocked">]><payload>&x;</payload>'
+    with ZipFile(utf16le, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("customXml/utf16le.xml", b"\\xff\\xfe" + utf16_text.encode("utf-16le"))
+
+    utf16be = out / "dtd-utf16be.xlsx"
+    write_base(utf16be)
+    with ZipFile(utf16be, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("customXml/utf16be.xml", b"\\xfe\\xff" + utf16_text.encode("utf-16be"))
+
+    lowercase_dtd = out / "dtd-lowercase.xlsx"
+    write_base(lowercase_dtd)
+    with ZipFile(lowercase_dtd, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "customXml/lowercase.xml",
+            b'<?xml version="1.0"?><!doctype payload [<!entity x "blocked">]><payload>&x;</payload>',
+        )
+
+    boundary_dtd = out / "dtd-chunk-boundary.xlsx"
+    write_base(boundary_dtd)
+    alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+    rng = random.Random(0xD7D7)
+    prefix = b'<?xml version="1.0"?>\\n<!--'
+    marker_offset = 65_532
+    filler = bytes(rng.choice(alphabet) for _ in range(marker_offset - len(prefix)))
+    boundary_xml = prefix + filler + b'-->\\n<!DOCTYPE payload [<!ENTITY x "blocked">]><payload>&x;</payload>'
+    if boundary_xml.find(b"<!DOCTYPE") != marker_offset:
+        raise RuntimeError("DTD marker was not placed at the intended chunk boundary")
+    with ZipFile(boundary_dtd, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("customXml/boundary.xml", boundary_xml)
+
+    print(f"created twenty-four security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
