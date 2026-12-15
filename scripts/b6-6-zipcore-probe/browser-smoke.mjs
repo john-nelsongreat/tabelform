@@ -64,7 +64,8 @@ try {
       { name: 'duplicate', path: '/fixtures/duplicate.xlsx', expected: false, timeoutMs: 30000 },
       { name: 'duplicate-critical', path: '/fixtures/duplicate-critical.xlsx', expected: false, timeoutMs: 30000 },
       { name: 'traversal', path: '/fixtures/traversal.xlsx', expected: false, timeoutMs: 30000 },
-      { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false, timeoutMs: 30000 }
+      { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false, timeoutMs: 30000 },
+      { name: 'zip64-eocd-flood', path: '/fixtures/zip64-eocd-flood.xlsx', expected: false, timeoutMs: 30000 }
     ];
     const engines = ['zipcore', 'zip-crate'];
     const output = [];
