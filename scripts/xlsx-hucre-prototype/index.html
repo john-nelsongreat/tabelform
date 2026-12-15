@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hucre streaming writer prototype</title>
+  </head>
+  <body>
+    <main>
+      <h1>Hucre new-workbook streaming prototype</h1>
+      <p>Generate a two-sheet workbook with 100,000 data rows in a module Worker.</p>
+      <button id="generate" type="button">Generate 100,000-row workbook</button>
+      <p id="status" role="status">Ready</p>
+      <a id="download-link" hidden download="hucre-browser-output.xlsx">Download generated workbook</a>
+      <pre id="metrics"></pre>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
