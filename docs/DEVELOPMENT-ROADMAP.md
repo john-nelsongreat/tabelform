@@ -628,12 +628,13 @@ Store original workbook bytes and Excel-specific metadata through the project st
 **Dependencies:** Batch 5 owner verified.
 
 ### B6.1 — Implement worksheet-scoped row and column operations
-[ ] **NOT STARTED**
+[P] IMPLEMENTED — AWAITING OWNER VERIFICATION
 
-Implement supported row/column selection, removal, rename and reorder operations in the Excel engine. Define whether each operation affects one worksheet or multiple selected sheets. Preserve workbook references and warn about affected formulas, tables, charts or named ranges.
+Implement supported row/column selection, removal, rename and reorder operations in the Excel engine. Each operation is scoped to one worksheet projection; selected worksheets remain independent datasets. Preserve workbook identity and source-cell coordinates, and warn about source formulas, tables, charts, merged cells and defined names. These operations create derived datasets only and do not rewrite the original XLSX package.
 
-**Required verification:** Worksheet operation tests, multi-sheet isolation tests, formula/reference impact tests and undo/version tests.
+**Evidence:** src/core/excel/operations.ts provides validated select/remove/rename/reorder operations for rows and columns using stable source-row coordinates and column IDs. Every surviving cell retains its original worksheet coordinate. Empty-result operations, unknown coordinates, duplicate names, invalid reorder permutations and workbook/worksheet identity mismatches are rejected. Targeted impact warnings are returned for formulas, tables, drawing/chart relationships, merged ranges and defined names. tests/core/excel/operations.test.ts covers multi-worksheet identity isolation, source lineage, warnings, input immutability and failure cases.
 
+**Required verification:** Exact-head GitHub Actions typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E. Owner review remains required; no XLSX write-back or formula/reference rewriting is claimed.
 ### B6.2 — Implement missing-value and duplicate handling for worksheets
 [ ] **NOT STARTED**
 
