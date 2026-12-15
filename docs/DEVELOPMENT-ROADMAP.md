@@ -636,7 +636,7 @@ Implement supported row/column selection, removal, rename and reorder operations
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E. Owner review remains required; no XLSX write-back or formula/reference rewriting is claimed.
 ### B6.2 — Implement missing-value and duplicate handling for worksheets
-[P] ENGINE IMPLEMENTED — AWAITING OWNER VERIFICATION AND B6.5 WORKSPACE CONFIRMATION GATE
+[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
 
 Implement blank, empty-string, whitespace and formula-aware missing-value handling. Support filling selected cells, dropping rows by any/all selected-column policy, and removing duplicates by selected key columns with keep-first/last, case and trimming controls. Formula cells are excluded by default; including cached formula values is explicit. Blank, empty-string and whitespace duplicate keys remain distinct.
 
