@@ -71,7 +71,6 @@ try {
     browser: 'chromium',
     worker: true,
     results,
-    distBytes: (await import('node:fs/promises')).stat(distDir).then ? 'measured per file in Vite build' : null,
   }, null, 2));
 } finally {
   await browser.close();
