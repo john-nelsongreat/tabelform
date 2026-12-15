@@ -217,7 +217,7 @@ jobs:
             local id="$1" package="$2" version="$3"
             local prefix="/tmp/tabelform-writer-candidates/$id"
             mkdir -p "$prefix"
-            printf '{"name":"tabelform-writer-research","version":"1.0.0","private":true}\\n' > "$prefix/package.json"
+            printf '{"name":"tabelform-writer-research","version":"1.0.0","private":true}\n' > "$prefix/package.json"
             npm view "$package@$version" dist.tarball dist.integrity license engines dependencies --json > "/tmp/$id-provenance.json"
             npm pack "$package@$version" --pack-destination "$prefix" >/dev/null
             (cd "$prefix" && sha256sum ./*.tgz) > "/tmp/$id-tarball.sha256"
@@ -248,7 +248,7 @@ jobs:
                 "/tmp/tabelform-xlsx-writer-research/$id-opaque-roundtrip.xlsx" \
                 > "/tmp/tabelform-xlsx-writer-research/$id-verify.json"
             else
-              printf '{"candidate":"%s","researchPass":false,"reason":"no output workbook"}\\n' "$id" \
+              printf '{"candidate":"%s","researchPass":false,"reason":"no output workbook"}\n' "$id" \
                 > "/tmp/tabelform-xlsx-writer-research/$id-verify.json"
             fi
           }
