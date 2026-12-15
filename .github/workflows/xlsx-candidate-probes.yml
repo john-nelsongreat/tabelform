@@ -234,6 +234,15 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/rust/Cargo.lock
           binary="scripts/b6-6-rust-writer-probes/target/release/tabelform-rust-writer-probes"
           fixture="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          mkdir -p /tmp/tabelform-xlsx-writer-research/security
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            python scripts/xlsx-writer-security-fixtures.py "$fixture" \
+              "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
+              > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
+          done
+          python scripts/xlsx-writer-security-fixtures.py "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx zip64 \
+            > /tmp/tabelform-xlsx-writer-research/security/zip64-fixture.json
           "$binary" rxls edit "$fixture" \
             /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
             > /tmp/tabelform-xlsx-writer-research/rxls-run.json
