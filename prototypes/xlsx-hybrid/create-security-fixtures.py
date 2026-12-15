@@ -28,7 +28,7 @@ WORKBOOK_RELS = b'''<?xml version="1.0" encoding="UTF-8"?>
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
 </Relationships>'''
 WORKSHEET = b'''<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>before</t></is></c><c r="C1"><f>1+1</f><v>2</v></c></row></sheetData></worksheet>'''
-OPAQUE = b"tabelform-security-preflight-sentinel\x00\x01\xff"
+OPAQUE = b"tabelform-browser-worker-opaque-part\x00\x01\xff"
 
 def write_base(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
