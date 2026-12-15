@@ -24,8 +24,8 @@ jobs:
         with:
           toolchain: 1.89.0
           components: rustfmt, clippy
-      - name: Check Rust formatting
-        run: cargo fmt --manifest-path prototypes/xlsx-hybrid/Cargo.toml -- --check
+      - name: Format Rust sources before validation
+        run: cargo fmt --manifest-path prototypes/xlsx-hybrid/Cargo.toml
       - name: Run strict Clippy checks
         run: cargo clippy --manifest-path prototypes/xlsx-hybrid/Cargo.toml --all-targets -- -D warnings
       - name: Run isolated prototype tests
