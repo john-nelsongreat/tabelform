@@ -440,6 +440,11 @@ jobs:
             echo "ZIP crate accepted a Unicode Path identity mismatch" >&2
             exit 1
           else
+            direct_status=$?
+            if [ "$direct_status" -ne 1 ]; then
+              echo "ZIP crate crashed on Unicode Path identity fixture (exit $direct_status)" >&2
+              exit 1
+            fi
             echo '{"unicodePathMismatch":"rejected"}' \
               > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-status.json
           fi
@@ -454,6 +459,9 @@ jobs:
               echo '{"zip64EocdFlood":"timeout"}' \
                 > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
               echo "ZIP crate parser timed out on ZIP64 EOCD signature flood" >&2
+              exit 1
+            elif [ "$direct_status" -ne 1 ]; then
+              echo "ZIP crate crashed on ZIP64 EOCD signature flood (exit $direct_status)" >&2
               exit 1
             fi
             echo '{"zip64EocdFlood":"rejected-quickly"}' \
