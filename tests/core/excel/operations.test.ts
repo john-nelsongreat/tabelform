@@ -364,9 +364,21 @@ describe('B6.1 worksheet-scoped structural operations', () => {
   })
 
   test('keeps blank, empty-string and whitespace keys distinct during duplicate comparison', () => {
-    const projection = makeProjection({
+    const projection = createExcelWorksheetDatasetProjection({
+      datasetId: 'duplicate-semantics',
+      workbookId: 'workbook-1',
+      worksheetId: 'sheet-1',
+      worksheetName: 'Sales',
+      fileName: 'sales.xlsx',
+      revision: 3,
+      headerRowIndex: 1,
+      columns: ['Value'],
       rows: [[''], [''], [' '], ['']],
+      kinds: [
+        { columnId: 'value', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+      ],
       sourceRowIndexes: [2, 3, 4, 5],
+      sourceColumnIndexes: [1],
       emptyStringCellAddresses: ['A3'],
       cellSemanticsComplete: true,
     })
