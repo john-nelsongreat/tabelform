@@ -8,7 +8,7 @@ CENTRAL_ID, LOCAL_ID = 0xFECA, 0xBEEF
 
 def local_extra(data, info):
     off = info.header_offset
-    if data[off:off+4] != b"PK\\x03\\x04": raise ValueError("invalid local header")
+    if data[off:off+4] != b"PK\x03\x04": raise ValueError("invalid local header")
     name_len, extra_len = struct.unpack_from("<HH", data, off+26)
     start = off+30+name_len
     return data[start:start+extra_len]
