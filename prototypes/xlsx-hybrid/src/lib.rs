@@ -193,6 +193,22 @@ mod tests {
     }
 
     #[test]
+    fn formula_cells_are_refused_without_changing_the_source() {
+        let formula_sheet = WORKSHEET.replace(
+            r#"<c r="A1" t="inlineStr"><is><t>original</t></is></c>"#,
+            r#"<c r="A1"><f>1+1</f><v>2</v></c>"#,
+        );
+        let source = fixture_with_worksheet(&formula_sheet);
+        let result = patch_text_cell_impl(&source, "Data", "A1", "must not overwrite formula");
+        assert!(result.is_err(), "formula cells must be protected");
+        assert_eq!(
+            read_part(&source, "xl/worksheets/sheet1.xml"),
+            formula_sheet.as_bytes(),
+            "the original formula XML remains unchanged after refusal"
+        );
+    }
+
+    #[test]
     fn unsupported_markup_is_refused_without_changing_the_source() {
         let unsupported_sheet = WORKSHEET.replace(
             "<sheetData>",
