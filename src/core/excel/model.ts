@@ -257,6 +257,7 @@ export interface ExcelWorksheetDatasetProjection {
   worksheetId: string
   worksheetName: string
   columnOrigins: readonly ExcelCellAddress[]
+  columnSourceIndexes: readonly (readonly number[])[]
   rowOrigins: readonly { sheetId: string; row: number }[]
   cellOrigins: readonly (readonly ExcelCellAddress[])[]
   formulaCellAddresses: readonly string[]
@@ -291,10 +292,12 @@ export function createExcelCellSemanticsLookup(
     const origin = projection.cellOrigins[rowIndex]?.[columnIndex]
     if (!origin) throw new RangeError('Cell coordinate is outside the worksheet projection.')
     const value = projection.view.rows[rowIndex]?.[columnIndex] ?? ''
-    const reference = excelCellReference(origin.row, origin.column)
+    const sourceColumns = projection.columnSourceIndexes[columnIndex] ?? [origin.column]
+    const references = sourceColumns.map((column) => excelCellReference(origin.row, column))
+    const hasSingleSourceEmptyString = references.length === 1 && emptyStringAddresses.has(references[0]!)
     return {
-      formula: formulaAddresses.has(reference),
-      valueKind: emptyStringAddresses.has(reference)
+      formula: references.some((reference) => formulaAddresses.has(reference)),
+      valueKind: hasSingleSourceEmptyString
         ? 'empty-string'
         : value === ''
           ? 'blank'
@@ -355,6 +358,7 @@ export function createExcelWorksheetDatasetProjection(
     worksheetId: parsed.worksheetId,
     worksheetName: parsed.worksheetName,
     columnOrigins,
+    columnSourceIndexes: parsed.sourceColumnIndexes.map((column) => [column]),
     rowOrigins,
     cellOrigins,
     formulaCellAddresses: parsed.formulaCellAddresses,
