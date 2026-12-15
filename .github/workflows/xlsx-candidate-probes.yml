@@ -421,3 +421,68 @@ jobs:
           path: /tmp/tabelform-node22-writer/
           if-no-files-found: error
           retention-days: 30
+
+  opc-preflight-research:
+    name: Verify compact BetterOffice OPC preflight composition
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Rust and WASM target
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: wasm32-unknown-unknown
+
+      - name: Build hostile fixtures
+        run: |
+          python scripts/xlsx-candidate-fixtures.py build
+          python scripts/xlsx-writer-research-fixtures.py inject \
+            /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
+          mkdir -p /tmp/tabelform-opc-preflight
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            python scripts/xlsx-writer-security-fixtures.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              "/tmp/tabelform-opc-preflight/$kind.xlsx" "$kind"
+          done
+
+      - name: Run native preflight against valid and hostile inputs
+        shell: bash
+        run: |
+          set +e
+          manifest="scripts/b6-6-opc-preflight/Cargo.toml"
+          cargo run --quiet --manifest-path "$manifest" -- \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            > /tmp/tabelform-opc-preflight/valid.json 2>&1
+          valid_status=$?
+          printf "valid_fixture_exit=%s\\n" "$valid_status" >> /tmp/tabelform-opc-preflight/status.txt
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            cargo run --quiet --manifest-path "$manifest" -- \
+              "/tmp/tabelform-opc-preflight/$kind.xlsx" \
+              > "/tmp/tabelform-opc-preflight/$kind.json" 2>&1
+            status=$?
+            printf "%s_exit=%s\\n" "$kind" "$status" >> /tmp/tabelform-opc-preflight/status.txt
+          done
+          if [ "$valid_status" -ne 0 ]; then exit 1; fi
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            grep -q '"valid":false' "/tmp/tabelform-opc-preflight/$kind.json" || exit 1
+          done
+
+      - name: Build the compact preflight for browser WASM
+        run: |
+          cargo build --quiet --manifest-path scripts/b6-6-opc-preflight/Cargo.toml \
+            --lib --target wasm32-unknown-unknown --release
+          stat -c '%n %s bytes' \
+            target/wasm32-unknown-unknown/release/tabelform_opc_preflight.wasm \
+            > /tmp/tabelform-opc-preflight/wasm-size.txt
+
+      - name: Upload OPC preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-opc-preflight
+          path: /tmp/tabelform-opc-preflight/
+          if-no-files-found: error
+          retention-days: 30
