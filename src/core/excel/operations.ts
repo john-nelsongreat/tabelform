@@ -810,6 +810,19 @@ function permutationIndexes<T>(
  * Apply one validated structural operation without mutating the input projection.
  * Selection preserves current order; explicit reorder operations control ordering.
  */
+function hasSharedSourceLineage(
+  projection: ExcelWorksheetDatasetProjection,
+  selectedColumnIndexes: readonly number[],
+  retainedColumnIndexes: readonly number[],
+): boolean {
+  const selectedSources = new Set(selectedColumnIndexes.flatMap((index) =>
+    projection.columnSourceIndexes[index] ?? [],
+  ))
+  return retainedColumnIndexes.some((index) =>
+    (projection.columnSourceIndexes[index] ?? []).some((sourceIndex) => selectedSources.has(sourceIndex)),
+  )
+}
+
 function replaceLiteralText(
   value: string,
   find: string,
@@ -1087,6 +1100,16 @@ export function applyExcelWorksheetOperation(
       if (columnIndex < 0) {
         return failure('unknown-column', 'The column selected for conversion no longer belongs to this worksheet projection.')
       }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        cellSemanticsAt(rowIndex, columnIndex).formula ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => index === columnIndex ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [columnIndex], retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be converted when another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
+      }
       const rows = projection.view.rows.map((row) => [...row])
       const kinds = [...projection.view.kinds]
       const formulaAddresses = new Set(projection.formulaCellAddresses)
@@ -1174,6 +1197,16 @@ export function applyExcelWorksheetOperation(
       if (indexes.some((index) => index < 0)) {
         return failure('unknown-column', 'One or more text-transformation columns no longer belong to this worksheet projection.')
       }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        indexes.some((columnIndex) => cellSemanticsAt(rowIndex, columnIndex).formula) ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => indexes.includes(index) ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, indexes, retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be transformed while another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
+      }
       const rows = projection.view.rows.map((row) => [...row])
       const formulaAddresses = new Set(projection.formulaCellAddresses)
       const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
@@ -1210,6 +1243,16 @@ export function applyExcelWorksheetOperation(
       const columnIndex = currentColumnIds.indexOf(operation.columnId)
       if (columnIndex < 0) {
         return failure('unknown-column', 'The conditional-transformation column no longer belongs to this worksheet projection.')
+      }
+      const formulaRows = currentRows.flatMap((_, rowIndex) =>
+        cellSemanticsAt(rowIndex, columnIndex).formula ? [rowIndex] : [])
+      const retainedColumns = currentColumnIds.flatMap((_, index) => index === columnIndex ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [columnIndex], retainedColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be transformed while another projected column shares the same source cells. Keep formulas excluded or remove the overlapping derived column first.')
       }
       const rows = projection.view.rows.map((row) => [...row])
       const formulaAddresses = new Set(projection.formulaCellAddresses)
@@ -1260,6 +1303,15 @@ export function applyExcelWorksheetOperation(
       }
       const formulaRows = currentRows.flatMap((_, rowIndex) =>
         cellSemanticsAt(rowIndex, sourceIndex).formula ? [rowIndex] : [])
+      const retainedSplitColumns = currentColumnIds.flatMap((_, index) =>
+        index === sourceIndex && !operation.keepSourceColumn ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, [sourceIndex], retainedSplitColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be split while another projected column shares the same source cells. Remove overlapping derived columns first.')
+      }
       if (operation.formulaPolicy === 'include-cached-values' && operation.keepSourceColumn && formulaRows.length > 0) {
         return failure('formula-transform-unsupported', 'Cached formula values cannot be split while retaining the formula source column. Exclude formula cells or remove the source column in the derived result.')
       }
@@ -1353,6 +1405,15 @@ export function applyExcelWorksheetOperation(
       }
       const formulaRows = currentRows.flatMap((_, rowIndex) =>
         indexes.some((columnIndex) => cellSemanticsAt(rowIndex, columnIndex).formula) ? [rowIndex] : [])
+      const retainedCombineColumns = currentColumnIds.flatMap((_, index) =>
+        indexes.includes(index) && !operation.keepSourceColumns ? [] : [index])
+      if (
+        operation.formulaPolicy === 'include-cached-values'
+        && formulaRows.length > 0
+        && hasSharedSourceLineage(projection, indexes, retainedCombineColumns)
+      ) {
+        return failure('formula-transform-unsupported', 'Cached formula values cannot be combined while another projected column shares the same source cells. Remove overlapping derived columns first.')
+      }
       if (operation.formulaPolicy === 'include-cached-values' && operation.keepSourceColumns && formulaRows.length > 0) {
         return failure('formula-transform-unsupported', 'Cached formula values cannot be combined while retaining the formula source columns. Exclude formula cells or remove the source columns in the derived result.')
       }
