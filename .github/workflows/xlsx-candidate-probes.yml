@@ -531,6 +531,45 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/xlsxflow-streamed-100000.xlsx \
             > /tmp/tabelform-xlsx-writer-research/xlsxflow-streaming-verify.json
 
+      - name: Benchmark Hucre multi-sheet constant-memory streaming writer
+        shell: bash
+        run: |
+          set +e
+          prefix="/tmp/tabelform-writer-candidates/hucre"
+          cp scripts/xlsx-writer-hucre-stream-benchmark.mjs "$prefix/hucre-stream-benchmark.mjs"
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/hucre-streaming-peak-rss-kb.txt \
+            env XLSX_WRITER_ROWS=100000 \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx" \
+            node "$prefix/hucre-stream-benchmark.mjs" \
+            > /tmp/tabelform-xlsx-writer-research/hucre-streaming-run.json 2>&1
+          if [ -f /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx ]; then
+            python scripts/xlsx-writer-hucre-stream-verify.py \
+              /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json
+          else
+            echo '{"candidate":"hucre","pass":false,"reason":"no streaming output"}' \
+              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json
+          fi
+
+      - name: Compare byte-exact ZIP record preservation
+        shell: bash
+        run: |
+          set +e
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          no_mc="/tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx"
+          for id in betteroffice xlsxflow hucre ts-xlsx office-kit alosha xlsx-format rxls; do
+            output="/tmp/tabelform-xlsx-writer-research/$id-opaque-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-raw-record-verify.py "$source" "$output" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-raw-record-verify.json"
+            fi
+          done
+          sheetpatch_output="/tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx"
+          if [ -f "$sheetpatch_output" ]; then
+            python scripts/xlsx-writer-raw-record-verify.py "$no_mc" "$sheetpatch_output" \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
+          fi
+
       - name: Independent LibreOffice reopen oracle
         if: always()
         run: |
