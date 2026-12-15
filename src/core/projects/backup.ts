@@ -16,6 +16,7 @@ import {
 } from './model'
 import { MAX_RECIPE_BYTES, MAX_RECIPES } from '../recipes/store'
 import { sha256Blob } from './hash'
+import { projectExcelWorkbookSchema, type ProjectExcelWorkbook } from './excel-workbook'
 
 const MAGIC_TEXT = 'TABEFORM-PROJECT-BACKUP\n'
 const MAGIC = new TextEncoder().encode(MAGIC_TEXT)
@@ -118,7 +119,7 @@ const payloadDescriptorSchema = z.object({
 
 const manifestSchema = z.object({
   format: z.literal('TABEFORM_PROJECT_BACKUP'),
-  schemaVersion: z.union([z.literal(1), z.literal(2)]),
+  schemaVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   createdAt: z.string().datetime({ offset: true }),
   project: projectSchema,
   datasets: z.array(projectDatasetSchema).max(MAX_PROJECTS_RESOURCES),
@@ -126,6 +127,7 @@ const manifestSchema = z.object({
   sources: z.array(sourceMetadataSchema).max(MAX_PROJECTS_RESOURCES),
   versions: z.array(versionMetadataSchema).max(MAX_PROJECTS_RESOURCES),
   recipes: z.array(projectRecipeSchema).max(MAX_PROJECTS_RESOURCES).optional(),
+  excelWorkbooks: z.array(projectExcelWorkbookSchema).max(MAX_PROJECTS_RESOURCES).optional(),
   payloads: z.array(payloadDescriptorSchema).max(MAX_PROJECTS_RESOURCES * 2),
 }).strict().superRefine((manifest, context) => {
   if (manifest.schemaVersion === 2 && manifest.recipes === undefined) {
@@ -133,6 +135,12 @@ const manifestSchema = z.object({
   }
   if (manifest.schemaVersion === 1 && manifest.recipes !== undefined) {
     context.addIssue({ code: 'custom', message: 'Version 1 project backups cannot contain project recipes.' })
+  }
+  if (manifest.schemaVersion === 3 && (manifest.recipes === undefined || manifest.excelWorkbooks === undefined)) {
+    context.addIssue({ code: 'custom', message: 'Version 3 project backups must include recipes and Excel workbook relationships.' })
+  }
+  if (manifest.schemaVersion !== 3 && manifest.excelWorkbooks !== undefined) {
+    context.addIssue({ code: 'custom', message: 'Only version 3 project backups can contain Excel workbook relationships.' })
   }
 })
 
@@ -145,6 +153,7 @@ export interface ProjectBackupData {
   sources: ProjectSourceFile[]
   versions: ProjectDatasetVersion[]
   recipes?: ProjectRecipe[]
+  excelWorkbooks?: ProjectExcelWorkbook[]
 }
 
 function assertRelationships(manifest: Manifest): void {
@@ -156,6 +165,9 @@ function assertRelationships(manifest: Manifest): void {
   const activityIds = new Set(manifest.activity.map((item) => item.id))
   const recipes = manifest.recipes ?? []
   const recipeIds = new Set(recipes.map((item) => item.id))
+  const excelWorkbooks = manifest.excelWorkbooks ?? []
+  const excelWorkbookIds = new Set(excelWorkbooks.map((item) => item.id))
+  const excelSourceIds = new Set(excelWorkbooks.map((item) => item.sourceFileId))
 
   const projectDatasetIds = new Set(manifest.project.datasetIds)
   const projectSourceIds = new Set(manifest.project.sourceFileIds)
@@ -166,6 +178,8 @@ function assertRelationships(manifest: Manifest): void {
     || payloadIds.size !== manifest.payloads.length
     || activityIds.size !== manifest.activity.length
     || recipeIds.size !== recipes.length
+    || excelWorkbookIds.size !== excelWorkbooks.length
+    || excelSourceIds.size !== excelWorkbooks.length
     || projectDatasetIds.size !== manifest.project.datasetIds.length
     || projectSourceIds.size !== manifest.project.sourceFileIds.length
   ) {
@@ -190,7 +204,20 @@ function assertRelationships(manifest: Manifest): void {
   if (recipes.some((recipe) => recipe.projectId !== projectId)) {
     throw new Error('A project recipe in the backup references a different project.')
   }
+  for (const workbook of excelWorkbooks) {
+    if (
+      workbook.projectId !== projectId
+      || !sourceIds.has(workbook.sourceFileId)
+      || workbook.worksheetDatasetLinks.some((link) => {
+        const dataset = manifest.datasets.find((item) => item.id === link.datasetId)
+        return dataset === undefined || dataset.projectId !== projectId || dataset.sourceFileId !== workbook.sourceFileId
+      })
+    ) {
+      throw new Error('An Excel workbook in the backup has an invalid project, source or worksheet dataset relationship.')
+    }
+  }
   const datasetById = new Map(manifest.datasets.map((dataset) => [dataset.id, dataset]))
+  const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
   const visitingDatasets = new Set<string>()
   const visitedDatasets = new Set<string>()
   const visitDataset = (datasetId: string): void => {
@@ -218,6 +245,28 @@ function assertRelationships(manifest: Manifest): void {
     }
   }
   const versionById = new Map(manifest.versions.map((version) => [version.id, version]))
+  for (const workbook of excelWorkbooks) {
+    const source = sourceById.get(workbook.sourceFileId)
+    if (source?.detectedFormat !== 'xlsx' || source.fileName !== workbook.workbook.fileName) {
+      throw new Error('An Excel workbook must reference an XLSX source file.')
+    }
+    for (const link of workbook.worksheetDatasetLinks) {
+      const dataset = datasetById.get(link.datasetId)
+      const currentVersion = dataset?.currentVersionId === undefined
+        ? undefined
+        : manifest.versions.find((version) => version.id === dataset.currentVersionId)
+      if (
+        dataset === undefined
+        || dataset.sourceFileId !== workbook.sourceFileId
+        || currentVersion?.datasetId !== dataset.id
+        || currentVersion.engine !== 'excel'
+        || currentVersion.sourceFileId !== workbook.sourceFileId
+      ) {
+        throw new Error('An Excel worksheet dataset must have a current Excel version referencing the workbook source.')
+      }
+    }
+  }
+
   const highestVersionByDataset = new Map<string, number>()
   for (const version of manifest.versions) {
     highestVersionByDataset.set(
@@ -242,7 +291,6 @@ function assertRelationships(manifest: Manifest): void {
       throw new Error('A dataset in the backup has an invalid relationship.')
     }
   }
-  const sourceById = new Map(manifest.sources.map((source) => [source.id, source]))
   const versionNumberKeys = new Set<string>()
   for (const version of manifest.versions) {
     const versionNumberKey = `${version.datasetId}:${version.version}`
@@ -326,6 +374,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     || input.sources.length > MAX_PROJECTS_RESOURCES
     || input.versions.length > MAX_PROJECTS_RESOURCES
     || (input.recipes?.length ?? 0) > MAX_PROJECTS_RESOURCES
+    || (input.excelWorkbooks?.length ?? 0) > MAX_PROJECTS_RESOURCES
   ) {
     throw new Error('The project contains too many records to export safely.')
   }
@@ -346,6 +395,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
   const sources: Array<z.infer<typeof sourceMetadataSchema>> = []
   const versions: Array<z.infer<typeof versionMetadataSchema>> = []
   const recipes = (input.recipes ?? []).map((item) => projectRecipeSchema.parse(item))
+  const excelWorkbooks = (input.excelWorkbooks ?? []).map((item) => projectExcelWorkbookSchema.parse(item))
   const payloads: Array<z.infer<typeof payloadDescriptorSchema>> = []
   const blobs: Blob[] = []
   let offset = 0
@@ -424,7 +474,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
 
   const manifest = manifestSchema.parse({
     format: 'TABEFORM_PROJECT_BACKUP',
-    schemaVersion: 2,
+    schemaVersion: 3,
     createdAt: new Date().toISOString(),
     project,
     datasets,
@@ -432,6 +482,7 @@ export async function createProjectBackup(input: ProjectBackupData): Promise<Blo
     sources,
     versions,
     recipes,
+    excelWorkbooks,
     payloads,
   })
   assertRelationships(manifest)
@@ -533,5 +584,6 @@ export async function parseProjectBackup(file: Blob): Promise<ProjectBackupData>
     sources,
     versions,
     recipes: manifest.recipes ?? [],
+    excelWorkbooks: manifest.excelWorkbooks ?? [],
   }
 }

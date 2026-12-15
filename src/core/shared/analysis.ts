@@ -42,6 +42,7 @@ export interface DatasetViewAnalysis {
   rowCount: number
   columnCount: number
   emptyCellCount: number
+  emptyHeaderCount: number
   nonAsciiCellCount: number
   formula: FormulaSummary
   columns: readonly DatasetViewColumnAnalysis[]
@@ -85,6 +86,7 @@ function analyzeAcceptedDatasetView(input: SharedDatasetView): DatasetViewAnalys
     rowCount: view.rowCount,
     columnCount: view.columns.length,
     emptyCellCount: scan.emptyCellCount,
+    emptyHeaderCount: scan.emptyHeaderCount,
     nonAsciiCellCount: scan.nonAsciiCellCount,
     formula,
     columns: view.kinds.map((kind, index) => ({

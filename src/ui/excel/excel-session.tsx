@@ -98,6 +98,10 @@ type Action =
       extractionRevision: number
     }
   | {
+      type: 'restore-selections'
+      selections: Array<{ worksheetId: string; headerRowIndex: number; requestRevision: number }>
+    }
+  | {
       type: 'extract-complete'
       workbookRevision: number
       worksheetId: string
@@ -280,6 +284,26 @@ function reducer(state: State, action: Action): State {
         extraction: null,
         error: null,
       }))
+    }
+
+    case 'restore-selections': {
+      if (state.phase !== 'ready' || action.selections.length === 0) return state
+      const available = new Set(state.worksheets.map((worksheet) => worksheet.id))
+      if (
+        new Set(action.selections.map((selection) => selection.worksheetId)).size !== action.selections.length
+        || action.selections.some((selection) => (
+          !available.has(selection.worksheetId)
+          || !Number.isInteger(selection.headerRowIndex)
+          || selection.headerRowIndex < 1
+        ))
+      ) return state
+      return {
+        ...state,
+        selections: action.selections.map((selection) =>
+          newSelection(selection.worksheetId, selection.headerRowIndex, selection.requestRevision),
+        ),
+        activeWorksheetId: action.selections[0]!.worksheetId,
+      }
     }
 
     case 'extract-complete': {
@@ -524,6 +548,18 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const restoreSelection = useCallback((
+    worksheets: readonly { worksheetId: string; headerRowIndex: number }[],
+  ) => {
+    dispatch({
+      type: 'restore-selections',
+      selections: worksheets.map((selection) => ({
+        ...selection,
+        requestRevision: nextRevision(),
+      })),
+    })
+  }, [])
+
   const retryWorksheet = useCallback((worksheetId: string) => {
     dispatch({
       type: 'retry-extraction',
@@ -579,6 +615,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
       previewWorksheet,
       setHeaderRowIndex,
       retryWorksheet,
+      restoreSelection,
       retryInspection,
     }),
     [
@@ -587,6 +624,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
       previewWorksheet,
       retryInspection,
       retryWorksheet,
+      restoreSelection,
       selectWorksheet,
       selectedWorksheets,
       setHeaderRowIndex,

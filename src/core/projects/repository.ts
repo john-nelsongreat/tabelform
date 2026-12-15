@@ -16,13 +16,14 @@ import {
   type ProjectImportSettings,
   type ProjectSourceFile,
 } from './model'
+import { projectExcelWorkbookSchema } from './excel-workbook'
 import { MAX_RECIPE_BYTES, MAX_RECIPES } from '../recipes/store'
 import { recipeNameSchema, recipeSchema, renameRecipe, type Recipe } from '../schemas/recipe'
 import { sha256Blob } from './hash'
 import { createProjectBackup as buildProjectBackup, type ProjectBackupData } from './backup'
 
 export const PROJECT_DATABASE_NAME = 'tabelform:projects'
-export const PROJECT_DATABASE_VERSION = 3
+export const PROJECT_DATABASE_VERSION = 4
 
 const PROJECTS = 'projects'
 const DATASETS = 'datasets'
@@ -30,6 +31,7 @@ const SOURCES = 'sourceFiles'
 const VERSIONS = 'datasetVersions'
 const ACTIVITY = 'activity'
 const RECIPES = 'projectRecipes'
+const EXCEL_WORKBOOKS = 'excelWorkbooks'
 
 export type ProjectRepositoryErrorCode =
   | 'storage-unavailable'
@@ -192,6 +194,11 @@ function openDatabase(
       if (!database.objectStoreNames.contains(RECIPES)) {
         const store = database.createObjectStore(RECIPES, { keyPath: 'id' })
         store.createIndex('projectId', 'projectId', { unique: false })
+      }
+      if (!database.objectStoreNames.contains(EXCEL_WORKBOOKS)) {
+        const store = database.createObjectStore(EXCEL_WORKBOOKS, { keyPath: 'id' })
+        store.createIndex('projectId', 'projectId', { unique: false })
+        store.createIndex('sourceFileId', 'sourceFileId', { unique: true })
       }
     }
     request.onsuccess = () => {
@@ -575,7 +582,7 @@ export function createProjectRepository(
 
     async deleteProject(projectId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES, EXCEL_WORKBOOKS], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const current: unknown = await requestResult(projects.get(projectId))
@@ -589,18 +596,21 @@ export function createProjectRepository(
         const activity = transaction.objectStore(ACTIVITY)
         const versions = transaction.objectStore(VERSIONS)
         const recipes = transaction.objectStore(RECIPES)
-        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
+        const excelWorkbooks = transaction.objectStore(EXCEL_WORKBOOKS)
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows, excelWorkbookRows] = await Promise.all([
           requestResult(datasets.index('projectId').getAllKeys(projectId)),
           requestResult(sources.index('projectId').getAllKeys(projectId)),
           requestResult(versions.index('projectId').getAllKeys(projectId)),
           requestResult(activity.index('projectId').getAllKeys(projectId)),
           requestResult(recipes.index('projectId').getAllKeys(projectId)),
+          requestResult(excelWorkbooks.index('projectId').getAllKeys(projectId)),
         ])
         for (const key of datasetRows) datasets.delete(key)
         for (const key of sourceRows) sources.delete(key)
         for (const key of versionRows) versions.delete(key)
         for (const key of activityRows) activity.delete(key)
         for (const key of recipeRows) recipes.delete(key)
+        for (const key of excelWorkbookRows) excelWorkbooks.delete(key)
         projects.delete(projectId)
         await done
         return true
@@ -609,7 +619,7 @@ export function createProjectRepository(
 
     async createProjectBackup(projectId) {
       const data = await withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readonly')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES, EXCEL_WORKBOOKS], 'readonly')
         const done = transactionResult(transaction)
         const projectValue: unknown = await requestResult(transaction.objectStore(PROJECTS).get(projectId))
         if (projectValue === undefined) {
@@ -617,12 +627,13 @@ export function createProjectRepository(
           throw new ProjectRepositoryError('not-found', 'The project to back up no longer exists.')
         }
         const project = requireProject(projectValue, projectId)
-        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows] = await Promise.all([
+        const [datasetRows, sourceRows, versionRows, activityRows, recipeRows, excelWorkbookRows] = await Promise.all([
           requestResult(transaction.objectStore(DATASETS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(SOURCES).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(VERSIONS).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(ACTIVITY).index('projectId').getAll(projectId)),
           requestResult(transaction.objectStore(RECIPES).index('projectId').getAll(projectId)),
+          requestResult(transaction.objectStore(EXCEL_WORKBOOKS).index('projectId').getAll(projectId)),
         ])
         await done
         return {
@@ -632,6 +643,7 @@ export function createProjectRepository(
           versions: versionRows.map((value) => projectDatasetVersionSchema.parse(value)),
           activity: activityRows.map((value) => requireActivity(value)),
           recipes: recipeRows.map((value) => projectRecipeSchema.parse(value)),
+          excelWorkbooks: excelWorkbookRows.map((value) => projectExcelWorkbookSchema.parse(value)),
         }
       })
       return buildProjectBackup(data)
@@ -644,6 +656,7 @@ export function createProjectRepository(
       const versions = input.versions.map((value) => projectDatasetVersionSchema.parse(value))
       const activity = input.activity.map((value) => projectActivitySchema.parse(value))
       const recipes = (input.recipes ?? []).map((value) => projectRecipeSchema.parse(value))
+      const excelWorkbooks = (input.excelWorkbooks ?? []).map((value) => projectExcelWorkbookSchema.parse(value))
       const sourceProjectId = sourceProject.id
       const datasetIds = new Set(datasets.map((value) => value.id))
       const sourceIds = new Set(sources.map((value) => value.id))
@@ -654,6 +667,25 @@ export function createProjectRepository(
         || versions.some((value) => value.projectId !== sourceProjectId)
         || activity.some((value) => value.projectId !== sourceProjectId)
         || recipes.some((value) => value.projectId !== sourceProjectId)
+        || excelWorkbooks.some((value) => (
+          value.projectId !== sourceProjectId
+          || !sourceIds.has(value.sourceFileId)
+          || sources.find((source) => source.id === value.sourceFileId)?.detectedFormat !== 'xlsx'
+          || sources.find((source) => source.id === value.sourceFileId)?.fileName !== value.workbook.fileName
+          || value.worksheetDatasetLinks.some((link) => {
+            const dataset = datasets.find((candidate) => candidate.id === link.datasetId)
+            const currentVersion = dataset?.currentVersionId === undefined
+              ? undefined
+              : versions.find((candidate) => candidate.id === dataset.currentVersionId)
+            return dataset === undefined
+              || dataset.sourceFileId !== value.sourceFileId
+              || currentVersion?.datasetId !== dataset.id
+              || currentVersion.engine !== 'excel'
+              || currentVersion.sourceFileId !== value.sourceFileId
+          })
+        ))
+        || new Set(excelWorkbooks.map((value) => value.id)).size !== excelWorkbooks.length
+        || new Set(excelWorkbooks.map((value) => value.sourceFileId)).size !== excelWorkbooks.length
         || new Set(recipes.map((value) => value.id)).size !== recipes.length
         || recipes.length > MAX_RECIPES
         || new Set(recipes.map((value) => value.recipe.name.toLowerCase())).size !== recipes.length
@@ -704,6 +736,7 @@ export function createProjectRepository(
       const versionIdMap = new Map(versions.map((value) => [value.id, id()]))
       const activityIdMap = new Map(activity.map((value) => [value.id, id()]))
       const recipeIdMap = new Map(recipes.map((value) => [value.id, id()]))
+      const excelWorkbookIdMap = new Map(excelWorkbooks.map((value) => [value.id, id()]))
       const restoredSources = sources.map((source) => projectSourceFileSchema.parse({
         ...source,
         id: sourceIdMap.get(source.id),
@@ -739,6 +772,28 @@ export function createProjectRepository(
         projectId: newProjectId,
         recipe: { ...record.recipe, id: recipeIdMap.get(record.id) },
       }))
+      const restoredExcelWorkbooks = excelWorkbooks.map((record) => {
+        const nextWorkbookId = excelWorkbookIdMap.get(record.id)!
+        const nextSourceFileId = sourceIdMap.get(record.sourceFileId)!
+        return projectExcelWorkbookSchema.parse({
+          ...record,
+          id: nextWorkbookId,
+          projectId: newProjectId,
+          sourceFileId: nextSourceFileId,
+          workbook: {
+            ...record.workbook,
+            id: nextWorkbookId,
+            sourceFileId: nextSourceFileId,
+          },
+          worksheets: record.worksheets.map((sheet) => ({ ...sheet, workbookId: nextWorkbookId })),
+          worksheetDatasetLinks: record.worksheetDatasetLinks.map((link) => ({
+            ...link,
+            datasetId: datasetIdMap.get(link.datasetId)!,
+          })),
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+      })
       const restoredProject = projectSchema.parse({
         ...sourceProject,
         id: newProjectId,
@@ -751,7 +806,7 @@ export function createProjectRepository(
       })
 
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, SOURCES, VERSIONS, ACTIVITY, RECIPES, EXCEL_WORKBOOKS], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const datasetStore = transaction.objectStore(DATASETS)
@@ -759,12 +814,14 @@ export function createProjectRepository(
         const versionStore = transaction.objectStore(VERSIONS)
         const activityStore = transaction.objectStore(ACTIVITY)
         const recipeStore = transaction.objectStore(RECIPES)
+        const excelWorkbookStore = transaction.objectStore(EXCEL_WORKBOOKS)
         projects.add(restoredProject)
         for (const source of restoredSources) sourceStore.add(source)
         for (const dataset of restoredDatasets) datasetStore.add(dataset)
         for (const version of restoredVersions) versionStore.add(version)
         for (const item of restoredActivity) activityStore.add(item)
         for (const recipe of restoredRecipes) recipeStore.add(recipe)
+        for (const workbook of restoredExcelWorkbooks) excelWorkbookStore.add(workbook)
         activityStore.add({
           id: id(),
           projectId: newProjectId,
@@ -1425,7 +1482,7 @@ export function createProjectRepository(
 
     async removeDatasetReference(projectId, datasetId) {
       return withDatabase(async (database) => {
-        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY, EXCEL_WORKBOOKS], 'readwrite')
         const done = transactionResult(transaction)
         const projects = transaction.objectStore(PROJECTS)
         const project = await getProjectInTransaction(projects, projectId)
@@ -1453,6 +1510,25 @@ export function createProjectRepository(
           )
         }
         datasets.delete(datasetId)
+        const excelWorkbooks = transaction.objectStore(EXCEL_WORKBOOKS)
+        const workbookRows: unknown[] = await requestResult(excelWorkbooks.index('projectId').getAll(projectId))
+        for (const rawWorkbook of workbookRows) {
+          const workbook = projectExcelWorkbookSchema.parse(rawWorkbook)
+          const links = workbook.worksheetDatasetLinks.filter((link) => link.datasetId !== datasetId)
+          if (links.length === workbook.worksheetDatasetLinks.length) continue
+          if (links.length === 0) {
+            excelWorkbooks.delete(workbook.id)
+            continue
+          }
+          const selectedWorksheetIds = links.map((link) => link.worksheetId)
+          excelWorkbooks.put(projectExcelWorkbookSchema.parse({
+            ...workbook,
+            selectedWorksheetIds,
+            worksheetHeaderRows: workbook.worksheetHeaderRows.filter((item) => selectedWorksheetIds.includes(item.worksheetId)),
+            worksheetDatasetLinks: links,
+            updatedAt: now().toISOString(),
+          }))
+        }
         const versions = transaction.objectStore(VERSIONS)
         const versionKeys = await requestResult(versions.index('projectDataset').getAllKeys([projectId, datasetId]))
         for (const key of versionKeys) versions.delete(key)

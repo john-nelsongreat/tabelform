@@ -2,6 +2,8 @@
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { IDBFactory } from 'fake-indexeddb'
+import { Blob as NodeBlob } from 'node:buffer'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
@@ -14,9 +16,12 @@ import {
 import { extractExcelWorksheet } from '../../src/core/excel/extract'
 import type { ExcelWorkbookInspectionResult } from '../../src/core/excel/inspect'
 import type { ExcelWorkbook, ExcelWorksheet } from '../../src/core/excel/model'
+import { createProjectRepository, type ProjectRepository } from '../../src/core/projects/repository'
+import { createProjectExcelPersistence } from '../../src/core/projects/excel-workbook-store'
 import { ExcelEngineProvider } from '../../src/ui/excel/ExcelEngineProvider'
 import { ExcelSessionProvider } from '../../src/ui/excel/excel-session'
 import { ExcelImportPage } from '../../src/ui/ExcelImportPage'
+import { ProjectStoreProvider } from '../../src/ui/projects/ProjectStoreProvider'
 
 const FILE_NAME = 'workbook.xlsx'
 
@@ -118,14 +123,16 @@ function fakeEngine(): FakeEngine {
   return engine
 }
 
-function setup(engine: ExcelEngine) {
+function setup(engine: ExcelEngine, repository?: ProjectRepository, initialEntry = '/excel') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <ProjectStoreProvider {...(repository === undefined ? {} : { repository })}>
       <ExcelEngineProvider engine={engine}>
         <ExcelSessionProvider>
           <ExcelImportPage />
         </ExcelSessionProvider>
       </ExcelEngineProvider>
+      </ProjectStoreProvider>
     </MemoryRouter>,
   )
 }
@@ -218,6 +225,47 @@ function extractFromRows(input: ExcelExtractInput): Promise<ExcelExtractionOutco
 }
 
 describe('Excel import screen', () => {
+  it('saves selected worksheet datasets and restores them after reopening the saved workbook', async () => {
+    const factory = new IDBFactory()
+    vi.stubGlobal('indexedDB', factory)
+    vi.stubGlobal('Blob', NodeBlob)
+    try {
+      const repository = createProjectRepository(factory)
+      const project = await repository.createProject({ name: 'Saved Excel project' })
+      const engine = fakeEngine()
+      const firstRender = setup(engine, repository)
+      await upload()
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Save selected worksheets' })).toBeEnabled()
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Save selected worksheets' }))
+      await waitFor(() => {
+        expect(screen.getByText(/Saved 1 independent worksheet dataset/)).toBeInTheDocument()
+      })
+
+      const saved = await createProjectExcelPersistence(factory).list(project.id)
+      expect(saved).toHaveLength(1)
+      expect(saved[0]?.selectedWorksheetIds).toEqual([DATA.id])
+      expect(saved[0]?.worksheetHeaderRows).toEqual([{ worksheetId: DATA.id, headerRowIndex: 1 }])
+      firstRender.unmount()
+
+      const reopenedEngine = fakeEngine()
+      setup(
+        reopenedEngine,
+        repository,
+        `/excel?projectId=${encodeURIComponent(project.id)}&workbookId=${encodeURIComponent(saved[0]!.id)}`,
+      )
+      await waitFor(() => expect(reopenedEngine.inspectInputs).toHaveLength(1))
+      expect(Array.from(reopenedEngine.inspectInputs[0]!.bytes)).toEqual([0x50, 0x4b, 3, 4])
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: /Preview Data/ })).toHaveAttribute('aria-pressed', 'true')
+      })
+      expect(reopenedEngine.extractInputs.map((input) => input.worksheetId)).toContain(DATA.id)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('states the XLSX-only limits and accept list before a file is chosen', () => {
     setup(fakeEngine())
 
