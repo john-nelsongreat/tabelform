@@ -83,6 +83,72 @@ mod tests {
         zip.finish().expect("finish fixture archive").into_inner()
     }
 
+
+    fn raw_member_records(bytes: &[u8], wanted: &str) -> (Vec<u8>, Vec<u8>) {
+        let eocd = bytes
+            .windows(4)
+            .rposition(|window| window == b"PK\\x05\\x06")
+            .expect("ZIP end record");
+        let entry_count = u16::from_le_bytes([bytes[eocd + 10], bytes[eocd + 11]]);
+        let directory_offset = u32::from_le_bytes([
+            bytes[eocd + 16],
+            bytes[eocd + 17],
+            bytes[eocd + 18],
+            bytes[eocd + 19],
+        ]) as usize;
+        let mut cursor = directory_offset;
+        for _ in 0..entry_count {
+            assert_eq!(&bytes[cursor..cursor + 4], b"PK\\x01\\x02");
+            let name_len = u16::from_le_bytes([bytes[cursor + 28], bytes[cursor + 29]]) as usize;
+            let extra_len = u16::from_le_bytes([bytes[cursor + 30], bytes[cursor + 31]]) as usize;
+            let comment_len = u16::from_le_bytes([bytes[cursor + 32], bytes[cursor + 33]]) as usize;
+            let entry_end = cursor + 46 + name_len + extra_len + comment_len;
+            let name = std::str::from_utf8(&bytes[cursor + 46..cursor + 46 + name_len])
+                .expect("UTF-8 fixture member name");
+            if name == wanted {
+                let local_offset = u32::from_le_bytes([
+                    bytes[cursor + 42],
+                    bytes[cursor + 43],
+                    bytes[cursor + 44],
+                    bytes[cursor + 45],
+                ]) as usize;
+                assert_eq!(&bytes[local_offset..local_offset + 4], b"PK\\x03\\x04");
+                let local_name_len = u16::from_le_bytes([
+                    bytes[local_offset + 26],
+                    bytes[local_offset + 27],
+                ]) as usize;
+                let local_extra_len = u16::from_le_bytes([
+                    bytes[local_offset + 28],
+                    bytes[local_offset + 29],
+                ]) as usize;
+                let compressed_size = u32::from_le_bytes([
+                    bytes[cursor + 20],
+                    bytes[cursor + 21],
+                    bytes[cursor + 22],
+                    bytes[cursor + 23],
+                ]) as usize;
+                let data_end = local_offset + 30 + local_name_len + local_extra_len + compressed_size;
+                let flags = u16::from_le_bytes([bytes[cursor + 8], bytes[cursor + 9]]);
+                let descriptor_len = if flags & 0x0008 == 0 {
+                    0
+                } else if bytes.get(data_end..data_end + 4) == Some(b"PK\\x07\\x08") {
+                    16
+                } else {
+                    12
+                };
+                let local_record = bytes[local_offset..data_end + descriptor_len].to_vec();
+                let mut central_record = bytes[cursor..entry_end].to_vec();
+                // The local-record offset is expected to move when an earlier
+                // worksheet record grows; every other central-directory byte
+                // for this untouched member must remain identical.
+                central_record[42..46].fill(0);
+                return (local_record, central_record);
+            }
+            cursor = entry_end;
+        }
+        panic!("ZIP member not found: {wanted}");
+    }
+
     fn read_part(bytes: &[u8], name: &str) -> Vec<u8> {
         let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("valid ZIP");
         let mut file = archive.by_name(name).expect("fixture part exists");
@@ -96,6 +162,7 @@ mod tests {
         let source = fixture();
         let source_copy = source.clone();
         let opaque_before = read_part(&source, "customXml/tabelform-sentinel.bin");
+        let records_before = raw_member_records(&source, "customXml/tabelform-sentinel.bin");
 
         let output = patch_text_cell_impl(&source, "Data", "A1", "prototype & verified")
             .expect("supported text edit succeeds");
@@ -109,6 +176,11 @@ mod tests {
             read_part(&output, "customXml/tabelform-sentinel.bin"),
             opaque_before,
             "untouched opaque package content remains unchanged"
+        );
+        assert_eq!(
+            raw_member_records(&output, "customXml/tabelform-sentinel.bin"),
+            records_before,
+            "untouched local record and central-directory metadata remain byte-identical"
         );
 
         let reopened = Workbook::from_bytes(output).expect("patched workbook reopens");

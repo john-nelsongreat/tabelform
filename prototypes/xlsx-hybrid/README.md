@@ -13,7 +13,7 @@ This first slice wraps the pinned SheetPatch 1.2.0 source snapshot
 - Keep the caller's source bytes untouched.
 - Surface unsupported structures as errors; there is no fallback writer.
 - No-op serialization must be byte-identical.
-- Untouched opaque package-part content must remain unchanged.
+- Untouched opaque package-part content must remain unchanged.\n- Untouched local ZIP records (header, compressed payload and descriptor) and central-directory entries must remain byte-identical apart from relocated local-record offsets.
 
 ## Explicit non-goals
 
