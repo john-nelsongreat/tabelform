@@ -146,6 +146,40 @@ mod tests {
         panic!("ZIP member not found: {wanted}");
     }
 
+    fn feature_rich_fixture() -> Vec<u8> {
+        let content_types = CONTENT_TYPES.replace(
+            "</Types>",
+            r#"<Override PartName="/customXml/tabelform-research.xml" ContentType="application/vnd.tabelform.research+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>"#,
+        );
+        let workbook = WORKBOOK.replace(
+            "</workbook>",
+            r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"><tf:opaqueWorkbook xmlns:tf="urn:tabelform:research" marker="KEEP_WORKBOOK_EXTENSION"/></ext></extLst></workbook>"#,
+        );
+        let workbook_rels = WORKBOOK_RELS.replace(
+            "</Relationships>",
+            r#"<Relationship Id="rId98765" Type="urn:tabelform:research:opaque-part" Target="../customXml/tabelform-research.xml"/><Relationship Id="rId98764" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#,
+        );
+        let worksheet = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>original</t></is></c><c r="B1" t="s"><v>0</v></c><c r="C1"><f>1+1</f><v>2</v></c></row></sheetData><extLst><ext uri="{FEDCBA98-7654-3210-FEDC-BA9876543210}"><tf:opaqueWorksheet xmlns:tf="urn:tabelform:research" marker="KEEP_WORKSHEET_EXTENSION"/></ext></extLst></worksheet>"#;
+        let shared_strings = r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>WRAPPED_ONLY_SHARED_STRING</t></si></sst>"#;
+        let opaque_part = b"<tf:opaquePackage xmlns:tf=\"urn:tabelform:research\">KEEP_OPAQUE_PART_EXACT</tf:opaquePackage>";
+        let cursor = Cursor::new(Vec::new());
+        let mut zip = ZipWriter::new(cursor);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        for (name, bytes) in [
+            ("[Content_Types].xml", content_types.as_bytes()),
+            ("_rels/.rels", ROOT_RELS.as_bytes()),
+            ("xl/workbook.xml", workbook.as_bytes()),
+            ("xl/_rels/workbook.xml.rels", workbook_rels.as_bytes()),
+            ("xl/worksheets/sheet1.xml", worksheet.as_bytes()),
+            ("xl/sharedStrings.xml", shared_strings.as_bytes()),
+            ("customXml/tabelform-research.xml", opaque_part.as_slice()),
+        ] {
+            zip.start_file(name, options).expect("start feature-rich fixture member");
+            zip.write_all(bytes).expect("write feature-rich fixture member");
+        }
+        zip.finish().expect("finish feature-rich fixture archive").into_inner()
+    }
+
     fn read_part(bytes: &[u8], name: &str) -> Vec<u8> {
         let mut archive = ZipArchive::new(Cursor::new(bytes)).expect("valid ZIP");
         let mut file = archive.by_name(name).expect("fixture part exists");
@@ -364,5 +398,53 @@ mod tests {
         let value = reopened.get_cell("Data", "A1").expect("patched cell reads");
         assert_eq!(value.value.to_string(), "=SUM(1,1)");
     }
+
+    #[test]
+    fn workbook_and_worksheet_extensions_relationships_and_shared_strings_survive() {
+        let source = feature_rich_fixture();
+        let opaque_before = read_part(&source, "customXml/tabelform-research.xml");
+        let source_names: Vec<String> = {
+            let archive = ZipArchive::new(Cursor::new(&source)).expect("source ZIP opens");
+            archive.file_names().map(str::to_owned).collect()
+        };
+
+        let output = patch_text_cell_impl(&source, "Data", "A1", "feature-rich edit")
+            .expect("supported edit with opaque package metadata succeeds");
+
+        let output_names: Vec<String> = {
+            let archive = ZipArchive::new(Cursor::new(&output)).expect("output ZIP reopens");
+            archive.file_names().map(str::to_owned).collect()
+        };
+        assert_eq!(output_names, source_names, "the package part inventory is unchanged");
+        assert_eq!(
+            read_part(&output, "customXml/tabelform-research.xml"),
+            opaque_before,
+            "the opaque custom XML part remains byte-identical"
+        );
+
+        let workbook_xml = read_part(&output, "xl/workbook.xml");
+        assert!(String::from_utf8_lossy(&workbook_xml).contains("KEEP_WORKBOOK_EXTENSION"));
+        let worksheet_xml = read_part(&output, "xl/worksheets/sheet1.xml");
+        let worksheet_text = String::from_utf8_lossy(&worksheet_xml);
+        assert!(worksheet_text.contains("KEEP_WORKSHEET_EXTENSION"));
+        assert!(worksheet_text.contains("<f>1+1</f>"));
+        assert!(worksheet_text.contains("<v>2</v>"));
+
+        let relationships = read_part(&output, "xl/_rels/workbook.xml.rels");
+        let relationships_text = String::from_utf8_lossy(&relationships);
+        assert!(relationships_text.contains("urn:tabelform:research:opaque-part"));
+        assert!(relationships_text.contains("sharedStrings.xml"));
+        let content_types = read_part(&output, "[Content_Types].xml");
+        let content_types_text = String::from_utf8_lossy(&content_types);
+        assert!(content_types_text.contains("tabelform-research.xml"));
+        assert!(content_types_text.contains("sharedStrings.xml"));
+        let shared_strings = read_part(&output, "xl/sharedStrings.xml");
+        assert!(String::from_utf8_lossy(&shared_strings).contains("WRAPPED_ONLY_SHARED_STRING"));
+
+        let reopened = Workbook::from_bytes(output).expect("feature-rich output reopens");
+        let edited = reopened.get_cell("Data", "A1").expect("edited cell reads");
+        assert_eq!(edited.value.to_string(), "feature-rich edit");
+    }
+
 
 }
