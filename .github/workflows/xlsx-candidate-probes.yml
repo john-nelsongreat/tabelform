@@ -398,6 +398,66 @@ jobs:
           else
             echo '{"wasmBuild":"fail"}' > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.json
           fi
+          python - /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx <<'PY'
+          import sys, zipfile
+          source, target = sys.argv[1:3]
+          marker = bytes.fromhex("feca080054414245464f524d")
+          with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+              for info in zin.infolist():
+                  data = zin.read(info.filename)
+                  if info.filename == "custom/opaque.bin":
+                      info.extra = (info.extra or b"") + marker
+                  zout.writestr(info, data)
+          PY
+          zip_binary="scripts/b6-6-zipcore-probe/target/release/zip-crate-probe"
+          cargo build --release --manifest-path "$manifest"
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-tree.txt
+          "$zip_binary" /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-feature-rich-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-feature-rich-copy.json
+          "$zip_binary" /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-zip64-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-zip64-copy.json
+          "$zip_binary" /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.json
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-peak-rss-kb.txt \
+            "$zip_binary" /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.json
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            if "$zip_binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-should-not-exist.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-run.json" 2>&1; then
+              echo "zip crate probe unexpectedly accepted $kind fixture" >&2
+              exit 1
+            else
+              printf '{"candidate":"zip-9.9.0","scenario":"%s","refused":true}\\n' "$kind" \
+                > "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-refusal.json"
+            fi
+          done
+          python - /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/extra-field-preservation.json <<'PY'
+          import json, sys, zipfile
+          source, zipcore_copy, zip_copy = sys.argv[1:4]
+          def extra(path):
+              with zipfile.ZipFile(path) as archive:
+                  return archive.getinfo("custom/opaque.bin").extra.hex()
+          before, core, mature = extra(source), extra(zipcore_copy), extra(zip_copy)
+          result = {
+              "sourceExtraHex": before,
+              "zipcoreExtraHex": core,
+              "zipCrateExtraHex": mature,
+              "zipcorePreserved": before == core,
+              "zipCratePreserved": before == mature,
+          }
+          print(json.dumps(result, indent=2))
+          if not result["zipCratePreserved"]:
+              raise SystemExit("zip 9.9.0 failed to preserve the custom extra field")
+          PY
           for kind in crc duplicate duplicate-critical traversal oversized; do
             if "$binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
               "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-should-not-exist.xlsx" \
