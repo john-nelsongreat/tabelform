@@ -889,6 +889,41 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/browser-rxls-zip64-roundtrip.xlsx \
             > /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
 
+      - name: Install and build Ironsheet browser adapter
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/tabelform-ironsheet-browser --no-audit --no-fund @ironsheet/browser@0.2.0
+          ln -s /tmp/tabelform-ironsheet-browser/node_modules \
+            scripts/b6-6-ironsheet-browser-probe/node_modules
+          npx vite build scripts/b6-6-ironsheet-browser-probe \
+            --config scripts/b6-6-ironsheet-browser-probe/vite.config.ts \
+            --outDir /tmp/tabelform-ironsheet-browser-dist
+
+      - name: Verify Ironsheet browser Worker mutation and security gates
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-ironsheet-browser-probe/browser-smoke.mjs \
+            /tmp/tabelform-ironsheet-browser-dist \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-worker-smoke.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-valid-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-verify.json
+          python scripts/xlsx-writer-raw-record-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-valid-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-raw-record-verify.json
+          if [ -f /tmp/tabelform-xlsx-writer-research/browser-ironsheet-zip64-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-research-fixtures.py verify \
+              /tmp/tabelform-opc-preflight/zip64.xlsx \
+              /tmp/tabelform-xlsx-writer-research/browser-ironsheet-zip64-roundtrip.xlsx \
+              > /tmp/tabelform-opc-preflight/ironsheet-browser-zip64-verify.json
+          fi
+
       - name: Upload Chromium worker evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -901,5 +936,10 @@ jobs:
             /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
             /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
             /tmp/tabelform-xlsx-writer-research/browser-*-roundtrip.xlsx
+            /tmp/tabelform-opc-preflight/ironsheet-browser-worker-smoke.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-verify.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-raw-record-verify.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-zip64-verify.json
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-*-roundtrip.xlsx
           if-no-files-found: error
           retention-days: 30
