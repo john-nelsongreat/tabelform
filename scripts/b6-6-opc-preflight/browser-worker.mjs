@@ -1,4 +1,4 @@
-/* global self, Worker */
+/* global self */
 import init, { preflight_xlsx } from '/pkg/tabelform_opc_preflight.js';
 
 await init();
