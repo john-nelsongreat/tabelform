@@ -275,7 +275,7 @@ jobs:
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
           done
           printf "candidate,scenario,result,output_bytes\n" > /tmp/tabelform-xlsx-writer-research/security/summary.csv
-          for id in betteroffice xlsxflow office-kit; do
+          for id in betteroffice xlsxflow office-kit ts-xlsx; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
             for kind in crc duplicate traversal oversized; do
