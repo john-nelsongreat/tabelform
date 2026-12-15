@@ -47,11 +47,13 @@ const stream = writeXlsxStreamSheets([
 ], { zip64: true, inlineStrings: true, compress: true });
 
 await pipeline(Readable.fromWeb(stream), createWriteStream(output));
+const { stat } = await import('node:fs/promises');
+const outputBytes = (await stat(output)).size;
 console.log(JSON.stringify({
   candidate: 'hucre',
   operation: 'multi-sheet-streaming-new-workbook',
   rows: count,
   output,
-  outputBytes: (await import('node:fs/promises')).stat(output).then(s => s.size),
+  outputBytes,
   elapsedMs: performance.now() - started
 }));
