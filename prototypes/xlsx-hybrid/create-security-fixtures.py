@@ -352,7 +352,7 @@ def main() -> None:
     rng = random.Random(0xD7D7)
     prefix = b'<?xml version="1.0"?>\n<!--'
     marker_offset = 65_532
-    filler = bytes(rng.choice(alphabet) for _ in range(marker_offset - len(prefix)))
+    filler = bytes(rng.choice(alphabet) for _ in range(marker_offset - len(prefix) - len(b'-->\\n')))
     boundary_xml = prefix + filler + b'-->\n<!DOCTYPE payload [<!ENTITY x "blocked">]><payload>&x;</payload>'
     if boundary_xml.find(b"<!DOCTYPE") != marker_offset:
         raise RuntimeError("DTD marker was not placed at the intended chunk boundary")
