@@ -95,8 +95,8 @@ def verify(source: Path, output: Path) -> dict:
             report["independentReopenError"] = str(exc)
     except Exception as exc:
         report["verificationError"] = str(exc)
-    checks = ["zipCrcTest", "opaquePartPreservedByteForByte", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
-    report["requiredChecks"] = {k: report.get(k) is True for k in checks}
+    checks = ["zipCrcTest", "noMissingParts", "opaquePartPreservedByteForByte", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
+    report["noMissingParts"] = not report.get("missingParts")\n    report["requiredChecks"] = {k: report.get(k) is True for k in checks}
     report["researchPass"] = all(report["requiredChecks"].values()) and not report.get("malformedXmlParts") and not report.get("brokenInternalRelationships") and not report.get("duplicateEntryNames")
     return report
 
