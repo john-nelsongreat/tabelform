@@ -23,7 +23,7 @@ const fixtures = new Map([
 ]);
 const server = createServer(async (req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
-  const relative = pathname === '/' ? 'index.html' : normalize(pathname.replace(/^\\/+/, ''));
+  const relative = pathname === '/' ? 'index.html' : normalize(pathname.replace(/^\/+/, ''));
   const file = join(distDir, relative);
   try {
     const bytes = await readFile(file);
