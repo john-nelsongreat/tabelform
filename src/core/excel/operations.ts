@@ -27,6 +27,13 @@ const columnIdsSchema = z.array(
   'Column identities must be unique.',
 )
 
+const missingPolicySchema = z.enum([
+  'blank-only',
+  'blank-and-empty-string',
+  'blank-empty-string-and-whitespace',
+])
+const formulaPolicySchema = z.enum(['exclude-formula-cells', 'include-cached-values'])
+
 export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('selectRows'), sourceRows: sourceRowsSchema }).strict(),
   z.object({ type: z.literal('removeRows'), sourceRows: sourceRowsSchema }).strict(),
@@ -39,6 +46,24 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
   }).strict(),
   z.object({ type: z.literal('reorderRows'), sourceRows: sourceRowsSchema }).strict(),
   z.object({ type: z.literal('reorderColumns'), columnIds: columnIdsSchema }).strict(),
+  z.object({
+    type: z.literal('handleMissingValues'),
+    columnIds: columnIdsSchema,
+    missingPolicy: missingPolicySchema,
+    formulaPolicy: formulaPolicySchema,
+    action: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('drop-rows'), match: z.enum(['any', 'all']) }).strict(),
+      z.object({ kind: z.literal('fill'), value: z.string().min(1).max(32_767) }).strict(),
+    ]),
+  }).strict(),
+  z.object({
+    type: z.literal('removeDuplicates'),
+    columnIds: columnIdsSchema,
+    keep: z.enum(['first', 'last']),
+    caseSensitive: z.boolean(),
+    trimValues: z.boolean(),
+    formulaPolicy: formulaPolicySchema,
+  }).strict(),
 ])
 
 export type ExcelWorksheetOperation = z.infer<typeof excelWorksheetOperationSchema>
@@ -53,6 +78,7 @@ export type ExcelWorksheetOperationErrorCode =
   | 'empty-result'
   | 'invalid-reorder'
   | 'duplicate-column-name'
+  | 'cell-semantics-incomplete'
 
 export interface ExcelWorksheetOperationError {
   code: ExcelWorksheetOperationErrorCode
@@ -69,6 +95,10 @@ export interface ExcelWorksheetOperationReport {
   columnsRemoved: number
   rowsAffected: number
   columnsAffected: number
+  cellsAffected: number
+  missingCellsDetected: number
+  filledCells: number
+  duplicatesRemoved: number
   warnings: readonly string[]
 }
 
@@ -108,8 +138,10 @@ function validateProjection(
     || projection.columnOrigins.length !== columnCount
     || projection.rowOrigins.length !== rowCount
     || projection.cellOrigins.length !== rowCount
+    || projection.cellSemantics.length !== rowCount
     || projection.view.rows.some((row) => row.length !== columnCount)
     || projection.cellOrigins.some((row) => row.length !== columnCount)
+    || projection.cellSemantics.some((row) => row.length !== columnCount)
   ) {
     return {
       code: 'invalid-projection',
@@ -172,7 +204,17 @@ function impactWarnings(
   worksheet: ExcelWorksheet,
 ): string[] {
   const warnings = [IMMUTABLE_SOURCE_WARNING]
-  const structural = operation.type !== 'renameColumn'
+  const structural = operation.type === 'selectRows'
+    || operation.type === 'removeRows'
+    || operation.type === 'selectColumns'
+    || operation.type === 'removeColumns'
+    || operation.type === 'reorderRows'
+    || operation.type === 'reorderColumns'
+    || operation.type === 'removeDuplicates'
+    || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
+  const includesFormulaCachedValues =
+    (operation.type === 'handleMissingValues' || operation.type === 'removeDuplicates')
+    && operation.formulaPolicy === 'include-cached-values'
 
   const formulasPresent = workbook.fidelity.some(
     (record) => record.feature === 'formulas'
@@ -186,9 +228,11 @@ function impactWarnings(
       ),
   )
 
-  if (structural && formulasPresent) {
+  if ((structural || includesFormulaCachedValues) && formulasPresent) {
     warnings.push(
-      'This source worksheet contains formula cells. The derived row/column layout does not rewrite formula expressions or cached values.',
+      includesFormulaCachedValues
+        ? 'Formula cached values were included in this derived operation. Formula expressions remain unchanged in the original workbook.'
+        : 'This source worksheet contains formula cells. The derived row/column layout does not rewrite formula expressions or cached values.',
     )
   }
   if (worksheet.tableNames.length > 0) {
@@ -229,6 +273,7 @@ function withRows(
     },
     rowOrigins: indexes.map((index) => projection.rowOrigins[index]!),
     cellOrigins: indexes.map((index) => projection.cellOrigins[index]!),
+    cellSemantics: indexes.map((index) => projection.cellSemantics[index]!),
   }
 }
 
@@ -246,7 +291,33 @@ function withColumns(
     },
     columnOrigins: indexes.map((index) => projection.columnOrigins[index]!),
     cellOrigins: projection.cellOrigins.map((row) => indexes.map((index) => row[index]!)),
+    cellSemantics: projection.cellSemantics.map((row) => indexes.map((index) => row[index]!)),
   }
+}
+
+function isMissingCell(
+  cell: ExcelWorksheetDatasetProjection['cellSemantics'][number][number],
+  policy: z.infer<typeof missingPolicySchema>,
+  formulaPolicy: z.infer<typeof formulaPolicySchema>,
+): boolean {
+  if (cell.formula && formulaPolicy === 'exclude-formula-cells') return false
+  if (cell.valueKind === 'blank') return true
+  if (cell.valueKind === 'empty-string') return policy !== 'blank-only'
+  if (cell.valueKind === 'whitespace') return policy === 'blank-empty-string-and-whitespace'
+  return false
+}
+
+function classifyCellValue(value: string): 'blank' | 'whitespace' | 'value' {
+  if (value === '') return 'blank'
+  if (value.trim() === '') return 'whitespace'
+  return 'value'
+}
+
+function missingSemanticsError(): ExcelWorksheetOperationResult {
+  return failure(
+    'cell-semantics-incomplete',
+    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running missing-value or duplicate operations.',
+  )
 }
 
 function permutationIndexes<T>(
@@ -281,6 +352,12 @@ export function applyExcelWorksheetOperation(
 
   const validationError = validateProjection(projection, workbook, worksheet)
   if (validationError !== null) return { ok: false, errors: [validationError] }
+  if (
+    (parsed.data.type === 'handleMissingValues' || parsed.data.type === 'removeDuplicates')
+    && !projection.cellSemanticsComplete
+  ) {
+    return missingSemanticsError()
+  }
 
   const currentRows = projection.rowOrigins.map((origin) => origin.row)
   const currentColumnIds = projection.view.kinds.map((kind) => kind.columnId)
@@ -289,6 +366,10 @@ export function applyExcelWorksheetOperation(
   let next = projection
   let rowsAffected = 0
   let columnsAffected = 0
+  let cellsAffected = 0
+  let missingCellsDetected = 0
+  let filledCells = 0
+  let duplicatesRemoved = 0
 
   switch (parsed.data.type) {
     case 'selectRows': {
@@ -376,6 +457,111 @@ export function applyExcelWorksheetOperation(
       columnsAffected = columnsBefore
       break
     }
+
+    case 'handleMissingValues': {
+      const indexes = parsed.data.columnIds.map((id) => currentColumnIds.indexOf(id))
+      if (indexes.some((index) => index < 0)) {
+        return failure('unknown-column', 'One or more missing-value columns no longer belong to this worksheet projection.')
+      }
+      columnsAffected = indexes.length
+
+      if (parsed.data.action.kind === 'drop-rows') {
+        const keepIndexes: number[] = []
+        for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+          const missing = indexes.map((columnIndex) => isMissingCell(
+            projection.cellSemantics[rowIndex]![columnIndex]!,
+            parsed.data.missingPolicy,
+            parsed.data.formulaPolicy,
+          ))
+          missingCellsDetected += missing.filter(Boolean).length
+          const shouldDrop = parsed.data.action.match === 'any'
+            ? missing.some(Boolean)
+            : missing.every(Boolean)
+          if (shouldDrop) rowsAffected += 1
+          else keepIndexes.push(rowIndex)
+        }
+        if (keepIndexes.length === 0) {
+          return failure('empty-result', 'Missing-value removal must leave at least one data row.')
+        }
+        next = withRows(projection, keepIndexes)
+      } else {
+        const rows = projection.view.rows.map((row) => [...row])
+        const cellSemantics = projection.cellSemantics.map((row) => [...row])
+        const affectedRows = new Set<number>()
+        for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+          for (const columnIndex of indexes) {
+            if (!isMissingCell(
+              cellSemantics[rowIndex]![columnIndex]!,
+              parsed.data.missingPolicy,
+              parsed.data.formulaPolicy,
+            )) continue
+            rows[rowIndex]![columnIndex] = parsed.data.action.value
+            cellSemantics[rowIndex]![columnIndex] = {
+              formula: false,
+              valueKind: classifyCellValue(parsed.data.action.value),
+            }
+            cellsAffected += 1
+            missingCellsDetected += 1
+            affectedRows.add(rowIndex)
+          }
+        }
+        filledCells = cellsAffected
+        rowsAffected = affectedRows.size
+        next = {
+          ...projection,
+          view: { ...projection.view, rows },
+          cellSemantics,
+        }
+      }
+      break
+    }
+
+    case 'removeDuplicates': {
+      const indexes = parsed.data.columnIds.map((id) => currentColumnIds.indexOf(id))
+      if (indexes.some((index) => index < 0)) {
+        return failure('unknown-column', 'One or more duplicate-key columns no longer belong to this worksheet projection.')
+      }
+      columnsAffected = indexes.length
+      const keyForRow = (rowIndex: number): string | null => {
+        const tokens: string[] = []
+        for (const columnIndex of indexes) {
+          const semantics = projection.cellSemantics[rowIndex]![columnIndex]!
+          if (semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells') {
+            return null
+          }
+          const value = projection.view.rows[rowIndex]![columnIndex] ?? ''
+          let token: string
+          if (semantics.valueKind !== 'value') {
+            token = 'missing:' + semantics.valueKind
+          } else {
+            let normalized = parsed.data.trimValues ? value.trim() : value
+            if (!parsed.data.caseSensitive) normalized = normalized.toLocaleLowerCase('en-US')
+            token = 'value:' + normalized
+          }
+          if (semantics.formula) token = 'formula:' + token
+          tokens.push(token)
+        }
+        return JSON.stringify(tokens)
+      }
+
+      const seen = new Set<string>()
+      const keepIndexes: number[] = []
+      const orderedIndexes = parsed.data.keep === 'first'
+        ? Array.from({ length: rowsBefore }, (_, index) => index)
+        : Array.from({ length: rowsBefore }, (_, index) => rowsBefore - index - 1)
+      for (const rowIndex of orderedIndexes) {
+        const key = keyForRow(rowIndex)
+        if (key === null || !seen.has(key)) {
+          if (key !== null) seen.add(key)
+          keepIndexes.push(rowIndex)
+        }
+      }
+      if (parsed.data.keep === 'last') keepIndexes.reverse()
+      duplicatesRemoved = rowsBefore - keepIndexes.length
+      rowsAffected = duplicatesRemoved
+      next = withRows(projection, keepIndexes)
+      break
+    }
   }
 
   const warnings = impactWarnings(parsed.data, workbook, worksheet)
@@ -392,6 +578,10 @@ export function applyExcelWorksheetOperation(
       columnsRemoved: Math.max(0, columnsBefore - next.view.columns.length),
       rowsAffected,
       columnsAffected,
+      cellsAffected,
+      missingCellsDetected,
+      filledCells,
+      duplicatesRemoved,
       warnings,
     },
   }
