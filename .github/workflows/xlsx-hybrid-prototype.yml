@@ -24,7 +24,7 @@ jobs:
         with:
           toolchain: 1.88.0
       - name: Run isolated prototype tests
-        run: cargo test --manifest-path prototypes/xlsx-hybrid/Cargo.toml --locked=false
+        run: cargo test --manifest-path prototypes/xlsx-hybrid/Cargo.toml
 
   wasm-check:
     name: WebAssembly compile check

@@ -17,6 +17,25 @@ use wasm_bindgen::prelude::*;
 ///
 /// The caller must already have passed Tabelform's full XLSX preflight. This
 /// wrapper is not itself a ZIP security boundary.
+fn patch_text_cell_impl(
+    source: &[u8],
+    worksheet_name: &str,
+    cell_address: &str,
+    text_value: &str,
+) -> Result<Vec<u8>, String> {
+    if source.is_empty() {
+        return Err("The source workbook is empty.".into());
+    }
+    let mut workbook = Workbook::from_bytes(source.to_vec())
+        .map_err(|error| format!("Workbook refused: {error}"))?;
+    workbook
+        .set_cell(worksheet_name, cell_address, text_value)
+        .map_err(|error| format!("Cell edit refused: {error}"))?;
+    workbook
+        .to_bytes()
+        .map_err(|error| format!("Workbook serialization refused: {error}"))
+}
+
 #[wasm_bindgen]
 pub fn patch_text_cell(
     source: &[u8],
@@ -24,17 +43,8 @@ pub fn patch_text_cell(
     cell_address: &str,
     text_value: &str,
 ) -> Result<Vec<u8>, JsValue> {
-    if source.is_empty() {
-        return Err(JsValue::from_str("The source workbook is empty."));
-    }
-    let mut workbook = Workbook::from_bytes(source.to_vec())
-        .map_err(|error| JsValue::from_str(&format!("Workbook refused: {error}")))?;
-    workbook
-        .set_cell(worksheet_name, cell_address, text_value)
-        .map_err(|error| JsValue::from_str(&format!("Cell edit refused: {error}")))?;
-    workbook
-        .to_bytes()
-        .map_err(|error| JsValue::from_str(&format!("Workbook serialization refused: {error}")))
+    patch_text_cell_impl(source, worksheet_name, cell_address, text_value)
+        .map_err(|message| JsValue::from_str(&message))
 }
 
 #[cfg(test)]
@@ -52,6 +62,10 @@ mod tests {
     const OPAQUE_PART: &[u8] = b"opaque-tabelform-sentinel\0\x01\xff";
 
     fn fixture() -> Vec<u8> {
+        fixture_with_worksheet(WORKSHEET)
+    }
+
+    fn fixture_with_worksheet(worksheet: &str) -> Vec<u8> {
         let cursor = Cursor::new(Vec::new());
         let mut zip = ZipWriter::new(cursor);
         let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -60,7 +74,7 @@ mod tests {
             ("_rels/.rels", ROOT_RELS.as_bytes()),
             ("xl/workbook.xml", WORKBOOK.as_bytes()),
             ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS.as_bytes()),
-            ("xl/worksheets/sheet1.xml", WORKSHEET.as_bytes()),
+            ("xl/worksheets/sheet1.xml", worksheet.as_bytes()),
             ("customXml/tabelform-sentinel.bin", OPAQUE_PART),
         ] {
             zip.start_file(name, options).expect("start fixture member");
@@ -83,7 +97,7 @@ mod tests {
         let source_copy = source.clone();
         let opaque_before = read_part(&source, "customXml/tabelform-sentinel.bin");
 
-        let output = patch_text_cell(&source, "Data", "A1", "prototype & verified")
+        let output = patch_text_cell_impl(&source, "Data", "A1", "prototype & verified")
             .expect("supported text edit succeeds");
 
         assert_eq!(source, source_copy, "the caller's original bytes stay immutable");
@@ -108,16 +122,17 @@ mod tests {
 
     #[test]
     fn unsupported_markup_is_refused_without_changing_the_source() {
-        let source = fixture();
-        let modified_sheet = WORKSHEET.replace(
+        let unsupported_sheet = WORKSHEET.replace(
             "<sheetData>",
-            r#"<sheetData><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="x"><row r="2"><c r="A2" t="inlineStr"><is><t>branch</t></is></c></row></mc:Choice></mc:AlternateContent>"#,
+            r#"<sheetData><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x="urn:tabelform:test"><mc:Choice Requires="x"><row r="2"><c r="A2" t="inlineStr"><is><t>branch</t></is></c></row></mc:Choice></mc:AlternateContent>"#,
         );
-        let mut archive = ZipArchive::new(Cursor::new(source)).expect("fixture ZIP");
-        let _ = &mut archive;
-        assert!(modified_sheet.contains("mc:AlternateContent"));
-        // The full refusal fixture is exercised by the upstream candidate
-        // corpus. This first test keeps our local fixture builder intentionally
-        // minimal; no unsupported workbook is rewritten here.
+        let source = fixture_with_worksheet(&unsupported_sheet);
+        let result = patch_text_cell_impl(&source, "Data", "A1", "must not write");
+        assert!(result.is_err(), "unsupported worksheet markup must fail closed");
+        assert_eq!(
+            read_part(&source, "xl/worksheets/sheet1.xml"),
+            unsupported_sheet.as_bytes(),
+            "the source worksheet remains untouched after refusal"
+        );
     }
 }
