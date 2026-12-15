@@ -263,14 +263,17 @@ jobs:
 
           "$binary" sheetpatch probe "$fixture" \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-markup-compatibility-probe.json
-          if "$binary" sheetpatch edit "$no_mc" \
+          if "$binary" sheetpatch edit "$fixture" \
             /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json 2>&1; then
-            python scripts/xlsx-writer-research-fixtures.py verify "$no_mc" \
+            python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
               /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+            python scripts/xlsx-writer-raw-record-verify.py "$fixture" \
+              /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
           else
-            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused even after removing markup-compatibility branch"}\n' \
+            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused full markup-compatibility fixture"}\n' \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
           fi
 
