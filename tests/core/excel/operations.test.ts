@@ -604,7 +604,7 @@ describe('B6.3 explicit type and value conversions', () => {
     expect(ymd.projection.view.rows.map((row) => row[0])).toEqual([
       '2024-02-29',
       '2024-02-30',
-      '13:05',
+      '13:05:00',
     ])
     expect(ymd.projection.view.kinds[0]?.unparsedCount).toBe(1)
   })
@@ -645,6 +645,28 @@ describe('B6.3 explicit type and value conversions', () => {
     if (!result.ok) throw new Error('Expected boolean conversion to succeed.')
     expect(result.projection.view.rows.map((row) => row[0])).toEqual(['true', 'false', 'maybe'])
     expect(result.projection.view.kinds[0]).toMatchObject({ kind: 'boolean', unparsedCount: 1 })
+  })
+
+
+  test('requires preview confirmation for value conversions', () => {
+    const projection = makeSingleColumnProjection(['00123'])
+    const preview = previewExcelWorksheetOperation(projection, {
+      ...numericOptions,
+      groupSeparator: null,
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected conversion preview to succeed.')
+    expect(preview.preview.requiresConfirmation).toBe(true)
+    expect(preview.preview.candidateProjection.view.rows[0]?.[0]).toBe('123')
+    expect(projection.view.rows[0]?.[0]).toBe('00123')
+  })
+
+  test('rejects equal decimal and group separators rather than guessing', () => {
+    const result = apply({
+      ...numericOptions,
+      groupSeparator: '.',
+    }, makeSingleColumnProjection(['1.234']))
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'invalid-operation' }] })
   })
 
   test('excludes formula cells by default and converts cached values only by explicit choice', () => {
