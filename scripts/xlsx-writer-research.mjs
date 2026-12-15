@@ -23,7 +23,16 @@ let before = null;
 
 try {
   const started = performance.now();
-  if (id === 'opencalc') {
+  if (id === 'sheetkit') {
+    const api = await import('@sheetkit/node');
+    const wb = api.Workbook.openBufferSync(bytes);
+    readMs = performance.now() - started;
+    before = wb.getCellValue('Data', 'B2') ?? null;
+    const editStarted = performance.now();
+    wb.setCellValue('Data', 'B2', marker);
+    output = wb.writeBufferSync();
+    editWriteMs = performance.now() - editStarted;
+  } else if (id === 'opencalc') {
     const api = await import('@opencalc/engine');
     await api.default();
     const editStarted = performance.now();
