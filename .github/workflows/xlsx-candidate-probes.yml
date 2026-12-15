@@ -635,7 +635,7 @@ jobs:
       - name: Install leading candidates with Node 22.13
         run: |
           set -euo pipefail
-          for id in betteroffice ts-xlsx xlsxflow office-kit; do
+          for id in betteroffice ts-xlsx xlsxflow office-kit hucre; do
             mkdir -p "/tmp/node22-$id"
             printf '{"name":"node22-xlsx-research","version":"1.0.0","private":true}\n' > "/tmp/node22-$id/package.json"
           done
@@ -643,13 +643,17 @@ jobs:
           npm install --prefix /tmp/node22-ts-xlsx --ignore-scripts --no-audit --no-fund @shbernal/ts-xlsx@4.0.0
           npm install --prefix /tmp/node22-xlsxflow --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
           npm install --prefix /tmp/node22-office-kit --ignore-scripts --no-audit --no-fund @office-kit/xlsx@0.28.0
+          set +e
+          npm install --prefix /tmp/node22-hucre --ignore-scripts --no-audit --no-fund --engine-strict=false hucre@1.4.0
+          echo "$?" > /tmp/node22-hucre-install-exit-code.txt
+          set -e
 
       - name: Run Node 22.13 edit-save probes
         shell: bash
         run: |
           set +e
           mkdir -p /tmp/tabelform-node22-writer
-          for id in betteroffice ts-xlsx xlsxflow office-kit; do
+          for id in betteroffice ts-xlsx xlsxflow office-kit hucre; do
             prefix="/tmp/node22-$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/evaluate.mjs"
             XLSX_WRITER_CANDIDATE="$id" \
