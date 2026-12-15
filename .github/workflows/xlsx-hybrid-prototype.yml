@@ -6,6 +6,7 @@ on:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
       - "scripts/xlsx-hucre-prototype/**"
+      - "scripts/xlsx-xlsxflow-prototype/**"
 
 permissions:
   contents: read
@@ -144,8 +145,8 @@ jobs:
       - name: Install LibreOffice Calc
         run: |
           sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -exec sh -c 'mv "$1" "$1.disabled"' _ {} +
-          sudo apt-get update
-          sudo apt-get install -y libreoffice-calc
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30
+          timeout 180s sudo apt-get install -y --no-install-recommends libreoffice-calc
       - name: Reopen and save XLSX independently
         run: |
           mkdir -p /tmp/tabelform-libreoffice-output
@@ -273,5 +274,126 @@ jobs:
         with:
           name: hucre-new-workbook-streaming-prototype
           path: /tmp/tabelform-hucre-prototype/**
+          if-no-files-found: error
+          retention-days: 30
+
+
+  xlsxflow-new-workbook-stream:
+    name: XlsxFlow new-workbook streaming prototype
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tabelform tooling and independent workbook oracle
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
+      - name: Install pinned XlsxFlow candidate in isolated temporary prefix
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsxflow-prototype
+          printf '{"name":"tabelform-xlsxflow-prototype","version":"1.0.0","private":true}\n' \
+            > /tmp/tabelform-xlsxflow-prototype/package.json
+          npm view @xlsxflow/core@1.2.1 dist.tarball dist.integrity license engines dependencies --json \
+            > /tmp/tabelform-xlsxflow-prototype/package-provenance.json
+          npm install --prefix /tmp/tabelform-xlsxflow-prototype \
+            --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm ls --prefix /tmp/tabelform-xlsxflow-prototype --all --json \
+            > /tmp/tabelform-xlsxflow-prototype/dependencies.json
+          grep -nE 'No ZIP64 support|ZIP64 not supported' \
+            /tmp/tabelform-xlsxflow-prototype/node_modules/@xlsxflow/core/dist/index.mjs \
+            > /tmp/tabelform-xlsxflow-prototype/zip64-limit-source.txt
+          npm audit --prefix /tmp/tabelform-xlsxflow-prototype --audit-level=high --json \
+            > /tmp/tabelform-xlsxflow-prototype/audit.json
+          npm pack --ignore-scripts @xlsxflow/core@1.2.1 \
+            --pack-destination /tmp/tabelform-xlsxflow-prototype >/dev/null
+          (cd /tmp/tabelform-xlsxflow-prototype && sha256sum ./*.tgz) \
+            > /tmp/tabelform-xlsxflow-prototype/tarball.sha256
+          mkdir -p scripts/xlsx-xlsxflow-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-xlsxflow-prototype/node_modules/@xlsxflow/core \
+            scripts/xlsx-xlsxflow-prototype/node_modules/@xlsxflow/core
+      - name: Benchmark 100k-row async-iterable workbook generation in Node
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o /tmp/tabelform-xlsxflow-prototype/node-time.txt \
+            env XLSX_WRITER_ROWS=100000 \
+              XLSX_WRITER_OUT=/tmp/tabelform-xlsxflow-prototype \
+              node scripts/xlsx-xlsxflow-prototype/node-benchmark.mjs \
+              > /tmp/tabelform-xlsxflow-prototype/node-run.json
+          python scripts/xlsx-xlsxflow-prototype/verify.py \
+            /tmp/tabelform-xlsxflow-prototype/xlsxflow-node-output.xlsx \
+            > /tmp/tabelform-xlsxflow-prototype/node-verify.json
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          report = Path("/tmp/tabelform-xlsxflow-prototype/node-time.txt").read_text()
+          match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", report)
+          if not match:
+              raise SystemExit("peak RSS was not recorded by /usr/bin/time")
+          rss_kib = int(match.group(1))
+          Path("/tmp/tabelform-xlsxflow-prototype/node-peak-rss-kib.txt").write_text(str(rss_kib))
+          if rss_kib > 256 * 1024:
+              raise SystemExit(f"peak RSS {rss_kib} KiB exceeded the 256 MiB prototype gate")
+          print({"peakRssKiB": rss_kib, "gateKiB": 256 * 1024})
+          PY
+      - name: Build browser Worker prototype
+        run: |
+          npx vite build scripts/xlsx-xlsxflow-prototype \
+            --config scripts/xlsx-xlsxflow-prototype/vite.config.ts \
+            --outDir /tmp/tabelform-xlsxflow-prototype/dist --emptyOutDir
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/tabelform-xlsxflow-playwright --no-audit --no-fund playwright@1.57.0
+          npx --prefix /tmp/tabelform-xlsxflow-playwright playwright install chromium
+      - name: Generate 100k-row workbook in a real Chromium module Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx vite preview scripts/xlsx-xlsxflow-prototype \
+            --config scripts/xlsx-xlsxflow-prototype/vite.config.ts \
+            --outDir /tmp/tabelform-xlsxflow-prototype/dist \
+            --host 127.0.0.1 --port 4175 --strictPort \
+            > /tmp/tabelform-xlsxflow-prototype/vite-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4175/ >/dev/null; then break; fi
+            sleep 1
+          done
+          PLAYWRIGHT_MODULE=/tmp/tabelform-xlsxflow-playwright/node_modules/playwright/index.mjs \
+            node scripts/xlsx-xlsxflow-prototype/browser-smoke.mjs \
+            /tmp/tabelform-xlsxflow-prototype/xlsxflow-browser-output.xlsx
+          python scripts/xlsx-xlsxflow-prototype/verify.py \
+            /tmp/tabelform-xlsxflow-prototype/xlsxflow-browser-output.xlsx \
+            > /tmp/tabelform-xlsxflow-prototype/browser-verify.json
+      - name: Reopen browser-generated workbook with LibreOffice
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsxflow-prototype/libreoffice
+          timeout 180s soffice --headless \
+            -env:UserInstallation=file:///tmp/tabelform-xlsxflow-lo-profile \
+            --convert-to xlsx \
+            --outdir /tmp/tabelform-xlsxflow-prototype/libreoffice \
+            /tmp/tabelform-xlsxflow-prototype/xlsxflow-browser-output.xlsx
+          python scripts/xlsx-xlsxflow-prototype/verify.py \
+            /tmp/tabelform-xlsxflow-prototype/libreoffice/xlsxflow-browser-output.xlsx \
+            100000 libreoffice \
+            > /tmp/tabelform-xlsxflow-prototype/libreoffice-verify.json || { \
+              cat /tmp/tabelform-xlsxflow-prototype/libreoffice-verify.json; exit 1; \
+            }
+      - name: Upload XlsxFlow prototype evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xlsxflow-new-workbook-streaming-prototype
+          path: /tmp/tabelform-xlsxflow-prototype/**
           if-no-files-found: error
           retention-days: 30
