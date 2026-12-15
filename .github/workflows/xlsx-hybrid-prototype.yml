@@ -6,6 +6,7 @@ on:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
       - "scripts/xlsx-hucre-prototype/**"
+      - "scripts/xlsx-hucre-fidelity-prototype/**"
 
 permissions:
   contents: read
@@ -273,5 +274,57 @@ jobs:
         with:
           name: hucre-new-workbook-streaming-prototype
           path: /tmp/tabelform-hucre-prototype/**
+          if-no-files-found: error
+          retention-days: 30
+
+
+  hucre-streaming-fidelity:
+    name: Hucre streaming cell fidelity and failure propagation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install independent workbook oracle
+        run: |
+          npm ci
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5
+      - name: Install pinned Hucre candidate without lifecycle scripts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-hucre-fidelity
+          printf '{"name":"tabelform-hucre-fidelity","version":"1.0.0","private":true}\n' \
+            > /tmp/tabelform-hucre-fidelity/package.json
+          npm view hucre@1.4.0 dist.tarball dist.integrity license engines dependencies --json \
+            > /tmp/tabelform-hucre-fidelity/package-provenance.json
+          npm install --prefix /tmp/tabelform-hucre-fidelity \
+            --ignore-scripts --no-audit --no-fund hucre@1.4.0
+          npm audit --prefix /tmp/tabelform-hucre-fidelity --audit-level=high --json \
+            > /tmp/tabelform-hucre-fidelity/audit.json
+          npm pack --ignore-scripts hucre@1.4.0 \
+            --pack-destination /tmp/tabelform-hucre-fidelity >/dev/null
+          (cd /tmp/tabelform-hucre-fidelity && sha256sum ./*.tgz) \
+            > /tmp/tabelform-hucre-fidelity/tarball.sha256
+          mkdir -p scripts/xlsx-hucre-fidelity-prototype/node_modules
+          ln -s /tmp/tabelform-hucre-fidelity/node_modules/hucre \
+            scripts/xlsx-hucre-fidelity-prototype/node_modules/hucre
+      - name: Exercise typed cells and invalid-source behavior
+        run: |
+          node scripts/xlsx-hucre-fidelity-prototype/fidelity-probe.mjs \
+            > /tmp/tabelform-hucre-fidelity/probe.json
+          python scripts/xlsx-hucre-fidelity-prototype/verify.py \
+            /tmp/tabelform-hucre-fidelity/hucre-fidelity.xlsx \
+            > /tmp/tabelform-hucre-fidelity/verify.json
+      - name: Upload fidelity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hucre-streaming-fidelity-prototype
+          path: /tmp/tabelform-hucre-fidelity/**
           if-no-files-found: error
           retention-days: 30
