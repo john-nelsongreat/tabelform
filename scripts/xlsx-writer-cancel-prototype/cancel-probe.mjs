@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { writeXlsxStreamSheets } from 'hucre';
 import { SheetWriter } from '@xlsxflow/core';
 
 const outputDir = process.env.XLSX_CANCEL_OUT || '/tmp/tabelform-writer-cancel';
-mkdirSync(outputDir, { recursive: true });
+await mkdir(outputDir, { recursive: true });
 
 function createTrackedRows(label, total) {
   const state = { produced: 0, finalized: false };
