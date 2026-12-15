@@ -46,7 +46,7 @@ def main() -> None:
     out = Path(sys.argv[1])
     valid = b'''<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>before</t></is></c><c r="C1"><f>1+1</f><v>2</v></c></row></sheetData></worksheet>'''
     formula = b'''<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1"><f>1+1</f><v>2</v></c></row></sheetData></worksheet>'''
-    unsupported = b'''<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>before</t></is></c><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><row r="2"><c r="A2" t="inlineStr"><is><t>alternate</t></is></c></row></mc:Choice><mc:Fallback><row r="2"/></mc:Fallback></mc:AlternateContent></row></sheetData></worksheet>'''
+    unsupported = b'''<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>before</t></is></c></row><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><row r="2"><c r="A2" t="inlineStr"><is><t>alternate</t></is></c></row></mc:Choice><mc:Fallback><row r="2"/></mc:Fallback></mc:AlternateContent></sheetData></worksheet>'''
     write_fixture(out / "valid.xlsx", valid)
     write_fixture(out / "formula.xlsx", formula)
     write_fixture(out / "unsupported.xlsx", unsupported)
