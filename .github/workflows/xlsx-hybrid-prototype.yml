@@ -275,3 +275,45 @@ jobs:
           path: /tmp/tabelform-hucre-prototype/**
           if-no-files-found: error
           retention-days: 30
+
+
+  streaming-writer-cancellation:
+    name: Streaming writer cancellation propagation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned candidates in isolated prefixes
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-writer-cancel/hucre /tmp/tabelform-writer-cancel/xlsxflow
+          printf '{"name":"writer-cancel","version":"1.0.0","private":true}\n' > /tmp/tabelform-writer-cancel/hucre/package.json
+          printf '{"name":"writer-cancel","version":"1.0.0","private":true}\n' > /tmp/tabelform-writer-cancel/xlsxflow/package.json
+          npm install --prefix /tmp/tabelform-writer-cancel/hucre \
+            --ignore-scripts --no-audit --no-fund hucre@1.4.0
+          npm install --prefix /tmp/tabelform-writer-cancel/xlsxflow \
+            --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm audit --prefix /tmp/tabelform-writer-cancel/hucre --audit-level=high --json \
+            > /tmp/tabelform-writer-cancel/hucre-audit.json
+          npm audit --prefix /tmp/tabelform-writer-cancel/xlsxflow --audit-level=high --json \
+            > /tmp/tabelform-writer-cancel/xlsxflow-audit.json
+          mkdir -p scripts/xlsx-writer-cancel-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-writer-cancel/hucre/node_modules/hucre \
+            scripts/xlsx-writer-cancel-prototype/node_modules/hucre
+          ln -s /tmp/tabelform-writer-cancel/xlsxflow/node_modules/@xlsxflow/core \
+            scripts/xlsx-writer-cancel-prototype/node_modules/@xlsxflow/core
+      - name: Cancel both streams after row generation starts
+        run: |
+          node scripts/xlsx-writer-cancel-prototype/cancel-probe.mjs \
+            > /tmp/tabelform-writer-cancel/cancellation-report.json
+      - name: Upload cancellation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streaming-writer-cancellation-prototype
+          path: /tmp/tabelform-writer-cancel/**
+          if-no-files-found: error
+          retention-days: 30
