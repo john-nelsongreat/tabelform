@@ -43,7 +43,7 @@ def build(source: Path, target: Path, kind: str):
         write_entries(source, target, extra=[("xl/workbook.xml", b"<duplicateWorkbookPart/>")])
     elif kind == "traversal":
         write_entries(source, target, extra=[("../tabelform-escape.xml", b"<escape/>")])
-    elif kind == "zip64":
+    elif kind in ("zip64", "zip64-eocd-flood"):
         raw = bytearray(source.read_bytes())
         eocd = raw.rfind(b"PK\x05\x06")
         if eocd < 0: raise RuntimeError("EOCD not found")
@@ -57,6 +57,10 @@ def build(source: Path, target: Path, kind: str):
         locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, zip64_record_offset, 1)
         standard_eocd = bytearray(raw[eocd:])
         struct.pack_into("<HHII", standard_eocd, 8, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
+        if kind == "zip64-eocd-flood":
+            comment = b"PK\\x06\\x06" * 15_000
+            struct.pack_into("<H", standard_eocd, 20, len(comment))
+            standard_eocd = standard_eocd[:22] + comment
         target.write_bytes(raw[:eocd] + zip64_eocd + locator + standard_eocd)
     elif kind == "oversized":
         with zipfile.ZipFile(source) as zin:
