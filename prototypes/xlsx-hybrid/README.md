@@ -30,9 +30,14 @@ The isolated crate tests a minimal OOXML package, one text-cell edit, reopen/rea
 source immutability, untouched opaque-part content, and byte-identical no-op save.
 CI also checks compilation for `wasm32-unknown-unknown`.
 
-The next iteration will add the adversarial package corpus and byte-level local
-record / central-directory comparisons, then run a real browser Worker smoke test
-and independent LibreOffice reopen checks before considering UI integration.
+Prototype 2 now includes adversarial local/central extra fields, package-wide raw-record
+comparisons for untouched OOXML parts, source immutability, literal formula-like text,
+fail-closed invalid-input handling, formula protection, unsupported-markup refusal,
+and no-op byte identity. CI runs native tests, strict Clippy, Rust formatting, and a
+WebAssembly compile check.
+
+A browser Worker smoke test and independent LibreOffice reopen checks remain separate
+integration gates; they are not claimed as completed by this isolated Rust CI.
 
 ## Known constraints inherited from the candidate
 
