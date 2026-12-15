@@ -5,7 +5,7 @@
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { resolve, join } from 'node:path';
+import { join } from 'node:path';
 
 const id = process.env.XLSX_WRITER_CANDIDATE;
 const fixture = process.env.XLSX_WRITER_FIXTURE;
@@ -18,8 +18,6 @@ const hash = (v) => createHash('sha256').update(v).digest('hex');
 let output;
 let readMs = 0, editWriteMs = 0;
 let before = null;
-let after = null;
-let error = null;
 
 try {
   const started = performance.now();
@@ -92,7 +90,7 @@ try {
     before, expectedCell: marker
   }));
 } catch (cause) {
-  error = { name: cause?.name || 'Error', message: String(cause?.message || cause), stack: String(cause?.stack || '').slice(0, 3000) };
+  const error = { name: cause?.name || 'Error', message: String(cause?.message || cause), stack: String(cause?.stack || '').slice(0, 3000) };
   console.log(JSON.stringify({ candidate: id, status: 'error', error, readMs: Math.round(readMs * 100) / 100 }));
   process.exitCode = 1;
 }
