@@ -257,7 +257,8 @@ mod tests {
             let name_len = read_u16(&bytes, central + 28);
             let extra_len = read_u16(&bytes, central + 30);
             let comment_len = read_u16(&bytes, central + 32);
-            let name = std::str::from_utf8(&bytes[central + 46..central + 46 + name_len])\n                .unwrap();
+            let name = std::str::from_utf8(&bytes[central + 46..central + 46 + name_len])
+                .unwrap();
             if name == wanted {
                 target = Some((central, read_u32(&bytes, central + 42)));
                 break;
@@ -294,14 +295,28 @@ mod tests {
     fn local_and_central_extra_fields_are_preserved_independently() {
         let source = fixture_with_distinct_extra_fields();
         let before = raw_member_records(&source, "customXml/tabelform-sentinel.bin");
-        assert!(\n            before.0\n                .windows(8)\n                .any(|w| w == [0xef, 0xbe, 4, 0, 0x11, 0x22, 0x33, 0x44])\n        );
-        assert!(\n            before.1\n                .windows(8)\n                .any(|w| w == [0xef, 0xbe, 4, 0, 0x55, 0x66, 0x77, 0x88])\n        );
+        assert!(
+            before.0
+                .windows(8)
+                .any(|w| w == [0xef, 0xbe, 4, 0, 0x11, 0x22, 0x33, 0x44])
+        );
+        assert!(
+            before.1
+                .windows(8)
+                .any(|w| w == [0xef, 0xbe, 4, 0, 0x55, 0x66, 0x77, 0x88])
+        );
 
         let output = patch_text_cell_impl(&source, "Data", "A1", "ZIP metadata probe")
             .expect("supported edit should succeed");
         let after = raw_member_records(&output, "customXml/tabelform-sentinel.bin");
-        assert_eq!(\n            after.0, before.0,\n            "local header and local extra field must be byte-identical"\n        );
-        assert_eq!(\n            after.1, before.1,\n            "central entry and central extra field must be byte-identical"\n        );
+        assert_eq!(
+            after.0, before.0,
+            "local header and local extra field must be byte-identical"
+        );
+        assert_eq!(
+            after.1, before.1,
+            "central entry and central extra field must be byte-identical"
+        );
         assert_eq!(read_part(&source, "customXml/tabelform-sentinel.bin"), OPAQUE_PART);
         assert_eq!(read_part(&output, "customXml/tabelform-sentinel.bin"), OPAQUE_PART);
     }
