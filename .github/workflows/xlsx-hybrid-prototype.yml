@@ -2,7 +2,7 @@ name: XLSX hybrid prototype
 
 on:
   push:
-    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker]
+    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker, b66-prototype-5-libreoffice]
     paths:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
@@ -82,3 +82,40 @@ jobs:
           python3 prototypes/xlsx-hybrid/verify-browser-output.py \
             /tmp/tabelform-xlsx-browser/fixtures/valid.xlsx \
             /tmp/tabelform-xlsx-browser/browser-worker-output.xlsx
+
+      - name: Upload browser Worker output for independent reopen
+        uses: actions/upload-artifact@v4
+        with:
+          name: prototype-browser-worker-output
+          path: /tmp/tabelform-xlsx-browser/browser-worker-output.xlsx
+          if-no-files-found: error
+          retention-days: 1
+
+  libreoffice-reopen:
+    name: Independent LibreOffice XLSX reopen
+    needs: browser-worker-smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download browser Worker output
+        uses: actions/download-artifact@v4
+        with:
+          name: prototype-browser-worker-output
+          path: /tmp/tabelform-xlsx-browser-output
+      - name: Install LibreOffice Calc
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -exec sh -c 'mv "$1" "$1.disabled"' _ {} +
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
+      - name: Reopen and save XLSX independently
+        run: |
+          mkdir -p /tmp/tabelform-libreoffice-output
+          timeout 120s soffice --headless -env:UserInstallation=file:///tmp/tabelform-lo-profile --convert-to xlsx --outdir /tmp/tabelform-libreoffice-output /tmp/tabelform-xlsx-browser-output/browser-worker-output.xlsx
+          python3 prototypes/xlsx-hybrid/verify-libreoffice-output.py /tmp/tabelform-libreoffice-output/browser-worker-output.xlsx
+      - name: Upload LibreOffice round-trip evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: prototype-libreoffice-roundtrip
+          path: /tmp/tabelform-libreoffice-output/browser-worker-output.xlsx
+          if-no-files-found: error
+          retention-days: 1
