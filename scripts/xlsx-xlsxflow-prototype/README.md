@@ -19,3 +19,10 @@ validation, freeze panes, and a very-hidden audit sheet separately from Hucre's
 inline-string and auto-filter workbook. LibreOffice may normalize the table,
 validation, or sheet state; any such losses are reported explicitly in the
 round-trip verification artifact.
+
+
+XlsxFlow 1.2.1's bundled ZIP writer explicitly rejects values that exceed the
+32-bit ZIP limits and reports that ZIP64 is unsupported. This prototype output
+is ZIP32; a production integration would therefore need a conservative output
+size ceiling below 4 GiB or a different writer for larger outputs. The browser
+and Node feature checks do not imply ZIP64 capability.
