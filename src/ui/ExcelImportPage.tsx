@@ -15,6 +15,7 @@ import {
   type ExcelWorksheetExtractionStatus,
 } from './excel/excel-session-context'
 import { PagedTable } from './PagedTable'
+import { ExcelWorksheetOperationsPanel } from './excel/ExcelWorksheetOperationsPanel'
 import {
   ALERT_CARD,
   BTN_DANGER,
@@ -113,6 +114,12 @@ export function ExcelImportPage() {
     retryWorksheet,
     retryInspection,
     restoreSelection,
+    setOperationPreview,
+    confirmOperation,
+    cancelOperationPreview,
+    undoOperation,
+    redoOperation,
+    resetOperations,
   } = useExcelSession()
 
   const fileInput = useRef<HTMLInputElement>(null)
@@ -224,6 +231,11 @@ export function ExcelImportPage() {
   const previewDataset = useMemo(
     () => (activeWorksheet?.dataset == null ? null : datasetFromView(activeWorksheet.dataset)),
     [activeWorksheet],
+  )
+  const operationPreview = activeWorksheet?.operations.pendingPreview ?? null
+  const operationPreviewDataset = useMemo(
+    () => (operationPreview === null ? null : datasetFromView(operationPreview.candidateProjection.view)),
+    [operationPreview],
   )
 
   async function readAndOpen(file: File): Promise<void> {
@@ -699,6 +711,40 @@ export function ExcelImportPage() {
               </article>
             )
           })}
+        </section>
+      )}
+
+      {activeWorksheet !== null && activeWorksheet.operations.projection !== null && workbook !== null && (
+        <ExcelWorksheetOperationsPanel
+          key={activeWorksheet.worksheet.id}
+          projection={activeWorksheet.operations.projection}
+          workbook={workbook}
+          worksheet={activeWorksheet.worksheet}
+          version={activeWorksheet.operations.version}
+          historyLength={activeWorksheet.operations.history.length}
+          historyCursor={activeWorksheet.operations.historyCursor}
+          pendingPreview={activeWorksheet.operations.pendingPreview}
+          onPreview={(version, nextPreview) => setOperationPreview(activeWorksheet.worksheet.id, version, nextPreview)}
+          onConfirm={(version) => confirmOperation(activeWorksheet.worksheet.id, version)}
+          onCancelPreview={() => cancelOperationPreview(activeWorksheet.worksheet.id)}
+          onUndo={() => undoOperation(activeWorksheet.worksheet.id)}
+          onRedo={() => redoOperation(activeWorksheet.worksheet.id)}
+          onReset={() => resetOperations(activeWorksheet.worksheet.id)}
+        />
+      )}
+
+      {activeWorksheet !== null && operationPreview !== null && operationPreviewDataset !== null && (
+        <section aria-labelledby="excel-candidate-heading" className="flex flex-col gap-3">
+          <h2 id="excel-candidate-heading" className={SECTION_TITLE}>Unapplied candidate result</h2>
+          <p className={PROSE}>This is a preview only. The worksheet shown below remains unchanged until you apply the operation.</p>
+          <PagedTable
+            key={activeWorksheet.worksheet.id + ':candidate:' + activeWorksheet.operations.version}
+            dataset={operationPreviewDataset}
+            caption={fileName + ' — candidate result for ' + activeWorksheet.worksheet.name}
+            regionLabel={'Candidate rows for worksheet ' + activeWorksheet.worksheet.name}
+            emptyMessage="The candidate contains no rows."
+            showHidden={false}
+          />
         </section>
       )}
 
