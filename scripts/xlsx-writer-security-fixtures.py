@@ -43,6 +43,21 @@ def build(source: Path, target: Path, kind: str):
         write_entries(source, target, extra=[("xl/workbook.xml", b"<duplicateWorkbookPart/>")])
     elif kind == "traversal":
         write_entries(source, target, extra=[("../tabelform-escape.xml", b"<escape/>")])
+    elif kind == "zip64":
+        raw = bytearray(source.read_bytes())
+        eocd = raw.rfind(b"PK\\x05\\x06")
+        if eocd < 0: raise RuntimeError("EOCD not found")
+        disk_entries, total_entries, cd_size, cd_offset = struct.unpack_from("<HHII", raw, eocd + 8)
+        if disk_entries != total_entries: raise RuntimeError("multi-disk source fixture")
+        zip64_record_offset = eocd
+        zip64_eocd = struct.pack(
+            "<4sQHHIIQQQQ", b"PK\\x06\\x06", 44, 45, 45, 0, 0,
+            total_entries, total_entries, cd_size, cd_offset
+        )
+        locator = struct.pack("<4sIQI", b"PK\\x06\\x07", 0, zip64_record_offset, 1)
+        standard_eocd = bytearray(raw[eocd:])
+        struct.pack_into("<HHII", standard_eocd, 8, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
+        target.write_bytes(raw[:eocd] + zip64_eocd + locator + standard_eocd)
     elif kind == "oversized":
         with zipfile.ZipFile(source) as zin:
             entries = [(i, zin.read(i.filename)) for i in zin.infolist() if i.filename != PART]
