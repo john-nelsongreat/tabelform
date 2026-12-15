@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::io::{self, Cursor, Read};
-use wasm_bindgen::prelude::*;
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::prelude::wasm_bindgen;
 use zipcore::{Archive, ZipWriter};
 
 const MAX_ENTRIES: usize = 5_000;
@@ -10,9 +11,10 @@ const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 /// Validate a package, verify every member's CRC/size, and rebuild it by copying
 /// compressed payloads without inflating or recompressing untouched parts.
 /// This is a research-only browser/WASM probe, not a production writer.
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn zipcore_copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
-    copy_xlsx(bytes).map_err(|error| JsValue::from_str(&error))
+pub fn zipcore_copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    copy_xlsx(bytes).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 fn copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, String> {
@@ -60,12 +62,15 @@ fn copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, String> {
         return Err("entry count changed after raw copy".into());
     }
     for index in 0..entry_count {
-        let mut member = reopened.by_index(index).map_err(|error| error.to_string())?;
-        io::copy(&mut member, &mut io::sink()).map_err(|error| error.to_string())?;
+        {
+            let mut member = reopened.by_index(index).map_err(|error| error.to_string())?;
+            io::copy(&mut member, &mut io::sink()).map_err(|error| error.to_string())?;
+        }
+        let expected_compressed_size = reopened.entries()[index].compressed_size();
         let mut raw = reopened.raw_reader(index).map_err(|error| error.to_string())?;
         let mut compressed = Vec::new();
         raw.read_to_end(&mut compressed).map_err(|error| error.to_string())?;
-        if compressed.len() as u64 != reopened.entries()[index].compressed_size() {
+        if compressed.len() as u64 != expected_compressed_size {
             return Err("compressed payload length changed after copy".into());
         }
     }
@@ -74,9 +79,10 @@ fn copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, String> {
 
 /// Validate and raw-copy an XLSX with the mature zip crate. This remains a
 /// research-only browser probe; the Tabelform preflight runs before ZipArchive.
+#[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
-pub fn zip_crate_copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
-    copy_with_zip_crate(bytes).map_err(|error| JsValue::from_str(&error))
+pub fn zip_crate_copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, wasm_bindgen::JsValue> {
+    copy_with_zip_crate(bytes).map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 fn copy_with_zip_crate(bytes: &[u8]) -> Result<Vec<u8>, String> {
