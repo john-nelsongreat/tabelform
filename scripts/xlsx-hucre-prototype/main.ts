@@ -44,23 +44,30 @@ worker.addEventListener('message', (event: MessageEvent) => {
     button.disabled = false;
     return;
   }
-  const blob = new Blob([result.buffer], {
+  const success = result as {
+    buffer: ArrayBuffer;
+    rows: number;
+    outputBytes: number;
+    elapsedMs: number;
+    zip64: boolean;
+  };
+  const blob = new Blob([success.buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
   link.href = URL.createObjectURL(blob);
   link.hidden = false;
   status.textContent = 'Workbook ready';
   metrics.textContent = JSON.stringify({
-    rows: result.rows,
-    outputBytes: result.outputBytes,
-    elapsedMs: result.elapsedMs,
-    zip64: result.zip64
+    rows: success.rows,
+    outputBytes: success.outputBytes,
+    elapsedMs: success.elapsedMs,
+    zip64: success.zip64
   }, null, 2);
   window.__hucreResult = {
-    rows: result.rows,
-    outputBytes: result.outputBytes,
-    elapsedMs: result.elapsedMs,
-    zip64: result.zip64
+    rows: success.rows,
+    outputBytes: success.outputBytes,
+    elapsedMs: success.elapsedMs,
+    zip64: success.zip64
   };
   button.disabled = false;
 });
