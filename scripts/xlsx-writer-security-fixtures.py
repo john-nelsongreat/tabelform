@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Create malformed/hostile XLSX ZIP variants for B6.6 fail-closed tests."""
+from __future__ import annotations
+import json, struct, sys, warnings, zipfile
+from pathlib import Path
+
+PART = "customXml/tabelform-writer-research.xml"
+MiB = 1024 * 1024
+
+def write_entries(source: Path, target: Path, extra=None, replace_part=None):
+    with zipfile.ZipFile(source) as zin:
+        entries = [(i, zin.read(i.filename)) for i in zin.infolist() if not (replace_part and i.filename == replace_part[0])]
+    with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
+        for info, data in entries:
+            zout.writestr(info, data)
+        if extra:
+            for name, data in extra:
+                zout.writestr(name, data)
+
+def build(source: Path, target: Path, kind: str):
+    if kind == "crc":
+        data = bytearray(source.read_bytes())
+        wanted = PART.encode()
+        pos = 0
+        changed = False
+        while True:
+            pos = data.find(b"PK\x01\x02", pos)
+            if pos < 0: break
+            name_len, extra_len, comment_len = struct.unpack_from("<HHH", data, pos + 28)
+            name = bytes(data[pos + 46:pos + 46 + name_len])
+            if name == wanted:
+                crc = struct.unpack_from("<I", data, pos + 16)[0]
+                struct.pack_into("<I", data, pos + 16, crc ^ 0x01020304)
+                changed = True
+                break
+            pos += 46 + name_len + extra_len + comment_len
+        if not changed: raise RuntimeError("central-directory entry not found for CRC corruption")
+        target.write_bytes(data)
+    elif kind == "duplicate":
+        warnings.simplefilter("ignore", UserWarning)
+        write_entries(source, target, extra=[(PART, b"<duplicate>second-entry</duplicate>")])
+    elif kind == "traversal":
+        write_entries(source, target, extra=[("../tabelform-escape.xml", b"<escape/>")])
+    elif kind == "oversized":
+        with zipfile.ZipFile(source) as zin:
+            entries = [(i, zin.read(i.filename)) for i in zin.infolist() if i.filename != PART]
+        with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zout:
+            for info, data in entries: zout.writestr(info, data)
+            info = zipfile.ZipInfo(PART)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            with zout.open(info, "w") as stream:
+                block = bytes(MiB)
+                for _ in range(513): stream.write(block)
+    else:
+        raise ValueError(kind)
+    with zipfile.ZipFile(target) as z:
+        print(json.dumps({
+            "kind": kind, "path": str(target), "compressedBytes": target.stat().st_size,
+            "entryCount": len(z.infolist()),
+            "declaredUncompressedBytes": sum(i.file_size for i in z.infolist()),
+            "testzip": z.testzip()
+        }, default=str))
+
+if __name__ == "__main__":
+    if len(sys.argv) != 4: raise SystemExit("usage: xlsx-writer-security-fixtures.py SOURCE TARGET KIND")
+    build(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
