@@ -545,7 +545,7 @@ jobs:
           if [ -f /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx ]; then
             python scripts/xlsx-writer-hucre-stream-verify.py \
               /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx \
-              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json
+              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json || true
           else
             echo '{"candidate":"hucre","pass":false,"reason":"no streaming output"}' \
               > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json
@@ -569,6 +569,11 @@ jobs:
             python scripts/xlsx-writer-raw-record-verify.py "$no_mc" "$sheetpatch_output" \
               > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
           fi
+
+      - name: Install LibreOffice for independent reopen checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
 
       - name: Independent LibreOffice reopen oracle
         if: always()
