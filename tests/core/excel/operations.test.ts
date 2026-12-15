@@ -691,19 +691,19 @@ describe('B6.3 explicit type and value conversions', () => {
 
 describe('B6.4 text and conditional transformations', () => {
   test('trims and collapses whitespace across selected columns without mutating the source', () => {
-    const projection = makeProjection()
+    const projection = makeSingleColumnProjection(['  Ada  Lovelace  ', ' Grace   Hopper '])
     const before = JSON.stringify(projection)
     const result = apply({
       type: 'transformText',
-      columnIds: ['account-id', 'region'],
+      columnIds: ['value'],
       formulaPolicy: 'exclude-formula-cells',
       action: { kind: 'trim', mode: 'both', collapseWhitespace: true },
     }, projection)
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected trim transformation to succeed.')
-    expect(result.projection.view.rows[0]).toEqual(['00123', '12.50', 'North'])
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['Ada Lovelace', 'Grace Hopper'])
     expect(JSON.stringify(projection)).toBe(before)
-    expect(result.report.columnsAffected).toBe(2)
+    expect(result.report.columnsAffected).toBe(1)
   })
 
   test('supports Unicode-aware case conversion and literal find/replace', () => {
