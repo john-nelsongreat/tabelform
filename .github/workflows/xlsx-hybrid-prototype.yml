@@ -275,3 +275,82 @@ jobs:
           path: /tmp/tabelform-hucre-prototype/**
           if-no-files-found: error
           retention-days: 30
+
+
+  streaming-writer-stress:
+    name: 500k-row streaming writer memory comparison
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install both pinned candidates in isolated prefixes
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-writer-stress/hucre /tmp/tabelform-writer-stress/xlsxflow
+          for spec in "hucre@1.4.0" "@xlsxflow/core@1.2.1"; do
+            if [[ "$spec" == hucre* ]]; then prefix=/tmp/tabelform-writer-stress/hucre; else prefix=/tmp/tabelform-writer-stress/xlsxflow; fi
+            printf '{"name":"writer-stress","version":"1.0.0","private":true}\n' > "$prefix/package.json"
+            npm view "$spec" dist.tarball dist.integrity license engines dependencies --json > "$prefix/provenance.json"
+            npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "$spec"
+            npm audit --prefix "$prefix" --audit-level=high --json > "$prefix/audit.json"
+            npm pack --ignore-scripts "$spec" --pack-destination "$prefix" >/dev/null
+            (cd "$prefix" && sha256sum ./*.tgz) > "$prefix/tarball.sha256"
+          done
+          mkdir -p scripts/xlsx-writer-stress-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-writer-stress/hucre/node_modules/hucre \
+            scripts/xlsx-writer-stress-prototype/node_modules/hucre
+          ln -s /tmp/tabelform-writer-stress/xlsxflow/node_modules/@xlsxflow/core \
+            scripts/xlsx-writer-stress-prototype/node_modules/@xlsxflow/core
+      - name: Generate and verify 500k rows with Hucre
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o /tmp/tabelform-writer-stress/hucre-time.txt \
+            env XLSX_STRESS_ROWS=500000 XLSX_STRESS_OUT=/tmp/tabelform-writer-stress \
+            node scripts/xlsx-writer-stress-prototype/hucre-stress.mjs \
+            > /tmp/tabelform-writer-stress/hucre-run.json
+          python scripts/xlsx-writer-stress-prototype/verify.py \
+            /tmp/tabelform-writer-stress/hucre-500k.xlsx hucre@1.4.0 500000 \
+            > /tmp/tabelform-writer-stress/hucre-verify.json
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path("/tmp/tabelform-writer-stress/hucre-time.txt").read_text()
+          m = re.search(r"Maximum resident set size \\(kbytes\\):\\s*(\\d+)", p)
+          if not m: raise SystemExit("Hucre peak RSS unavailable")
+          rss = int(m.group(1))
+          Path("/tmp/tabelform-writer-stress/hucre-peak-rss-kib.txt").write_text(str(rss))
+          if rss > 256 * 1024: raise SystemExit(f"Hucre peak RSS {rss} KiB exceeded 256 MiB")
+          print({"hucrePeakRssKiB": rss})
+          PY
+      - name: Generate and verify 500k rows with XlsxFlow
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v -o /tmp/tabelform-writer-stress/xlsxflow-time.txt \
+            env XLSX_STRESS_ROWS=500000 XLSX_STRESS_OUT=/tmp/tabelform-writer-stress \
+            node scripts/xlsx-writer-stress-prototype/xlsxflow-stress.mjs \
+            > /tmp/tabelform-writer-stress/xlsxflow-run.json
+          python scripts/xlsx-writer-stress-prototype/verify.py \
+            /tmp/tabelform-writer-stress/xlsxflow-500k.xlsx @xlsxflow/core@1.2.1 500000 \
+            > /tmp/tabelform-writer-stress/xlsxflow-verify.json
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path("/tmp/tabelform-writer-stress/xlsxflow-time.txt").read_text()
+          m = re.search(r"Maximum resident set size \\(kbytes\\):\\s*(\\d+)", p)
+          if not m: raise SystemExit("XlsxFlow peak RSS unavailable")
+          rss = int(m.group(1))
+          Path("/tmp/tabelform-writer-stress/xlsxflow-peak-rss-kib.txt").write_text(str(rss))
+          if rss > 256 * 1024: raise SystemExit(f"XlsxFlow peak RSS {rss} KiB exceeded 256 MiB")
+          print({"xlsxflowPeakRssKiB": rss})
+          PY
+      - name: Upload stress comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streaming-writer-500k-stress-comparison
+          path: /tmp/tabelform-writer-stress/**
+          if-no-files-found: error
+          retention-days: 30
