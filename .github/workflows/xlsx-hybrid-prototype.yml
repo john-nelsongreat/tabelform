@@ -7,6 +7,7 @@ on:
       - ".github/workflows/xlsx-hybrid-prototype.yml"
       - "scripts/xlsx-hucre-prototype/**"
       - "scripts/xlsx-xlsxflow-prototype/**"
+      - "scripts/xlsxflow-fidelity-prototype/**"
 
 permissions:
   contents: read
@@ -395,5 +396,55 @@ jobs:
         with:
           name: xlsxflow-new-workbook-streaming-prototype
           path: /tmp/tabelform-xlsxflow-prototype/**
+          if-no-files-found: error
+          retention-days: 30
+
+
+  xlsxflow-streaming-fidelity:
+    name: XlsxFlow streaming cell fidelity and failure propagation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install independent workbook oracle
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+      - name: Install pinned XlsxFlow candidate without lifecycle scripts
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsxflow-fidelity
+          printf '{"name":"tabelform-xlsxflow-fidelity","version":"1.0.0","private":true}\n' \
+            > /tmp/tabelform-xlsxflow-fidelity/package.json
+          npm view @xlsxflow/core@1.2.1 dist.tarball dist.integrity license engines dependencies --json \
+            > /tmp/tabelform-xlsxflow-fidelity/package-provenance.json
+          npm install --prefix /tmp/tabelform-xlsxflow-fidelity \
+            --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm audit --prefix /tmp/tabelform-xlsxflow-fidelity --audit-level=high --json \
+            > /tmp/tabelform-xlsxflow-fidelity/audit.json
+          npm pack --ignore-scripts @xlsxflow/core@1.2.1 \
+            --pack-destination /tmp/tabelform-xlsxflow-fidelity >/dev/null
+          (cd /tmp/tabelform-xlsxflow-fidelity && sha256sum ./*.tgz) \
+            > /tmp/tabelform-xlsxflow-fidelity/tarball.sha256
+          mkdir -p scripts/xlsxflow-fidelity-prototype/node_modules/@xlsxflow
+          ln -s /tmp/tabelform-xlsxflow-fidelity/node_modules/@xlsxflow/core \
+            scripts/xlsxflow-fidelity-prototype/node_modules/@xlsxflow/core
+      - name: Exercise typed cells and invalid-source behavior
+        run: |
+          node scripts/xlsxflow-fidelity-prototype/fidelity-probe.mjs \
+            > /tmp/tabelform-xlsxflow-fidelity/probe.json
+          python scripts/xlsxflow-fidelity-prototype/verify.py \
+            /tmp/tabelform-xlsxflow-fidelity/xlsxflow-fidelity.xlsx \
+            > /tmp/tabelform-xlsxflow-fidelity/verify.json
+      - name: Upload fidelity evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xlsxflow-streaming-fidelity-prototype
+          path: /tmp/tabelform-xlsxflow-fidelity/**
           if-no-files-found: error
           retention-days: 30
