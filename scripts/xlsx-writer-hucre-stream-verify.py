@@ -9,7 +9,7 @@ with zipfile.ZipFile(path) as archive:
     names = archive.namelist()
     crc = archive.testzip()
     raw = path.read_bytes()
-zip64 = b"PK\\x06\\x07" in raw
+zip64 = b"PK\x06\x07" in raw
 wb = load_workbook(path, read_only=True, data_only=False)
 ws = wb["Data"]
 rows = 0
