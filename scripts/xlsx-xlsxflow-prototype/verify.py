@@ -87,7 +87,7 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
         and first[1] == "ACCT-000001"
         and first[2] == "South"
         and first[3] == 1
-        and first[4] == 1.17
+        and abs(first[4] - 1.17) < 1e-9
         and last is not None
         and last[0] == expected_rows
         and last[1] == "ACCT-" + str(expected_rows).zfill(6)
@@ -110,6 +110,7 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
         and result["dataValidation"].get("operator") == "greaterThan"
         and result["dataValidationFormula"] == "0"
         and result["auditSheetState"] == "veryHidden"
+        and result["inlineStrings"]
     )
     result["roundTripWarnings"] = (
         [
