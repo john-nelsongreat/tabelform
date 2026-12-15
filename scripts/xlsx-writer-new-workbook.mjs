@@ -88,7 +88,7 @@ if (id === 'office-kit') {
   const wb = new api.Workbook();
   const ws = wb.addWorksheet();
   ws.setName('Report');
-  const header = new api.Format().setBold().setBackgroundColor(api.Color.fromHex('#E0E7FF'));
+  const header = new api.Format().setBold().setBackgroundColor(api.Color.parse('E0E7FF'));
   ws.writeRowWithFormat(0, 0, ['Account', 'Amount'], header);
   ws.writeString(1, 0, '00123');
   ws.writeNumber(1, 1, 12.34);
