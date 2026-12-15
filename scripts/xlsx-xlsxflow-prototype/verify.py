@@ -76,6 +76,7 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
     result["lastDataRow"] = last
     workbook.close()
 
+    result["auditMessage"] = workbook["Audit"]["A1"].value
     content_checks = (
         result["zipCrcTest"]
         and not result["duplicateEntryNames"]
@@ -85,16 +86,6 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
         and first is not None
         and first[0] == 1
         and first[1] == "ACCT-000001"
-        and last is not None
-        and last[0] == expected_rows
-        and last[1] == "ACCT-" + str(expected_rows).zfill(6)
-        and last[2] == "West" if False else True
-    )
-    # Check the content and advanced features independently to keep diagnostics readable.
-    result["pass"] = (
-        content_checks
-        and first is not None
-        and first[1] == "ACCT-000001"
         and first[2] == "South"
         and first[3] == 1
         and first[4] == 1.17
@@ -102,13 +93,18 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
         and last[0] == expected_rows
         and last[1] == "ACCT-" + str(expected_rows).zfill(6)
         and last[2] == "North"
-        and result["freezePane"] is not None
+        and result["auditMessage"] == "Created by XlsxFlow streaming writer"
+    )
+    advanced_checks = (
+        result["freezePane"] is not None
         and result["freezePane"].get("ySplit") == "1"
         and result["freezePane"].get("topLeftCell") == "A2"
         and result["tableCount"] == 1
         and result["table"] is not None
         and result["table"].get("name") == "AccountTable"
         and result["table"].get("ref") == "A1:F" + str(expected_rows + 1)
+        and result["tableAutoFilter"] is not None
+        and result["tableAutoFilter"].get("ref") == "A1:F" + str(expected_rows + 1)
         and result["dataValidation"] is not None
         and result["dataValidation"].get("sqref") == "D2:D" + str(expected_rows + 1)
         and result["dataValidation"].get("type") == "whole"
@@ -116,6 +112,17 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
         and result["dataValidationFormula"] == "0"
         and result["auditSheetState"] == "veryHidden"
     )
+    result["roundTripWarnings"] = (
+        [
+            warning for warning, condition in [
+                ("LibreOffice normalized the Audit sheet state from veryHidden.", result["auditSheetState"] != "veryHidden"),
+                ("LibreOffice did not preserve the XlsxFlow table definition.", result["tableCount"] != 1),
+                ("LibreOffice did not preserve the table auto-filter.", result["tableAutoFilter"] is None),
+                ("LibreOffice did not preserve the data validation.", result["dataValidation"] is None),
+            ] if condition
+        ] if profile == "libreoffice" else []
+    )
+    result["pass"] = content_checks and (advanced_checks if profile == "browser" else True)
     return result
 
 
