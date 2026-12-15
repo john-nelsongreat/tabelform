@@ -601,4 +601,54 @@ describe('Excel import screen', () => {
     expect(screen.getByRole('table')).toHaveTextContent('2024-01-02T00:00:00.000Z')
     expect(screen.getByRole('table')).toHaveTextContent('spaced')
   })
+
+  it('previews operations separately, invalidates stale previews, and supports undo and redo', async () => {
+    const engine = fakeEngine()
+    engine.onInspect = async () => inspection([DATA])
+    engine.onExtract = async (input) => extractionFor(DATA, ROWS.Data!, input)
+    setup(engine)
+    await upload()
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
+    expect(screen.getByRole('table')).toHaveTextContent('00123')
+
+    fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'renameColumn' } })
+    fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
+
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
+    let tables = screen.getAllByRole('table')
+    expect(tables[0]).toHaveTextContent('Code renamed')
+    expect(tables[1]).toHaveTextContent('Code')
+    expect(tables[1]).not.toHaveTextContent('Code renamed')
+
+    fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code revised' } })
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
+    tables = screen.getAllByRole('table')
+    expect(tables[0]).toHaveTextContent('Code revised')
+    expect(tables[1]).not.toHaveTextContent('Code revised')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Apply operation' }))
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
+    expect(screen.getByRole('table')).toHaveTextContent('Code revised')
+    expect(screen.getByText(/1 applied \\/ 1 recorded/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
+    expect(screen.getByRole('table')).not.toHaveTextContent('Code revised')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code revised'))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
+    fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code final' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
+    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
+    fireEvent.click(screen.getByRole('button', { name: 'Apply operation' }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code final'))
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
+  })
+
 })
