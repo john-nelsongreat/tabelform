@@ -34,6 +34,10 @@ try {
       worker.postMessage({ name: test.name, bytes }, [bytes.buffer]);
     });
     assert.equal(result.valid, test.expected, test.name + ': ' + (result.error || result.result));
+    if (result.valid) {
+      const report = JSON.parse(result.result);
+      assert.equal(report.zip64, test.name === 'zip64', test.name + ': ZIP64 classification mismatch');
+    }
     results.push(result);
   }
 } finally {
