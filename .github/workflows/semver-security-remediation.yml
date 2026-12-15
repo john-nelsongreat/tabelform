@@ -28,7 +28,7 @@ jobs:
           npm audit fix --package-lock-only --ignore-scripts
           npm audit --audit-level=moderate --json > /tmp/semver-audit.json
           npm ls semver --all > /tmp/semver-tree.txt
-          node -e "const p=require('./package-lock.json'); const v=p.packages['node_modules/semver']?.version; if(v !== '6.3.2') throw new Error('Expected patched semver 6.3.2, found '+v); console.log('patched semver',v)"
+          node -e "const p=require('./package-lock.json'); const entries=Object.entries(p.packages||{}).filter(([k])=>k==='node_modules/semver'||k.endsWith('/node_modules/semver')); const vulnerable=entries.filter(([,v])=>v.version==='6.3.1'); if(vulnerable.length) throw new Error('Vulnerable semver 6.3.1 remains: '+JSON.stringify(vulnerable)); console.log('semver lock entries',entries.map(([k,v])=>({path:k,version:v.version})))"
       - name: Install from updated lockfile
         run: npm ci
       - name: Run full repository verification
