@@ -320,18 +320,34 @@ jobs:
             fi
           done
 
-          set +e
+          set -euo pipefail
+          wasm_dir="scripts/b6-6-rust-writer-probes/target/wasm32-unknown-unknown/release"
           cargo build --release --target wasm32-unknown-unknown --lib \
-            --manifest-path "$manifest" \
-            > /tmp/tabelform-xlsx-writer-research/rust/wasm-build.log 2>&1
-          wasm_status=$?
-          echo "$wasm_status" > /tmp/tabelform-xlsx-writer-research/rust/wasm-build-exit-code.txt
-          if [ "$wasm_status" -eq 0 ]; then
-            stat -c '%n %s bytes' \
-              scripts/b6-6-rust-writer-probes/target/wasm32-unknown-unknown/release/*.wasm \
-              > /tmp/tabelform-xlsx-writer-research/rust/wasm-size.txt
-          fi
-          exit 0
+            --no-default-features --features sheetpatch --manifest-path "$manifest"
+          sheetpatch_wasm="$wasm_dir/tabelform_rust_writer_probes.wasm"
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust/wasm-sheetpatch
+          stat -c '%n %s bytes' "$sheetpatch_wasm" \
+            > /tmp/tabelform-xlsx-writer-research/rust/sheetpatch-wasm-size.txt
+          wasm_bindgen_version=$(python - <<'PY'
+          import tomllib
+          with open("scripts/b6-6-rust-writer-probes/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))
+          PY
+          )
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          wasm-bindgen --target web --out-name sheetpatch \
+            --out-dir /tmp/tabelform-xlsx-writer-research/rust/wasm-sheetpatch "$sheetpatch_wasm"
+
+          cargo build --release --target wasm32-unknown-unknown --lib \
+            --no-default-features --features rxls --manifest-path "$manifest"
+          rxls_wasm="$wasm_dir/tabelform_rust_writer_probes.wasm"
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust/wasm-rxls
+          stat -c '%n %s bytes' "$rxls_wasm" \
+            > /tmp/tabelform-xlsx-writer-research/rust/rxls-wasm-size.txt
+          wasm-bindgen --target web --out-name rxls \
+            --out-dir /tmp/tabelform-xlsx-writer-research/rust/wasm-rxls "$rxls_wasm"
+
 
       - name: Install pinned candidate packages in isolated prefixes
         shell: bash
