@@ -81,3 +81,10 @@ aggregate expanded-size budgets. The per-entry case expands just over 50 MiB
 while remaining below the compressed-file and compression-ratio gates; the
 aggregate case contains five individually permitted 41 MiB parts, exceeding
 the 200 MiB archive budget in total. Both must be rejected before the writer.
+
+
+Prototype 9 goes beyond declared metadata limits. It creates ZIP data-descriptor
+entries whose CRC and compressed sizes remain truthful but whose uncompressed
+size is understated consistently in both the descriptor and central directory.
+The real Worker must still stop actual decompression at the 50 MiB per-entry
+and 200 MiB aggregate ceilings, before any parser or writer is invoked.

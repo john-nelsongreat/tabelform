@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Generate adversarial ZIP/XLSX inputs for the production preflight Worker test."""
 from __future__ import annotations
+import io
 import random
 import struct
 import sys
 import warnings
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 CONTENT_TYPES = b'''<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -164,6 +165,54 @@ def mismatch_eocd_count(path: Path) -> None:
     path.write_bytes(data)
 
 
+class NonSeekableBuffer(io.BytesIO):
+    def seekable(self) -> bool:
+        return False
+
+    def seek(self, *args, **kwargs):
+        raise io.UnsupportedOperation("non-seekable ZIP output")
+
+
+def write_descriptor_budget_fixture(
+    path: Path,
+    base_path: Path,
+    block: bytes,
+    entries: list[tuple[str, int]],
+) -> None:
+    buffer = NonSeekableBuffer()
+    with ZipFile(base_path, "r") as source:
+        with ZipFile(buffer, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+            for name in source.namelist():
+                archive.writestr(name, source.read(name))
+            for name, repeats in entries:
+                info = ZipInfo(name)
+                info.compress_type = ZIP_DEFLATED
+                with archive.open(info, "w") as output:
+                    for _ in range(repeats):
+                        output.write(block)
+
+    data = bytearray(buffer.getvalue())
+    for name, _ in entries:
+        item = next((entry for entry in central_entries(data) if entry[0] == name), None)
+        if item is None:
+            raise RuntimeError(f"central directory entry not found: {name}")
+        _, central_offset, local_offset = item
+        name_length, extra_length = struct.unpack_from("<HH", data, local_offset + 26)
+        data_start = local_offset + 30 + name_length + extra_length
+        compressed_size = struct.unpack_from("<I", data, central_offset + 20)[0]
+        data_end = data_start + compressed_size
+        descriptor_start = data_end
+        if data[descriptor_start:descriptor_start + 4] == bytes((0x50, 0x4B, 0x07, 0x08)):
+            descriptor_start += 4
+        else:
+            raise RuntimeError(f"ZIP data descriptor signature missing: {name}")
+        # Keep CRC and compressed size truthful, but understate uncompressed
+        # size consistently in the descriptor and central directory.
+        struct.pack_into("<I", data, descriptor_start + 8, 1)
+        struct.pack_into("<I", data, central_offset + 24, 1)
+    path.write_bytes(data)
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: create-security-fixtures.py OUTPUT_DIRECTORY")
@@ -262,7 +311,23 @@ def main() -> None:
                 for _ in range(2624):
                     entry.write(block)
 
-    print(f"created eighteen security fixtures in {out}")
+    descriptor_entry = out / "descriptor-entry-underreported.xlsx"
+    write_descriptor_budget_fixture(
+        descriptor_entry,
+        out / "valid.xlsx",
+        block,
+        [("customXml/descriptor-oversized.bin", 3201)],
+    )
+
+    descriptor_aggregate = out / "descriptor-aggregate-underreported.xlsx"
+    write_descriptor_budget_fixture(
+        descriptor_aggregate,
+        out / "valid.xlsx",
+        block,
+        [(f"customXml/descriptor-aggregate-{index}.bin", 2624) for index in range(5)],
+    )
+
+    print(f"created twenty security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
