@@ -263,7 +263,10 @@ jobs:
             /tmp/tabelform-hucre-prototype/hucre-browser-output.xlsx
           python scripts/xlsx-hucre-prototype/verify.py \
             /tmp/tabelform-hucre-prototype/libreoffice/hucre-browser-output.xlsx \
-            > /tmp/tabelform-hucre-prototype/libreoffice-verify.json
+            100000 libreoffice \
+            > /tmp/tabelform-hucre-prototype/libreoffice-verify.json || { \
+              cat /tmp/tabelform-hucre-prototype/libreoffice-verify.json; exit 1; \
+            }
       - name: Upload Hucre prototype evidence
         uses: actions/upload-artifact@v4
         with:
