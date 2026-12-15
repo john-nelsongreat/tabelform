@@ -1,11 +1,6 @@
 name: XLSX hybrid prototype
 
 on:
-  push:
-    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity, b66-prototype-4-browser-worker, b66-prototype-5-libreoffice, b66-prototype-6-security-preflight, b66-prototype-7-zip-structure, b66-prototype-8-resource-budgets, b66-prototype-9-streamed-budgets, b66-prototype-10-xml-declarations]
-    paths:
-      - "prototypes/xlsx-hybrid/**"
-      - ".github/workflows/xlsx-hybrid-prototype.yml"
   pull_request:
     paths:
       - "prototypes/xlsx-hybrid/**"
