@@ -877,11 +877,11 @@ jobs:
             /tmp/tabelform-opc-preflight \
             > /tmp/tabelform-opc-preflight/chromium-writer-worker-smoke.json
           python scripts/xlsx-writer-research-fixtures.py verify \
-            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx \
             /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
             > /tmp/tabelform-opc-preflight/browser-sheetpatch-verify.json
           python scripts/xlsx-writer-raw-record-verify.py \
-            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx \
             /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
             > /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
           python scripts/xlsx-writer-research-fixtures.py verify \
