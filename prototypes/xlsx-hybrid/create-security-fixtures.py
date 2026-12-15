@@ -45,8 +45,14 @@ def write_base(path: Path) -> None:
 
 def alter_central_crc(path: Path, target: str) -> None:
     data = bytearray(path.read_bytes())
-    position = data.find(b"PK\x01\x02")
-    while position >= 0:
+    eocd = data.rfind(b"PK\\x05\\x06")
+    if eocd < 0:
+        raise RuntimeError("end-of-central-directory record not found")
+    entry_count = struct.unpack_from("<H", data, eocd + 10)[0]
+    position = struct.unpack_from("<I", data, eocd + 16)[0]
+    for _ in range(entry_count):
+        if data[position:position + 4] != b"PK\\x01\\x02":
+            raise RuntimeError("invalid central-directory entry signature")
         name_length, extra_length, comment_length = struct.unpack_from("<HHH", data, position + 28)
         name_start = position + 46
         name = bytes(data[name_start:name_start + name_length]).decode("utf-8")
@@ -55,7 +61,7 @@ def alter_central_crc(path: Path, target: str) -> None:
             struct.pack_into("<I", data, position + 16, crc ^ 0x01010101)
             path.write_bytes(data)
             return
-        position = data.find(b"PK\x01\x02", position + 46 + name_length + extra_length + comment_length)
+        position += 46 + name_length + extra_length + comment_length
     raise RuntimeError(f"central directory entry not found: {target}")
 
 def main() -> None:
