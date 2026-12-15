@@ -74,3 +74,10 @@ Each case must be rejected as corrupt before SheetPatch is called, and the
 Worker harness verifies that caller-owned input bytes remain unchanged. This is
 a deterministic adversarial regression corpus, not a substitute for fuzzing or
 a formal proof of ZIP parser correctness.
+
+
+Prototype 8 adds real compressed XLSX fixtures for the declared per-entry and
+aggregate expanded-size budgets. The per-entry case expands just over 50 MiB
+while remaining below the compressed-file and compression-ratio gates; the
+aggregate case contains five individually permitted 41 MiB parts, exceeding
+the 200 MiB archive budget in total. Both must be rejected before the writer.

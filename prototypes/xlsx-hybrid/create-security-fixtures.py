@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate adversarial ZIP/XLSX inputs for the production preflight Worker test."""
 from __future__ import annotations
+import random
 import struct
 import sys
 import warnings
@@ -242,7 +243,26 @@ def main() -> None:
     write_base(eocd_count)
     mismatch_eocd_count(eocd_count)
 
-    print(f"created sixteen security fixtures in {out}")
+    # A 16 KiB deterministic random block is repeated so DEFLATE compresses
+    # well below the 200:1 ratio gate while expanding beyond the byte budgets.
+    block = random.Random(0x7ABEF0).randbytes(16 * 1024)
+
+    entry_limit = out / "entry-size-limit.xlsx"
+    write_base(entry_limit)
+    with ZipFile(entry_limit, "a", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+        with archive.open("customXml/oversized-entry.bin", "w") as entry:
+            for _ in range(3201):
+                entry.write(block)
+
+    aggregate_limit = out / "aggregate-size-limit.xlsx"
+    write_base(aggregate_limit)
+    with ZipFile(aggregate_limit, "a", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+        for index in range(5):
+            with archive.open(f"customXml/aggregate-{index}.bin", "w") as entry:
+                for _ in range(2624):
+                    entry.write(block)
+
+    print(f"created eighteen security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
