@@ -5,7 +5,7 @@ import struct
 import sys
 import warnings
 from pathlib import Path
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_BZIP2, ZIP_DEFLATED, ZipFile
 
 CONTENT_TYPES = b'''<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -92,7 +92,33 @@ def main() -> None:
         archive.writestr("customXml/high-ratio.bin", b"0" * (1024 * 1024))
 
     (out / "macro.xlsm").write_bytes((out / "valid.xlsx").read_bytes())
-    print(f"created six security fixtures in {out}")
+
+    dtd = out / "dtd.xlsx"
+    write_base(dtd)
+    with ZipFile(dtd, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "customXml/dtd.xml",
+            b'<?xml version="1.0"?><!DOCTYPE payload [<!ENTITY x "blocked">]><payload>&x;</payload>',
+        )
+
+    bzip2 = out / "bzip2.xlsx"
+    write_base(bzip2)
+    with ZipFile(bzip2, "a", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("customXml/bzip2.bin", b"unsupported compression", compress_type=ZIP_BZIP2)
+
+    zip64 = out / "zip64.xlsx"
+    write_base(zip64)
+    with ZipFile(zip64, "a", compression=ZIP_DEFLATED) as archive:
+        with archive.open("customXml/zip64.bin", "w", force_zip64=True) as entry:
+            entry.write(b"ZIP64 local record must be refused")
+
+    too_many = out / "too-many-entries.xlsx"
+    write_base(too_many)
+    with ZipFile(too_many, "a", compression=ZIP_DEFLATED) as archive:
+        for index in range(9995):
+            archive.writestr(f"customXml/entry-{index:05d}.bin", b"x")
+
+    print(f"created ten security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
