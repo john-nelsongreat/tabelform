@@ -15,10 +15,10 @@ self.onmessage = async (event) => {
     if (preflight.zip64) {
       const api = await import('/writer/wasm-rxls/rxls.js');
       await api.default();
-      output = api.rxls_set_text(input, 'Data', 1, 1, 'TABELFORM_B66_BROWSER_WORKER_ZIP64');
+      output = api.rxls_set_text(input, 'Data', 1, 1, 'TABELFORM_B66_EDITED_CELL_20261215');
       writer = 'rxls-zip64-fallback';
     } else {
-      output = sheetpatch_set_text(input, 'Data', 'B2', 'TABELFORM_B66_BROWSER_WORKER_EDITED');
+      output = sheetpatch_set_text(input, 'Data', 'B2', 'TABELFORM_B66_EDITED_CELL_20261215');
       writer = 'sheetpatch-byte-preserving';
     }
     const result = output instanceof Uint8Array ? output : new Uint8Array(output);
