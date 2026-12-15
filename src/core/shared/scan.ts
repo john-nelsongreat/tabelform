@@ -8,6 +8,7 @@ import { containsNonAscii } from './text.ts'
  */
 export interface DatasetViewCellScan {
   emptyCellCount: number
+  emptyHeaderCount: number
   nonAsciiCellCount: number
   /** Empty cells per column, in dataset column order. */
   columnEmptyCounts: readonly number[]
@@ -37,7 +38,9 @@ export function scanDatasetViewCells(view: DatasetView): DatasetViewCellScan {
     if (rowIsEmpty) emptyRowIndexes.push(rowIndex)
   }
 
+  let emptyHeaderCount = 0
   for (const header of view.columns) {
+    if (header.trim() === '') emptyHeaderCount += 1
     if (containsNonAscii(header)) nonAsciiCellCount += 1
   }
 
@@ -50,6 +53,7 @@ export function scanDatasetViewCells(view: DatasetView): DatasetViewCellScan {
 
   return {
     emptyCellCount,
+    emptyHeaderCount,
     nonAsciiCellCount,
     columnEmptyCounts,
     emptyRowIndexes,

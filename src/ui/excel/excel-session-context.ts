@@ -51,6 +51,7 @@ export interface ExcelSessionValue {
   setHeaderRowIndex: (worksheetId: string, headerRowIndex: number) => void
   /** Re-runs extraction for one selected worksheet with its current header row. */
   retryWorksheet: (worksheetId: string) => void
+  restoreSelection: (worksheets: readonly { worksheetId: string; headerRowIndex: number }[]) => void
   /** Restarts full inspection after a Worker failure without discarding the file. */
   retryInspection: () => void
 }

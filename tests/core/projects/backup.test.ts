@@ -140,6 +140,72 @@ describe('project backup archive', () => {
     }])
   })
 
+  it('round-trips selected Excel worksheet relationships without duplicating source payloads', async () => {
+    const input = await fixture()
+    const source = { ...input.sources[0]!, detectedFormat: 'xlsx' as const, fileName: 'sales.xlsx' }
+    const dataset = { ...input.datasets[0]!, name: 'sales.xlsx — Sales', version: 1, currentVersionId: 'version-1' }
+    const versions = [{ ...input.versions[0]!, engine: 'excel' as const, importSettings: null }]
+    const workbookId = 'workbook-backup-1'
+    const workbook = {
+      schemaVersion: 1 as const,
+      id: workbookId,
+      projectId: input.project.id,
+      sourceFileId: source.id,
+      workbook: {
+        schemaVersion: 1 as const,
+        id: workbookId,
+        sourceFileId: source.id,
+        fileName: source.fileName,
+        format: 'xlsx' as const,
+        dateSystem: null,
+        calculationMode: null,
+        sheetIds: ['sheet-1'],
+        definedNames: [],
+        packageParts: [],
+        fidelity: [],
+      },
+      worksheets: [{
+        id: 'sheet-1',
+        workbookId,
+        name: 'Sales',
+        index: 0,
+        visibility: 'visible' as const,
+        partPath: 'xl/worksheets/sheet1.xml',
+        dimension: null,
+        mergedRanges: [],
+        tableNames: [],
+        drawingPartPaths: [],
+        rowCount: 2,
+        columnCount: 2,
+      }],
+      selectedWorksheetIds: ['sheet-1'],
+      worksheetHeaderRows: [{ worksheetId: 'sheet-1', headerRowIndex: 2 }],
+      worksheetDatasetLinks: [{ worksheetId: 'sheet-1', datasetId: dataset.id }],
+      createdAt: '2026-12-10T12:00:00.000Z',
+      updatedAt: '2026-12-10T12:00:00.000Z',
+    }
+    const backup = await createProjectBackup({
+      ...input,
+      sources: [source],
+      datasets: [dataset],
+      versions,
+      excelWorkbooks: [workbook],
+    })
+    const restored = await parseProjectBackup(backup)
+
+    expect(restored.excelWorkbooks).toHaveLength(1)
+    expect(restored.excelWorkbooks?.[0]?.selectedWorksheetIds).toEqual(['sheet-1'])
+    expect(restored.excelWorkbooks?.[0]?.worksheetHeaderRows).toEqual([
+      { worksheetId: 'sheet-1', headerRowIndex: 2 },
+    ])
+    expect(restored.excelWorkbooks?.[0]?.worksheetDatasetLinks).toEqual([
+      { worksheetId: 'sheet-1', datasetId: dataset.id },
+    ])
+    expect(restored.sources).toHaveLength(1)
+    expect(restored.versions).toHaveLength(1)
+    expect(restored.versions[0]?.storageKind).toBe('source-reference')
+  })
+
   it('rejects files without the Tabelform backup signature', async () => {
     await expect(parseProjectBackup(new Blob(['not a backup']))).rejects.toThrow('not a Tabelform project backup')
   })
@@ -422,8 +488,9 @@ describe('project backup archive', () => {
     const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
     const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
     const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as Record<string, unknown>
-    expect(manifest.schemaVersion).toBe(2)
+    expect(manifest.schemaVersion).toBe(3)
     delete manifest.recipes
+    delete manifest.excelWorkbooks
     manifest.schemaVersion = 1
     const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
     const nextLength = new Uint8Array(4)
@@ -439,6 +506,30 @@ describe('project backup archive', () => {
     expect(restored.recipes).toEqual([])
     expect(restored.project).toEqual(input.project)
     expect(restored.versions).toHaveLength(2)
+  })
+
+  it('reads schema-v2 backups with recipes but without Excel workbook records', async () => {
+    const backup = await createProjectBackup(await fixture())
+    const magic = new TextEncoder().encode('TABEFORM-PROJECT-BACKUP\n')
+    const headerBytes = magic.length + 4
+    const lengthBytes = new Uint8Array(await backup.slice(magic.length, headerBytes).arrayBuffer())
+    const manifestLength = new DataView(lengthBytes.buffer).getUint32(0, false)
+    const manifest = JSON.parse(await backup.slice(headerBytes, headerBytes + manifestLength).text()) as Record<string, unknown>
+    delete manifest.excelWorkbooks
+    manifest.schemaVersion = 2
+    const manifestBytes = new TextEncoder().encode(JSON.stringify(manifest))
+    const nextLength = new Uint8Array(4)
+    new DataView(nextLength.buffer).setUint32(0, manifestBytes.byteLength, false)
+    const legacyBackup = new Blob([
+      magic,
+      nextLength,
+      manifestBytes,
+      backup.slice(headerBytes + manifestLength),
+    ], { type: backup.type })
+
+    const restored = await parseProjectBackup(legacyBackup)
+    expect(restored.recipes).toHaveLength(1)
+    expect(restored.excelWorkbooks).toEqual([])
   })
 
   it('rejects project recipes that claim another project in a backup', async () => {

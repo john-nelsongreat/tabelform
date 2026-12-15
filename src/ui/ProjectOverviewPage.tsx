@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import type { Project, ProjectActivity, ProjectDataset, ProjectDatasetVersion, ProjectRecipe } from '../core/projects/model'
 import { parseProjectBackup } from '../core/projects/backup'
 import { sha256Blob } from '../core/projects/hash'
+import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
+import type { ProjectExcelWorkbook } from '../core/projects/excel-workbook'
 import { BTN_DANGER, BTN_SECONDARY, CARD, LINK } from './styles'
 import { useProjectStore } from './projects/project-store-context'
 import { useImportSession } from './import-session-context'
@@ -12,12 +14,14 @@ import { downloadBlob } from './download'
 export function ProjectOverviewPage() {
   const { projectId } = useParams<{ projectId: string }>()
   const { repository, refresh } = useProjectStore()
+  const excelPersistence = useMemo(() => createProjectExcelPersistence(), [])
   const navigate = useNavigate()
   const { bytes: activeBytes, openFile } = useImportSession()
   const [project, setProject] = useState<Project | null>(null)
   const [datasets, setDatasets] = useState<ProjectDataset[]>([])
   const [activity, setActivity] = useState<ProjectActivity[]>([])
   const [projectRecipes, setProjectRecipes] = useState<ProjectRecipe[]>([])
+  const [excelWorkbooks, setExcelWorkbooks] = useState<ProjectExcelWorkbook[]>([])
   const [versionsByDataset, setVersionsByDataset] = useState<Record<string, ProjectDatasetVersion[]>>({})
   const [openingDatasetId, setOpeningDatasetId] = useState<string | null>(null)
   const [restoringVersionId, setRestoringVersionId] = useState<string | null>(null)
@@ -44,11 +48,12 @@ export function ProjectOverviewPage() {
       }
       setLoading(true)
       try {
-        const [nextProject, nextDatasets, nextActivity, nextRecipes] = await Promise.all([
+        const [nextProject, nextDatasets, nextActivity, nextRecipes, nextExcelWorkbooks] = await Promise.all([
           repository.getProject(projectId),
           repository.listDatasets(projectId),
           repository.listActivity(projectId, 20),
           repository.listProjectRecipes(projectId),
+          typeof indexedDB === 'undefined' ? Promise.resolve([]) : excelPersistence.list(projectId),
         ])
         const versionEntries = await Promise.all(nextDatasets.map(async (dataset) => (
           [dataset.id, await repository.listDatasetVersions(projectId, dataset.id)] as const
@@ -58,6 +63,7 @@ export function ProjectOverviewPage() {
         setDatasets(nextDatasets)
         setActivity(nextActivity)
         setProjectRecipes(nextRecipes)
+        setExcelWorkbooks(nextExcelWorkbooks)
         setVersionsByDataset(Object.fromEntries(versionEntries))
         setError(nextProject === null ? 'This project could not be found.' : null)
       } catch (cause) {
@@ -69,7 +75,7 @@ export function ProjectOverviewPage() {
     }
     void load()
     return () => { active = false }
-  }, [repository, projectId])
+  }, [excelPersistence, repository, projectId])
 
   async function removeProjectRecipe(recipeId: string, recipeName: string): Promise<void> {
     if (repository === null || project === null || project.archivedAt !== null) return
@@ -257,14 +263,16 @@ export function ProjectOverviewPage() {
     try {
       const removed = await repository.removeDatasetReference(project.id, dataset.id)
       if (removed) {
-        const [nextDatasets, nextActivity, nextProject] = await Promise.all([
+        const [nextDatasets, nextActivity, nextProject, nextExcelWorkbooks] = await Promise.all([
           repository.listDatasets(project.id),
           repository.listActivity(project.id, 20),
           repository.getProject(project.id),
+          typeof indexedDB === 'undefined' ? Promise.resolve([]) : excelPersistence.list(project.id),
         ])
         setDatasets(nextDatasets)
         setActivity(nextActivity)
         setProject(nextProject)
+        setExcelWorkbooks(nextExcelWorkbooks)
         await refresh()
       }
     } catch (cause) {
@@ -329,6 +337,48 @@ export function ProjectOverviewPage() {
               <button type="button" className={BTN_SECONDARY} onClick={() => void restore()}>Restore project</button>
             )}
           </header>
+
+          <section className="flex flex-col gap-3" aria-labelledby="excel-workbooks-heading">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="excel-workbooks-heading" className="text-lg font-semibold text-ink">Excel workbooks</h2>
+              <span className="text-sm text-ink-muted">{excelWorkbooks.length} saved</span>
+            </div>
+            {excelWorkbooks.length === 0 ? (
+              <div className={CARD}>
+                <p className="text-sm text-ink-muted">No Excel workbooks have been saved to this project.</p>
+                {project.archivedAt === null && (
+                  <p className="mt-2 text-sm"><Link to="/excel" className={LINK}>Import an XLSX workbook</Link></p>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {excelWorkbooks.map((workbook) => (
+                  <article key={workbook.id} className={CARD}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-medium text-ink">{workbook.workbook.fileName}</h3>
+                        <p className="text-sm text-ink-muted">
+                          {workbook.selectedWorksheetIds.length} selected worksheet(s) · {workbook.worksheets.length} total
+                        </p>
+                        <p className="text-xs text-ink-muted">
+                          {workbook.worksheetHeaderRows.map((item) => {
+                            const sheet = workbook.worksheets.find((candidate) => candidate.id === item.worksheetId)
+                            return `${sheet?.name ?? item.worksheetId}: header row ${item.headerRowIndex}`
+                          }).join(' · ')}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/excel?projectId=${encodeURIComponent(project.id)}&workbookId=${encodeURIComponent(workbook.id)}`}
+                        className={BTN_SECONDARY}
+                      >
+                        Reopen workbook
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
 
           <section className="flex flex-col gap-3" aria-labelledby="datasets-heading">
             <div className="flex items-center justify-between gap-3">

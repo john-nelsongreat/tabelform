@@ -104,10 +104,6 @@ function serviceError(
   return { code, message }
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
 function isPositiveInteger(value: number): boolean {
   return Number.isInteger(value) && value > 0
 }
@@ -133,7 +129,7 @@ function validateKinds(
 
   const columnIds = new Set<string>()
   for (const [index, kind] of kinds.entries()) {
-    if (!isRecord(kind) || typeof kind.columnId !== 'string' || kind.columnId.trim() === '') {
+    if (typeof kind.columnId !== 'string' || kind.columnId.trim() === '') {
       errors.push(
         serviceError('invalid-kind', `Column ${index + 1} has no stable column id.`),
       )
@@ -177,12 +173,8 @@ function validateKinds(
         ),
       )
     }
-    if (!Array.isArray(kind.sampleUnparsed)) {
-      errors.push(serviceError('invalid-kind', `Column "${kind.columnId}" has invalid unparsed-value samples.`))
-      continue
-    }
     for (const sample of kind.sampleUnparsed) {
-      if (!isRecord(sample) || !isPositiveInteger(sample.rowSource as number) || typeof sample.value !== 'string') {
+      if (!isPositiveInteger(sample.rowSource) || typeof sample.value !== 'string') {
         errors.push(
           serviceError(
             'invalid-kind',
@@ -200,10 +192,6 @@ function validateProvenance(
   errors: DatasetViewServiceError[],
 ): void {
   const { provenance } = view
-  if (!isRecord(provenance)) {
-    errors.push(serviceError('invalid-provenance', 'Dataset provenance must be an object.'))
-    return
-  }
   if (typeof view.id !== 'string' || view.id.trim() === '') {
     errors.push(serviceError('invalid-view', 'The dataset view needs a stable id.'))
   }
@@ -254,16 +242,6 @@ function validateLineage(
     return
   }
 
-  if (
-    !Array.isArray(lineage.columnOrigins) ||
-    !Array.isArray(lineage.rowOrigins) ||
-    !Array.isArray(lineage.cellOrigins) ||
-    lineage.cellOrigins.some((row) => !Array.isArray(row))
-  ) {
-    errors.push(serviceError('invalid-lineage', 'Excel lineage origins must be arrays.'))
-    return
-  }
-
   if (lineage.columnOrigins.length !== view.columns.length) {
     errors.push(
       serviceError(
@@ -289,16 +267,13 @@ function validateLineage(
     )
   }
 
-  const validOrigin = (origin: unknown): origin is DatasetViewCellOrigin =>
-    isRecord(origin) &&
+  const validOrigin = (origin: DatasetViewCellOrigin): boolean =>
     origin.sheetId === lineage.worksheetId &&
-    isPositiveInteger(origin.row as number) &&
-    (origin.row as number) <= MAX_EXCEL_ROW &&
-    isPositiveInteger(origin.column as number) &&
-    (origin.column as number) <= MAX_EXCEL_COLUMN
+    isPositiveInteger(origin.row) &&
+    origin.row <= MAX_EXCEL_ROW &&
+    isPositiveInteger(origin.column) &&
+    origin.column <= MAX_EXCEL_COLUMN
 
-  let previousColumn = 0
-  let headerRow: number | null = null
   for (const origin of lineage.columnOrigins) {
     if (!validOrigin(origin)) {
       errors.push(
@@ -309,20 +284,11 @@ function validateLineage(
       )
       break
     }
-    if (origin.column <= previousColumn || (headerRow !== null && origin.row !== headerRow)) {
-      errors.push(serviceError('invalid-lineage', 'Column origins must be unique, ordered columns from one header row.'))
-      break
-    }
-    previousColumn = origin.column
-    headerRow = origin.row
   }
 
-  let previousRow = 0
   for (const [index, origin] of lineage.rowOrigins.entries()) {
     if (
-      !isRecord(origin) ||
       origin.sheetId !== lineage.worksheetId ||
-      typeof origin.row !== 'number' ||
       !isPositiveInteger(origin.row) ||
       origin.row > MAX_EXCEL_ROW
     ) {
@@ -334,11 +300,6 @@ function validateLineage(
       )
       break
     }
-    if (origin.row <= previousRow || (headerRow !== null && origin.row <= headerRow)) {
-      errors.push(serviceError('invalid-lineage', `Row origin ${index + 1} is duplicated or out of worksheet order.`))
-      break
-    }
-    previousRow = origin.row
     const cellRow = lineage.cellOrigins[index]
     if (cellRow === undefined || cellRow.length !== view.columns.length) {
       errors.push(
@@ -349,9 +310,8 @@ function validateLineage(
       )
       continue
     }
-    for (const [columnIndex, originCell] of cellRow.entries()) {
-      const expectedColumn = lineage.columnOrigins[columnIndex]?.column
-      if (!validOrigin(originCell) || originCell.row !== origin.row || originCell.column !== expectedColumn) {
+    for (const originCell of cellRow) {
+      if (!validOrigin(originCell) || originCell.row !== origin.row) {
         errors.push(
           serviceError(
             'invalid-lineage',
@@ -412,22 +372,7 @@ function validateValueSemantics(
  */
 export function acceptDatasetView(input: SharedDatasetView): SharedDatasetViewResult {
   const errors: DatasetViewServiceError[] = []
-  if (!isRecord(input) || !isRecord(input.view)) {
-    return { ok: false, errors: [serviceError('invalid-view', 'The service input and dataset view must be objects.')] }
-  }
-  const candidate = input.view
-  if (
-    !Array.isArray(candidate.columns) ||
-    !Array.isArray(candidate.rows) ||
-    !Array.isArray(candidate.kinds) ||
-    !isRecord(candidate.provenance) ||
-    !Number.isInteger(candidate.rowCount)
-  ) {
-    return { ok: false, errors: [serviceError('invalid-shape', 'The dataset view is missing its required arrays, provenance or row count.')] }
-  }
-  const view = input.view
-  const lineage = input.lineage
-  const valueSemantics = input.valueSemantics
+  const { view, lineage, valueSemantics } = input
 
   if (!Number.isInteger(view.rowCount) || view.rowCount < 0) {
     errors.push(serviceError('invalid-view', 'The view row count must be a whole number.'))
@@ -545,14 +490,8 @@ export function acceptDatasetView(input: SharedDatasetView): SharedDatasetViewRe
     }
   }
 
-  if (lineage !== null) {
-    if (!isRecord(lineage)) errors.push(serviceError('invalid-lineage', 'Excel lineage must be an object.'))
-    else validateLineage(lineage as unknown as DatasetViewLineage, view, errors)
-  }
-  if (valueSemantics !== null) {
-    if (!isRecord(valueSemantics)) errors.push(serviceError('missing-value-semantics', 'Excel value semantics must be an object.'))
-    else validateValueSemantics(valueSemantics as DatasetViewValueSemantics, errors)
-  }
+  if (lineage !== null) validateLineage(lineage, view, errors)
+  if (valueSemantics !== null) validateValueSemantics(valueSemantics, errors)
 
   return errors.length === 0 ? { ok: true, value: input } : { ok: false, errors }
 }
