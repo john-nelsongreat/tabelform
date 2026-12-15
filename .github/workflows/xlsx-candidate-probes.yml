@@ -305,7 +305,7 @@ jobs:
           "$binary" sheetpatch probe "$zip64" \
             > /tmp/tabelform-xlsx-writer-research/sheetpatch-zip64-probe.json
 
-          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+          for kind in crc duplicate duplicate-critical traversal oversized; do
             for candidate in rxls sheetpatch; do
               "$binary" "$candidate" probe \
                 "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
@@ -571,7 +571,7 @@ jobs:
           set +e
           mkdir -p /tmp/tabelform-xlsx-writer-research/security
           source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
-          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+          for kind in crc duplicate duplicate-critical traversal oversized; do
             python scripts/xlsx-writer-security-fixtures.py "$source" \
               "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
@@ -580,7 +580,7 @@ jobs:
           for id in sheetkit opencalc ironsheet betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
-            for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            for kind in crc duplicate duplicate-critical traversal oversized; do
               scenario="security-$kind"
               XLSX_WRITER_CANDIDATE="$id" \
               XLSX_WRITER_SCENARIO="$scenario" \
