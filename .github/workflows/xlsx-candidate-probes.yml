@@ -420,7 +420,7 @@ jobs:
           with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
               for info in zin.infolist():
                   data = zin.read(info.filename)
-                  if info.filename == "custom/opaque.bin":
+                  if info.filename == "customXml/tabelform-writer-research.xml":
                       info.extra = (info.extra or b"") + marker
                   zout.writestr(info, data)
           PY
@@ -500,7 +500,7 @@ jobs:
           source, zipcore_copy, zip_copy = sys.argv[1:4]
           def extra(path):
               with zipfile.ZipFile(path) as archive:
-                  return archive.getinfo("custom/opaque.bin").extra.hex()
+                  return archive.getinfo("customXml/tabelform-writer-research.xml").extra.hex()
           before, core, mature = extra(source), extra(zipcore_copy), extra(zip_copy)
           result = {
               "sourceExtraHex": before,
@@ -1105,7 +1105,7 @@ jobs:
           source, core, mature = sys.argv[1:4]
           def extra(path):
               with zipfile.ZipFile(path) as archive:
-                  return archive.getinfo("custom/opaque.bin").extra
+                  return archive.getinfo("customXml/tabelform-writer-research.xml").extra
           before, core_after, mature_after = extra(source), extra(core), extra(mature)
           if before != mature_after:
               raise SystemExit("zip 9.9.0 browser copy did not preserve the custom extra field")
