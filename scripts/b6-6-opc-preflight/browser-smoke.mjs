@@ -1,5 +1,5 @@
-/* global self, Worker */
 #!/usr/bin/env node
+/* global Worker */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
