@@ -366,6 +366,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/tabelform-xlsx-writer-research/zipcore
+          cp /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx
           manifest="scripts/b6-6-zipcore-probe/Cargo.toml"
           cargo generate-lockfile --manifest-path "$manifest"
           cargo build --release --manifest-path "$manifest"
