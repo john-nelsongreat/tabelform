@@ -229,7 +229,8 @@ describe('B5.1 Excel workbook domain model', () => {
       cellSemanticsComplete: true,
     })
     expect(projection.cellSemanticsComplete).toBe(true)
-    expect(projection.cellSemantics[0]).toEqual([
+    const cellAt = createExcelCellSemanticsLookup(projection)
+    expect([0, 1, 2, 3, 4].map((columnIndex) => cellAt(0, columnIndex))).toEqual([
       { formula: false, valueKind: 'blank' },
       { formula: false, valueKind: 'empty-string' },
       { formula: false, valueKind: 'whitespace' },

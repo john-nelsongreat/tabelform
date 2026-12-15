@@ -7,7 +7,12 @@
  */
 import { z } from 'zod'
 
+import {
+  createExcelCellSemanticsLookup,
+  excelCellReference,
+} from './model'
 import type {
+  ExcelProjectedCellSemantics,
   ExcelWorkbook,
   ExcelWorksheet,
   ExcelWorksheetDatasetProjection,
@@ -138,10 +143,8 @@ function validateProjection(
     || projection.columnOrigins.length !== columnCount
     || projection.rowOrigins.length !== rowCount
     || projection.cellOrigins.length !== rowCount
-    || projection.cellSemantics.length !== rowCount
     || projection.view.rows.some((row) => row.length !== columnCount)
     || projection.cellOrigins.some((row) => row.length !== columnCount)
-    || projection.cellSemantics.some((row) => row.length !== columnCount)
   ) {
     return {
       code: 'invalid-projection',
@@ -276,7 +279,6 @@ function withRows(
     },
     rowOrigins: indexes.map((index) => projection.rowOrigins[index]!),
     cellOrigins: indexes.map((index) => projection.cellOrigins[index]!),
-    cellSemantics: indexes.map((index) => projection.cellSemantics[index]!),
   }
 }
 
@@ -294,12 +296,11 @@ function withColumns(
     },
     columnOrigins: indexes.map((index) => projection.columnOrigins[index]!),
     cellOrigins: projection.cellOrigins.map((row) => indexes.map((index) => row[index]!)),
-    cellSemantics: projection.cellSemantics.map((row) => indexes.map((index) => row[index]!)),
   }
 }
 
 function isMissingCell(
-  cell: ExcelWorksheetDatasetProjection['cellSemantics'][number][number],
+  cell: ExcelProjectedCellSemantics,
   policy: z.infer<typeof missingPolicySchema>,
   formulaPolicy: z.infer<typeof formulaPolicySchema>,
 ): boolean {
@@ -364,6 +365,7 @@ export function applyExcelWorksheetOperation(
 
   const currentRows = projection.rowOrigins.map((origin) => origin.row)
   const currentColumnIds = projection.view.kinds.map((kind) => kind.columnId)
+  const cellSemanticsAt = createExcelCellSemanticsLookup(projection)
   const rowsBefore = currentRows.length
   const columnsBefore = currentColumnIds.length
   let next = projection
@@ -473,7 +475,7 @@ export function applyExcelWorksheetOperation(
         const keepIndexes: number[] = []
         for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
           const missing = indexes.map((columnIndex) => isMissingCell(
-            projection.cellSemantics[rowIndex]![columnIndex]!,
+            cellSemanticsAt(rowIndex, columnIndex),
             operation.missingPolicy,
             operation.formulaPolicy,
           ))
@@ -490,20 +492,21 @@ export function applyExcelWorksheetOperation(
         next = withRows(projection, keepIndexes)
       } else {
         const rows = projection.view.rows.map((row) => [...row])
-        const cellSemantics = projection.cellSemantics.map((row) => [...row])
+        const formulaAddresses = new Set(projection.formulaCellAddresses)
+        const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
         const affectedRows = new Set<number>()
         for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
           for (const columnIndex of indexes) {
             if (!isMissingCell(
-              cellSemantics[rowIndex]![columnIndex]!,
+              cellSemanticsAt(rowIndex, columnIndex),
               operation.missingPolicy,
               operation.formulaPolicy,
             )) continue
             rows[rowIndex]![columnIndex] = operation.action.value
-            cellSemantics[rowIndex]![columnIndex] = {
-              formula: false,
-              valueKind: classifyCellValue(operation.action.value),
-            }
+            const origin = projection.cellOrigins[rowIndex]![columnIndex]!
+            const reference = excelCellReference(origin.row, origin.column)
+            formulaAddresses.delete(reference)
+            emptyStringAddresses.delete(reference)
             cellsAffected += 1
             missingCellsDetected += 1
             affectedRows.add(rowIndex)
@@ -514,7 +517,8 @@ export function applyExcelWorksheetOperation(
         next = {
           ...projection,
           view: { ...projection.view, rows },
-          cellSemantics,
+          formulaCellAddresses: [...formulaAddresses],
+          emptyStringCellAddresses: [...emptyStringAddresses],
         }
       }
       break
@@ -530,7 +534,7 @@ export function applyExcelWorksheetOperation(
       const keyForRow = (rowIndex: number): string | null => {
         const tokens: string[] = []
         for (const columnIndex of indexes) {
-          const semantics = projection.cellSemantics[rowIndex]![columnIndex]!
+          const semantics = cellSemanticsAt(rowIndex, columnIndex)
           if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') {
             return null
           }

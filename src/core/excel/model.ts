@@ -259,7 +259,8 @@ export interface ExcelWorksheetDatasetProjection {
   columnOrigins: readonly ExcelCellAddress[]
   rowOrigins: readonly { sheetId: string; row: number }[]
   cellOrigins: readonly (readonly ExcelCellAddress[])[]
-  cellSemantics: readonly (readonly ExcelProjectedCellSemantics[])[]
+  formulaCellAddresses: readonly string[]
+  emptyStringCellAddresses: readonly string[]
   cellSemanticsComplete: boolean
 }
 
@@ -270,7 +271,7 @@ export interface ExcelWorksheetDatasetProjection {
  * This function does not parse, calculate formulas, mutate the input, or discard
  * the workbook model/source Blob.
  */
-function excelCellReference(row: number, column: number): string {
+export function excelCellReference(row: number, column: number): string {
   let current = column
   let letters = ''
   while (current > 0) {
@@ -279,6 +280,29 @@ function excelCellReference(row: number, column: number): string {
     current = Math.floor((current - 1) / 26)
   }
   return letters + String(row)
+}
+
+export function createExcelCellSemanticsLookup(
+  projection: ExcelWorksheetDatasetProjection,
+): (rowIndex: number, columnIndex: number) => ExcelProjectedCellSemantics {
+  const formulaAddresses = new Set(projection.formulaCellAddresses)
+  const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+  return (rowIndex, columnIndex) => {
+    const origin = projection.cellOrigins[rowIndex]?.[columnIndex]
+    if (!origin) throw new RangeError('Cell coordinate is outside the worksheet projection.')
+    const value = projection.view.rows[rowIndex]?.[columnIndex] ?? ''
+    const reference = excelCellReference(origin.row, origin.column)
+    return {
+      formula: formulaAddresses.has(reference),
+      valueKind: emptyStringAddresses.has(reference)
+        ? 'empty-string'
+        : value === ''
+          ? 'blank'
+          : value.trim() === ''
+            ? 'whitespace'
+            : 'value',
+    }
+  }
 }
 
 export function createExcelWorksheetDatasetProjection(
@@ -312,24 +336,7 @@ export function createExcelWorksheetDatasetProjection(
       column,
     })),
   )
-  const formulaAddresses = new Set(parsed.formulaCellAddresses)
-  const emptyStringAddresses = new Set(parsed.emptyStringCellAddresses)
-  const cellSemantics = parsed.sourceRowIndexes.map((row, rowIndex) =>
-    parsed.sourceColumnIndexes.map((column, columnIndex) => {
-      const reference = excelCellReference(row, column)
-      const value = parsed.rows[rowIndex]?.[columnIndex] ?? ''
-      return {
-        formula: formulaAddresses.has(reference),
-        valueKind: emptyStringAddresses.has(reference)
-          ? 'empty-string' as const
-          : value === ''
-            ? 'blank' as const
-            : value.trim() === ''
-              ? 'whitespace' as const
-              : 'value' as const,
-      }
-    }),
-  )
+
 
   return {
     view: {
@@ -350,7 +357,8 @@ export function createExcelWorksheetDatasetProjection(
     columnOrigins,
     rowOrigins,
     cellOrigins,
-    cellSemantics,
+    formulaCellAddresses: parsed.formulaCellAddresses,
+    emptyStringCellAddresses: parsed.emptyStringCellAddresses,
     cellSemanticsComplete: parsed.cellSemanticsComplete,
   }
 }

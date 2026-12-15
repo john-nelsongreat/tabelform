@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createExcelCellSemanticsLookup,
   createExcelWorksheetDatasetProjection,
   type ExcelWorksheetProjectionInput,
   type ExcelWorkbook,
@@ -267,7 +268,10 @@ describe('B6.1 worksheet-scoped structural operations', () => {
 
   test('distinguishes blank, empty-string, whitespace and formula cells before missing-value handling', () => {
     const projection = makeSemanticProjection()
-    expect(projection.cellSemantics).toEqual([
+    const cellAt = createExcelCellSemanticsLookup(projection)
+    expect([0, 1, 2, 3].map((rowIndex) =>
+      [0, 1, 2].map((columnIndex) => cellAt(rowIndex, columnIndex)),
+    )).toEqual([
       [
         { formula: false, valueKind: 'blank' },
         { formula: false, valueKind: 'empty-string' },
@@ -318,7 +322,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     if (!result.ok) throw new Error('Expected missing-value fill to succeed.')
     expect(result.projection.view.rows[0]).toEqual(['N/A', 'N/A', 'N/A'])
     expect(result.projection.view.rows[2]?.[1]).toBe('')
-    expect(result.projection.cellSemantics[2]?.[1]).toEqual({ formula: true, valueKind: 'empty-string' })
+    expect(createExcelCellSemanticsLookup(result.projection)(2, 1)).toEqual({ formula: true, valueKind: 'empty-string' })
     expect(result.report.filledCells).toBe(3)
   })
 
@@ -333,7 +337,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected explicit cached-value fill to succeed.')
     expect(result.projection.view.rows[2]?.[1]).toBe('0')
-    expect(result.projection.cellSemantics[2]?.[1]).toEqual({ formula: false, valueKind: 'value' })
+    expect(createExcelCellSemanticsLookup(result.projection)(2, 1)).toEqual({ formula: false, valueKind: 'value' })
   })
 
   test('removes duplicates using selected keys and keeps the first or last row deterministically', () => {
@@ -418,13 +422,17 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     const rows = apply({ type: 'removeRows', sourceRows: [3] }, projection)
     expect(rows.ok).toBe(true)
     if (!rows.ok) throw new Error('Expected row operation to succeed.')
-    expect(rows.projection.cellSemantics.length).toBe(rows.projection.view.rows.length)
-    expect(rows.projection.cellSemantics[1]).toEqual(projection.cellSemantics[2])
+    expect(rows.projection.formulaCellAddresses).toEqual(projection.formulaCellAddresses)
+    expect(createExcelCellSemanticsLookup(rows.projection)(1, 1)).toEqual(
+      createExcelCellSemanticsLookup(projection)(2, 1),
+    )
 
     const columns = apply({ type: 'removeColumns', columnIds: ['region'] }, projection)
     expect(columns.ok).toBe(true)
     if (!columns.ok) throw new Error('Expected column operation to succeed.')
-    expect(columns.projection.cellSemantics[0]).toEqual(projection.cellSemantics[0]?.slice(0, 2))
+    expect(createExcelCellSemanticsLookup(columns.projection)(0, 1)).toEqual(
+      createExcelCellSemanticsLookup(projection)(0, 1),
+    )
   })
 
   test('previews destructive missing and duplicate operations without mutating the source projection', () => {
