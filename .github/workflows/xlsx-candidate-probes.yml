@@ -230,6 +230,7 @@ jobs:
           install_candidate hucre hucre 1.4.0
           install_candidate modern-xlsx modern-xlsx 1.3.0
           install_candidate betteroffice @betteroffice/xlsx 0.6.1
+          install_candidate ts-xlsx @shbernal/ts-xlsx 4.0.0
 
       - name: Run candidate edit-save-reopen and package-fidelity checks
         shell: bash
@@ -258,6 +259,7 @@ jobs:
           run_candidate hucre
           run_candidate modern-xlsx
           run_candidate betteroffice
+          run_candidate ts-xlsx
           echo "Candidate execution complete; see per-candidate reports." > /tmp/tabelform-xlsx-writer-research/summary.txt
           exit 0
 
