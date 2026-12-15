@@ -47,7 +47,7 @@ try {
     editWriteMs = performance.now() - editStarted;
   } else if (id === 'hucre') {
     const api = await import('hucre');
-    const wb = await api.openXlsx(bytes);
+    const wb = await api.openXlsx(bytes, { maxDecompressedBytes: 512 * 1024 * 1024 });
     readMs = performance.now() - started;
     const sheet = wb.sheets.find((s) => s.name === 'Data');
     if (!sheet) throw new Error('Data worksheet not found');
