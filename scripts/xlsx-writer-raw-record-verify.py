@@ -12,7 +12,7 @@ from pathlib import Path
 
 def local_record(data: bytes, info: zipfile.ZipInfo) -> bytes:
     offset = info.header_offset
-    if data[offset:offset + 4] != b"PK\\x03\\x04":
+    if data[offset:offset + 4] != b"PK\x03\x04":
         raise ValueError(f"invalid local header for {info.filename}")
     fields = struct.unpack_from("<IHHHHHIIIHH", data, offset)
     _, version, flags, _, _, _, _, _, _, name_len, extra_len = fields
@@ -21,7 +21,7 @@ def local_record(data: bytes, info: zipfile.ZipInfo) -> bytes:
         zip64_descriptor = version >= 45 and (
             info.compress_size > 0xFFFFFFFF or info.file_size > 0xFFFFFFFF
         )
-        if data[end:end + 4] == b"PK\\x07\\x08":
+        if data[end:end + 4] == b"PK\x07\x08":
             end += 24 if zip64_descriptor else 16
         else:
             end += 20 if zip64_descriptor else 12
@@ -31,7 +31,7 @@ def local_record(data: bytes, info: zipfile.ZipInfo) -> bytes:
 def remove_cell(xml: bytes, cell_ref: str) -> bytes:
     escaped = re.escape(cell_ref.encode())
     pattern = re.compile(
-        rb"<c\\b(?=[^>]*\\br=\"" + escaped + rb"\")[^>]*(?:/>|>.*?</c>)",
+        rb"<c\b(?=[^>]*\br=\"" + escaped + rb"\")[^>]*(?:/>|>.*?</c>)",
         re.DOTALL,
     )
     match = pattern.search(xml)
