@@ -2,7 +2,7 @@ name: XLSX hybrid prototype
 
 on:
   push:
-    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records]
+    branches: [b66-hybrid-prototype, b66-prototype-2-zip-records, b66-prototype-3-opc-fidelity]
     paths:
       - "prototypes/xlsx-hybrid/**"
       - ".github/workflows/xlsx-hybrid-prototype.yml"
