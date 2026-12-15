@@ -427,8 +427,38 @@ jobs:
           "$binary" /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
             /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.xlsx \
             > /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.json
+          python scripts/b6-6-zipcore-probe/advisory-fixtures.py \
+            /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-fixture.json
           zip_binary="scripts/b6-6-zipcore-probe/target/release/zip-crate-probe"
+          direct_binary="scripts/b6-6-zipcore-probe/target/release/zip-direct-probe"
           cargo build --release --manifest-path "$manifest"
+          if "$direct_binary" /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-direct.json 2>&1; then
+            echo '{"unicodePathMismatch":"accepted"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-status.json
+            echo "ZIP crate accepted a Unicode Path identity mismatch" >&2
+            exit 1
+          else
+            echo '{"unicodePathMismatch":"rejected"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-status.json
+          fi
+          if timeout 5s "$direct_binary" \
+            /tmp/tabelform-xlsx-writer-research/security/zip64-eocd-flood.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct.json 2>&1; then
+            echo '{"zip64EocdFlood":"completed"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+          else
+            direct_status=$?
+            if [ "$direct_status" -eq 124 ]; then
+              echo '{"zip64EocdFlood":"timeout"}' \
+                > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+              echo "ZIP crate parser timed out on ZIP64 EOCD signature flood" >&2
+              exit 1
+            fi
+            echo '{"zip64EocdFlood":"rejected-quickly"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+          fi
           cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-tree.txt
           "$zip_binary" /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
             /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-feature-rich-copy.xlsx \
