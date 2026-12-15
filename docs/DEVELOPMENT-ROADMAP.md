@@ -315,19 +315,21 @@ Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and 
 **Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). Chart accessibility remains a gate before Batch 10 dashboard finalization; no production chart dependency is approved.
 
 ### B1.7 — Define architecture decision records and implementation boundaries
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED — 2026-12-15**
 
 Record approved decisions, rejected alternatives, reasons, trade-offs, dependencies and migration implications. Identify which decisions are reversible. Define how new connectors can be added in the future through an import/source adapter contract, but do not implement connector functionality.
 
 **Evidence:** `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` has been reconciled against the merged B5.1–B5.6 implementation. ADR-0002 now records the approved `read-excel-file@9.3.25` dedicated-Worker read path only, with Chromium as the verified scope and XLSX write-back still NO-GO. ADR-0003 records the implemented shared `DatasetView` boundary; ADR-0004 records the enforced module boundary; ADR-0005 records content-based import routing; ADR-0006 records local-first IndexedDB project/workbook persistence. ADR-0001 remains the rejected Route A; ADR-0007 remains proposed pending chart accessibility review before dashboard finalization. Connector/source-adapter boundaries are documented without implementing connectors.
 
-**Required verification:** ADR records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. GitHub-side source/document review confirms that the accepted decisions match the current B5 implementation and that conditional/proposed decisions remain explicit. **Remaining:** product-owner review of the reconciled ADR set; ADR-0007 chart accessibility remains a later Batch 10 gate, not a claim of completion.
+**Required verification:** ADR records are internally consistent with approved product decisions and the repository's MIT/license/privacy constraints. GitHub-side source/document review confirms that the accepted decisions match the current B5/B6 implementation and that conditional/proposed decisions remain explicit. **Owner verification (2026-12-15):** owner approved read-only XLSX extraction only; Chromium as the only verified browser scope; ADR-0007 remaining proposed pending chart accessibility in Batch 10; and IndexedDB/local-first persistence with OPFS deferred. The owner explicitly reserved the XLSX writer decision for B6.6; this does not approve write-back.
 
 **Batch exit criteria:** Architecture decisions and implementation boundaries are accurately recorded, with owner-approved, conditional, proposed and rejected decisions distinguished; no broad application rewrite.
 
 **Owner progression disposition (2026-12-10):** The owner approved proceeding to Batch 2 with the explicit deferrals recorded in `docs/BATCH-0-1-OWNER-GATE-APPROVAL.md`. This was a bounded progression approval, not blanket acceptance of every technology or unfinished task.
 
 **Further owner authorization (2026-12-10):** The owner authorized progression through Batches 3–5 subject to technical gates. Subsequent B1.4/B5 evidence accepted the reader for bounded read-only extraction; it did not approve XLSX writing, broader browser support or connector implementation.
+
+**B1.7 owner sign-off (2026-12-15):** The owner approved the four dispositions recorded in `docs/verification/B1.7-TECHNICAL-VERIFICATION.md`. XLSX write-back remains NO-GO until B6.6 research and all acceptance gates are completed. B6.6 must examine existing candidates, Excel/OOXML behavior and open-source implementations, then assess incremental assembly from compatible features/components versus a purpose-built writer from scratch. This is a research direction, not an implementation approval.
 
 ---
 
