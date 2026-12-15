@@ -25,6 +25,9 @@ const baseUrl = 'http://127.0.0.1:' + address.port;
 const browser = await chromium.launch({ headless: true });
 try {
   const page = await browser.newPage();
+  page.on('console', message => console.log('BROWSER_CONSOLE', message.type(), message.text()));
+  page.on('pageerror', error => console.log('BROWSER_PAGE_ERROR', error.stack || error.message));
+  page.on('requestfailed', request => console.log('BROWSER_REQUEST_FAILED', request.url(), request.failure()?.errorText));
   await page.goto(baseUrl + '/prototypes/xlsx-hybrid/security-harness.html');
   const results = await page.evaluate(async () => {
     const worker = new Worker('/prototypes/xlsx-hybrid/security-worker.mjs', { type: 'module' });
@@ -40,7 +43,7 @@ try {
       };
       const onError = event => {
         cleanup();
-        reject(new Error(event.message || 'Worker error'));
+        reject(new Error(JSON.stringify({ message: event.message, filename: event.filename, lineno: event.lineno, colno: event.colno })));
       };
       const cleanup = () => {
         clearTimeout(timer);
