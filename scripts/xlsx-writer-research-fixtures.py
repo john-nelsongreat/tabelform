@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Build a deterministic source workbook with opaque package and XML-extension sentinels."""
+"""Build and verify B6.6 opaque-part / XML-extension XLSX research fixtures."""
 from __future__ import annotations
-import hashlib, json, sys, zipfile
+import hashlib, json, posixpath, sys, zipfile
 from pathlib import Path
+import xml.etree.ElementTree as ET
+
+MARKER = "TABELFORM_B66_OPAQUE_SENTINEL_20261215"
+EDITED = "TABELFORM_B66_EDITED_CELL_20261215"
 
 def inject(source: Path, target: Path) -> None:
-    marker = "TABELFORM_B66_OPAQUE_SENTINEL_20261215"
     with zipfile.ZipFile(source, "r") as zin:
         entries = [(info, zin.read(info.filename)) for info in zin.infolist()]
-    out = []
-    seen = set()
+    out, seen = [], set()
     for info, data in entries:
         name = info.filename
         if name == "[Content_Types].xml":
@@ -34,15 +36,76 @@ def inject(source: Path, target: Path) -> None:
             data = text.encode()
         out.append((info, data))
         seen.add(name)
-    opaque = f'<?xml version="1.0" encoding="UTF-8"?><tf:opaquePackage xmlns:tf="urn:tabelform:writer-research" marker="{marker}"><tf:payload>KEEP-EXACT</tf:payload></tf:opaquePackage>'.encode()
+    opaque = (f'<?xml version="1.0" encoding="UTF-8"?><tf:opaquePackage xmlns:tf="urn:tabelform:writer-research" marker="{MARKER}"><tf:payload>KEEP-EXACT</tf:payload></tf:opaquePackage>').encode()
     if "customXml/tabelform-writer-research.xml" not in seen:
         out.append((zipfile.ZipInfo("customXml/tabelform-writer-research.xml"), opaque))
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
         for info, data in out:
             zout.writestr(info, data)
-    print(json.dumps({"source": str(source), "output": str(target), "opaquePartSha256": hashlib.sha256(opaque).hexdigest(), "marker": marker}))
+    print(json.dumps({"source": str(source), "output": str(target), "opaquePartSha256": hashlib.sha256(opaque).hexdigest(), "marker": MARKER}))
+
+def verify(source: Path, output: Path) -> dict:
+    report = {"source": str(source), "output": str(output), "candidate": output.stem}
+    try:
+        with zipfile.ZipFile(source) as zin, zipfile.ZipFile(output) as zout:
+            src_names, out_names = zin.namelist(), zout.namelist()
+            src, dst = set(src_names), set(out_names)
+            src_hash = {n: hashlib.sha256(zin.read(n)).hexdigest() for n in src}
+            dst_hash = {n: hashlib.sha256(zout.read(n)).hexdigest() for n in dst}
+            report.update({
+                "zipCrcTest": zout.testzip() is None,
+                "duplicateEntryNames": len(out_names) != len(dst),
+                "missingParts": sorted(src - dst),
+                "addedParts": sorted(dst - src),
+                "modifiedParts": sorted(n for n in src & dst if src_hash[n] != dst_hash[n]),
+                "opaquePartPreservedByteForByte": dst_hash.get("customXml/tabelform-writer-research.xml") == src_hash.get("customXml/tabelform-writer-research.xml"),
+                "opaquePartPresent": "customXml/tabelform-writer-research.xml" in dst and MARKER.encode() in zout.read("customXml/tabelform-writer-research.xml"),
+                "workbookExtensionPreserved": b"TABELFORM_B66_WORKBOOK_EXTENSION" in zout.read("xl/workbook.xml"),
+                "worksheetExtensionPreserved": b"TABELFORM_B66_WORKSHEET_EXTENSION" in zout.read("xl/worksheets/sheet1.xml"),
+                "workbookOpaqueRelationshipPreserved": b"urn:tabelform:writer-research:opaque-part" in zout.read("xl/_rels/workbook.xml.rels"),
+                "opaqueContentTypePreserved": b"tabelform-writer-research.xml" in zout.read("[Content_Types].xml"),
+            })
+            bad_xml = []
+            for name in out_names:
+                if name.endswith((".xml", ".rels")):
+                    try: ET.fromstring(zout.read(name))
+                    except Exception as exc: bad_xml.append({"part": name, "error": str(exc)})
+            report["malformedXmlParts"] = bad_xml
+            bad_rels = []
+            for name in out_names:
+                if not name.endswith(".rels"): continue
+                source_part = "" if name == "_rels/.rels" else name.rsplit("/_rels/", 1)[0] + "/" + name.rsplit("/", 1)[-1][:-5]
+                root = ET.fromstring(zout.read(name))
+                for rel in root:
+                    if rel.attrib.get("TargetMode") == "External": continue
+                    target = rel.attrib.get("Target", "")
+                    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(source_part), target))
+                    if resolved not in dst: bad_rels.append({"rels": name, "target": target, "resolved": resolved})
+            report["brokenInternalRelationships"] = bad_rels
+        try:
+            import openpyxl
+            wb = openpyxl.load_workbook(output, data_only=False, keep_vba=output.suffix.lower() == ".xlsm")
+            ws = wb["Data"]
+            report["editedCellValue"] = ws["B2"].value
+            report["editedCellMatches"] = ws["B2"].value == EDITED
+            report["sheetNames"] = wb.sheetnames
+            report["sheetStates"] = {s.title: s.sheet_state for s in wb.worksheets}
+            report["formulaC2"] = wb["Data"]["C2"].value
+        except Exception as exc:
+            report["independentReopenError"] = str(exc)
+    except Exception as exc:
+        report["verificationError"] = str(exc)
+    checks = ["zipCrcTest", "opaquePartPreservedByteForByte", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
+    report["requiredChecks"] = {k: report.get(k) is True for k in checks}
+    report["researchPass"] = all(report["requiredChecks"].values()) and not report.get("malformedXmlParts") and not report.get("brokenInternalRelationships") and not report.get("duplicateEntryNames")
+    return report
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: xlsx-writer-research-fixtures.py SOURCE.xlsx TARGET.xlsx")
-    inject(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 4 and sys.argv[1] == "inject":
+        inject(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "verify":
+        result = verify(Path(sys.argv[2]), Path(sys.argv[3]))
+        print(json.dumps(result, indent=2))
+        raise SystemExit(0 if result.get("researchPass") else 1)
+    else:
+        raise SystemExit("usage: xlsx-writer-research-fixtures.py inject SOURCE TARGET | verify SOURCE OUTPUT")
