@@ -19,7 +19,7 @@ const routes = new Map([
   ['/writer/wasm-sheetpatch/sheetpatch.js', join(rustDir, 'wasm-sheetpatch/sheetpatch.js')],
   ['/writer/wasm-sheetpatch/sheetpatch_bg.wasm', join(rustDir, 'wasm-sheetpatch/sheetpatch_bg.wasm')],
   ['/writer/wasm-rxls/rxls.js', join(rustDir, 'wasm-rxls/rxls.js')],
-  ['/writer/wasm-rxls/rxls_bg.wasm', join(rustDir, 'wasm-rxls_bg.wasm')],
+  ['/writer/wasm-rxls/rxls_bg.wasm', join(rustDir, 'wasm-rxls/rxls_bg.wasm')],
   ['/writer-worker.mjs', join(process.cwd(), 'scripts/b6-6-rust-writer-probes/browser-worker.mjs')],
   ['/fixtures/valid.xlsx', join(writerDir, 'security', 'feature-rich-opaque-no-mc.xlsx')],
   ['/fixtures/unsupported-markup.xlsx', join(writerDir, 'feature-rich-opaque.xlsx')],
