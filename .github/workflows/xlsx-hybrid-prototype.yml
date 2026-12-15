@@ -1,0 +1,39 @@
+name: XLSX hybrid prototype
+
+on:
+  push:
+    branches: [b66-hybrid-prototype]
+    paths:
+      - "prototypes/xlsx-hybrid/**"
+      - ".github/workflows/xlsx-hybrid-prototype.yml"
+  pull_request:
+    paths:
+      - "prototypes/xlsx-hybrid/**"
+      - ".github/workflows/xlsx-hybrid-prototype.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: Native prototype tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.88.0
+      - name: Run isolated prototype tests
+        run: cargo test --manifest-path prototypes/xlsx-hybrid/Cargo.toml --locked=false
+
+  wasm-check:
+    name: WebAssembly compile check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.88.0
+          targets: wasm32-unknown-unknown
+      - name: Compile the browser module
+        run: cargo check --manifest-path prototypes/xlsx-hybrid/Cargo.toml --target wasm32-unknown-unknown
