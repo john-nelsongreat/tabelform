@@ -71,7 +71,7 @@ interface Props {
 function parseNumberList(value: string): number[] {
   const result: number[] = []
   for (const token of value.split(',').map((item) => item.trim()).filter(Boolean)) {
-    const range = /^(\\d+)\\s*-\\s*(\\d+)$/.exec(token)
+    const range = /^(\d+)\s*-\s*(\d+)$/.exec(token)
     if (range !== null) {
       const start = Number(range[1])
       const end = Number(range[2])
