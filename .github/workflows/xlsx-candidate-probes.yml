@@ -457,13 +457,13 @@ jobs:
             /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
             > /tmp/tabelform-opc-preflight/valid.json 2>&1
           valid_status=$?
-          printf "valid_fixture_exit=%s\\n" "$valid_status" >> /tmp/tabelform-opc-preflight/status.txt
+          printf "valid_fixture_exit=%s\n" "$valid_status" >> /tmp/tabelform-opc-preflight/status.txt
           for kind in crc duplicate duplicate-critical traversal oversized; do
             cargo run --quiet --manifest-path "$manifest" -- \
               "/tmp/tabelform-opc-preflight/$kind.xlsx" \
               > "/tmp/tabelform-opc-preflight/$kind.json" 2>&1
             status=$?
-            printf "%s_exit=%s\\n" "$kind" "$status" >> /tmp/tabelform-opc-preflight/status.txt
+            printf "%s_exit=%s\n" "$kind" "$status" >> /tmp/tabelform-opc-preflight/status.txt
           done
           if [ "$valid_status" -ne 0 ]; then exit 1; fi
           for kind in crc duplicate duplicate-critical traversal oversized; do
