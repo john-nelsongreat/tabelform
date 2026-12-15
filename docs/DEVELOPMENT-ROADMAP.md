@@ -644,12 +644,13 @@ Implement blank, empty-string, whitespace and formula-aware missing-value handli
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, focused/full unit tests, build, security/scope guards, dev smoke and Chromium E2E. B6.5 must wire the confirmation flag into the workspace and only adopt destructive candidates after explicit user confirmation. Original workbook bytes and formula expressions remain unchanged.
 ### B6.3 — Implement data type and value transformations
-[ ] **NOT STARTED**
+[P] ENGINE IMPLEMENTED — AWAITING OWNER VERIFICATION AND B6.5 WORKSPACE CONFIRMATION GATE
 
-Implement explicit conversions for supported number, date/time, boolean and text values. Preserve identifiers and leading zeros unless the user chooses conversion. Report failed conversions and never silently coerce ambiguous values.
+Implement explicit conversions for numeric, date/time, boolean, text and identifier values. Preserve identifiers and leading zeros unless the user explicitly chooses numeric conversion. Numeric parsing uses explicit decimal/group separators and string normalization, preserving decimal precision without floating-point coercion. Date/time parsing supports explicit YMD/MDY/DMY order, ISO date/date-time, time-only values and optional Excel serials using the workbook's 1900/1904 date system; the fictitious 1900 serial day 60 is rejected. Boolean parsing accepts a documented token set. Invalid values are either retained with an unparsed count and sample or cause the operation to fail atomically.
 
-**Required verification:** Locale/date edge cases, invalid conversions, leading-zero identifiers, precision and round-trip tests.
+**Evidence:** The convertColumn operation updates only the derived worksheet projection and its declared column kind. Formula cells are excluded by default; including cached formula values is explicit, and successfully converted formula cells lose formula identity only in the derived projection. Formula expressions and source XLSX bytes are unchanged. Conversion reports include converted-cell and invalid-value counts plus source-row samples. The operation exposes an immutable preview candidate and marks conversion as requiring confirmation.
 
+**Required verification:** Numeric locale/grouping and precision cases, date-order/leap-year/time/Excel-serial edge cases, boolean tokens, invalid-conversion atomicity, leading-zero identifiers, formula policy, preview immutability and exact-head GitHub Actions checks. B6.5 must wire the confirmation flag into the workspace.
 ### B6.4 — Implement Excel text and conditional transformations
 [ ] **NOT STARTED**
 
