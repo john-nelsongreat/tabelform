@@ -58,7 +58,7 @@ def build(source: Path, target: Path, kind: str):
         standard_eocd = bytearray(raw[eocd:])
         struct.pack_into("<HHII", standard_eocd, 8, 0xFFFF, 0xFFFF, 0xFFFFFFFF, 0xFFFFFFFF)
         if kind == "zip64-eocd-flood":
-            comment = b"PK\\x06\\x06" * 15_000
+            comment = b"PK\x06\x06" * 15_000
             struct.pack_into("<H", standard_eocd, 20, len(comment))
             standard_eocd = standard_eocd[:22] + comment
         target.write_bytes(raw[:eocd] + zip64_eocd + locator + standard_eocd)
