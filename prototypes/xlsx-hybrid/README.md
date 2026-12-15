@@ -47,8 +47,14 @@ unchanged. A separate Python standard-library verifier reopens the output and ch
 CRCs, package inventory, byte-identical untouched package parts, the edited cell, and an
 untouched formula.
 
-CI runs native tests, strict Clippy, Rust formatting, WebAssembly compilation, and the
-Chromium Worker round-trip on a Playwright-supported Ubuntu 24.04 runner.
+Prototype 5 takes the exact Chromium Worker output artifact, reopens and saves it with
+LibreOffice Calc, then independently verifies the resulting XLSX. LibreOffice 24.2.7.2
+passed: the output had valid ZIP CRCs and 10 unique parts; the `Data` sheet, edited A1
+text, C1 formula (`1+1`), and cached result (`2`) all survived.
+
+CI runs native tests, strict Clippy, Rust formatting, WebAssembly compilation, the
+Chromium Worker round-trip, and the independent LibreOffice reopen/save gate. The
+browser and LibreOffice jobs use a Playwright-supported Ubuntu 24.04 runner.
 
 A browser Worker smoke test and independent LibreOffice reopen checks remain separate
 integration gates; they are not claimed as completed by this isolated Rust CI.
