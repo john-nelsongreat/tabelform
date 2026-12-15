@@ -16,6 +16,7 @@ pub fn zipcore_copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
 }
 
 fn copy_xlsx(bytes: &[u8]) -> Result<Vec<u8>, String> {
+    tabelform_opc_preflight::validate(bytes)?;
     let mut source = Archive::new(Cursor::new(bytes))
         .map_err(|error| error.to_string())?;
     if source.len() > MAX_ENTRIES {
