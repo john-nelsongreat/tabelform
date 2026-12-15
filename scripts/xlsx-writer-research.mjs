@@ -100,6 +100,12 @@ try {
     candidate: id, status: 'written', sourceBytes: bytes.byteLength, outputBytes: output.byteLength,
     sourceSha256: hash(bytes), outputSha256: hash(output), outputPath,
     readMs: Math.round(readMs * 100) / 100, editWriteMs: Math.round(editWriteMs * 100) / 100,
+    memory: {
+      rssBytes: process.memoryUsage().rss,
+      heapUsedBytes: process.memoryUsage().heapUsed,
+      externalBytes: process.memoryUsage().external,
+      arrayBuffersBytes: process.memoryUsage().arrayBuffers
+    },
     before, expectedCell: marker
   }));
 } catch (cause) {
