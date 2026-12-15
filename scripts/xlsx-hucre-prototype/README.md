@@ -15,3 +15,11 @@ package is installed into a temporary CI prefix with lifecycle scripts disabled.
 This does not authorize existing-workbook write-back and does not establish
 Excel desktop compatibility. A successful result would support only a
 new-workbook streaming candidate evaluation, not a production writer approval.
+
+
+The current LibreOffice round-trip check confirms workbook readability, ZIP CRC
+integrity, XML well-formedness, sheet names, 100,000-row content, the Audit
+message, and the frozen header. LibreOffice currently removes the worksheet
+autoFilter during re-save even though the original browser-generated workbook
+contains the requested filter. This is recorded as a compatibility limitation,
+not treated as evidence that the original generated file lacked the filter.
