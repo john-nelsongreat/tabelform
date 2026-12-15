@@ -57,7 +57,9 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
             if table is not None and table.find("main:autoFilter", NS) is not None
             else None
         )
-        result["inlineStrings"] = "xl/sharedStrings.xml" not in names
+        result["sharedStringsPartPresent"] = "xl/sharedStrings.xml" in names
+        result["sharedStringCellReferences"] = len(sheet_root.findall(".//main:c[@t='s']", NS))
+        result["inlineStrings"] = result["sharedStringCellReferences"] == 0
 
     workbook = load_workbook(path, read_only=True, data_only=True)
     result["sheetNames"] = workbook.sheetnames
