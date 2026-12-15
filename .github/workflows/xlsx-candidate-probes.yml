@@ -319,6 +319,33 @@ jobs:
             fi
           done
 
+      - name: Benchmark large-workbook edit throughput and memory
+        shell: bash
+        run: |
+          set +e
+          python scripts/xlsx-writer-large-fixture.py --rows 100000 \
+            --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/large-fixture.json
+          for id in betteroffice xlsxflow ts-xlsx; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/large-evaluate.mjs"
+            /usr/bin/time -f '%M' -o "/tmp/tabelform-xlsx-writer-research/$id-large-peak-rss-kb.txt" \
+              env XLSX_WRITER_CANDIDATE="$id" \
+              XLSX_WRITER_SCENARIO=large \
+              XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-probes/large-100k.xlsx" \
+              XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              timeout 180 node "$prefix/large-evaluate.mjs" \
+              > "/tmp/tabelform-xlsx-writer-research/$id-large-run.json" 2>&1
+            output="/tmp/tabelform-xlsx-writer-research/$id-large-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-large-verify.py "$output" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-large-verify.json"
+            else
+              printf '{"candidate":"%s","pass":false,"reason":"no large workbook output"}\n' "$id" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-large-verify.json"
+            fi
+          done
+
       - name: Independent LibreOffice reopen oracle
         if: always()
         run: |
