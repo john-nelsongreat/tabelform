@@ -101,6 +101,68 @@ def alter_central_crc(path: Path, target: str) -> None:
         position += 46 + name_length + extra_length + comment_length
     raise RuntimeError(f"central directory entry not found: {target}")
 
+def central_entries(data: bytearray) -> list[tuple[str, int, int]]:
+    eocd = data.rfind(bytes((0x50, 0x4B, 0x05, 0x06)))
+    if eocd < 0:
+        raise RuntimeError("end-of-central-directory record not found")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    position = struct.unpack_from("<I", data, eocd + 16)[0]
+    entries = []
+    for _ in range(count):
+        if data[position:position + 4] != bytes((0x50, 0x4B, 0x01, 0x02)):
+            raise RuntimeError("invalid central-directory entry signature")
+        name_length, extra_length, comment_length = struct.unpack_from("<HHH", data, position + 28)
+        name = bytes(data[position + 46:position + 46 + name_length]).decode("utf-8")
+        local_offset = struct.unpack_from("<I", data, position + 42)[0]
+        entries.append((name, position, local_offset))
+        position += 46 + name_length + extra_length + comment_length
+    return entries
+
+
+def mutate_local_field(path: Path, target: str, field_offset: int, value: int, width: int = 2) -> None:
+    data = bytearray(path.read_bytes())
+    entry = next((item for item in central_entries(data) if item[0] == target), None)
+    if entry is None:
+        raise RuntimeError(f"central directory entry not found: {target}")
+    local_offset = entry[2]
+    if width == 2:
+        struct.pack_into("<H", data, local_offset + field_offset, value)
+    else:
+        struct.pack_into("<I", data, local_offset + field_offset, value)
+    path.write_bytes(data)
+
+
+def mutate_local_filename(path: Path, target: str) -> None:
+    data = bytearray(path.read_bytes())
+    entry = next((item for item in central_entries(data) if item[0] == target), None)
+    if entry is None:
+        raise RuntimeError(f"central directory entry not found: {target}")
+    local_offset = entry[2]
+    data[local_offset + 30] ^= 0x01
+    path.write_bytes(data)
+
+
+def duplicate_local_offset(path: Path) -> None:
+    data = bytearray(path.read_bytes())
+    entries = central_entries(data)
+    if len(entries) < 2:
+        raise RuntimeError("fixture needs at least two central-directory entries")
+    struct.pack_into("<I", data, entries[1][1] + 42, entries[0][2])
+    path.write_bytes(data)
+
+
+def mismatch_eocd_count(path: Path) -> None:
+    data = bytearray(path.read_bytes())
+    eocd = data.rfind(bytes((0x50, 0x4B, 0x05, 0x06)))
+    if eocd < 0:
+        raise RuntimeError("end-of-central-directory record not found")
+    count = struct.unpack_from("<H", data, eocd + 10)[0]
+    if count < 1:
+        raise RuntimeError("fixture has no entries")
+    struct.pack_into("<H", data, eocd + 10, count - 1)
+    path.write_bytes(data)
+
+
 def main() -> None:
     if len(sys.argv) != 2:
         raise SystemExit("usage: create-security-fixtures.py OUTPUT_DIRECTORY")
@@ -156,7 +218,31 @@ def main() -> None:
         for index in range(9995):
             archive.writestr(f"customXml/entry-{index:05d}.bin", b"x")
 
-    print(f"created ten security fixtures in {out}")
+    local_method = out / "local-method-mismatch.xlsx"
+    write_base(local_method)
+    mutate_local_field(local_method, "xl/workbook.xml", 8, 99)
+
+    local_crc = out / "local-crc-mismatch.xlsx"
+    write_base(local_crc)
+    mutate_local_field(local_crc, "xl/workbook.xml", 14, 0x12345678, width=4)
+
+    local_size = out / "local-size-mismatch.xlsx"
+    write_base(local_size)
+    mutate_local_field(local_size, "xl/workbook.xml", 22, 1, width=4)
+
+    local_name = out / "local-name-mismatch.xlsx"
+    write_base(local_name)
+    mutate_local_filename(local_name, "xl/workbook.xml")
+
+    duplicate_offset = out / "duplicate-local-offset.xlsx"
+    write_base(duplicate_offset)
+    duplicate_local_offset(duplicate_offset)
+
+    eocd_count = out / "eocd-count-mismatch.xlsx"
+    write_base(eocd_count)
+    mismatch_eocd_count(eocd_count)
+
+    print(f"created sixteen security fixtures in {out}")
 
 if __name__ == "__main__":
     main()
