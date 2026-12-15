@@ -17,6 +17,7 @@ const outputPath = join(outputDir, 'hucre-row-ceiling.xlsx');
 const started = performance.now();
 const stream = writeXlsxStreamSheets([{
   name: 'Data',
+  columns: [{ header: 'ID' }],
   rows: values()
 }], { zip64: true, inlineStrings: true, compress: true });
 await pipeline(Readable.fromWeb(stream), createWriteStream(outputPath));
