@@ -222,7 +222,12 @@ export function createProjectExcelPersistence(
       if (parsedWorkbook.format !== 'xlsx' || parsedWorkbook.fileName !== input.fileName) {
         throw new ProjectExcelPersistenceError('invalid-record', 'Only the inspected XLSX workbook with its original file name can be saved.')
       }
-      const worksheets = input.worksheets.map((sheet) => excelWorksheetSchema.parse(sheet))
+      const worksheets = input.worksheets.map((sheet) => excelWorksheetSchema.parse({
+        ...sheet,
+        formulaCellAddresses: [],
+        emptyStringCellAddresses: [],
+        cellSemanticsComplete: false,
+      }))
       const sheetIds = worksheets.map((sheet) => sheet.id)
       if (
         worksheets.length !== parsedWorkbook.sheetIds.length

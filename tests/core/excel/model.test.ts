@@ -204,6 +204,40 @@ describe('B5.1 Excel workbook domain model', () => {
     ])
   })
 
+  test('distinguishes blank, empty-string, whitespace and formula cells in the projection', () => {
+    const projection = createExcelWorksheetDatasetProjection({
+      datasetId: 'semantic-dataset',
+      workbookId: 'workbook-1',
+      worksheetId: 'sheet-1',
+      worksheetName: 'Sales',
+      fileName: 'sales.xlsx',
+      revision: 3,
+      headerRowIndex: 1,
+      columns: ['Blank', 'Empty', 'Whitespace', 'Formula', 'Value'],
+      rows: [['', '', ' ', '42', 'kept']],
+      kinds: [
+        { columnId: 'blank', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'empty', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'whitespace', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'formula', kind: 'numeric', source: 'workbook-format', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'value', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+      ],
+      sourceRowIndexes: [2],
+      sourceColumnIndexes: [1, 2, 3, 4, 5],
+      formulaCellAddresses: ['D2'],
+      emptyStringCellAddresses: ['B2'],
+      cellSemanticsComplete: true,
+    })
+    expect(projection.cellSemanticsComplete).toBe(true)
+    expect(projection.cellSemantics[0]).toEqual([
+      { formula: false, valueKind: 'blank' },
+      { formula: false, valueKind: 'empty-string' },
+      { formula: false, valueKind: 'whitespace' },
+      { formula: true, valueKind: 'value' },
+      { formula: false, valueKind: 'value' },
+    ])
+  })
+
   test('rejects non-rectangular projections and mismatched kind counts', () => {
     expect(excelWorksheetProjectionInputSchema.safeParse(makeProjection({
       rows: [['00123'], ['00456', '']],

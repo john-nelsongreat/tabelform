@@ -12,6 +12,8 @@ import type { ColumnKind, DatasetView } from '../types'
 
 export const EXCEL_WORKBOOK_SCHEMA_VERSION = 1 as const
 
+const MAX_TRACKED_CELL_SEMANTICS = 250_000
+
 export const excelCellAddressSchema = z.object({
   sheetId: z.string().min(1).max(128),
   row: z.number().int().min(1).max(1_048_576),
@@ -137,6 +139,9 @@ export const excelWorksheetSchema = z.object({
   drawingPartPaths: z.array(packagePartPathSchema).max(100_000),
   rowCount: z.number().int().nonnegative().max(1_048_576),
   columnCount: z.number().int().nonnegative().max(16_384),
+  formulaCellAddresses: z.array(z.string().regex(/^[A-Z]{1,3}[1-9]\d*$/i).max(10)).max(MAX_TRACKED_CELL_SEMANTICS).optional(),
+  emptyStringCellAddresses: z.array(z.string().regex(/^[A-Z]{1,3}[1-9]\d*$/i).max(10)).max(MAX_TRACKED_CELL_SEMANTICS).optional(),
+  cellSemanticsComplete: z.boolean().optional(),
 }).strict().superRefine((worksheet, context) => {
   if (worksheet.dimension && worksheet.dimension.sheetId !== worksheet.id) {
     context.addIssue({ code: 'custom', path: ['dimension'], message: 'Worksheet dimension must use this worksheet ID.' })
@@ -146,6 +151,12 @@ export const excelWorksheetSchema = z.object({
       context.addIssue({ code: 'custom', path: ['mergedRanges', index], message: 'Merged ranges must use this worksheet ID.' })
     }
   })
+  for (const field of ['formulaCellAddresses', 'emptyStringCellAddresses'] as const) {
+    const values = worksheet[field] ?? []
+    if (new Set(values).size !== values.length) {
+      context.addIssue({ code: 'custom', path: [field], message: 'Cell semantic addresses must be unique.' })
+    }
+  }
 })
 
 const columnKindSchema = z.object({
@@ -172,6 +183,9 @@ export const excelWorksheetProjectionInputSchema = z.object({
   kinds: z.array(columnKindSchema).max(16_384),
   sourceRowIndexes: z.array(z.number().int().positive().max(1_048_576)).max(1_048_575),
   sourceColumnIndexes: z.array(z.number().int().positive().max(16_384)).max(16_384),
+  formulaCellAddresses: z.array(z.string().regex(/^[A-Z]{1,3}[1-9]\d*$/i).max(10)).max(MAX_TRACKED_CELL_SEMANTICS).optional().default([]),
+  emptyStringCellAddresses: z.array(z.string().regex(/^[A-Z]{1,3}[1-9]\d*$/i).max(10)).max(MAX_TRACKED_CELL_SEMANTICS).optional().default([]),
+  cellSemanticsComplete: z.boolean().optional().default(false),
 }).strict().superRefine((input, context) => {
   if (input.kinds.length !== input.columns.length) {
     context.addIssue({ code: 'custom', path: ['kinds'], message: 'There must be exactly one logical kind record per projected column.' })
@@ -181,6 +195,12 @@ export const excelWorksheetProjectionInputSchema = z.object({
   }
   if (new Set(input.sourceColumnIndexes).size !== input.sourceColumnIndexes.length) {
     context.addIssue({ code: 'custom', path: ['sourceColumnIndexes'], message: 'Source column indexes must be unique.' })
+  }
+  if (new Set(input.formulaCellAddresses).size !== input.formulaCellAddresses.length) {
+    context.addIssue({ code: 'custom', path: ['formulaCellAddresses'], message: 'Formula cell addresses must be unique.' })
+  }
+  if (new Set(input.emptyStringCellAddresses).size !== input.emptyStringCellAddresses.length) {
+    context.addIssue({ code: 'custom', path: ['emptyStringCellAddresses'], message: 'Empty-string cell addresses must be unique.' })
   }
   if (input.sourceRowIndexes.length !== input.rows.length) {
     context.addIssue({ code: 'custom', path: ['sourceRowIndexes'], message: 'There must be one source row index per projected row.' })
@@ -206,6 +226,13 @@ export type ExcelFidelityRecord = z.infer<typeof excelFidelityRecordSchema>
 export type ExcelWorkbook = z.infer<typeof excelWorkbookSchema>
 export type ExcelWorksheet = z.infer<typeof excelWorksheetSchema>
 
+export type ExcelCellValueKind = 'blank' | 'empty-string' | 'whitespace' | 'value'
+
+export interface ExcelProjectedCellSemantics {
+  formula: boolean
+  valueKind: ExcelCellValueKind
+}
+
 export interface ExcelWorksheetProjectionInput {
   datasetId: string
   workbookId: string
@@ -219,6 +246,9 @@ export interface ExcelWorksheetProjectionInput {
   kinds: readonly ColumnKind[]
   sourceRowIndexes: readonly number[]
   sourceColumnIndexes: readonly number[]
+  formulaCellAddresses?: readonly string[]
+  emptyStringCellAddresses?: readonly string[]
+  cellSemanticsComplete?: boolean
 }
 
 export interface ExcelWorksheetDatasetProjection {
@@ -229,6 +259,8 @@ export interface ExcelWorksheetDatasetProjection {
   columnOrigins: readonly ExcelCellAddress[]
   rowOrigins: readonly { sheetId: string; row: number }[]
   cellOrigins: readonly (readonly ExcelCellAddress[])[]
+  cellSemantics: readonly (readonly ExcelProjectedCellSemantics[])[]
+  cellSemanticsComplete: boolean
 }
 
 /**
@@ -238,6 +270,17 @@ export interface ExcelWorksheetDatasetProjection {
  * This function does not parse, calculate formulas, mutate the input, or discard
  * the workbook model/source Blob.
  */
+function excelCellReference(row: number, column: number): string {
+  let current = column
+  let letters = ''
+  while (current > 0) {
+    const remainder = (current - 1) % 26
+    letters = String.fromCharCode(65 + remainder) + letters
+    current = Math.floor((current - 1) / 26)
+  }
+  return letters + String(row)
+}
+
 export function createExcelWorksheetDatasetProjection(
   input: ExcelWorksheetProjectionInput,
 ): ExcelWorksheetDatasetProjection {
@@ -248,6 +291,9 @@ export function createExcelWorksheetDatasetProjection(
     kinds: [...input.kinds],
     sourceRowIndexes: [...input.sourceRowIndexes],
     sourceColumnIndexes: [...input.sourceColumnIndexes],
+    formulaCellAddresses: [...(input.formulaCellAddresses ?? [])],
+    emptyStringCellAddresses: [...(input.emptyStringCellAddresses ?? [])],
+    cellSemanticsComplete: input.cellSemanticsComplete ?? false,
   })
 
   const columnOrigins = parsed.sourceColumnIndexes.map((column) => ({
@@ -265,6 +311,24 @@ export function createExcelWorksheetDatasetProjection(
       row,
       column,
     })),
+  )
+  const formulaAddresses = new Set(parsed.formulaCellAddresses)
+  const emptyStringAddresses = new Set(parsed.emptyStringCellAddresses)
+  const cellSemantics = parsed.sourceRowIndexes.map((row, rowIndex) =>
+    parsed.sourceColumnIndexes.map((column, columnIndex) => {
+      const reference = excelCellReference(row, column)
+      const value = parsed.rows[rowIndex]?.[columnIndex] ?? ''
+      return {
+        formula: formulaAddresses.has(reference),
+        valueKind: emptyStringAddresses.has(reference)
+          ? 'empty-string' as const
+          : value === ''
+            ? 'blank' as const
+            : value.trim() === ''
+              ? 'whitespace' as const
+              : 'value' as const,
+      }
+    }),
   )
 
   return {
@@ -286,5 +350,7 @@ export function createExcelWorksheetDatasetProjection(
     columnOrigins,
     rowOrigins,
     cellOrigins,
+    cellSemantics,
+    cellSemanticsComplete: parsed.cellSemanticsComplete,
   }
 }
