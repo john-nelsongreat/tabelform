@@ -402,7 +402,7 @@ jobs:
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
           done
           printf "candidate,scenario,result,output_bytes\n" > /tmp/tabelform-xlsx-writer-research/security/summary.csv
-          for id in betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format; do
+          for id in betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
             for kind in crc duplicate duplicate-critical traversal oversized; do
@@ -429,7 +429,7 @@ jobs:
           source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
           zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
           python scripts/xlsx-writer-security-fixtures.py "$source" "$zip64" zip64
-          for id in betteroffice xlsxflow; do
+          for id in betteroffice xlsxflow hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/zip64-evaluate.mjs"
             XLSX_WRITER_CANDIDATE="$id" \
@@ -455,13 +455,21 @@ jobs:
             echo '{"candidate":"xlsxflow","zip64":"refused"}' \
               > /tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-verify.json
           fi
+          hucre_output="/tmp/tabelform-xlsx-writer-research/hucre-zip64-roundtrip.xlsx"
+          if [ -f "$hucre_output" ]; then
+            python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$hucre_output" \
+              > /tmp/tabelform-xlsx-writer-research/hucre-zip64-verify.json
+          else
+            echo '{"candidate":"hucre","zip64":"refused"}' \
+              > /tmp/tabelform-xlsx-writer-research/hucre-zip64-verify.json
+          fi
 
       - name: Compare new-workbook authoring paths
         shell: bash
         run: |
           set +e
           mkdir -p /tmp/tabelform-xlsx-writer-research
-          for id in office-kit xlsxflow ts-xlsx wasm-xlsxwriter; do
+          for id in office-kit xlsxflow ts-xlsx wasm-xlsxwriter hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-new-workbook.mjs "$prefix/new-workbook.mjs"
             XLSX_WRITER_CANDIDATE="$id" XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
@@ -488,7 +496,7 @@ jobs:
           python scripts/xlsx-writer-large-fixture.py --rows 100000 \
             --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
             > /tmp/tabelform-xlsx-writer-research/large-fixture.json
-          for id in betteroffice xlsxflow ts-xlsx; do
+          for id in betteroffice xlsxflow ts-xlsx hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/large-evaluate.mjs"
             /usr/bin/time -f '%M' -o "/tmp/tabelform-xlsx-writer-research/$id-large-peak-rss-kb.txt" \
