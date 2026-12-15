@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global Worker */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
