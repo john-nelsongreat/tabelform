@@ -145,6 +145,8 @@ function validateProjection(
     || projection.cellOrigins.length !== rowCount
     || projection.view.rows.some((row) => row.length !== columnCount)
     || projection.cellOrigins.some((row) => row.length !== columnCount)
+    || new Set(projection.formulaCellAddresses).size !== projection.formulaCellAddresses.length
+    || new Set(projection.emptyStringCellAddresses).size !== projection.emptyStringCellAddresses.length
   ) {
     return {
       code: 'invalid-projection',
@@ -309,12 +311,6 @@ function isMissingCell(
   if (cell.valueKind === 'empty-string') return policy !== 'blank-only'
   if (cell.valueKind === 'whitespace') return policy === 'blank-empty-string-and-whitespace'
   return false
-}
-
-function classifyCellValue(value: string): 'blank' | 'whitespace' | 'value' {
-  if (value === '') return 'blank'
-  if (value.trim() === '') return 'whitespace'
-  return 'value'
 }
 
 function missingSemanticsError(): ExcelWorksheetOperationResult {

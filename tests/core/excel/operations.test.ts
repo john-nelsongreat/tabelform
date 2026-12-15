@@ -388,7 +388,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     })
     const result = apply({
       type: 'removeDuplicates',
-      columnIds: ['account-id'],
+      columnIds: ['value'],
       keep: 'first',
       caseSensitive: true,
       trimValues: true,
