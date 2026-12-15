@@ -358,6 +358,38 @@ jobs:
             --out-dir /tmp/tabelform-xlsx-writer-research/rust/wasm-rxls "$rxls_wasm"
 
 
+      - name: Evaluate zipcore ZIP64 package-layer candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-writer-research/zipcore
+          manifest="scripts/b6-6-zipcore-probe/Cargo.toml"
+          cargo generate-lockfile --manifest-path "$manifest"
+          cargo build --release --manifest-path "$manifest"
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-tree.txt
+          cargo metadata --manifest-path "$manifest" --format-version 1 \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-metadata.json
+          cp scripts/b6-6-zipcore-probe/Cargo.lock \
+            /tmp/tabelform-xlsx-writer-research/zipcore/Cargo.lock
+          binary="scripts/b6-6-zipcore-probe/target/release/tabelform-zipcore-probe"
+          "$binary" /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.json
+          "$binary" /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.json
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            if "$binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-should-not-exist.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-run.json" 2>&1; then
+              echo "zipcore probe unexpectedly accepted $kind fixture" >&2
+              exit 1
+            else
+              printf '{"scenario":"%s","refused":true}\\n' "$kind" \
+                > "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-refusal.json"
+            fi
+          done
+
       - name: Install pinned candidate packages in isolated prefixes
         shell: bash
         run: |
