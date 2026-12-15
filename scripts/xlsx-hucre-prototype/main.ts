@@ -32,12 +32,18 @@ button.addEventListener('click', () => {
 
 worker.addEventListener('message', (event: MessageEvent) => {
   const result = event.data as {
-    buffer: ArrayBuffer;
-    rows: number;
-    outputBytes: number;
-    elapsedMs: number;
-    zip64: boolean;
+    buffer?: ArrayBuffer;
+    rows?: number;
+    outputBytes?: number;
+    elapsedMs?: number;
+    zip64?: boolean;
+    error?: string;
   };
+  if (result.error || !result.buffer) {
+    status.textContent = 'Worker failed: ' + (result.error || 'no workbook bytes returned');
+    button.disabled = false;
+    return;
+  }
   const blob = new Blob([result.buffer], {
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   });
