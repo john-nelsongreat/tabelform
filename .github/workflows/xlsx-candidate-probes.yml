@@ -266,7 +266,9 @@ jobs:
         run: |
           set +e
           mkdir -p /tmp/tabelform-xlsx-writer-research/libreoffice
-          for f in /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx; do
+          cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
+          cp /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
+          for f in /tmp/tabelform-xlsx-writer-research/feature-rich*.xlsx /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx; do
             [ -f "$f" ] || continue
             soffice --headless --convert-to xlsx --outdir /tmp/tabelform-xlsx-writer-research/libreoffice "$f" \
               > "/tmp/tabelform-xlsx-writer-research/libreoffice/$(basename "$f").log" 2>&1
