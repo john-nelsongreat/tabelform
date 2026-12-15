@@ -1,7 +1,16 @@
 import { createContext, useContext } from 'react'
 
 import type { ExcelWorksheetExtractionResult } from '../../core/excel/extract'
-import type { ExcelWorkbook, ExcelWorksheet } from '../../core/excel/model'
+import type {
+  ExcelWorksheetDatasetProjection,
+  ExcelWorkbook,
+  ExcelWorksheet,
+} from '../../core/excel/model'
+import type {
+  ExcelWorksheetOperation,
+  ExcelWorksheetOperationPreview,
+  ExcelWorksheetOperationReport,
+} from '../../core/excel/operations'
 import type { DatasetView } from '../../core/types'
 
 export type ExcelSessionPhase = 'idle' | 'inspecting' | 'ready' | 'failed'
@@ -26,7 +35,25 @@ export interface ExcelSelectedWorksheet {
   extraction: Extract<ExcelWorksheetExtractionResult, { ok: true }> | null
   /** The independent view for this worksheet, or null while extraction is pending/failed. */
   dataset: DatasetView | null
+  operations: ExcelSelectedWorksheetOperations
   error: ExcelSessionError | null
+}
+
+export interface ExcelWorksheetOperationHistoryEntry {
+  operation: ExcelWorksheetOperation
+  report: ExcelWorksheetOperationReport
+  workbookId: string
+  worksheetId: string
+  sourceRevision: number
+  resultingVersion: number
+}
+
+export interface ExcelSelectedWorksheetOperations {
+  projection: ExcelWorksheetDatasetProjection | null
+  history: readonly ExcelWorksheetOperationHistoryEntry[]
+  historyCursor: number
+  version: number
+  pendingPreview: ExcelWorksheetOperationPreview | null
 }
 
 export interface ExcelSessionValue {
@@ -54,6 +81,12 @@ export interface ExcelSessionValue {
   restoreSelection: (worksheets: readonly { worksheetId: string; headerRowIndex: number }[]) => void
   /** Restarts full inspection after a Worker failure without discarding the file. */
   retryInspection: () => void
+  setOperationPreview: (worksheetId: string, expectedVersion: number, preview: ExcelWorksheetOperationPreview) => void
+  confirmOperation: (worksheetId: string, expectedVersion: number) => void
+  cancelOperationPreview: (worksheetId: string) => void
+  undoOperation: (worksheetId: string) => void
+  redoOperation: (worksheetId: string) => void
+  resetOperations: (worksheetId: string) => void
 }
 
 export const ExcelSessionContext = createContext<ExcelSessionValue | null>(null)

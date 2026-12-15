@@ -636,7 +636,7 @@ Implement supported row/column selection, removal, rename and reorder operations
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E. Owner review remains required; no XLSX write-back or formula/reference rewriting is claimed.
 ### B6.2 — Implement missing-value and duplicate handling for worksheets
-[P] ENGINE IMPLEMENTED — AWAITING OWNER VERIFICATION AND B6.5 WORKSPACE CONFIRMATION GATE
+[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
 
 Implement blank, empty-string, whitespace and formula-aware missing-value handling. Support filling selected cells, dropping rows by any/all selected-column policy, and removing duplicates by selected key columns with keep-first/last, case and trimming controls. Formula cells are excluded by default; including cached formula values is explicit. Blank, empty-string and whitespace duplicate keys remain distinct.
 
@@ -644,7 +644,7 @@ Implement blank, empty-string, whitespace and formula-aware missing-value handli
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, focused/full unit tests, build, security/scope guards, dev smoke and Chromium E2E. B6.5 must wire the confirmation flag into the workspace and only adopt destructive candidates after explicit user confirmation. Original workbook bytes and formula expressions remain unchanged.
 ### B6.3 — Implement data type and value transformations
-[P] ENGINE IMPLEMENTED — AWAITING OWNER VERIFICATION AND B6.5 WORKSPACE CONFIRMATION GATE
+[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
 
 Implement explicit conversions for numeric, date/time, boolean, text and identifier values. Preserve identifiers and leading zeros unless the user explicitly chooses numeric conversion. Numeric parsing uses explicit decimal/group separators and string normalization, preserving decimal precision without floating-point coercion. Date/time parsing supports explicit YMD/MDY/DMY order, ISO date/date-time, time-only values and optional Excel serials using the workbook's 1900/1904 date system; the fictitious 1900 serial day 60 is rejected. Boolean parsing accepts a documented token set. Invalid values are either retained with an unparsed count and sample or cause the operation to fail atomically.
 
@@ -652,7 +652,7 @@ Implement explicit conversions for numeric, date/time, boolean, text and identif
 
 **Required verification:** Numeric locale/grouping and precision cases, date-order/leap-year/time/Excel-serial edge cases, boolean tokens, invalid-conversion atomicity, leading-zero identifiers, formula policy, preview immutability and exact-head GitHub Actions checks. B6.5 must wire the confirmation flag into the workspace.
 ### B6.4 — Implement Excel text and conditional transformations
-[P] ENGINE IMPLEMENTED — AWAITING B6.5 WORKSPACE INTEGRATION AND OWNER VERIFICATION
+[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
 
 Implement explicit text normalization, find/replace, split/combine and conditional transformations over the worksheet projection. All operations produce immutable derived projections; the original workbook package, formulas and source bytes are not rewritten.
 
@@ -669,13 +669,16 @@ Derived columns receive stable identities and source-coordinate lineage. Formula
 The operation preview marks text, conditional, split and combine operations as requiring confirmation. B6.5 must enforce this before adopting candidate projections and add operation history/undo.
 
 **Verification:** Exact-head [GitHub Actions run #49536016145](https://github.com/john-nelsongreat/tabelform/actions/runs/49536016145) passed: dependency audit, typecheck, lint, 93 test files passed / 2 skipped, 1,175 tests passed / 21 skipped, production build, scope guard, dist guard, development-server smoke and Chromium E2E. Focused tests cover Unicode/literal behavior, blank-vs-empty-string semantics, formula policies, derived-column lineage, confirmation previews and source immutability.
-### B6.5 — Implement Excel operation preview, history and undo foundation
-[ ] **NOT STARTED**
+### B6.5 — Implement preview and projection for Excel cleaning operations
+[P] IMPLEMENTED — AWAITING OWNER VERIFICATION; PERFORMANCE AND PERSISTENCE LIMITATIONS RECORDED
 
-Show before/after previews and affected-cell/row counts. Record each operation with parameters and resulting dataset/workbook version. Support safe undo by restoring a previous version or reversing a proven reversible operation; do not promise undo for unsupported irreversible changes.
+Connect B6.1–B6.4 operations to the worksheet workspace. Users can configure all supported row/column selection and ordering, rename, missing-value, duplicate, type conversion, text, conditional, split and combine operations. Each operation produces a separate candidate projection and impact report; the candidate is shown separately and only becomes the active worksheet projection after explicit confirmation. Editing operation parameters or cancelling invalidates the candidate.
 
-**Required verification:** Preview invalidation, undo/redo or restore tests, operation history integrity and cancellation tests.
+**History and undo:** Per-worksheet history stores the operation parameters, impact report, workbook/worksheet identity, source revision and resulting in-session dataset version. Undo/redo deterministically replays the validated operation sequence from the immutable extraction projection; applying a new operation after undo truncates the redo branch. History is capped at 50 entries. Header changes, re-extraction, workbook replacement, apply, undo, redo and reset invalidate pending previews. The original XLSX bytes and formula expressions remain unchanged.
 
+**Explicit limits:** History is session-only and is not persisted in the B5.6 project record; saving the workbook still saves the original workbook/import selection, not transformed XLSX output. Operation previews execute synchronously on the main thread. Large-workbook performance and possible Worker offload remain a B16 hardening gate; no large-file cleaning latency claim is made. XLSX write-back remains separately blocked under B6.6.
+
+**Evidence:** Exact-head [GitHub Actions run #49540551321](https://github.com/john-nelsongreat/tabelform/actions/runs/49540551321) passed: 93 test files passed / 2 skipped, 1,176 tests passed / 21 skipped, typecheck, lint, production build, dependency audit, scope/dist guards, development-server smoke and Chromium E2E. UI tests cover separate candidate preview, stale-preview invalidation after edits, explicit confirmation, undo, redo and redo-branch truncation.
 ### B6.6 — Implement XLSX export with explicit fidelity reporting
 [ ] **NOT STARTED**
 

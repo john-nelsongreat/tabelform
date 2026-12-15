@@ -4,11 +4,14 @@ import { isExcelRequestCancelled } from '../../compute/excel-engine'
 import { nextRevision } from '../../compute/revisions'
 import type { ExcelWorksheetExtractionResult } from '../../core/excel/extract'
 import type { ExcelWorkbookInspectionResult } from '../../core/excel/inspect'
-import type { ExcelWorkbook, ExcelWorksheet } from '../../core/excel/model'
+import type { ExcelWorksheetDatasetProjection, ExcelWorkbook, ExcelWorksheet } from '../../core/excel/model'
+import { applyExcelWorksheetOperation } from '../../core/excel/operations'
 import { useExcelEngine } from './excel-engine-context'
 import {
   ExcelSessionContext,
   type ExcelSelectedWorksheet,
+  type ExcelSelectedWorksheetOperations,
+  type ExcelWorksheetOperationHistoryEntry,
   type ExcelSessionError,
   type ExcelSessionValue,
   type ExcelWorksheetExtractionStatus,
@@ -23,6 +26,7 @@ interface WorksheetSelectionState {
   status: ExcelWorksheetExtractionStatus
   requestRevision: number
   extraction: SuccessfulExtraction | null
+  operations: ExcelSelectedWorksheetOperations
   error: ExcelSessionError | null
 }
 
@@ -117,6 +121,17 @@ type Action =
       message: string
       details: readonly string[]
     }
+  | {
+      type: 'set-operation-preview'
+      worksheetId: string
+      expectedVersion: number
+      preview: NonNullable<ExcelSelectedWorksheetOperations['pendingPreview']>
+    }
+  | { type: 'confirm-operation'; worksheetId: string; expectedVersion: number }
+  | { type: 'cancel-operation-preview'; worksheetId: string }
+  | { type: 'undo-operation'; worksheetId: string }
+  | { type: 'redo-operation'; worksheetId: string }
+  | { type: 'reset-operations'; worksheetId: string }
 
 function newSelection(
   worksheetId: string,
@@ -129,6 +144,13 @@ function newSelection(
     status: 'extracting',
     requestRevision,
     extraction: null,
+    operations: {
+      projection: null,
+      history: [],
+      historyCursor: 0,
+      version: 0,
+      pendingPreview: null,
+    },
     error: null,
   }
 }
@@ -146,6 +168,34 @@ function replaceSelection(
     return next
   })
   return changed ? { ...state, selections } : state
+}
+
+const MAX_EXCEL_OPERATION_HISTORY = 50
+
+function replayOperationHistory(
+  base: ExcelWorksheetDatasetProjection,
+  history: readonly ExcelWorksheetOperationHistoryEntry[],
+  count: number,
+  workbook: ExcelWorkbook,
+  worksheet: ExcelWorksheet,
+): ExcelWorksheetDatasetProjection | null {
+  let projection = base
+  for (const entry of history.slice(0, count)) {
+    const result = applyExcelWorksheetOperation(projection, entry.operation, workbook, worksheet)
+    if (!result.ok) return null
+    projection = result.projection
+  }
+  return projection
+}
+
+function emptyOperations(): ExcelSelectedWorksheetOperations {
+  return {
+    projection: null,
+    history: [],
+    historyCursor: 0,
+    version: 0,
+    pendingPreview: null,
+  }
 }
 
 function reducer(state: State, action: Action): State {
@@ -268,6 +318,7 @@ function reducer(state: State, action: Action): State {
         status: 'extracting',
         requestRevision: action.extractionRevision,
         extraction: null,
+        operations: { ...emptyOperations(), version: current.operations.version + 1 },
         error: null,
       }))
     }
@@ -282,6 +333,7 @@ function reducer(state: State, action: Action): State {
         status: 'extracting',
         requestRevision: action.extractionRevision,
         extraction: null,
+        operations: { ...emptyOperations(), version: current.operations.version + 1 },
         error: null,
       }))
     }
@@ -315,6 +367,13 @@ function reducer(state: State, action: Action): State {
             ...selection,
             status: 'ready',
             extraction: action.result,
+            operations: {
+              projection: action.result.projection,
+              history: [],
+              historyCursor: 0,
+              version: selection.operations.version + 1,
+              pendingPreview: null,
+            },
             error: null,
           }
         }
@@ -325,6 +384,7 @@ function reducer(state: State, action: Action): State {
           ...selection,
           status: 'failed',
           extraction: null,
+          operations: { ...emptyOperations(), version: selection.operations.version + 1 },
           error: {
             kind: 'extraction',
             message: `Worksheet "${worksheetName}" could not be previewed safely.`,
@@ -342,10 +402,137 @@ function reducer(state: State, action: Action): State {
           ...selection,
           status: 'failed',
           extraction: null,
+          operations: { ...emptyOperations(), version: selection.operations.version + 1 },
           error: {
             kind: action.kind,
             message: action.message,
             details: action.details,
+          },
+        }
+      })
+    }
+
+    case 'set-operation-preview': {
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        const current = selection.operations
+        if (
+          selection.status !== 'ready'
+          || current.projection === null
+          || current.version !== action.expectedVersion
+          || action.preview.sourceRevision !== current.projection.view.provenance.revision
+          || action.preview.candidateProjection.workbookId !== current.projection.workbookId
+          || action.preview.candidateProjection.worksheetId !== current.projection.worksheetId
+        ) return selection
+        return {
+          ...selection,
+          operations: { ...current, pendingPreview: action.preview },
+        }
+      })
+    }
+
+    case 'confirm-operation': {
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        const current = selection.operations
+        const preview = current.pendingPreview
+        if (
+          selection.status !== 'ready'
+          || current.projection === null
+          || preview === null
+          || current.version !== action.expectedVersion
+          || current.history.length >= MAX_EXCEL_OPERATION_HISTORY
+        ) return selection
+        const history = [
+          ...current.history.slice(0, current.historyCursor),
+          {
+            operation: preview.operation,
+            report: preview.report,
+            workbookId: preview.candidateProjection.workbookId,
+            worksheetId: preview.candidateProjection.worksheetId,
+            sourceRevision: preview.sourceRevision,
+            resultingVersion: current.version + 1,
+          },
+        ]
+        return {
+          ...selection,
+          operations: {
+            projection: preview.candidateProjection,
+            history,
+            historyCursor: history.length,
+            version: current.version + 1,
+            pendingPreview: null,
+          },
+        }
+      })
+    }
+
+    case 'cancel-operation-preview': {
+      return replaceSelection(state, action.worksheetId, (selection) => (
+        selection.operations.pendingPreview === null
+          ? selection
+          : { ...selection, operations: { ...selection.operations, pendingPreview: null } }
+      ))
+    }
+
+    case 'undo-operation': {
+      if (state.workbook === null) return state
+      const worksheet = state.worksheets.find((item) => item.id === action.worksheetId)
+      if (worksheet === undefined) return state
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        const current = selection.operations
+        const base = selection.extraction?.projection
+        if (base === undefined || current.historyCursor === 0) return selection
+        const cursor = current.historyCursor - 1
+        const projection = replayOperationHistory(base, current.history, cursor, state.workbook!, worksheet)
+        if (projection === null) return selection
+        return {
+          ...selection,
+          operations: {
+            ...current,
+            projection,
+            historyCursor: cursor,
+            version: current.version + 1,
+            pendingPreview: null,
+          },
+        }
+      })
+    }
+
+    case 'redo-operation': {
+      if (state.workbook === null) return state
+      const worksheet = state.worksheets.find((item) => item.id === action.worksheetId)
+      if (worksheet === undefined) return state
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        const current = selection.operations
+        const base = selection.extraction?.projection
+        if (base === undefined || current.historyCursor >= current.history.length) return selection
+        const cursor = current.historyCursor + 1
+        const projection = replayOperationHistory(base, current.history, cursor, state.workbook!, worksheet)
+        if (projection === null) return selection
+        return {
+          ...selection,
+          operations: {
+            ...current,
+            projection,
+            historyCursor: cursor,
+            version: current.version + 1,
+            pendingPreview: null,
+          },
+        }
+      })
+    }
+
+    case 'reset-operations': {
+      return replaceSelection(state, action.worksheetId, (selection) => {
+        const base = selection.extraction?.projection
+        if (base === undefined) return selection
+        return {
+          ...selection,
+          operations: {
+            projection: base,
+            history: [],
+            historyCursor: 0,
+            version: selection.operations.version + 1,
+            pendingPreview: null,
           },
         }
       })
@@ -581,7 +768,8 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
           headerRowIndex: selection.headerRowIndex,
           status: selection.status,
           extraction: selection.extraction,
-          dataset: selection.extraction?.projection.view ?? null,
+          dataset: selection.operations.projection?.view ?? null,
+          operations: selection.operations,
           error: selection.error,
         },
       ]
@@ -594,6 +782,32 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     ) ??
     selectedWorksheets[0] ??
     null
+
+  const setOperationPreview = useCallback((
+    worksheetId: string,
+    expectedVersion: number,
+    preview: NonNullable<ExcelSelectedWorksheetOperations['pendingPreview']>,
+  ) => dispatch({ type: 'set-operation-preview', worksheetId, expectedVersion, preview }), [])
+
+  const confirmOperation = useCallback((worksheetId: string, expectedVersion: number) => {
+    dispatch({ type: 'confirm-operation', worksheetId, expectedVersion })
+  }, [])
+
+  const cancelOperationPreview = useCallback((worksheetId: string) => {
+    dispatch({ type: 'cancel-operation-preview', worksheetId })
+  }, [])
+
+  const undoOperation = useCallback((worksheetId: string) => {
+    dispatch({ type: 'undo-operation', worksheetId })
+  }, [])
+
+  const redoOperation = useCallback((worksheetId: string) => {
+    dispatch({ type: 'redo-operation', worksheetId })
+  }, [])
+
+  const resetOperations = useCallback((worksheetId: string) => {
+    dispatch({ type: 'reset-operations', worksheetId })
+  }, [])
 
   const value = useMemo<ExcelSessionValue>(
     () => ({
@@ -617,6 +831,12 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
       retryWorksheet,
       restoreSelection,
       retryInspection,
+      setOperationPreview,
+      confirmOperation,
+      cancelOperationPreview,
+      undoOperation,
+      redoOperation,
+      resetOperations,
     }),
     [
       activeWorksheet,
@@ -624,6 +844,12 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
       previewWorksheet,
       retryInspection,
       retryWorksheet,
+      setOperationPreview,
+      confirmOperation,
+      cancelOperationPreview,
+      undoOperation,
+      redoOperation,
+      resetOperations,
       restoreSelection,
       selectWorksheet,
       selectedWorksheets,
