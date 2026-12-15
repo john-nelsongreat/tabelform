@@ -43,6 +43,7 @@ interface BuilderState {
   replace: string
   replaceAll: boolean
   conditionKind: 'equals' | 'contains' | 'starts-with' | 'ends-with' | 'is-blank' | 'is-empty-string' | 'is-whitespace'
+  conditionValue: string
   conditionalAction: 'set-value' | 'replace-text'
   splitNames: string
   remainder: 'last' | 'discard'
@@ -104,6 +105,7 @@ function initialBuilder(projection: ExcelWorksheetDatasetProjection): BuilderSta
     replace: '',
     replaceAll: true,
     conditionKind: 'equals',
+    conditionValue: '',
     conditionalAction: 'set-value',
     splitNames: 'Part 1, Part 2',
     remainder: 'last',
@@ -239,7 +241,7 @@ export function ExcelWorksheetOperationsPanel({
             ? { kind: form.conditionKind as 'is-blank' | 'is-empty-string' | 'is-whitespace' }
             : {
                 kind: form.conditionKind as 'equals' | 'contains' | 'starts-with' | 'ends-with',
-                value: form.find,
+                value: form.conditionValue,
                 caseSensitive: form.caseSensitive,
               },
           action: form.conditionalAction === 'set-value'
@@ -484,13 +486,14 @@ export function ExcelWorksheetOperationsPanel({
                 <option value="equals">Equals</option><option value="contains">Contains</option><option value="starts-with">Starts with</option><option value="ends-with">Ends with</option><option value="is-blank">Is blank</option><option value="is-empty-string">Is explicit empty string</option><option value="is-whitespace">Is whitespace</option>
               </select>
             </label>
-            {hasValueCondition && <label className="flex flex-col gap-1 text-sm">Match text<input className={FIELD} value={form.find} onChange={(event) => update('find', event.target.value)} /></label>}
+            {hasValueCondition && <label className="flex flex-col gap-1 text-sm">Condition match text<input className={FIELD} value={form.conditionValue} onChange={(event) => update('conditionValue', event.target.value)} /></label>}
             <label className="flex flex-col gap-1 text-sm">Action
               <select className={FIELD} value={form.conditionalAction} onChange={(event) => update('conditionalAction', event.target.value as BuilderState['conditionalAction'])}><option value="set-value">Set value</option><option value="replace-text">Replace text</option></select>
             </label>
             {form.conditionalAction === 'set-value'
               ? <label className="flex flex-col gap-1 text-sm">New value<input className={FIELD} value={form.value} onChange={(event) => update('value', event.target.value)} /></label>
-              : <><label className="flex flex-col gap-1 text-sm">Replace with<input className={FIELD} value={form.replace} onChange={(event) => update('replace', event.target.value)} /></label>
+              : <><label className="flex flex-col gap-1 text-sm">Find literal text<input className={FIELD} value={form.find} onChange={(event) => update('find', event.target.value)} /></label>
+                  <label className="flex flex-col gap-1 text-sm">Replace with<input className={FIELD} value={form.replace} onChange={(event) => update('replace', event.target.value)} /></label>
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.replaceAll} onChange={(event) => update('replaceAll', event.target.checked)} /> Replace all occurrences</label></>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.caseSensitive} onChange={(event) => update('caseSensitive', event.target.checked)} /> Case-sensitive</label>
           </>
