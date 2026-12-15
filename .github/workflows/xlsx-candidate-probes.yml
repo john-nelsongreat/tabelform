@@ -194,6 +194,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Rust toolchain and WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
       - name: Install independent fixture and workbook oracle tools
         run: |
           python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
@@ -214,6 +219,79 @@ jobs:
           assert "Data" in w.sheetnames
           print({"sheets": w.sheetnames, "B2": w["Data"]["B2"].value, "C2": w["Data"]["C2"].value})
           PY
+
+      - name: Build and exercise rxls and sheetpatch native and WASM surfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust
+          manifest="scripts/b6-6-rust-writer-probes/Cargo.toml"
+          cargo build --release --manifest-path "$manifest"
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/rust/cargo-tree.txt
+          cargo metadata --manifest-path "$manifest" --format-version 1 \
+            > /tmp/tabelform-xlsx-writer-research/rust/cargo-metadata.json
+          cp scripts/b6-6-rust-writer-probes/Cargo.lock \
+            /tmp/tabelform-xlsx-writer-research/rust/Cargo.lock
+          binary="scripts/b6-6-rust-writer-probes/target/release/tabelform-rust-writer-probes"
+          fixture="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          "$binary" rxls edit "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-run.json
+          python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-verify.json
+          "$binary" sheetpatch edit "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json
+          python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+          "$binary" rxls new /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-new-run.json
+          python scripts/xlsx-writer-new-verify.py \
+            /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-new-verify.json
+          zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
+          "$binary" rxls edit "$zip64" \
+            /tmp/tabelform-xlsx-writer-research/rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-zip64-run.json
+          python scripts/xlsx-writer-research-fixtures.py verify "$zip64" \
+            /tmp/tabelform-xlsx-writer-research/rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-zip64-verify.json
+          "$binary" sheetpatch probe "$zip64" \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-zip64-probe.json
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            for candidate in rxls sheetpatch; do
+              "$binary" "$candidate" probe \
+                "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+                > "/tmp/tabelform-xlsx-writer-research/security/$candidate-$kind-probe.json"
+            done
+          done
+          python scripts/xlsx-writer-large-fixture.py --rows 100000 \
+            --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rust/large-fixture.json
+          for candidate in rxls sheetpatch; do
+            /usr/bin/time -v -o "/tmp/tabelform-xlsx-writer-research/$candidate-large-time.txt" \
+              "$binary" "$candidate" edit \
+              /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+              "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-run.json"
+            python scripts/xlsx-writer-large-verify.py \
+              "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+          done
+          set +e
+          cargo build --release --target wasm32-unknown-unknown --lib \
+            --manifest-path "$manifest" \
+            > /tmp/tabelform-xlsx-writer-research/rust/wasm-build.log 2>&1
+          wasm_status=$?
+          echo "$wasm_status" > /tmp/tabelform-xlsx-writer-research/rust/wasm-build-exit-code.txt
+          if [ "$wasm_status" -eq 0 ]; then
+            stat -c '%n %s bytes' \
+              scripts/b6-6-rust-writer-probes/target/wasm32-unknown-unknown/release/*.wasm \
+              > /tmp/tabelform-xlsx-writer-research/rust/wasm-size.txt
+          fi
+          exit 0
 
       - name: Install pinned candidate packages in isolated prefixes
         shell: bash
@@ -240,6 +318,7 @@ jobs:
           install_candidate alosha @alosha/xlsx 0.14.0
           install_candidate xlsx-format xlsx-format 2.5.0
           install_candidate wasm-xlsxwriter wasm-xlsxwriter 0.13.1
+          install_candidate rxls-render-worker @rxls/render-worker 0.2.0
 
       - name: Run candidate edit-save-reopen and package-fidelity checks
         shell: bash
