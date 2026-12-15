@@ -69,9 +69,9 @@ describe('B6.2 OOXML cell semantics', () => {
       ],
       sourceRowIndexes: [2],
       sourceColumnIndexes: [1, 2, 3, 4, 5],
-      formulaCellAddresses: worksheet.formulaCellAddresses,
-      emptyStringCellAddresses: worksheet.emptyStringCellAddresses,
-      cellSemanticsComplete: worksheet.cellSemanticsComplete,
+      formulaCellAddresses: worksheet.formulaCellAddresses ?? [],
+      emptyStringCellAddresses: worksheet.emptyStringCellAddresses ?? [],
+      cellSemanticsComplete: worksheet.cellSemanticsComplete === true,
     })
     expect(projection.cellSemantics[0]).toEqual([
       { formula: false, valueKind: 'blank' },

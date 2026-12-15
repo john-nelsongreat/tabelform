@@ -213,8 +213,9 @@ function impactWarnings(
     || operation.type === 'removeDuplicates'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
   const includesFormulaCachedValues =
-    (operation.type === 'handleMissingValues' || operation.type === 'removeDuplicates')
-    && operation.formulaPolicy === 'include-cached-values'
+    operation.type === 'handleMissingValues' || operation.type === 'removeDuplicates'
+      ? operation.formulaPolicy === 'include-cached-values'
+      : false
 
   const formulasPresent = workbook.fidelity.some(
     (record) => record.feature === 'formulas'
