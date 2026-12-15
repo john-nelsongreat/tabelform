@@ -242,7 +242,7 @@ jobs:
               for info in zin.infolist():
                   data = zin.read(info.filename)
                   if info.filename == "xl/worksheets/sheet1.xml":
-                      data = re.sub(rb"<mc:AlternateContent\\b.*?</mc:AlternateContent>", b"", data, flags=re.S)
+                      data = re.sub(rb"<mc:AlternateContent\b.*?</mc:AlternateContent>", b"", data, flags=re.S)
                   zout.writestr(info, data)
           PY
           for kind in crc duplicate duplicate-critical traversal oversized; do
