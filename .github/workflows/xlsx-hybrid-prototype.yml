@@ -322,7 +322,7 @@ jobs:
           import re
           from pathlib import Path
           p = Path("/tmp/tabelform-row-ceiling/hucre-time.txt").read_text()
-          m = re.search(r"Maximum resident set size \\(kbytes\\):\\s*(\\d+)", p)
+          m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", p)
           if not m: raise SystemExit("Hucre peak RSS unavailable")
           rss = int(m.group(1))
           Path("/tmp/tabelform-row-ceiling/hucre-peak-rss-kib.txt").write_text(str(rss))
