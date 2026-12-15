@@ -39,6 +39,8 @@ def build(source: Path, target: Path, kind: str):
     elif kind == "duplicate":
         warnings.simplefilter("ignore", UserWarning)
         write_entries(source, target, extra=[(PART, b"<duplicate>second-entry</duplicate>")])
+    elif kind == "duplicate-critical":
+        write_entries(source, target, extra=[("xl/workbook.xml", b"<duplicateWorkbookPart/>")])
     elif kind == "traversal":
         write_entries(source, target, extra=[("../tabelform-escape.xml", b"<escape/>")])
     elif kind == "oversized":
