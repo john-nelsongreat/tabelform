@@ -1015,6 +1015,59 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/browser-rxls-zip64-roundtrip.xlsx \
             > /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
 
+      - name: Verify ZIP64 package engines in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-zipcore-probe/browser-smoke.mjs \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/chromium-worker-smoke.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-valid.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-valid-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-zip64.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-zip64-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-large.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-large-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-valid.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-valid-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-zip64.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-zip64-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-large.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-large-verify.json
+          python - /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-extra-field.xlsx <<'PY'
+          import sys, zipfile
+          source, core, mature = sys.argv[1:4]
+          def extra(path):
+              with zipfile.ZipFile(path) as archive:
+                  return archive.getinfo("custom/opaque.bin").extra
+          before, core_after, mature_after = extra(source), extra(core), extra(mature)
+          if before != mature_after:
+              raise SystemExit("zip 9.9.0 browser copy did not preserve the custom extra field")
+          print({
+              "zipcorePreservedCustomExtra": before == core_after,
+              "zipCratePreservedCustomExtra": before == mature_after,
+              "sourceExtraHex": before.hex(),
+              "zipcoreExtraHex": core_after.hex(),
+              "zipCrateExtraHex": mature_after.hex(),
+          })
+          PY
+
       - name: Install and build Ironsheet browser adapter
         run: |
           set -euo pipefail
