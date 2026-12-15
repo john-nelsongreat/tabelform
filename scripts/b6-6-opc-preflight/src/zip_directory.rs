@@ -9,6 +9,7 @@ const MAX_ENTRIES: u64 = 5_000;
 #[derive(Debug)]
 pub struct DirectorySummary {
     pub entries: u64,
+    pub zip64: bool,
 }
 
 /// Walk the raw central directory rather than relying only on ZipArchive's
@@ -114,7 +115,7 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
     if pos != end {
         return Err("central-directory size does not match its entries".into());
     }
-    Ok(DirectorySummary { entries })
+    Ok(DirectorySummary { entries, zip64: locator.is_some() })
 }
 
 fn normalize_name(raw: &str) -> Result<String, String> {
