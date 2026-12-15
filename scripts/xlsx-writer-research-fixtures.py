@@ -33,12 +33,28 @@ def inject(source: Path, target: Path) -> None:
             text = data.decode("utf-8")
             if "TABELFORM_B66_WORKSHEET_EXTENSION" not in text:
                 text = text.replace("</worksheet>", '<extLst><ext uri="{B66-RESEARCH}"><tf:opaqueWorksheet xmlns:tf="urn:tabelform:writer-research" marker="TABELFORM_B66_WORKSHEET_EXTENSION"/></ext></extLst></worksheet>')
+            if "WRAPPED_ONLY_SHARED_STRING" not in text:
+                wrapper = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><c r="E1" t="s"><v>0</v></c></mc:Choice><mc:Fallback><c r="E1" t="s"><v>0</v></c></mc:Fallback></mc:AlternateContent>'
+                text = text.replace("</row>", wrapper + "</row>", 1)
+            data = text.encode()
+        elif name == "xl/_rels/workbook.xml.rels":
+            text = data.decode("utf-8")
+            if "relationships/sharedStrings" not in text:
+                text = text.replace("</Relationships>", '<Relationship Id="rId98764" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
+            data = text.encode()
+        elif name == "[Content_Types].xml":
+            text = data.decode("utf-8")
+            if "/xl/sharedStrings.xml" not in text:
+                text = text.replace("</Types>", '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>')
             data = text.encode()
         out.append((info, data))
         seen.add(name)
     opaque = (f'<?xml version="1.0" encoding="UTF-8"?><tf:opaquePackage xmlns:tf="urn:tabelform:writer-research" marker="{MARKER}"><tf:payload>KEEP-EXACT</tf:payload></tf:opaquePackage>').encode()
     if "customXml/tabelform-writer-research.xml" not in seen:
         out.append((zipfile.ZipInfo("customXml/tabelform-writer-research.xml"), opaque))
+    if "xl/sharedStrings.xml" not in seen:
+        shared = b'<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1"><si><t>WRAPPED_ONLY_SHARED_STRING</t></si></sst>'
+        out.append((zipfile.ZipInfo("xl/sharedStrings.xml"), shared))
     with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zout:
         for info, data in out:
             zout.writestr(info, data)
@@ -64,6 +80,8 @@ def verify(source: Path, output: Path) -> dict:
                 "worksheetExtensionPreserved": b"TABELFORM_B66_WORKSHEET_EXTENSION" in zout.read("xl/worksheets/sheet1.xml"),
                 "workbookOpaqueRelationshipPreserved": b"urn:tabelform:writer-research:opaque-part" in zout.read("xl/_rels/workbook.xml.rels"),
                 "opaqueContentTypePreserved": b"tabelform-writer-research.xml" in zout.read("[Content_Types].xml"),
+                "alternateContentCellPreserved": b"mc:AlternateContent" in zout.read("xl/worksheets/sheet1.xml"),
+                "wrappedSharedStringPreserved": b"WRAPPED_ONLY_SHARED_STRING" in zout.read("xl/sharedStrings.xml"),
             })
             bad_xml = []
             for name in out_names:
@@ -79,7 +97,7 @@ def verify(source: Path, output: Path) -> dict:
                 for rel in root:
                     if rel.attrib.get("TargetMode") == "External": continue
                     target = rel.attrib.get("Target", "")
-                    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(source_part), target))
+                    resolved = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(posixpath.dirname(source_part), target))
                     if resolved not in dst: bad_rels.append({"rels": name, "target": target, "resolved": resolved})
             report["brokenInternalRelationships"] = bad_rels
         try:
@@ -95,7 +113,7 @@ def verify(source: Path, output: Path) -> dict:
             report["independentReopenError"] = str(exc)
     except Exception as exc:
         report["verificationError"] = str(exc)
-    checks = ["zipCrcTest", "noMissingParts", "opaquePartPreservedByteForByte", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
+    checks = ["zipCrcTest", "noMissingParts", "opaquePartPreservedByteForByte", "alternateContentCellPreserved", "wrappedSharedStringPreserved", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
     report["noMissingParts"] = not report.get("missingParts")
     report["requiredChecks"] = {k: report.get(k) is True for k in checks}
     report["researchPass"] = all(report["requiredChecks"].values()) and not report.get("malformedXmlParts") and not report.get("brokenInternalRelationships") and not report.get("duplicateEntryNames")
