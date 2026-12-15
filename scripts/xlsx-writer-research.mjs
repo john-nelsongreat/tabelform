@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * B6.6 scratch-only writer probe. Run from an isolated candidate prefix.
+ * No package.json or lockfile in Tabelform is changed.
+ */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { resolve, join } from 'node:path';
+
+const id = process.env.XLSX_WRITER_CANDIDATE;
+const fixture = process.env.XLSX_WRITER_FIXTURE;
+const outDir = process.env.XLSX_WRITER_OUT || '/tmp/tabelform-xlsx-writer-research';
+if (!id || !fixture) throw new Error('XLSX_WRITER_CANDIDATE and XLSX_WRITER_FIXTURE are required');
+mkdirSync(outDir, { recursive: true });
+const bytes = new Uint8Array(readFileSync(fixture));
+const marker = 'TABELFORM_B66_EDITED_CELL_20261215';
+const hash = (v) => createHash('sha256').update(v).digest('hex');
+let output;
+let readMs = 0, editWriteMs = 0;
+let before = null;
+let after = null;
+let error = null;
+
+try {
+  const started = performance.now();
+  if (id === 'office-kit') {
+    const io = await import('@office-kit/xlsx/io');
+    const wbApi = await import('@office-kit/xlsx/workbook');
+    const wsApi = await import('@office-kit/xlsx/worksheet');
+    const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+    const wb = await io.loadWorkbook(io.fromArrayBuffer(buf));
+    readMs = performance.now() - started;
+    const ws = wbApi.getSheet(wb, 'Data');
+    if (!ws) throw new Error('Data worksheet not found');
+    before = wsApi.getCell(ws, 2, 2)?.value ?? null;
+    const editStarted = performance.now();
+    wsApi.setCell(ws, 2, 2, marker);
+    output = await io.workbookToBytes(wb);
+    editWriteMs = performance.now() - editStarted;
+  } else if (id === 'xlsxflow') {
+    const api = await import('@xlsxflow/core');
+    const blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const editor = new api.SheetEditor().setCells('Data', { B2: marker });
+    const editStarted = performance.now();
+    const stream = editor.edit(api.createBlobReader(blob), { maxUncompressedBytes: 256 * 1024 * 1024 });
+    output = new Uint8Array(await new Response(stream).arrayBuffer());
+    editWriteMs = performance.now() - editStarted;
+  } else if (id === 'hucre') {
+    const api = await import('hucre');
+    const wb = await api.openXlsx(bytes);
+    readMs = performance.now() - started;
+    const sheet = wb.sheets.find((s) => s.name === 'Data');
+    if (!sheet) throw new Error('Data worksheet not found');
+    before = sheet.rows?.[1]?.[1] ?? null;
+    const editStarted = performance.now();
+    if (!sheet.rows?.[1]) throw new Error('Data row 2 is missing');
+    sheet.rows[1][1] = marker;
+    output = await api.saveXlsx(wb);
+    editWriteMs = performance.now() - editStarted;
+  } else if (id === 'modern-xlsx') {
+    const api = await import('modern-xlsx');
+    await api.initWasm();
+    const wb = await api.readBuffer(bytes);
+    readMs = performance.now() - started;
+    const ws = wb.getSheet('Data');
+    if (!ws) throw new Error('Data worksheet not found');
+    before = ws.cell('B2').value ?? null;
+    const editStarted = performance.now();
+    ws.cell('B2').value = marker;
+    output = await wb.toBuffer();
+    editWriteMs = performance.now() - editStarted;
+  } else {
+    throw new Error('Unknown candidate: ' + id);
+  }
+  if (!(output instanceof Uint8Array)) output = new Uint8Array(output);
+  const outputPath = join(outDir, id + '-opaque-roundtrip.xlsx');
+  writeFileSync(outputPath, output);
+  console.log(JSON.stringify({
+    candidate: id, status: 'written', sourceBytes: bytes.byteLength, outputBytes: output.byteLength,
+    sourceSha256: hash(bytes), outputSha256: hash(output), outputPath,
+    readMs: Math.round(readMs * 100) / 100, editWriteMs: Math.round(editWriteMs * 100) / 100,
+    before, expectedCell: marker
+  }));
+} catch (cause) {
+  error = { name: cause?.name || 'Error', message: String(cause?.message || cause), stack: String(cause?.stack || '').slice(0, 3000) };
+  console.log(JSON.stringify({ candidate: id, status: 'error', error, readMs: Math.round(readMs * 100) / 100 }));
+  process.exitCode = 1;
+}
