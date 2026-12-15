@@ -11,8 +11,8 @@ import {
   createExcelCellSemanticsLookup,
   excelCellReference,
 } from './model'
+import type { ColumnKind } from '../types'
 import type {
-  ColumnKind,
   ExcelProjectedCellSemantics,
   ExcelWorkbook,
   ExcelWorksheet,
