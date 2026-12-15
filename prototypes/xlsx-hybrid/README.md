@@ -65,3 +65,12 @@ SheetPatch 1.2.0 refuses ZIP64 and unsupported worksheet markup including
 `mc:AlternateContent`. It protects formula cells, merged non-anchor cells,
 table headers and cells with relevant metadata. These refusals are expected
 behavior; the prototype must preserve them.
+
+
+Prototype 7 extends the real Chromium Worker preflight corpus with malformed
+ZIP structural records: local/central compression-method, CRC, size, and filename
+disagreement; duplicate local-header offsets; and an EOCD entry-count mismatch.
+Each case must be rejected as corrupt before SheetPatch is called, and the
+Worker harness verifies that caller-owned input bytes remain unchanged. This is
+a deterministic adversarial regression corpus, not a substitute for fuzzing or
+a formal proof of ZIP parser correctness.
