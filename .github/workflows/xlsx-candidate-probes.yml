@@ -349,6 +349,7 @@ jobs:
             npm ls --prefix "$prefix" --all --json > "/tmp/$id-dependencies.json" || true
             npm audit --prefix "$prefix" --audit-level=low --json > "/tmp/$id-audit.json" || true
           }
+          install_candidate opencalc @opencalc/engine 0.0.1
           install_candidate ironsheet @ironsheet/node 0.2.0
           install_candidate office-kit @office-kit/xlsx 0.28.0
           install_candidate xlsxflow @xlsxflow/core 1.2.1
@@ -383,6 +384,7 @@ jobs:
                 > "/tmp/tabelform-xlsx-writer-research/$id-verify.json"
             fi
           }
+          run_candidate opencalc
           run_candidate ironsheet
           run_candidate office-kit
           run_candidate xlsxflow
@@ -407,7 +409,7 @@ jobs:
               > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
           done
           printf "candidate,scenario,result,output_bytes\n" > /tmp/tabelform-xlsx-writer-research/security/summary.csv
-          for id in ironsheet betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
+          for id in opencalc ironsheet betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
             for kind in crc duplicate duplicate-critical traversal oversized; do
