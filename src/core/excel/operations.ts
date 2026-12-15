@@ -581,6 +581,207 @@ function parseBooleanValue(raw: string): string | null {
   return null
 }
 
+function removeSourceSemanticsForCell(
+  projection: ExcelWorksheetDatasetProjection,
+  rowIndex: number,
+  columnIndex: number,
+  formulaAddresses: Set<string>,
+  emptyStringAddresses: Set<string>,
+): void {
+  const origin = projection.cellOrigins[rowIndex]![columnIndex]!
+  const sourceColumns = projection.columnSourceIndexes[columnIndex] ?? [origin.column]
+  for (const sourceColumn of sourceColumns) {
+    const reference = excelCellReference(origin.row, sourceColumn)
+    formulaAddresses.delete(reference)
+    emptyStringAddresses.delete(reference)
+  }
+}
+
+function createDerivedColumnId(name: string, existingIds: readonly string[]): string {
+  const slug = name.toLocaleLowerCase('en-US')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64) || 'column'
+  const used = new Set(existingIds)
+  let candidate = 'derived-' + slug
+  let suffix = 2
+  while (used.has(candidate)) {
+    candidate = 'derived-' + slug + '-' + suffix
+    suffix += 1
+  }
+  return candidate
+}
+
+function hasColumnNameCollision(
+  existingNames: readonly string[],
+  newNames: readonly string[],
+): boolean {
+  const names = [...existingNames, ...newNames].map((name) => name.toLocaleLowerCase('en-US'))
+  return new Set(names).size !== names.length
+}
+
+function replaceOrAppend<T>(
+  values: readonly T[],
+  selectedIndexes: readonly number[],
+  insertAt: number,
+  replacements: readonly T[],
+  keepOriginal: boolean,
+): T[] {
+  if (keepOriginal) return [...values, ...replacements]
+  const selected = new Set(selectedIndexes)
+  const result: T[] = []
+  for (let index = 0; index < values.length; index += 1) {
+    if (index === insertAt) result.push(...replacements)
+    if (!selected.has(index)) result.push(values[index]!)
+  }
+  return result
+}
+
+function splitLiteral(
+  value: string,
+  delimiter: string,
+  outputCount: number,
+  remainder: 'last' | 'discard',
+): string[] {
+  const parts: string[] = []
+  let cursor = 0
+  for (let index = 0; index < outputCount - 1; index += 1) {
+    const delimiterIndex = value.indexOf(delimiter, cursor)
+    if (delimiterIndex < 0) {
+      parts.push(value.slice(cursor))
+      cursor = value.length
+      while (parts.length < outputCount - 1) parts.push('')
+      break
+    }
+    parts.push(value.slice(cursor, delimiterIndex))
+    cursor = delimiterIndex + delimiter.length
+  }
+  let finalPart = value.slice(cursor)
+  if (remainder === 'discard') {
+    const nextDelimiter = finalPart.indexOf(delimiter)
+    if (nextDelimiter >= 0) finalPart = finalPart.slice(0, nextDelimiter)
+  }
+  parts.push(finalPart)
+  return parts
+}
+
+function replaceLiteral(
+  value: string,
+  find: string,
+  replacement: string,
+  caseSensitive: boolean,
+  replaceAll: boolean,
+): string {
+  const source = caseSensitive ? value : value.toLocaleLowerCase('en-US')
+  const needle = caseSensitive ? find : find.toLocaleLowerCase('en-US')
+  let cursor = 0
+  let result = ''
+  while (cursor <= value.length) {
+    const index = source.indexOf(needle, cursor)
+    if (index < 0) break
+    result += value.slice(cursor, index) + replacement
+    cursor = index + needle.length
+    if (!replaceAll) break
+  }
+  return result + value.slice(cursor)
+}
+
+type TextTransformAction = Extract<ExcelWorksheetOperation, { type: 'transformText' }>['action']
+
+function collapseWhitespace(value: string): string {
+  let result = ''
+  let inWhitespace = false
+  for (const character of value) {
+    if (character.trim() === '') {
+      if (!inWhitespace) result += ' '
+      inWhitespace = true
+    } else {
+      result += character
+      inWhitespace = false
+    }
+  }
+  return result
+}
+
+function transformTextValue(value: string, action: TextTransformAction): string {
+  if (action.kind === 'trim') {
+    let result = action.mode === 'both'
+      ? value.trim()
+      : action.mode === 'start'
+        ? value.trimStart()
+        : value.trimEnd()
+    if (action.collapseWhitespace) result = collapseWhitespace(result)
+    return result
+  }
+  if (action.kind === 'replace') {
+    return replaceLiteral(value, action.find, action.replace, action.caseSensitive, action.replaceAll)
+  }
+  if (action.mode === 'upper') return value.toLocaleUpperCase('en-US')
+  if (action.mode === 'lower') return value.toLocaleLowerCase('en-US')
+  let capitalizeNext = true
+  let result = ''
+  for (const character of value.toLocaleLowerCase('en-US')) {
+    if (character === ' ' || character === '-' || character === '\\t' || character === '\\n') {
+      result += character
+      capitalizeNext = true
+    } else if (capitalizeNext) {
+      result += character.toLocaleUpperCase('en-US')
+      capitalizeNext = false
+    } else {
+      result += character
+    }
+  }
+  return result
+}
+
+type ConditionalCondition = Extract<ExcelWorksheetOperation, { type: 'conditionalTransform' }>['condition']
+
+function matchesConditional(
+  value: string,
+  semantics: ExcelProjectedCellSemantics,
+  condition: ConditionalCondition,
+): boolean {
+  if (condition.kind === 'is-blank') return semantics.valueKind === 'blank'
+  if (condition.kind === 'is-empty-string') return semantics.valueKind === 'empty-string'
+  if (condition.kind === 'is-whitespace') return semantics.valueKind === 'whitespace'
+  const candidate = condition.caseSensitive ? value : value.toLocaleLowerCase('en-US')
+  const expected = condition.caseSensitive ? condition.value : condition.value.toLocaleLowerCase('en-US')
+  if (condition.kind === 'equals') return candidate === expected
+  if (condition.kind === 'contains') return candidate.includes(expected)
+  if (condition.kind === 'starts-with') return candidate.startsWith(expected)
+  return candidate.endsWith(expected)
+}
+
+type ConditionalAction = Extract<ExcelWorksheetOperation, { type: 'conditionalTransform' }>['action']
+
+function applyConditionalAction(value: string, action: ConditionalAction): string {
+  if (action.kind === 'set-value') return action.value
+  return replaceLiteral(value, action.find, action.replace, action.caseSensitive, action.replaceAll)
+}
+
+function hasFormulaInColumns(
+  rowCount: number,
+  columnIndexes: readonly number[],
+  cellSemanticsAt: (rowIndex: number, columnIndex: number) => ExcelProjectedCellSemantics,
+): boolean {
+  for (let rowIndex = 0; rowIndex < rowCount; rowIndex += 1) {
+    for (const columnIndex of columnIndexes) {
+      if (cellSemanticsAt(rowIndex, columnIndex).formula) return true
+    }
+  }
+  return false
+}
+
+function createDerivedKind(columnId: string) {
+  return {
+    columnId,
+    kind: 'text' as const,
+    source: 'user-declared' as const,
+    unparsedCount: 0,
+    sampleUnparsed: [],
+  }
+}
+
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
