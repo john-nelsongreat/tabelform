@@ -483,13 +483,29 @@ jobs:
             grep -q '"valid":false' "/tmp/tabelform-opc-preflight/$kind.json" || exit 1
           done
 
-      - name: Build the compact preflight for browser WASM
+      - name: Build and bind the compact preflight for browser WASM
         run: |
-          cargo build --quiet --manifest-path scripts/b6-6-opc-preflight/Cargo.toml \
-            --lib --target wasm32-unknown-unknown --release
+          manifest="scripts/b6-6-opc-preflight/Cargo.toml"
+          cargo build --quiet --manifest-path "$manifest" --lib \
+            --target wasm32-unknown-unknown --release
           wasm_path="scripts/b6-6-opc-preflight/target/wasm32-unknown-unknown/release/tabelform_opc_preflight.wasm"
           stat -c '%n %s bytes' "$wasm_path" > /tmp/tabelform-opc-preflight/wasm-size.txt
           cp "$wasm_path" /tmp/tabelform-opc-preflight/tabelform_opc_preflight.wasm
+          wasm_bindgen_version=$(python - <<'PY'
+          import tomllib
+          with open("scripts/b6-6-opc-preflight/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))
+          PY
+          )
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          mkdir -p /tmp/tabelform-opc-preflight/pkg
+          wasm-bindgen --target web --out-dir /tmp/tabelform-opc-preflight/pkg "$wasm_path"
+          node scripts/b6-6-opc-preflight/smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-probes \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/wasm-worker-smoke.json
 
       - name: Upload OPC preflight evidence
         if: always()
