@@ -89,8 +89,12 @@ try {
         const response = waitForMessage(test.name);
         worker.postMessage({ name: test.name, bytes, startedAt: performance.now() }, [bytes]);
         const result = await response;
-        assert.equal(result.valid, test.expected, test.name + ': ' + (result.error || 'unexpected validity'));
-        if (test.writer) assert.equal(result.writer, test.writer, test.name + ': wrong writer route');
+        if (result.valid !== test.expected) {
+          throw new Error(test.name + ': ' + (result.error || 'unexpected validity'));
+        }
+        if (test.writer && result.writer !== test.writer) {
+          throw new Error(test.name + ': wrong writer route ' + result.writer);
+        }
         if (result.valid && result.output) {
           const output = new Uint8Array(result.output);
           results.push({ ...result, output: Array.from(output) });
