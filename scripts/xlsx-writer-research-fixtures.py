@@ -62,6 +62,10 @@ def verify(source: Path, output: Path) -> dict:
             src, dst = set(src_names), set(out_names)
             src_hash = {n: hashlib.sha256(zin.read(n)).hexdigest() for n in src}
             dst_hash = {n: hashlib.sha256(zout.read(n)).hexdigest() for n in dst}
+            source_sheet = zin.read("xl/worksheets/sheet1.xml")
+            output_sheet = zout.read("xl/worksheets/sheet1.xml")
+            source_has_alternate = b"mc:AlternateContent" in source_sheet
+            output_has_alternate = b"mc:AlternateContent" in output_sheet
             report.update({
                 "zipCrcTest": zout.testzip() is None,
                 "duplicateEntryNames": len(out_names) != len(dst),
@@ -74,7 +78,7 @@ def verify(source: Path, output: Path) -> dict:
                 "worksheetExtensionPreserved": b"TABELFORM_B66_WORKSHEET_EXTENSION" in zout.read("xl/worksheets/sheet1.xml"),
                 "workbookOpaqueRelationshipPreserved": b"urn:tabelform:writer-research:opaque-part" in zout.read("xl/_rels/workbook.xml.rels"),
                 "opaqueContentTypePreserved": b"tabelform-writer-research.xml" in zout.read("[Content_Types].xml"),
-                "alternateContentCellPreserved": b"mc:AlternateContent" in zout.read("xl/worksheets/sheet1.xml"),
+                "alternateContentCellPreserved": source_has_alternate == output_has_alternate,
                 "wrappedSharedStringPreserved": b"WRAPPED_ONLY_SHARED_STRING" in zout.read("xl/sharedStrings.xml"),
             })
             bad_xml = []
@@ -89,10 +93,13 @@ def verify(source: Path, output: Path) -> dict:
                 strings = ["".join(node.itertext()) for node in sst_root.findall(ns_main + "si")]
                 sheet_root = ET.fromstring(zout.read("xl/worksheets/sheet1.xml"))
                 mc_ac = sheet_root.find(".//{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent")
-                choice_cell = mc_ac.find(".//" + ns_main + "c") if mc_ac is not None else None
-                value_node = choice_cell.find(ns_main + "v") if choice_cell is not None else None
-                string_index = int(value_node.text) if value_node is not None and value_node.text else -1
-                report["wrappedSharedStringIndexValid"] = 0 <= string_index < len(strings) and "WRAPPED_ONLY_SHARED_STRING" in strings[string_index]
+                if not source_has_alternate:
+                    report["wrappedSharedStringIndexValid"] = True
+                else:
+                    choice_cell = mc_ac.find(".//" + ns_main + "c") if mc_ac is not None else None
+                    value_node = choice_cell.find(ns_main + "v") if choice_cell is not None else None
+                    string_index = int(value_node.text) if value_node is not None and value_node.text else -1
+                    report["wrappedSharedStringIndexValid"] = 0 <= string_index < len(strings) and "WRAPPED_ONLY_SHARED_STRING" in strings[string_index]
             except Exception as exc:
                 report["wrappedSharedStringIndexValid"] = False
                 report["wrappedSharedStringIndexError"] = str(exc)
