@@ -145,6 +145,7 @@ jobs:
       - name: Install LibreOffice Calc
         run: |
           sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -iname '*microsoft*' -exec sh -c 'mv "$1" "$1.disabled"' _ {} +
+          sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30
           timeout 180s sudo apt-get install -y --no-install-recommends libreoffice-calc
       - name: Reopen and save XLSX independently
         run: |
