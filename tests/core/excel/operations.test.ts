@@ -816,6 +816,26 @@ describe('B6.4 text and conditional transformations', () => {
     expect(result.projection.formulaCellAddresses).toContain('A2')
   })
 
+
+  test('rejects cached formula conversion when split output shares source lineage', () => {
+    const source = makeSingleColumnProjection(['A-B', 'C-D'], { formulaCellAddresses: ['A2'] })
+    const split = apply({
+      type: 'splitColumn', columnId: 'value', delimiter: '-',
+      outputColumnNames: ['Left', 'Right'], remainder: 'last',
+      keepSourceColumn: true, formulaPolicy: 'exclude-formula-cells',
+    }, source)
+    expect(split.ok).toBe(true)
+    if (!split.ok) throw new Error('Expected formula-excluding split to succeed.')
+    const converted = apply({
+      type: 'convertColumn', columnId: 'derived:value:split:1', targetKind: 'text',
+      formulaPolicy: 'include-cached-values', onInvalid: 'keep-original',
+    }, split.projection)
+    expect(converted).toMatchObject({
+      ok: false,
+      errors: [{ code: 'formula-transform-unsupported' }],
+    })
+  })
+
   test('requires confirmation for split and combine preview plans', () => {
     const split = previewExcelWorksheetOperation(makeSingleColumnProjection(['a-b']), {
       type: 'splitColumn', columnId: 'value', delimiter: '-',
