@@ -563,3 +563,53 @@ jobs:
           path: /tmp/tabelform-opc-preflight/
           if-no-files-found: error
           retention-days: 30
+
+  opc-preflight-browser:
+    name: Run OPC preflight inside a real Chromium Web Worker
+    needs: [writer-research, opc-preflight-research]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Download preflight WASM evidence
+        uses: actions/download-artifact@v6
+        with:
+          name: b6-6-opc-preflight
+          path: /tmp/tabelform-opc-preflight
+
+      - name: Download writer fixture evidence
+        uses: actions/download-artifact@v6
+        with:
+          name: b6-6-xlsx-writer-research
+          path: /tmp/tabelform-xlsx-writer-research
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/tabelform-browser-test --no-audit --no-fund playwright@1.57.0
+          npx --prefix /tmp/tabelform-browser-test playwright install --with-deps chromium
+
+      - name: Validate packages in Chromium Web Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          node scripts/b6-6-opc-preflight/browser-smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+
+      - name: Upload Chromium worker evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-opc-preflight-chromium
+          path: /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+          if-no-files-found: error
+          retention-days: 30
