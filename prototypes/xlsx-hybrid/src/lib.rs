@@ -108,7 +108,7 @@ mod tests {
             "untouched opaque package content remains unchanged"
         );
 
-        let mut reopened = Workbook::from_bytes(output).expect("patched workbook reopens");
+        let reopened = Workbook::from_bytes(output).expect("patched workbook reopens");
         let value = reopened.get_cell("Data", "A1").expect("patched cell reads");
         assert_eq!(value.value.to_string(), "prototype & verified");
     }
