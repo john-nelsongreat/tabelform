@@ -386,6 +386,12 @@ jobs:
           }
           run_candidate opencalc
           run_candidate ironsheet
+          if [ -f /tmp/tabelform-xlsx-writer-research/ironsheet-opaque-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-raw-record-verify.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              /tmp/tabelform-xlsx-writer-research/ironsheet-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/ironsheet-raw-record-verify.json
+          fi
           run_candidate office-kit
           run_candidate xlsxflow
           run_candidate hucre
@@ -436,7 +442,7 @@ jobs:
           source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
           zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
           python scripts/xlsx-writer-security-fixtures.py "$source" "$zip64" zip64
-          for id in betteroffice xlsxflow hucre; do
+          for id in opencalc ironsheet betteroffice xlsxflow hucre; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/zip64-evaluate.mjs"
             XLSX_WRITER_CANDIDATE="$id" \
@@ -505,7 +511,7 @@ jobs:
           python scripts/xlsx-writer-large-fixture.py --rows 100000 \
             --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
             > /tmp/tabelform-xlsx-writer-research/large-fixture.json
-          for id in betteroffice xlsxflow ts-xlsx hucre; do
+          for id in betteroffice xlsxflow ts-xlsx hucre ironsheet; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-research.mjs "$prefix/large-evaluate.mjs"
             /usr/bin/time -f '%M' -o "/tmp/tabelform-xlsx-writer-research/$id-large-peak-rss-kb.txt" \
