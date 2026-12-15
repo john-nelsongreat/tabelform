@@ -58,7 +58,7 @@ try {
   await page.goto('http://127.0.0.1:' + address.port + '/');
   const results = await page.evaluate(async () => {
     const cases = [
-      { name: 'valid', path: '/fixtures/valid.xlsx', expected: true, writer: 'sheetpatch-byte-preserving' },
+      { name: 'valid', path: '/fixtures/valid.xlsx', expected: true, writer: 'sheetpatch-patch' },
       { name: 'zip64', path: '/fixtures/zip64.xlsx', expected: true, writer: 'rxls-zip64-fallback' },
       { name: 'crc', path: '/fixtures/crc.xlsx', expected: false },
       { name: 'duplicate', path: '/fixtures/duplicate.xlsx', expected: false },
