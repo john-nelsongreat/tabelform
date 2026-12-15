@@ -83,6 +83,19 @@ def verify(source: Path, output: Path) -> dict:
                     try: ET.fromstring(zout.read(name))
                     except Exception as exc: bad_xml.append({"part": name, "error": str(exc)})
             report["malformedXmlParts"] = bad_xml
+            try:
+                sst_root = ET.fromstring(zout.read("xl/sharedStrings.xml"))
+                ns_main = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+                strings = ["".join(node.itertext()) for node in sst_root.findall(ns_main + "si")]
+                sheet_root = ET.fromstring(zout.read("xl/worksheets/sheet1.xml"))
+                mc_ac = sheet_root.find(".//{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent")
+                choice_cell = mc_ac.find(".//" + ns_main + "c") if mc_ac is not None else None
+                value_node = choice_cell.find(ns_main + "v") if choice_cell is not None else None
+                string_index = int(value_node.text) if value_node is not None and value_node.text else -1
+                report["wrappedSharedStringIndexValid"] = 0 <= string_index < len(strings) and "WRAPPED_ONLY_SHARED_STRING" in strings[string_index]
+            except Exception as exc:
+                report["wrappedSharedStringIndexValid"] = False
+                report["wrappedSharedStringIndexError"] = str(exc)
             bad_rels = []
             for name in out_names:
                 if not name.endswith(".rels"): continue
@@ -107,7 +120,7 @@ def verify(source: Path, output: Path) -> dict:
             report["independentReopenError"] = str(exc)
     except Exception as exc:
         report["verificationError"] = str(exc)
-    checks = ["zipCrcTest", "noMissingParts", "opaquePartPreservedByteForByte", "alternateContentCellPreserved", "wrappedSharedStringPreserved", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
+    checks = ["zipCrcTest", "noMissingParts", "opaquePartPreservedByteForByte", "alternateContentCellPreserved", "wrappedSharedStringPreserved", "wrappedSharedStringIndexValid", "opaquePartPresent", "workbookExtensionPreserved", "worksheetExtensionPreserved", "workbookOpaqueRelationshipPreserved", "opaqueContentTypePreserved", "editedCellMatches"]
     report["noMissingParts"] = not report.get("missingParts")
     report["requiredChecks"] = {k: report.get(k) is True for k in checks}
     report["researchPass"] = all(report["requiredChecks"].values()) and not report.get("malformedXmlParts") and not report.get("brokenInternalRelationships") and not report.get("duplicateEntryNames")
