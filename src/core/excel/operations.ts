@@ -80,6 +80,69 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
     dateOrder: z.enum(['ymd', 'mdy', 'dmy']).optional().default('ymd'),
     allowExcelSerial: z.boolean().optional().default(false),
   }).strict(),
+  z.object({
+    type: z.literal('transformText'),
+    columnIds: columnIdsSchema,
+    formulaPolicy: formulaPolicySchema,
+    action: z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('trim'),
+        mode: z.enum(['both', 'start', 'end']),
+        collapseWhitespace: z.boolean(),
+      }).strict(),
+      z.object({ kind: z.literal('case'), mode: z.enum(['upper', 'lower', 'title']) }).strict(),
+      z.object({
+        kind: z.literal('replace'),
+        find: z.string().min(1).max(1_000),
+        replace: z.string().max(32_767),
+        caseSensitive: z.boolean(),
+        replaceAll: z.boolean(),
+      }).strict(),
+    ]),
+  }).strict(),
+  z.object({
+    type: z.literal('conditionalTransform'),
+    columnId: z.string().min(1).max(128),
+    formulaPolicy: formulaPolicySchema,
+    condition: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('equals'), value: z.string(), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('contains'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('starts-with'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('ends-with'), value: z.string().min(1), caseSensitive: z.boolean() }).strict(),
+      z.object({ kind: z.literal('is-blank') }).strict(),
+      z.object({ kind: z.literal('is-empty-string') }).strict(),
+      z.object({ kind: z.literal('is-whitespace') }).strict(),
+    ]),
+    action: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('set-value'), value: z.string().max(32_767) }).strict(),
+      z.object({
+        kind: z.literal('replace-text'),
+        find: z.string().min(1).max(1_000),
+        replace: z.string().max(32_767),
+        caseSensitive: z.boolean(),
+        replaceAll: z.boolean(),
+      }).strict(),
+    ]),
+  }).strict(),
+  z.object({
+    type: z.literal('splitColumn'),
+    columnId: z.string().min(1).max(128),
+    delimiter: z.string().min(1).max(128),
+    outputColumnNames: z.array(z.string().trim().min(1).max(255)).min(2).max(50)
+      .refine((names) => new Set(names.map((name) => name.toLocaleLowerCase('en-US'))).size === names.length),
+    remainder: z.enum(['last', 'discard']),
+    keepSourceColumn: z.boolean(),
+  }).strict(),
+  z.object({
+    type: z.literal('combineColumns'),
+    columnIds: z.array(z.string().min(1).max(128)).min(2).max(16_384)
+      .refine((ids) => new Set(ids).size === ids.length),
+    outputColumnName: z.string().trim().min(1).max(255),
+    delimiter: z.string().max(128),
+    trimValues: z.boolean(),
+    skipEmptyValues: z.boolean(),
+    keepSourceColumns: z.boolean(),
+  }).strict(),
 ])
 
 export type ExcelWorksheetOperation = z.infer<typeof excelWorksheetOperationSchema>
@@ -96,6 +159,7 @@ export type ExcelWorksheetOperationErrorCode =
   | 'duplicate-column-name'
   | 'cell-semantics-incomplete'
   | 'invalid-conversion'
+  | 'formula-transform-unsupported'
 
 export interface ExcelWorksheetOperationError {
   code: ExcelWorksheetOperationErrorCode
@@ -110,6 +174,7 @@ export interface ExcelWorksheetOperationReport {
   columnsAfter: number
   rowsRemoved: number
   columnsRemoved: number
+  columnsAdded: number
   rowsAffected: number
   columnsAffected: number
   cellsAffected: number
@@ -156,6 +221,12 @@ function validateProjection(
     || projection.view.rowCount !== rowCount
     || projection.view.kinds.length !== columnCount
     || projection.columnOrigins.length !== columnCount
+    || projection.columnSourceIndexes.length !== columnCount
+    || projection.columnSourceIndexes.some((indexes) =>
+      indexes.length === 0
+      || new Set(indexes).size !== indexes.length
+      || indexes.some((index) => !Number.isInteger(index) || index < 1 || index > 16_384),
+    )
     || projection.rowOrigins.length !== rowCount
     || projection.cellOrigins.length !== rowCount
     || projection.view.rows.some((row) => row.length !== columnCount)
@@ -231,11 +302,18 @@ function impactWarnings(
     || operation.type === 'reorderRows'
     || operation.type === 'reorderColumns'
     || operation.type === 'removeDuplicates'
+    || operation.type === 'splitColumn'
+    || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
   let includesFormulaCachedValues = false
   if (operation.type === 'handleMissingValues') {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
-  } else if (operation.type === 'removeDuplicates' || operation.type === 'convertColumn') {
+  } else if (
+    operation.type === 'removeDuplicates'
+    || operation.type === 'convertColumn'
+    || operation.type === 'transformText'
+    || operation.type === 'conditionalTransform'
+  ) {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
 
@@ -312,6 +390,7 @@ function withColumns(
       rows: projection.view.rows.map((row) => indexes.map((index) => row[index]!)),
     },
     columnOrigins: indexes.map((index) => projection.columnOrigins[index]!),
+    columnSourceIndexes: indexes.map((index) => projection.columnSourceIndexes[index]!),
     cellOrigins: projection.cellOrigins.map((row) => indexes.map((index) => row[index]!)),
   }
 }
@@ -544,7 +623,11 @@ export function applyExcelWorksheetOperation(
   if (
     (parsed.data.type === 'handleMissingValues'
       || parsed.data.type === 'removeDuplicates'
-      || parsed.data.type === 'convertColumn')
+      || parsed.data.type === 'convertColumn'
+      || parsed.data.type === 'transformText'
+      || parsed.data.type === 'conditionalTransform'
+      || parsed.data.type === 'splitColumn'
+      || parsed.data.type === 'combineColumns')
     && !projection.cellSemanticsComplete
   ) {
     return missingSemanticsError()
@@ -558,6 +641,7 @@ export function applyExcelWorksheetOperation(
   let next = projection
   let rowsAffected = 0
   let columnsAffected = 0
+  let columnsAdded = 0
   let cellsAffected = 0
   let missingCellsDetected = 0
   let filledCells = 0
@@ -879,6 +963,7 @@ export function applyExcelWorksheetOperation(
       convertedCells,
       conversionFailures,
       conversionSamples,
+      columnsAdded,
       warnings,
     },
   }
@@ -906,6 +991,10 @@ export function isDestructiveExcelWorksheetOperation(
     || operation.type === 'removeColumns'
     || operation.type === 'removeDuplicates'
     || operation.type === 'convertColumn'
+    || operation.type === 'transformText'
+    || operation.type === 'conditionalTransform'
+    || operation.type === 'splitColumn'
+    || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
 }
 
