@@ -85,7 +85,7 @@ mod tests {
     fn raw_member_records(bytes: &[u8], wanted: &str) -> (Vec<u8>, Vec<u8>) {
         let eocd = bytes
             .windows(4)
-            .rposition(|window| window == b"PK\\x05\\x06")
+            .rposition(|window| window == b"PK\x05\x06")
             .expect("ZIP end record");
         let entry_count = u16::from_le_bytes([bytes[eocd + 10], bytes[eocd + 11]]);
         let directory_offset = u32::from_le_bytes([
@@ -96,7 +96,7 @@ mod tests {
         ]) as usize;
         let mut cursor = directory_offset;
         for _ in 0..entry_count {
-            assert_eq!(&bytes[cursor..cursor + 4], b"PK\\x01\\x02");
+            assert_eq!(&bytes[cursor..cursor + 4], b"PK\x01\x02");
             let name_len = u16::from_le_bytes([bytes[cursor + 28], bytes[cursor + 29]]) as usize;
             let extra_len = u16::from_le_bytes([bytes[cursor + 30], bytes[cursor + 31]]) as usize;
             let comment_len = u16::from_le_bytes([bytes[cursor + 32], bytes[cursor + 33]]) as usize;
@@ -110,7 +110,7 @@ mod tests {
                     bytes[cursor + 44],
                     bytes[cursor + 45],
                 ]) as usize;
-                assert_eq!(&bytes[local_offset..local_offset + 4], b"PK\\x03\\x04");
+                assert_eq!(&bytes[local_offset..local_offset + 4], b"PK\x03\x04");
                 let local_name_len =
                     u16::from_le_bytes([bytes[local_offset + 26], bytes[local_offset + 27]])
                         as usize;
@@ -128,7 +128,7 @@ mod tests {
                 let flags = u16::from_le_bytes([bytes[cursor + 8], bytes[cursor + 9]]);
                 let descriptor_len = if flags & 0x0008 == 0 {
                     0
-                } else if bytes.get(data_end..data_end + 4) == Some(b"PK\\x07\\x08") {
+                } else if bytes.get(data_end..data_end + 4) == Some(b"PK\x07\x08") {
                     16
                 } else {
                     12
