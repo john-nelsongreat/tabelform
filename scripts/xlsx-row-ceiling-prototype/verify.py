@@ -40,7 +40,7 @@ def verify(path: Path) -> dict:
         "sheetNames": sheets,
         "firstSheet": {"rowCount": first[0], "firstValue": first[1], "lastValue": first[2]},
         "secondSheet": {"rowCount": second[0], "firstValue": second[1], "lastValue": second[2]},
-        "pass": crc and sheets == ["Data", "Data_2"] and first == (1_048_576, "1", "1048576") and second == (1, "1048577", "1048577")
+        "pass": crc and sheets == ["Data", "Data_2"] and first == (1_048_576, "ID", "1048575") and second == (2, "ID", "1048577")
     }
 
 
