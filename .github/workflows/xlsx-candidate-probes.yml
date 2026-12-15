@@ -410,6 +410,9 @@ jobs:
                       info.extra = (info.extra or b"") + marker
                   zout.writestr(info, data)
           PY
+          "$binary" /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.json
           zip_binary="scripts/b6-6-zipcore-probe/target/release/zip-crate-probe"
           cargo build --release --manifest-path "$manifest"
           cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-tree.txt
