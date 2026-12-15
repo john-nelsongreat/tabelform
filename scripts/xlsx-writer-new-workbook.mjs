@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** B6.6 new-workbook authoring probe. Run inside an isolated candidate prefix. */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const id = process.env.XLSX_WRITER_CANDIDATE;
