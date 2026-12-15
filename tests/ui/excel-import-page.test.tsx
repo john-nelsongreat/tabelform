@@ -632,7 +632,7 @@ describe('Excel import screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply operation' }))
     await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
     expect(screen.getByRole('table')).toHaveTextContent('Code revised')
-    expect(screen.getByText(/1 applied \\/ 1 recorded/)).toBeInTheDocument()
+    expect(screen.getByText(/1 applied \/ 1 recorded/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
