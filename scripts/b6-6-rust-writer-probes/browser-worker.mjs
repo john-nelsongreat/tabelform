@@ -1,3 +1,4 @@
+/* global self */
 import initPreflight, { preflight_xlsx } from '/preflight/tabelform_opc_preflight.js';
 import initSheetpatch, { sheetpatch_set_text } from '/writer/wasm-sheetpatch/sheetpatch.js';
 
