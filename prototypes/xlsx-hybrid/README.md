@@ -30,11 +30,17 @@ The isolated crate tests a minimal OOXML package, one text-cell edit, reopen/rea
 source immutability, untouched opaque-part content, and byte-identical no-op save.
 CI also checks compilation for `wasm32-unknown-unknown`.
 
-Prototype 2 now includes adversarial local/central extra fields, package-wide raw-record
+Prototype 2 includes adversarial local/central extra fields, package-wide raw-record
 comparisons for untouched OOXML parts, source immutability, literal formula-like text,
 fail-closed invalid-input handling, formula protection, unsupported-markup refusal,
-and no-op byte identity. CI runs native tests, strict Clippy, Rust formatting, and a
-WebAssembly compile check.
+and no-op byte identity.
+
+Prototype 3 adds a feature-rich OOXML fixture covering workbook and worksheet extension
+markers, custom package relationships and content-type declarations, shared strings,
+an untouched formula cell and cached value, unchanged package-part inventory, and
+byte-exact opaque custom XML. The edited workbook is reopened through SheetPatch.
+
+CI runs native tests, strict Clippy, Rust formatting, and a WebAssembly compile check.
 
 A browser Worker smoke test and independent LibreOffice reopen checks remain separate
 integration gates; they are not claimed as completed by this isolated Rust CI.
