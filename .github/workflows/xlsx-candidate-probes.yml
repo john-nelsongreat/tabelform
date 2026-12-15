@@ -487,9 +487,9 @@ jobs:
         run: |
           cargo build --quiet --manifest-path scripts/b6-6-opc-preflight/Cargo.toml \
             --lib --target wasm32-unknown-unknown --release
-          stat -c '%n %s bytes' \
-            target/wasm32-unknown-unknown/release/tabelform_opc_preflight.wasm \
-            > /tmp/tabelform-opc-preflight/wasm-size.txt
+          wasm_path="scripts/b6-6-opc-preflight/target/wasm32-unknown-unknown/release/tabelform_opc_preflight.wasm"
+          stat -c '%n %s bytes' "$wasm_path" > /tmp/tabelform-opc-preflight/wasm-size.txt
+          cp "$wasm_path" /tmp/tabelform-opc-preflight/tabelform_opc_preflight.wasm
 
       - name: Upload OPC preflight evidence
         if: always()
