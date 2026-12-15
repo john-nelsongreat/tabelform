@@ -40,9 +40,11 @@ pub fn validate(bytes: &[u8]) -> Result<ValidationReport, String> {
         let mut file = archive.by_index(index)
             .map_err(|error| format!("cannot read ZIP entry {index}: {error}"))?;
         let raw_name = std::str::from_utf8(file.name_raw())
-            .map_err(|_| "ZIP entry name is not UTF-8")?;
+            .map_err(|_| "ZIP entry name is not UTF-8")?
+            .to_owned();
         let name = file.name()
-            .map_err(|error| format!("invalid ZIP entry name: {error}"))?;
+            .map_err(|error| format!("invalid ZIP entry name: {error}"))?
+            .into_owned();
         if name.as_bytes() != raw_name.as_bytes() {
             return Err(format!("Unicode Path extra field changes the package part name: {raw_name}"));
         }
