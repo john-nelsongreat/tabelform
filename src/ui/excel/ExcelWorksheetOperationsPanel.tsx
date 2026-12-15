@@ -69,18 +69,33 @@ interface Props {
 }
 
 function parseNumberList(value: string): number[] {
-  return value.split(',').map((item) => item.trim()).filter(Boolean).map(Number)
+  const result: number[] = []
+  for (const token of value.split(',').map((item) => item.trim()).filter(Boolean)) {
+    const range = /^(\\d+)\\s*-\\s*(\\d+)$/.exec(token)
+    if (range !== null) {
+      const start = Number(range[1])
+      const end = Number(range[2])
+      if (!Number.isInteger(start) || !Number.isInteger(end) || end < start || end - start > 100_000) {
+        return [Number.NaN]
+      }
+      for (let value = start; value <= end; value += 1) result.push(value)
+    } else {
+      const number = Number(token)
+      result.push(Number.isInteger(number) ? number : Number.NaN)
+    }
+    if (result.length > 100_000) return [Number.NaN]
+  }
+  return result
 }
 
 function initialBuilder(projection: ExcelWorksheetDatasetProjection): BuilderState {
   const ids = projection.view.kinds.map((kind) => kind.columnId)
-  const rowOrder = projection.rowOrigins.map((origin) => origin.row).join(', ')
   return {
     type: 'transformText',
     columnId: ids[0] ?? '',
     columnIds: ids.slice(0, Math.min(2, ids.length)),
-    sourceRows: rowOrder,
-    orderRows: rowOrder,
+    sourceRows: '',
+    orderRows: '',
     orderColumns: ids.map((_, index) => index + 1).join(', '),
     name: '',
     value: '',
@@ -331,7 +346,7 @@ export function ExcelWorksheetOperationsPanel({
             Worksheet row numbers (comma-separated)
             <input className={FIELD} value={form.type === 'reorderRows' ? form.orderRows : form.sourceRows}
               onChange={(event) => update(form.type === 'reorderRows' ? 'orderRows' : 'sourceRows', event.target.value)} />
-            <span className={PROSE}>Use the original worksheet row numbers shown in the source order.</span>
+            <span className={PROSE}>Use worksheet row numbers or ranges, e.g. 2-20, 25. Reordering requires every current source row exactly once.</span>
           </label>
         )}
 
