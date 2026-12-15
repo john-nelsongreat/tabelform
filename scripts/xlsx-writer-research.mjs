@@ -23,7 +23,21 @@ let before = null;
 
 try {
   const started = performance.now();
-  if (id === 'office-kit') {
+  if (id === 'ironsheet') {
+    const api = await import('@ironsheet/node');
+    const wb = await api.openWorkbook(bytes);
+    readMs = performance.now() - started;
+    const cell = await wb.readCell('Data', 'B2');
+    before = cell?.value ?? null;
+    const editStarted = performance.now();
+    await wb.patchCell('Data', 'B2', marker);
+    output = await wb.write();
+    editWriteMs = performance.now() - editStarted;
+    const validation = await wb.validate();
+    if (validation.summary.errors !== 0) {
+      throw new Error('Ironsheet validation failed: ' + JSON.stringify(validation.summary));
+    }
+  } else if (id === 'office-kit') {
     const io = await import('@office-kit/xlsx/io');
     const wbApi = await import('@office-kit/xlsx/workbook');
     const wsApi = await import('@office-kit/xlsx/worksheet');
