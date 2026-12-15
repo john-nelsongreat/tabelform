@@ -58,7 +58,7 @@ def build(source: Path, target: Path, kind: str):
             "kind": kind, "path": str(target), "compressedBytes": target.stat().st_size,
             "entryCount": len(z.infolist()),
             "declaredUncompressedBytes": sum(i.file_size for i in z.infolist()),
-            "testzip": z.testzip()
+            "testzip": None if kind == "oversized" else z.testzip()
         }, default=str))
 
 if __name__ == "__main__":
