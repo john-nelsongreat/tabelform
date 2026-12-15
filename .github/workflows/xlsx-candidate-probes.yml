@@ -348,3 +348,76 @@ jobs:
           path: /tmp/tabelform-xlsx-writer-research/
           if-no-files-found: error
           retention-days: 30
+
+  node22-compatibility:
+    name: Node 22.13 compatibility for leading candidates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22.13
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install independent workbook oracle
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+
+      - name: Build opaque source fixture
+        run: |
+          python scripts/xlsx-candidate-fixtures.py build
+          python scripts/xlsx-writer-research-fixtures.py inject \
+            /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
+
+      - name: Install leading candidates with Node 22.13
+        run: |
+          set -euo pipefail
+          for id in betteroffice ts-xlsx xlsxflow office-kit; do
+            mkdir -p "/tmp/node22-$id"
+            printf '{"name":"node22-xlsx-research","version":"1.0.0","private":true}\n' > "/tmp/node22-$id/package.json"
+          done
+          npm install --prefix /tmp/node22-betteroffice --ignore-scripts --no-audit --no-fund @betteroffice/xlsx@0.6.1
+          npm install --prefix /tmp/node22-ts-xlsx --ignore-scripts --no-audit --no-fund @shbernal/ts-xlsx@4.0.0
+          npm install --prefix /tmp/node22-xlsxflow --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm install --prefix /tmp/node22-office-kit --ignore-scripts --no-audit --no-fund @office-kit/xlsx@0.28.0
+
+      - name: Run Node 22.13 edit-save probes
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-node22-writer
+          for id in betteroffice ts-xlsx xlsxflow office-kit; do
+            prefix="/tmp/node22-$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/evaluate.mjs"
+            XLSX_WRITER_CANDIDATE="$id" \
+            XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx" \
+            XLSX_WRITER_OUT="/tmp/tabelform-node22-writer" \
+              node "$prefix/evaluate.mjs" > "/tmp/tabelform-node22-writer/$id-run.json" 2>&1
+            output="/tmp/tabelform-node22-writer/$id-opaque-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-research-fixtures.py verify \
+                /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx "$output" \
+                > "/tmp/tabelform-node22-writer/$id-verify.json"
+            else
+              printf '{"candidate":"%s","runtimeCompatible":false}\n' "$id" \
+                > "/tmp/tabelform-node22-writer/$id-verify.json"
+            fi
+          done
+          node --version > /tmp/tabelform-node22-writer/node-version.txt
+
+      - name: Upload Node 22.13 compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-node22-compatibility
+          path: /tmp/tabelform-node22-writer/
+          if-no-files-found: error
+          retention-days: 30
