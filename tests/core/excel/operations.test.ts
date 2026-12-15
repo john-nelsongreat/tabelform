@@ -227,6 +227,18 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     expect(result.report.warnings.join(' ')).toContain('merged cells')
   })
 
+  test('does not leak chart warnings from another worksheet', () => {
+    const workbook = makeWorkbook({
+      fidelity: [
+        { feature: 'charts', status: 'unsupported', detail: 'A chart exists on another sheet.', affectedPartPaths: ['xl/charts/chart2.xml'] },
+      ],
+    })
+    const result = apply({ type: 'removeRows', sourceRows: [3] }, makeProjection(), workbook)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected structural operation to succeed.')
+    expect(result.report.warnings.join(' ')).not.toContain('chart')
+  })
+
   test('does not mutate the source projection', () => {
     const projection = makeProjection()
     const before = JSON.stringify(projection)

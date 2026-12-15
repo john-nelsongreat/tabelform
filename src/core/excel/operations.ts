@@ -179,10 +179,6 @@ function impactWarnings(
       && record.affectedPartPaths.includes(worksheet.partPath),
   )
   const chartsPresent = worksheet.drawingPartPaths.length > 0
-    || workbook.fidelity.some(
-      (record) => record.feature === 'charts'
-        && record.affectedPartPaths.length > 0,
-    )
   const namesPresent = workbook.definedNames.some(
     (definedName) => definedName.scopeSheetId === worksheet.id
       || definedName.formulaText.toLocaleLowerCase('en-US').includes(
