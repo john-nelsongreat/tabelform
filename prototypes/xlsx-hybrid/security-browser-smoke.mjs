@@ -66,7 +66,13 @@ try {
         { name: 'dtd', fileName: 'dtd.xlsx', preflight: false, patch: false, code: 'workbook-metadata-invalid' },
         { name: 'unsupported-compression', fileName: 'unsupported-compression.xlsx', preflight: false, patch: false, code: 'unsupported-compression' },
         { name: 'zip64', fileName: 'zip64.xlsx', preflight: false, patch: false, code: 'unsupported-archive' },
-        { name: 'too-many-entries', fileName: 'too-many-entries.xlsx', preflight: false, patch: false, code: 'too-many-entries' }
+        { name: 'too-many-entries', fileName: 'too-many-entries.xlsx', preflight: false, patch: false, code: 'too-many-entries' },
+        { name: 'local-method-mismatch', fileName: 'local-method-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
+        { name: 'local-crc-mismatch', fileName: 'local-crc-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
+        { name: 'local-size-mismatch', fileName: 'local-size-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
+        { name: 'local-name-mismatch', fileName: 'local-name-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
+        { name: 'duplicate-local-offset', fileName: 'duplicate-local-offset.xlsx', preflight: false, patch: false, code: 'corrupt-archive' },
+        { name: 'eocd-count-mismatch', fileName: 'eocd-count-mismatch.xlsx', preflight: false, patch: false, code: 'corrupt-archive' }
       ];
       const results = [];
       for (const test of cases) {
