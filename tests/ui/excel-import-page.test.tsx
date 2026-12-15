@@ -43,10 +43,10 @@ function worksheet(overrides: Partial<ExcelWorksheet> = {}): ExcelWorksheet {
   }
 }
 
-function inspection(worksheets: ExcelWorksheet[]): ExcelWorkbookInspectionResult {
+function inspection(worksheets: ExcelWorksheet[], workbookId = 'workbook-1'): ExcelWorkbookInspectionResult {
   const workbook: ExcelWorkbook = {
     schemaVersion: 1,
-    id: 'workbook-1',
+    id: workbookId,
     sourceFileId: 'source-1',
     fileName: FILE_NAME,
     format: 'xlsx',
@@ -604,7 +604,7 @@ describe('Excel import screen', () => {
 
   it('previews operations separately, invalidates stale previews, and supports undo and redo', async () => {
     const engine = fakeEngine()
-    engine.onInspect = async () => inspection([DATA])
+    engine.onInspect = async (input) => inspection([DATA], input.workbookId)
     engine.onExtract = async (input) => extractionFor(DATA, ROWS.Data!, input)
     setup(engine)
     await upload()
