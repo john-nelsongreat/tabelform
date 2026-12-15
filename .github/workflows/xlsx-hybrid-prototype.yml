@@ -307,6 +307,9 @@ jobs:
             --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
           npm ls --prefix /tmp/tabelform-xlsxflow-prototype --all --json \
             > /tmp/tabelform-xlsxflow-prototype/dependencies.json
+          grep -nE 'No ZIP64 support|ZIP64 not supported' \
+            /tmp/tabelform-xlsxflow-prototype/node_modules/@xlsxflow/core/dist/index.mjs \
+            > /tmp/tabelform-xlsxflow-prototype/zip64-limit-source.txt
           npm audit --prefix /tmp/tabelform-xlsxflow-prototype --audit-level=high --json \
             > /tmp/tabelform-xlsxflow-prototype/audit.json
           npm pack --ignore-scripts @xlsxflow/core@1.2.1 \
