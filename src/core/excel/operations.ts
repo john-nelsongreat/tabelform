@@ -69,6 +69,17 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
     trimValues: z.boolean(),
     formulaPolicy: formulaPolicySchema,
   }).strict(),
+  z.object({
+    type: z.literal('convertColumn'),
+    columnId: z.string().min(1).max(128),
+    targetKind: z.enum(['text', 'identifier', 'numeric', 'date', 'boolean']),
+    formulaPolicy: formulaPolicySchema,
+    onInvalid: z.enum(['keep-original', 'fail']),
+    decimalSeparator: z.enum(['.', ',']).optional().default('.'),
+    groupSeparator: z.enum([',', '.', ' ', '_']).nullable().optional().default(null),
+    dateOrder: z.enum(['ymd', 'mdy', 'dmy']).optional().default('ymd'),
+    allowExcelSerial: z.boolean().optional().default(false),
+  }).strict(),
 ])
 
 export type ExcelWorksheetOperation = z.infer<typeof excelWorksheetOperationSchema>
@@ -84,6 +95,7 @@ export type ExcelWorksheetOperationErrorCode =
   | 'invalid-reorder'
   | 'duplicate-column-name'
   | 'cell-semantics-incomplete'
+  | 'invalid-conversion'
 
 export interface ExcelWorksheetOperationError {
   code: ExcelWorksheetOperationErrorCode
@@ -104,6 +116,9 @@ export interface ExcelWorksheetOperationReport {
   missingCellsDetected: number
   filledCells: number
   duplicatesRemoved: number
+  convertedCells: number
+  conversionFailures: number
+  conversionSamples: readonly { rowSource: number; value: string }[]
   warnings: readonly string[]
 }
 
@@ -220,7 +235,7 @@ function impactWarnings(
   let includesFormulaCachedValues = false
   if (operation.type === 'handleMissingValues') {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
-  } else if (operation.type === 'removeDuplicates') {
+  } else if (operation.type === 'removeDuplicates' || operation.type === 'convertColumn') {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
 
@@ -313,10 +328,184 @@ function isMissingCell(
   return false
 }
 
+function parseNumericValue(
+  raw: string,
+  decimalSeparator: '.' | ',',
+  groupSeparator: ',' | '.' | ' ' | '_' | null,
+): string | null {
+  let value = raw.trim()
+  if (value === '') return null
+
+  let exponent = ''
+  const exponentIndex = value.search(/[eE]/)
+  if (exponentIndex >= 0) {
+    const exponentText = value.slice(exponentIndex + 1)
+    if (!/^[+-]?\d+$/.test(exponentText)) return null
+    exponent = 'e' + exponentText
+    value = value.slice(0, exponentIndex)
+  }
+
+  let sign = ''
+  if (value.startsWith('-') || value.startsWith('+')) {
+    sign = value[0] === '-' ? '-' : ''
+    value = value.slice(1)
+  }
+  if (value === '') return null
+
+  const parts = value.split(decimalSeparator)
+  if (parts.length > 2) return null
+  let integerPart = parts[0] ?? ''
+  const fractionPart = parts[1] ?? ''
+
+  if (groupSeparator !== null && integerPart.includes(groupSeparator)) {
+    const groups = integerPart.split(groupSeparator)
+    if (
+      groups.length < 2
+      || groups[0]!.length < 1
+      || groups[0]!.length > 3
+      || !/^\d+$/.test(groups[0]!)
+      || groups.slice(1).some((group) => group.length !== 3 || !/^\d{3}$/.test(group))
+    ) {
+      return null
+    }
+    integerPart = groups.join('')
+  }
+
+  if (integerPart !== '' && !/^\d+$/.test(integerPart)) return null
+  if (fractionPart !== '' && !/^\d+$/.test(fractionPart)) return null
+  if (integerPart === '' && fractionPart === '') return null
+  if (integerPart === '') integerPart = '0'
+  integerPart = integerPart.replace(/^0+(?=\d)/, '')
+
+  return sign + integerPart
+    + (parts.length === 2 ? '.' + fractionPart : '')
+    + exponent
+}
+
+function formatDateParts(year: number, month: number, day: number): string | null {
+  if (year < 1 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return null
+  const date = new Date(0)
+  date.setUTCHours(0, 0, 0, 0)
+  date.setUTCFullYear(year, month - 1, day)
+  if (
+    date.getUTCFullYear() !== year
+    || date.getUTCMonth() !== month - 1
+    || date.getUTCDate() !== day
+  ) return null
+  return String(year).padStart(4, '0')
+    + '-' + String(month).padStart(2, '0')
+    + '-' + String(day).padStart(2, '0')
+}
+
+function parseTimePart(value: string): string | null {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2})(?:\\.(\d{1,3}))?)?$/.exec(value)
+  if (!match) return null
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  const second = Number(match[3] ?? '0')
+  if (hour > 23 || minute > 59 || second > 59) return null
+  const fraction = match[4] ? '.' + match[4].padEnd(3, '0').replace(/0+$/, '') : ''
+  return String(hour).padStart(2, '0')
+    + ':' + String(minute).padStart(2, '0')
+    + ':' + String(second).padStart(2, '0')
+    + fraction
+}
+
+function parseDateValue(
+  raw: string,
+  dateOrder: 'ymd' | 'mdy' | 'dmy',
+  allowExcelSerial: boolean,
+  decimalSeparator: '.' | ',',
+  groupSeparator: ',' | '.' | ' ' | '_' | null,
+  dateSystem: ExcelWorkbook['dateSystem'],
+): string | null {
+  const value = raw.trim()
+  if (value === '') return null
+
+  const timeOnly = parseTimePart(value)
+  if (timeOnly !== null) return timeOnly
+
+  const dateTimeMatch = /^(.*?)(?:[T ](.+))?$/.exec(value)
+  if (!dateTimeMatch) return null
+  const datePart = dateTimeMatch[1] ?? ''
+  const timePart = dateTimeMatch[2]
+  const time = timePart === undefined ? null : parseTimePart(timePart)
+  if (timePart !== undefined && time === null) return null
+
+  let date: string | null = null
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(datePart)
+  if (iso) {
+    date = formatDateParts(Number(iso[1]), Number(iso[2]), Number(iso[3]))
+  } else {
+    const locale = /^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$/.exec(datePart)
+    if (locale) {
+      const first = Number(locale[1])
+      const second = Number(locale[2])
+      const third = Number(locale[3])
+      if (dateOrder === 'ymd' && locale[1]!.length === 4) {
+        date = formatDateParts(first, second, third)
+      } else if (dateOrder === 'mdy' && locale[3]!.length === 4) {
+        date = formatDateParts(third, first, second)
+      } else if (dateOrder === 'dmy' && locale[3]!.length === 4) {
+        date = formatDateParts(third, second, first)
+      }
+    }
+  }
+
+  if (date === null && allowExcelSerial) {
+    const normalized = parseNumericValue(value, decimalSeparator, groupSeparator)
+    if (normalized === null) return null
+    const serial = Number(normalized)
+    if (!Number.isFinite(serial) || serial < 0 || serial > 2_958_465) return null
+    const days = Math.floor(serial)
+    if (dateSystem === '1900' && days === 60) return null
+    const adjustedDays = dateSystem === '1900' && days > 60 ? days - 1 : days
+    const base = dateSystem === '1900'
+      ? Date.UTC(1899, 11, 31)
+      : Date.UTC(1904, 0, 1)
+    const parsedDate = new Date(base + adjustedDays * 86_400_000)
+    if (!Number.isFinite(parsedDate.getTime())) return null
+    date = formatDateParts(
+      parsedDate.getUTCFullYear(),
+      parsedDate.getUTCMonth() + 1,
+      parsedDate.getUTCDate(),
+    )
+    if (date === null) return null
+    const fraction = serial - days
+    if (fraction > 0) {
+      let seconds = Math.round(fraction * 86_400)
+      if (seconds >= 86_400) {
+        seconds = 0
+        parsedDate.setUTCDate(parsedDate.getUTCDate() + 1)
+        date = formatDateParts(
+          parsedDate.getUTCFullYear(),
+          parsedDate.getUTCMonth() + 1,
+          parsedDate.getUTCDate(),
+        )
+        if (date === null) return null
+      }
+      const timeValue = String(Math.floor(seconds / 3_600)).padStart(2, '0')
+        + ':' + String(Math.floor((seconds % 3_600) / 60)).padStart(2, '0')
+        + ':' + String(seconds % 60).padStart(2, '0')
+      return date + 'T' + timeValue
+    }
+  }
+
+  if (date === null) return null
+  return time === null ? date : date + 'T' + time
+}
+
+function parseBooleanValue(raw: string): string | null {
+  const value = raw.trim().toLocaleLowerCase('en-US')
+  if (['true', '1', 'yes', 'y', 'on'].includes(value)) return 'true'
+  if (['false', '0', 'no', 'n', 'off'].includes(value)) return 'false'
+  return null
+}
+
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
-    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running missing-value or duplicate operations.',
+    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running missing-value, duplicate or conversion operations.',
   )
 }
 
@@ -353,7 +542,9 @@ export function applyExcelWorksheetOperation(
   const validationError = validateProjection(projection, workbook, worksheet)
   if (validationError !== null) return { ok: false, errors: [validationError] }
   if (
-    (parsed.data.type === 'handleMissingValues' || parsed.data.type === 'removeDuplicates')
+    (parsed.data.type === 'handleMissingValues'
+      || parsed.data.type === 'removeDuplicates'
+      || parsed.data.type === 'convertColumn')
     && !projection.cellSemanticsComplete
   ) {
     return missingSemanticsError()
@@ -371,6 +562,17 @@ export function applyExcelWorksheetOperation(
   let missingCellsDetected = 0
   let filledCells = 0
   let duplicatesRemoved = 0
+  let convertedCells = 0
+  let conversionFailures = 0
+  let conversionSamples: { rowSource: number; value: string }[] = []
+
+  if (
+    parsed.data.type === 'convertColumn'
+    && parsed.data.groupSeparator !== null
+    && parsed.data.groupSeparator === parsed.data.decimalSeparator
+  ) {
+    return failure('invalid-operation', 'The decimal separator and group separator must be different.')
+  }
 
   switch (parsed.data.type) {
     case 'selectRows': {
@@ -520,6 +722,93 @@ export function applyExcelWorksheetOperation(
       break
     }
 
+    case 'convertColumn': {
+      const operation = parsed.data
+      const columnIndex = currentColumnIds.indexOf(operation.columnId)
+      if (columnIndex < 0) {
+        return failure('unknown-column', 'The column selected for conversion no longer belongs to this worksheet projection.')
+      }
+      const rows = projection.view.rows.map((row) => [...row])
+      const kinds = [...projection.view.kinds]
+      const formulaAddresses = new Set(projection.formulaCellAddresses)
+      const emptyStringAddresses = new Set(projection.emptyStringCellAddresses)
+      const affectedRows = new Set<number>()
+      conversionSamples = []
+
+      for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+        const semantics = cellSemanticsAt(rowIndex, columnIndex)
+        if (semantics.valueKind !== 'value') continue
+        if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') continue
+
+        const rawValue = rows[rowIndex]![columnIndex]!
+        let convertedValue: string | null = rawValue
+        if (operation.targetKind === 'numeric') {
+          convertedValue = parseNumericValue(rawValue, operation.decimalSeparator, operation.groupSeparator)
+        } else if (operation.targetKind === 'date') {
+          convertedValue = parseDateValue(
+            rawValue,
+            operation.dateOrder,
+            operation.allowExcelSerial,
+            operation.decimalSeparator,
+            operation.groupSeparator,
+            workbook.dateSystem,
+          )
+        } else if (operation.targetKind === 'boolean') {
+          convertedValue = parseBooleanValue(rawValue)
+        }
+
+        if (convertedValue === null) {
+          conversionFailures += 1
+          if (conversionSamples.length < 20) {
+            conversionSamples.push({
+              rowSource: projection.rowOrigins[rowIndex]!.row,
+              value: rawValue,
+            })
+          }
+          continue
+        }
+
+        rows[rowIndex]![columnIndex] = convertedValue
+        convertedCells += 1
+        affectedRows.add(rowIndex)
+        if (semantics.formula && operation.formulaPolicy === 'include-cached-values') {
+          const origin = projection.cellOrigins[rowIndex]![columnIndex]!
+          const reference = excelCellReference(origin.row, origin.column)
+          formulaAddresses.delete(reference)
+          emptyStringAddresses.delete(reference)
+        }
+      }
+
+      if (conversionFailures > 0 && operation.onInvalid === 'fail') {
+        const sample = conversionSamples.slice(0, 3).map((item) => item.value).join(', ')
+        return failure(
+          'invalid-conversion',
+          conversionFailures + ' value(s) could not be converted to ' + operation.targetKind
+            + (sample ? '. Examples: ' + sample : '.')
+            + ' No cells were changed.',
+        )
+      }
+
+      const currentKind = kinds[columnIndex]!
+      kinds[columnIndex] = {
+        ...currentKind,
+        kind: operation.targetKind,
+        source: 'user-declared',
+        unparsedCount: conversionFailures,
+        sampleUnparsed: conversionSamples,
+      }
+      next = {
+        ...projection,
+        view: { ...projection.view, rows, kinds },
+        formulaCellAddresses: [...formulaAddresses],
+        emptyStringCellAddresses: [...emptyStringAddresses],
+      }
+      columnsAffected = 1
+      rowsAffected = affectedRows.size
+      cellsAffected = convertedCells
+      break
+    }
+
     case 'removeDuplicates': {
       const operation = parsed.data
       const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
@@ -587,6 +876,9 @@ export function applyExcelWorksheetOperation(
       missingCellsDetected,
       filledCells,
       duplicatesRemoved,
+      convertedCells,
+      conversionFailures,
+      conversionSamples,
       warnings,
     },
   }
@@ -613,6 +905,7 @@ export function isDestructiveExcelWorksheetOperation(
     || operation.type === 'selectColumns'
     || operation.type === 'removeColumns'
     || operation.type === 'removeDuplicates'
+    || operation.type === 'convertColumn'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
 }
 
