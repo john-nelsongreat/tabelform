@@ -116,6 +116,10 @@ jobs:
           path: public/prototype-wasm
       - name: Generate adversarial ZIP fixtures
         run: python3 prototypes/xlsx-hybrid/create-security-fixtures.py public/prototype-fixtures
+      - name: Stage public Worker harness assets
+        run: |
+          cp prototypes/xlsx-hybrid/security-worker.mjs public/security-worker.mjs
+          cp prototypes/xlsx-hybrid/security-harness.html public/security-harness.html
       - name: Install Playwright Chromium
         run: npx playwright install chromium
       - name: Run production preflight before SheetPatch in Chromium Worker
