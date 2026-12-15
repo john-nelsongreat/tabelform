@@ -14,6 +14,7 @@ if (!id || !fixture) throw new Error('XLSX_WRITER_CANDIDATE and XLSX_WRITER_FIXT
 mkdirSync(outDir, { recursive: true });
 const bytes = new Uint8Array(readFileSync(fixture));
 const marker = 'TABELFORM_B66_EDITED_CELL_20261215';
+const scenario = process.env.XLSX_WRITER_SCENARIO || 'opaque';
 const hash = (v) => createHash('sha256').update(v).digest('hex');
 let output;
 let readMs = 0;
@@ -82,7 +83,7 @@ try {
     throw new Error('Unknown candidate: ' + id);
   }
   if (!(output instanceof Uint8Array)) output = new Uint8Array(output);
-  const outputPath = join(outDir, id + '-opaque-roundtrip.xlsx');
+  const outputPath = join(outDir, id + '-' + scenario + '-roundtrip.xlsx');
   writeFileSync(outputPath, output);
   console.log(JSON.stringify({
     candidate: id, status: 'written', sourceBytes: bytes.byteLength, outputBytes: output.byteLength,
