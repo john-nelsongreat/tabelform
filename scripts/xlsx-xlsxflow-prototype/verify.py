@@ -74,9 +74,8 @@ def verify(path: Path, expected_rows: int = 100_000, profile: str = "browser") -
     result["dataRowCountIncludingHeader"] = row_count
     result["firstDataRow"] = first
     result["lastDataRow"] = last
-    workbook.close()
-
     result["auditMessage"] = workbook["Audit"]["A1"].value
+    workbook.close()
     content_checks = (
         result["zipCrcTest"]
         and not result["duplicateEntryNames"]
