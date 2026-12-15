@@ -273,7 +273,8 @@ mod tests {
         bytes.splice(local_insert_at..local_insert_at, local_extra);
         write_u16(&mut bytes, local_at + 28, local_extra.len());
         let shifted_eocd = eocd + local_extra.len();
-        write_u32(&mut bytes, shifted_eocd + 16, read_u32(&bytes, shifted_eocd + 16) + local_extra.len());
+        let old_directory_offset = read_u32(&bytes, shifted_eocd + 16);
+        write_u32(&mut bytes, shifted_eocd + 16, old_directory_offset + local_extra.len());
 
         let central_at = central_at + local_extra.len();
         let central_name_len = read_u16(&bytes, central_at + 28);
@@ -284,7 +285,8 @@ mod tests {
         bytes.splice(central_insert_at..central_insert_at, central_extra);
         write_u16(&mut bytes, central_at + 30, central_extra.len());
         let final_eocd = shifted_eocd + central_extra.len();
-        write_u32(&mut bytes, final_eocd + 12, read_u32(&bytes, final_eocd + 12) + central_extra.len());
+        let old_directory_size = read_u32(&bytes, final_eocd + 12);
+        write_u32(&mut bytes, final_eocd + 12, old_directory_size + central_extra.len());
         bytes
     }
 
