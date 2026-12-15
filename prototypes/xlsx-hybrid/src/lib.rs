@@ -82,8 +82,6 @@ mod tests {
         }
         zip.finish().expect("finish fixture archive").into_inner()
     }
-
-
     fn raw_member_records(bytes: &[u8], wanted: &str) -> (Vec<u8>, Vec<u8>) {
         let eocd = bytes
             .windows(4)
@@ -113,21 +111,20 @@ mod tests {
                     bytes[cursor + 45],
                 ]) as usize;
                 assert_eq!(&bytes[local_offset..local_offset + 4], b"PK\\x03\\x04");
-                let local_name_len = u16::from_le_bytes([
-                    bytes[local_offset + 26],
-                    bytes[local_offset + 27],
-                ]) as usize;
-                let local_extra_len = u16::from_le_bytes([
-                    bytes[local_offset + 28],
-                    bytes[local_offset + 29],
-                ]) as usize;
+                let local_name_len =
+                    u16::from_le_bytes([bytes[local_offset + 26], bytes[local_offset + 27]])
+                        as usize;
+                let local_extra_len =
+                    u16::from_le_bytes([bytes[local_offset + 28], bytes[local_offset + 29]])
+                        as usize;
                 let compressed_size = u32::from_le_bytes([
                     bytes[cursor + 20],
                     bytes[cursor + 21],
                     bytes[cursor + 22],
                     bytes[cursor + 23],
                 ]) as usize;
-                let data_end = local_offset + 30 + local_name_len + local_extra_len + compressed_size;
+                let data_end =
+                    local_offset + 30 + local_name_len + local_extra_len + compressed_size;
                 let flags = u16::from_le_bytes([bytes[cursor + 8], bytes[cursor + 9]]);
                 let descriptor_len = if flags & 0x0008 == 0 {
                     0
