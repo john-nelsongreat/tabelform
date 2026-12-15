@@ -62,7 +62,12 @@ function inspection(worksheets: ExcelWorksheet[], workbookId = 'workbook-1'): Ex
     })),
     fidelity: [],
   }
-  return { ok: true, workbook, worksheets, warnings: [] }
+  return {
+    ok: true,
+    workbook,
+    worksheets: worksheets.map((sheet) => ({ ...sheet, workbookId })),
+    warnings: [],
+  }
 }
 
 function extractionFor(
