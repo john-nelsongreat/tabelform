@@ -31,12 +31,12 @@ def inject(source: Path, target: Path) -> None:
         elif name == "xl/workbook.xml":
             text = data.decode("utf-8")
             if "TABELFORM_B66_WORKBOOK_EXTENSION" not in text:
-                text = text.replace("</workbook>", '<extLst><ext uri="{B66-RESEARCH}"><tf:opaqueWorkbook xmlns:tf="urn:tabelform:writer-research" marker="TABELFORM_B66_WORKBOOK_EXTENSION"/></ext></extLst></workbook>')
+                text = text.replace("</workbook>", '<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"><tf:opaqueWorkbook xmlns:tf="urn:tabelform:writer-research" marker="TABELFORM_B66_WORKBOOK_EXTENSION"/></ext></extLst></workbook>')
             data = text.encode()
         elif name == "xl/worksheets/sheet1.xml":
             text = data.decode("utf-8")
             if "TABELFORM_B66_WORKSHEET_EXTENSION" not in text:
-                text = text.replace("</worksheet>", '<extLst><ext uri="{B66-RESEARCH}"><tf:opaqueWorksheet xmlns:tf="urn:tabelform:writer-research" marker="TABELFORM_B66_WORKSHEET_EXTENSION"/></ext></extLst></worksheet>')
+                text = text.replace("</worksheet>", '<extLst><ext uri="{FEDCBA98-7654-3210-FEDC-BA9876543210}"><tf:opaqueWorksheet xmlns:tf="urn:tabelform:writer-research" marker="TABELFORM_B66_WORKSHEET_EXTENSION"/></ext></extLst></worksheet>')
             if "WRAPPED_ONLY_SHARED_STRING" not in text:
                 wrapper = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><c r="E1" t="s"><v>0</v></c></mc:Choice><mc:Fallback><c r="E1" t="s"><v>0</v></c></mc:Fallback></mc:AlternateContent>'
                 text = text.replace("</row>", wrapper + "</row>", 1)
