@@ -79,6 +79,34 @@ function makeProjection(overrides: Partial<ExcelWorksheetProjectionInput> = {}) 
   })
 }
 
+function makeSingleColumnProjection(
+  values: readonly string[],
+  options: {
+    formulaCellAddresses?: readonly string[]
+    emptyStringCellAddresses?: readonly string[]
+  } = {},
+) {
+  return createExcelWorksheetDatasetProjection({
+    datasetId: 'conversion-dataset',
+    workbookId: 'workbook-1',
+    worksheetId: 'sheet-1',
+    worksheetName: 'Sales',
+    fileName: 'sales.xlsx',
+    revision: 4,
+    headerRowIndex: 1,
+    columns: ['Value'],
+    rows: values.map((value) => [value]),
+    kinds: [
+      { columnId: 'value', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+    ],
+    sourceRowIndexes: values.map((_, index) => index + 2),
+    sourceColumnIndexes: [1],
+    formulaCellAddresses: options.formulaCellAddresses ?? [],
+    emptyStringCellAddresses: options.emptyStringCellAddresses ?? [],
+    cellSemanticsComplete: true,
+  })
+}
+
 function apply(
   operation: unknown,
   projection = makeProjection(),
@@ -466,5 +494,174 @@ describe('B6.1 worksheet-scoped structural operations', () => {
       ok: false,
       errors: [{ code: 'invalid-projection' }],
     })
+  })
+})
+
+
+describe('B6.3 explicit type and value conversions', () => {
+  const numericOptions = {
+    type: 'convertColumn',
+    columnId: 'value',
+    targetKind: 'numeric',
+    formulaPolicy: 'exclude-formula-cells',
+    onInvalid: 'keep-original',
+    decimalSeparator: '.',
+    groupSeparator: ',',
+    dateOrder: 'ymd',
+    allowExcelSerial: false,
+  } as const
+
+  test('normalizes grouped numbers without losing decimal precision or silently accepting bad grouping', () => {
+    const projection = makeSingleColumnProjection([
+      '00123',
+      '1,234.50',
+      '9007199254740993.1234',
+      '12,34',
+    ])
+    const result = apply(numericOptions, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected numeric conversion to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual([
+      '123',
+      '1234.50',
+      '9007199254740993.1234',
+      '12,34',
+    ])
+    expect(result.projection.view.kinds[0]).toMatchObject({
+      kind: 'numeric',
+      source: 'user-declared',
+      unparsedCount: 1,
+      sampleUnparsed: [{ rowSource: 5, value: '12,34' }],
+    })
+    expect(result.report.convertedCells).toBe(3)
+    expect(result.report.conversionFailures).toBe(1)
+  })
+
+  test('supports decimal-comma and dot-grouping without locale guessing', () => {
+    const result = apply({
+      ...numericOptions,
+      decimalSeparator: ',',
+      groupSeparator: '.',
+    }, makeSingleColumnProjection(['1.234,50']))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected decimal-comma conversion to succeed.')
+    expect(result.projection.view.rows[0]?.[0]).toBe('1234.50')
+  })
+
+  test('fails atomically when invalid values are configured to fail', () => {
+    const projection = makeSingleColumnProjection(['12.50', 'not-a-number'])
+    const before = JSON.stringify(projection)
+    const result = apply({
+      ...numericOptions,
+      groupSeparator: null,
+      onInvalid: 'fail',
+    }, projection)
+    expect(result).toMatchObject({ ok: false, errors: [{ code: 'invalid-conversion' }] })
+    expect(JSON.stringify(projection)).toBe(before)
+  })
+
+  test('preserves leading zeros when the target is text or identifier', () => {
+    const projection = makeSingleColumnProjection(['00123', '00007'])
+    const text = apply({
+      type: 'convertColumn',
+      columnId: 'value',
+      targetKind: 'identifier',
+      formulaPolicy: 'exclude-formula-cells',
+      onInvalid: 'keep-original',
+    }, projection)
+    expect(text.ok).toBe(true)
+    if (!text.ok) throw new Error('Expected identifier conversion to succeed.')
+    expect(text.projection.view.rows.map((row) => row[0])).toEqual(['00123', '00007'])
+    expect(text.projection.view.kinds[0]?.kind).toBe('identifier')
+  })
+
+  test('parses explicit date orders, leap dates and time-only values', () => {
+    const mdy = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'date',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+      decimalSeparator: '.', groupSeparator: null, dateOrder: 'mdy', allowExcelSerial: false,
+    }, makeSingleColumnProjection(['03/04/2024']))
+    expect(mdy.ok).toBe(true)
+    if (!mdy.ok) throw new Error('Expected mdy date conversion to succeed.')
+    expect(mdy.projection.view.rows[0]?.[0]).toBe('2024-03-04')
+
+    const dmy = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'date',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+      decimalSeparator: '.', groupSeparator: null, dateOrder: 'dmy', allowExcelSerial: false,
+    }, makeSingleColumnProjection(['31/12/2024']))
+    expect(dmy.ok).toBe(true)
+    if (!dmy.ok) throw new Error('Expected dmy date conversion to succeed.')
+    expect(dmy.projection.view.rows[0]?.[0]).toBe('2024-12-31')
+
+    const ymd = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'date',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+      decimalSeparator: '.', groupSeparator: null, dateOrder: 'ymd', allowExcelSerial: false,
+    }, makeSingleColumnProjection(['2024-02-29', '2024-02-30', '13:05']))
+    expect(ymd.ok).toBe(true)
+    if (!ymd.ok) throw new Error('Expected ymd date conversion to succeed.')
+    expect(ymd.projection.view.rows.map((row) => row[0])).toEqual([
+      '2024-02-29',
+      '2024-02-30',
+      '13:05',
+    ])
+    expect(ymd.projection.view.kinds[0]?.unparsedCount).toBe(1)
+  })
+
+  test('handles Excel 1900 and 1904 date systems and rejects the fictitious 1900 leap day', () => {
+    const serials = makeSingleColumnProjection(['1', '60', '61', '45292.5'])
+    const result = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'date',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+      decimalSeparator: '.', groupSeparator: null, dateOrder: 'ymd', allowExcelSerial: true,
+    }, serials, makeWorkbook({ dateSystem: '1900' }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected 1900 serial conversion to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual([
+      '1900-01-01',
+      '60',
+      '1900-03-01',
+      '2024-01-01T12:00:00',
+    ])
+    expect(result.report.conversionFailures).toBe(1)
+
+    const serial1904 = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'date',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+      decimalSeparator: '.', groupSeparator: null, dateOrder: 'ymd', allowExcelSerial: true,
+    }, makeSingleColumnProjection(['0']), makeWorkbook({ dateSystem: '1904' }))
+    expect(serial1904.ok).toBe(true)
+    if (!serial1904.ok) throw new Error('Expected 1904 serial conversion to succeed.')
+    expect(serial1904.projection.view.rows[0]?.[0]).toBe('1904-01-01')
+  })
+
+  test('normalizes boolean tokens and reports unknown values without coercion', () => {
+    const result = apply({
+      type: 'convertColumn', columnId: 'value', targetKind: 'boolean',
+      formulaPolicy: 'exclude-formula-cells', onInvalid: 'keep-original',
+    }, makeSingleColumnProjection(['Yes', '0', 'maybe']))
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected boolean conversion to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['true', 'false', 'maybe'])
+    expect(result.projection.view.kinds[0]).toMatchObject({ kind: 'boolean', unparsedCount: 1 })
+  })
+
+  test('excludes formula cells by default and converts cached values only by explicit choice', () => {
+    const projection = makeSingleColumnProjection(['1,234', '2,345'], { formulaCellAddresses: ['A2'] })
+    const excluded = apply(numericOptions, projection)
+    expect(excluded.ok).toBe(true)
+    if (!excluded.ok) throw new Error('Expected formula-excluding conversion to succeed.')
+    expect(excluded.projection.view.rows.map((row) => row[0])).toEqual(['1,234', '2345'])
+    expect(excluded.projection.formulaCellAddresses).toEqual(['A2'])
+
+    const included = apply({
+      ...numericOptions,
+      formulaPolicy: 'include-cached-values',
+    }, projection)
+    expect(included.ok).toBe(true)
+    if (!included.ok) throw new Error('Expected explicit cached-value conversion to succeed.')
+    expect(included.projection.view.rows.map((row) => row[0])).toEqual(['1234', '2345'])
+    expect(included.projection.formulaCellAddresses).toEqual([])
   })
 })
