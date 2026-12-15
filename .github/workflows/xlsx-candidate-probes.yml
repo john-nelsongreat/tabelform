@@ -261,6 +261,26 @@ jobs:
           echo "Candidate execution complete; see per-candidate reports." > /tmp/tabelform-xlsx-writer-research/summary.txt
           exit 0
 
+      - name: Compare new-workbook authoring paths
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-xlsx-writer-research
+          for id in office-kit xlsxflow; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-new-workbook.mjs "$prefix/new-workbook.mjs"
+            XLSX_WRITER_CANDIDATE="$id" XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              node "$prefix/new-workbook.mjs" > "/tmp/tabelform-xlsx-writer-research/$id-new-run.json"
+            output="/tmp/tabelform-xlsx-writer-research/$id-new-workbook.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-new-verify.py "$output" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-new-verify.json"
+            else
+              printf '{"candidate":"%s","researchPass":false,"reason":"no new workbook output"}\n' "$id" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-new-verify.json"
+            fi
+          done
+
       - name: Independent LibreOffice reopen oracle
         if: always()
         run: |
@@ -268,7 +288,7 @@ jobs:
           mkdir -p /tmp/tabelform-xlsx-writer-research/libreoffice
           cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
           cp /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx /tmp/tabelform-xlsx-writer-research/ 2>/dev/null || true
-          for f in /tmp/tabelform-xlsx-writer-research/feature-rich*.xlsx /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx; do
+          for f in /tmp/tabelform-xlsx-writer-research/feature-rich*.xlsx /tmp/tabelform-xlsx-writer-research/*-opaque-roundtrip.xlsx /tmp/tabelform-xlsx-writer-research/*-new-workbook.xlsx; do
             [ -f "$f" ] || continue
             soffice --headless --convert-to xlsx --outdir /tmp/tabelform-xlsx-writer-research/libreoffice "$f" \
               > "/tmp/tabelform-xlsx-writer-research/libreoffice/$(basename "$f").log" 2>&1
