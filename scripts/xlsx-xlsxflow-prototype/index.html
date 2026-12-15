@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>XlsxFlow streaming writer prototype</title>
+  </head>
+  <body>
+    <main>
+      <h1>XlsxFlow new-workbook streaming prototype</h1>
+      <p>Generate a 100,000-row workbook with a table, validation, and very-hidden audit sheet in a module Worker.</p>
+      <button id="generate" type="button">Generate 100,000-row workbook</button>
+      <p id="status" role="status">Ready</p>
+      <a id="download-link" hidden download="xlsxflow-browser-output.xlsx">Download generated workbook</a>
+      <pre id="metrics"></pre>
+    </main>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
