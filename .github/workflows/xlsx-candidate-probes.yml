@@ -6,15 +6,17 @@ concurrency:
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - batch6-6-xlsx-writer-research
   pull_request:
     paths:
       - "scripts/xlsx-candidate-probes.mjs"
       - "scripts/xlsx-browser-probe/**"
       - "scripts/xlsx-candidate-fixtures.py"
       - "scripts/xlsx-writer-research*"
+      - "scripts/xlsx-writer-new-*"
+      - "scripts/xlsx-writer-security-*"
+      - "scripts/xlsx-writer-large-*"
+      - "scripts/b6-6-opc-preflight/**"
+      - "docs/B6.6-XLSX-WRITER-RESEARCH.md"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
       - "tests/core/excel/real-workbook-preflight.test.ts"
       - "tests/core/excel/worksheet-extraction.integration.test.ts"
