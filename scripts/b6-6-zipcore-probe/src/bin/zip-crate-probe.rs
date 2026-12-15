@@ -109,11 +109,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         }
         extra_field_count += before_extras.len();
 
-        let mut left = Vec::new();
-        let mut right = Vec::new();
-        before.read_to_end(&mut left)?;
-        after.read_to_end(&mut right)?;
-        if left != right {
+        if !readers_equal(&mut before, &mut after)? {
             return Err(format!("uncompressed package part changed: {}", before.name()?).into());
         }
     }
@@ -128,4 +124,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         extra_field_count
     );
     Ok(())
+}
+
+fn readers_equal(left: &mut impl Read, right: &mut impl Read) -> io::Result<bool> {
+    let mut left_buffer = [0_u8; 64 * 1024];
+    let mut right_buffer = [0_u8; 64 * 1024];
+    loop {
+        let left_count = left.read(&mut left_buffer)?;
+        let right_count = right.read(&mut right_buffer)?;
+        if left_count != right_count || left_buffer[..left_count] != right_buffer[..right_count] {
+            return Ok(false);
+        }
+        if left_count == 0 {
+            return Ok(true);
+        }
+    }
 }
