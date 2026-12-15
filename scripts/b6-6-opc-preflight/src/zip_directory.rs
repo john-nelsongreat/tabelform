@@ -5,6 +5,7 @@ const ZIP64_LOCATOR: &[u8; 4] = b"PK\x06\x07";
 const ZIP64_EOCD: &[u8; 4] = b"PK\x06\x06";
 const CENTRAL: &[u8; 4] = b"PK\x01\x02";
 const MAX_ENTRIES: u64 = 5_000;
+const MAX_CENTRAL_DIRECTORY_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug)]
 pub struct DirectorySummary {
@@ -50,8 +51,8 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
             return Err("invalid ZIP64 end-of-central-directory record".into());
         }
         let record_size = u64_at(bytes, z64 + 4)?;
-        if record_size < 44 {
-            return Err("truncated ZIP64 end-of-central-directory record".into());
+        if record_size != 44 {
+            return Err("ZIP64 extensible data sectors are not supported for XLSX preflight".into());
         }
         let full_record_end = z64.checked_add(12)
             .and_then(|v| v.checked_add(usize::try_from(record_size).ok()?))
@@ -91,6 +92,9 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
 
     if entries > MAX_ENTRIES {
         return Err(format!("ZIP contains {entries} entries; limit is {MAX_ENTRIES}"));
+    }
+    if cd_size > MAX_CENTRAL_DIRECTORY_BYTES {
+        return Err(format!("central directory exceeds {MAX_CENTRAL_DIRECTORY_BYTES} bytes"));
     }
     let start = usize::try_from(cd_offset).map_err(|_| "central-directory offset overflow")?;
     let size = usize::try_from(cd_size).map_err(|_| "central-directory size overflow")?;
