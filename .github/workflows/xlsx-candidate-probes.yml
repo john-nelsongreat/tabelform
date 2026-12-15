@@ -261,6 +261,38 @@ jobs:
           echo "Candidate execution complete; see per-candidate reports." > /tmp/tabelform-xlsx-writer-research/summary.txt
           exit 0
 
+      - name: Probe hostile ZIP inputs and fail-closed behavior
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-xlsx-writer-research/security
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          for kind in crc duplicate traversal oversized; do
+            python scripts/xlsx-writer-security-fixtures.py "$source" \
+              "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
+              > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
+          done
+          printf "candidate,scenario,result,output_bytes\\n" > /tmp/tabelform-xlsx-writer-research/security/summary.csv
+          for id in betteroffice xlsxflow office-kit; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
+            for kind in crc duplicate traversal oversized; do
+              scenario="security-$kind"
+              XLSX_WRITER_CANDIDATE="$id" \
+              XLSX_WRITER_SCENARIO="$scenario" \
+              XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research/security" \
+                timeout 120 node "$prefix/security-evaluate.mjs" \
+                > "/tmp/tabelform-xlsx-writer-research/security/$id-$kind-run.json" 2>&1
+              if [ -f "/tmp/tabelform-xlsx-writer-research/security/$id-$scenario-roundtrip.xlsx" ]; then
+                bytes=$(stat -c%s "/tmp/tabelform-xlsx-writer-research/security/$id-$scenario-roundtrip.xlsx")
+                printf "%s,%s,ACCEPTED,%s\\n" "$id" "$kind" "$bytes" >> /tmp/tabelform-xlsx-writer-research/security/summary.csv
+              else
+                printf "%s,%s,REFUSED,0\\n" "$id" "$kind" >> /tmp/tabelform-xlsx-writer-research/security/summary.csv
+              fi
+            done
+          done
+
       - name: Compare new-workbook authoring paths
         shell: bash
         run: |
