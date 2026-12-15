@@ -1,3 +1,4 @@
+/* global self */
 import init, {
   zipcore_copy_xlsx,
   zip_crate_copy_xlsx
