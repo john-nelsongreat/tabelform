@@ -1,12 +1,16 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createExcelCellSemanticsLookup,
   createExcelWorksheetDatasetProjection,
   type ExcelWorksheetProjectionInput,
   type ExcelWorkbook,
   type ExcelWorksheet,
 } from '../../../src/core/excel/model'
-import { applyExcelWorksheetOperation } from '../../../src/core/excel/operations'
+import {
+  applyExcelWorksheetOperation,
+  previewExcelWorksheetOperation,
+} from '../../../src/core/excel/operations'
 
 function makeWorkbook(overrides: Partial<ExcelWorkbook> = {}): ExcelWorkbook {
   return {
@@ -244,6 +248,208 @@ describe('B6.1 worksheet-scoped structural operations', () => {
     const before = JSON.stringify(projection)
     const result = apply({ type: 'removeRows', sourceRows: [3] }, projection)
     expect(result.ok).toBe(true)
+    expect(JSON.stringify(projection)).toBe(before)
+  })
+
+  function makeSemanticProjection() {
+    return makeProjection({
+      rows: [
+        ['', '', ' '],
+        ['alpha', '1', 'north'],
+        ['beta', '', 'north'],
+        ['alpha', '1', 'north'],
+      ],
+      sourceRowIndexes: [2, 3, 4, 5],
+      formulaCellAddresses: ['B4'],
+      emptyStringCellAddresses: ['B2', 'B4'],
+      cellSemanticsComplete: true,
+    })
+  }
+
+  test('distinguishes blank, empty-string, whitespace and formula cells before missing-value handling', () => {
+    const projection = makeSemanticProjection()
+    const cellAt = createExcelCellSemanticsLookup(projection)
+    expect([0, 1, 2, 3].map((rowIndex) =>
+      [0, 1, 2].map((columnIndex) => cellAt(rowIndex, columnIndex)),
+    )).toEqual([
+      [
+        { formula: false, valueKind: 'blank' },
+        { formula: false, valueKind: 'empty-string' },
+        { formula: false, valueKind: 'whitespace' },
+      ],
+      [
+        { formula: false, valueKind: 'value' },
+        { formula: false, valueKind: 'value' },
+        { formula: false, valueKind: 'value' },
+      ],
+      [
+        { formula: false, valueKind: 'value' },
+        { formula: true, valueKind: 'empty-string' },
+        { formula: false, valueKind: 'value' },
+      ],
+      [
+        { formula: false, valueKind: 'value' },
+        { formula: false, valueKind: 'value' },
+        { formula: false, valueKind: 'value' },
+      ],
+    ])
+  })
+
+  test('drops rows with selected blank values but excludes formula cells by default', () => {
+    const result = apply({
+      type: 'handleMissingValues',
+      columnIds: ['account-id', 'amount', 'region'],
+      missingPolicy: 'blank-only',
+      formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'drop-rows', match: 'any' },
+    }, makeSemanticProjection())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected missing-row removal to succeed.')
+    expect(result.projection.rowOrigins.map((origin) => origin.row)).toEqual([3, 4, 5])
+    expect(result.report.rowsRemoved).toBe(1)
+    expect(result.report.missingCellsDetected).toBe(1)
+  })
+
+  test('can fill blank, empty-string and whitespace cells without overwriting formulas by default', () => {
+    const result = apply({
+      type: 'handleMissingValues',
+      columnIds: ['account-id', 'amount', 'region'],
+      missingPolicy: 'blank-empty-string-and-whitespace',
+      formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'fill', value: 'N/A' },
+    }, makeSemanticProjection())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected missing-value fill to succeed.')
+    expect(result.projection.view.rows[0]).toEqual(['N/A', 'N/A', 'N/A'])
+    expect(result.projection.view.rows[2]?.[1]).toBe('')
+    expect(createExcelCellSemanticsLookup(result.projection)(2, 1)).toEqual({ formula: true, valueKind: 'empty-string' })
+    expect(result.report.filledCells).toBe(3)
+  })
+
+  test('includes cached formula values only when explicitly requested', () => {
+    const result = apply({
+      type: 'handleMissingValues',
+      columnIds: ['amount'],
+      missingPolicy: 'blank-and-empty-string',
+      formulaPolicy: 'include-cached-values',
+      action: { kind: 'fill', value: '0' },
+    }, makeSemanticProjection())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected explicit cached-value fill to succeed.')
+    expect(result.projection.view.rows[2]?.[1]).toBe('0')
+    expect(createExcelCellSemanticsLookup(result.projection)(2, 1)).toEqual({ formula: false, valueKind: 'value' })
+  })
+
+  test('removes duplicates using selected keys and keeps the first or last row deterministically', () => {
+    const first = apply({
+      type: 'removeDuplicates',
+      columnIds: ['amount', 'region'],
+      keep: 'first',
+      caseSensitive: false,
+      trimValues: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeSemanticProjection())
+    expect(first.ok).toBe(true)
+    if (!first.ok) throw new Error('Expected duplicate removal to succeed.')
+    expect(first.projection.rowOrigins.map((origin) => origin.row)).toEqual([2, 3, 4])
+    expect(first.report.duplicatesRemoved).toBe(1)
+
+    const last = apply({
+      type: 'removeDuplicates',
+      columnIds: ['amount', 'region'],
+      keep: 'last',
+      caseSensitive: false,
+      trimValues: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeSemanticProjection())
+    expect(last.ok).toBe(true)
+    if (!last.ok) throw new Error('Expected keep-last duplicate removal to succeed.')
+    expect(last.projection.rowOrigins.map((origin) => origin.row)).toEqual([2, 4, 5])
+  })
+
+  test('keeps blank, empty-string and whitespace keys distinct during duplicate comparison', () => {
+    const projection = createExcelWorksheetDatasetProjection({
+      datasetId: 'duplicate-semantics',
+      workbookId: 'workbook-1',
+      worksheetId: 'sheet-1',
+      worksheetName: 'Sales',
+      fileName: 'sales.xlsx',
+      revision: 3,
+      headerRowIndex: 1,
+      columns: ['Value'],
+      rows: [[''], [''], [' '], ['']],
+      kinds: [
+        { columnId: 'value', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+      ],
+      sourceRowIndexes: [2, 3, 4, 5],
+      sourceColumnIndexes: [1],
+      emptyStringCellAddresses: ['A3'],
+      cellSemanticsComplete: true,
+    })
+    const result = apply({
+      type: 'removeDuplicates',
+      columnIds: ['value'],
+      keep: 'first',
+      caseSensitive: true,
+      trimValues: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected semantic duplicate removal to succeed.')
+    expect(result.projection.rowOrigins.map((origin) => origin.row)).toEqual([2, 3, 4])
+  })
+
+  test('refuses missing-value and duplicate operations when the semantic index is incomplete', () => {
+    expect(apply({
+      type: 'handleMissingValues',
+      columnIds: ['amount'],
+      missingPolicy: 'blank-only',
+      formulaPolicy: 'exclude-formula-cells',
+      action: { kind: 'drop-rows', match: 'any' },
+    })).toMatchObject({ ok: false, errors: [{ code: 'cell-semantics-incomplete' }] })
+    expect(apply({
+      type: 'removeDuplicates',
+      columnIds: ['amount'],
+      keep: 'first',
+      caseSensitive: true,
+      trimValues: false,
+      formulaPolicy: 'exclude-formula-cells',
+    })).toMatchObject({ ok: false, errors: [{ code: 'cell-semantics-incomplete' }] })
+  })
+
+  test('preserves cell semantic metadata through row and column operations', () => {
+    const projection = makeSemanticProjection()
+    const rows = apply({ type: 'removeRows', sourceRows: [3] }, projection)
+    expect(rows.ok).toBe(true)
+    if (!rows.ok) throw new Error('Expected row operation to succeed.')
+    expect(rows.projection.formulaCellAddresses).toEqual(projection.formulaCellAddresses)
+    expect(createExcelCellSemanticsLookup(rows.projection)(1, 1)).toEqual(
+      createExcelCellSemanticsLookup(projection)(2, 1),
+    )
+
+    const columns = apply({ type: 'removeColumns', columnIds: ['region'] }, projection)
+    expect(columns.ok).toBe(true)
+    if (!columns.ok) throw new Error('Expected column operation to succeed.')
+    expect(createExcelCellSemanticsLookup(columns.projection)(0, 1)).toEqual(
+      createExcelCellSemanticsLookup(projection)(0, 1),
+    )
+  })
+
+  test('previews destructive missing and duplicate operations without mutating the source projection', () => {
+    const projection = makeSemanticProjection()
+    const before = JSON.stringify(projection)
+    const preview = previewExcelWorksheetOperation(projection, {
+      type: 'removeDuplicates',
+      columnIds: ['amount', 'region'],
+      keep: 'first',
+      caseSensitive: false,
+      trimValues: true,
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected duplicate preview to succeed.')
+    expect(preview.preview.requiresConfirmation).toBe(true)
+    expect(preview.preview.candidateProjection.rowOrigins.map((origin) => origin.row)).toEqual([2, 3, 4])
     expect(JSON.stringify(projection)).toBe(before)
   })
 

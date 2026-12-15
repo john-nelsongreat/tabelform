@@ -37,6 +37,9 @@ export interface ExcelWorksheetSelection {
   visibility: 'visible' | 'hidden' | 'very-hidden'
   rowCount: number
   columnCount: number
+  formulaCellAddresses?: readonly string[]
+  emptyStringCellAddresses?: readonly string[]
+  cellSemanticsComplete?: boolean
 }
 
 export type ExcelExtractionWarningCode =
@@ -322,6 +325,9 @@ export function extractExcelWorksheet(
     kinds,
     sourceRowIndexes,
     sourceColumnIndexes,
+    formulaCellAddresses: input.worksheet.formulaCellAddresses ?? [],
+    emptyStringCellAddresses: input.worksheet.emptyStringCellAddresses ?? [],
+    cellSemanticsComplete: input.worksheet.cellSemanticsComplete === true,
   })
 
   const warnings: ExcelExtractionWarning[] = []

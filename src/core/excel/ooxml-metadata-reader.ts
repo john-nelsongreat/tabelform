@@ -63,6 +63,9 @@ interface WorksheetXmlInfo {
   maxRow: number
   maxColumn: number
   cellCount: number
+  formulaCellAddresses: string[]
+  emptyStringCellAddresses: string[]
+  cellSemanticsComplete: boolean
 }
 
 interface ContentTypeInfo {
@@ -86,6 +89,7 @@ function calculateCrc32(bytes: Uint8Array): number {
 }
 
 const MAX_XML_PART_BYTES = MAX_XLSX_ENTRY_EXPANDED_BYTES
+const MAX_TRACKED_CELL_SEMANTICS = 250_000
 const REQUIRED_INITIAL_PARTS = [
   '[Content_Types].xml',
   'xl/workbook.xml',
@@ -151,6 +155,7 @@ function shouldExtractPart(path: string): boolean {
   if (REQUIRED_INITIAL_PARTS.includes(path as (typeof REQUIRED_INITIAL_PARTS)[number])) return true
   if (path.endsWith('.rels')) return true
   if (path === 'xl/styles.xml') return true
+  if (path === 'xl/sharedStrings.xml') return true
   if (path.startsWith('xl/worksheets/') && path.endsWith('.xml')) return true
   if (path.startsWith('xl/tables/') && path.endsWith('.xml')) return true
   if (path.startsWith('xl/drawings/') && path.endsWith('.xml')) return true
@@ -440,7 +445,42 @@ function parseRangeReference(reference: string, sheetId: string): ExcelCellRange
   }
 }
 
-function parseWorksheetXml(bytes: Uint8Array): WorksheetXmlInfo {
+function parseEmptySharedStringIndexes(bytes: Uint8Array | undefined): Set<number> {
+  const emptyIndexes = new Set<number>()
+  if (!bytes) return emptyIndexes
+  let currentIndex = -1
+  let currentValue = ''
+  let insideString = false
+  let insideText = false
+  parseXml(bytes, {
+    open(name) {
+      if (name === 'si') {
+        currentIndex += 1
+        currentValue = ''
+        insideString = true
+      } else if (name === 't' && insideString) {
+        insideText = true
+      }
+    },
+    text(value) {
+      if (insideString && insideText) currentValue += value
+    },
+    close(name) {
+      if (name === 't') insideText = false
+      if (name === 'si' && insideString) {
+        if (currentValue === '') emptyIndexes.add(currentIndex)
+        insideString = false
+      }
+    },
+  })
+  return emptyIndexes
+}
+
+function parseWorksheetXml(
+  bytes: Uint8Array,
+  emptySharedStringIndexes: ReadonlySet<number>,
+  hasSharedStringsPart: boolean,
+): WorksheetXmlInfo {
   const info: WorksheetXmlInfo = {
     dimensionReference: null,
     mergedReferences: [],
@@ -453,7 +493,20 @@ function parseWorksheetXml(bytes: Uint8Array): WorksheetXmlInfo {
     maxRow: 0,
     maxColumn: 0,
     cellCount: 0,
+    formulaCellAddresses: [],
+    emptyStringCellAddresses: [],
+    cellSemanticsComplete: true,
   }
+
+  let currentCell: {
+    reference: string | null
+    type: string | null
+    formula: boolean
+    valueText: string
+    inlineText: string
+    readingValue: boolean
+    readingInlineText: boolean
+  } | null = null
 
   parseXml(bytes, {
     open(name, attributes) {
@@ -471,23 +524,77 @@ function parseWorksheetXml(bytes: Uint8Array): WorksheetXmlInfo {
         info.validationCount += 1
       } else if (name === 'hyperlink') {
         info.hyperlinkCount += 1
-      } else if (name === 'f') {
-        info.formulaCount += 1
-      } else if (name === 'v') {
-        info.cachedValueCount += 1
-      } else if (name === 'c') {
-        info.cellCount += 1
-        if (attributes.r) {
-          const cell = parseCellReference(attributes.r)
-          info.maxRow = Math.max(info.maxRow, cell.row)
-          info.maxColumn = Math.max(info.maxColumn, cell.column)
-        }
       } else if (name === 'row' && attributes.r) {
         const row = Number(attributes.r)
         if (Number.isSafeInteger(row) && row > 0 && row <= 1_048_576) {
           info.maxRow = Math.max(info.maxRow, row)
         }
+      } else if (name === 'c') {
+        info.cellCount += 1
+        currentCell = {
+          reference: attributes.r?.replace(/\$/g, '').toUpperCase() ?? null,
+          type: attributes.t ?? null,
+          formula: false,
+          valueText: '',
+          inlineText: '',
+          readingValue: false,
+          readingInlineText: false,
+        }
+        if (attributes.r) {
+          const cell = parseCellReference(attributes.r)
+          info.maxRow = Math.max(info.maxRow, cell.row)
+          info.maxColumn = Math.max(info.maxColumn, cell.column)
+        }
+      } else if (name === 'f') {
+        info.formulaCount += 1
+        if (currentCell) currentCell.formula = true
+      } else if (name === 'v') {
+        info.cachedValueCount += 1
+        if (currentCell) currentCell.readingValue = true
+      } else if (name === 't' && currentCell?.type === 'inlineStr') {
+        currentCell.readingInlineText = true
       }
+    },
+    text(value) {
+      if (!currentCell) return
+      if (currentCell.readingValue) currentCell.valueText += value
+      if (currentCell.readingInlineText) currentCell.inlineText += value
+    },
+    close(name) {
+      if (!currentCell) return
+      if (name === 'v') currentCell.readingValue = false
+      if (name === 't') currentCell.readingInlineText = false
+      if (name !== 'c') return
+
+      const reference = currentCell.reference
+      if (reference && currentCell.formula) {
+        if (info.formulaCellAddresses.length < MAX_TRACKED_CELL_SEMANTICS) {
+          info.formulaCellAddresses.push(reference)
+        } else {
+          info.cellSemanticsComplete = false
+        }
+      }
+
+      let emptyString = currentCell.type === 'inlineStr' && currentCell.inlineText === ''
+      if (currentCell.type === 'str' && currentCell.valueText === '') emptyString = true
+      if (currentCell.type === 's') {
+        if (!hasSharedStringsPart) {
+          info.cellSemanticsComplete = false
+        } else if (currentCell.valueText !== '') {
+          const sharedIndex = Number(currentCell.valueText)
+          if (Number.isSafeInteger(sharedIndex) && emptySharedStringIndexes.has(sharedIndex)) {
+            emptyString = true
+          }
+        }
+      }
+      if (reference && emptyString) {
+        if (info.emptyStringCellAddresses.length < MAX_TRACKED_CELL_SEMANTICS) {
+          info.emptyStringCellAddresses.push(reference)
+        } else {
+          info.cellSemanticsComplete = false
+        }
+      }
+      currentCell = null
     },
   })
 
@@ -652,10 +759,12 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
       return { ...sheet, index, partPath: relationship.resolvedTarget }
     })
 
+    const sharedStringsPart = parts.get('xl/sharedStrings.xml')
+    const emptySharedStringIndexes = parseEmptySharedStringIndexes(sharedStringsPart?.bytes)
     const worksheetInfo = worksheetDescriptors.map((sheet) => {
       const xmlPart = parts.get(sheet.partPath)
       if (!xmlPart) throw new Error('A worksheet XML part referenced by the workbook was not extracted.')
-      return parseWorksheetXml(xmlPart.bytes)
+      return parseWorksheetXml(xmlPart.bytes, emptySharedStringIndexes, sharedStringsPart !== undefined)
     })
 
     const resolvedTableParts: string[] = []
@@ -719,6 +828,9 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
         drawingPartPaths: drawingPaths,
         rowCount: maxRow,
         columnCount: maxColumn,
+        formulaCellAddresses: info.formulaCellAddresses,
+        emptyStringCellAddresses: info.emptyStringCellAddresses,
+        cellSemanticsComplete: info.cellSemanticsComplete,
       }
     })
 

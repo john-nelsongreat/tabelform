@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  createExcelCellSemanticsLookup,
   createExcelWorksheetDatasetProjection,
   excelCellSchema,
   excelCellRangeSchema,
@@ -201,6 +202,41 @@ describe('B5.1 Excel workbook domain model', () => {
     expect(projection.cellOrigins[1]).toEqual([
       { sheetId: 'sheet-1', row: 3, column: 1 },
       { sheetId: 'sheet-1', row: 3, column: 2 },
+    ])
+  })
+
+  test('distinguishes blank, empty-string, whitespace and formula cells in the projection', () => {
+    const projection = createExcelWorksheetDatasetProjection({
+      datasetId: 'semantic-dataset',
+      workbookId: 'workbook-1',
+      worksheetId: 'sheet-1',
+      worksheetName: 'Sales',
+      fileName: 'sales.xlsx',
+      revision: 3,
+      headerRowIndex: 1,
+      columns: ['Blank', 'Empty', 'Whitespace', 'Formula', 'Value'],
+      rows: [['', '', ' ', '42', 'kept']],
+      kinds: [
+        { columnId: 'blank', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'empty', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'whitespace', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'formula', kind: 'numeric', source: 'workbook-format', unparsedCount: 0, sampleUnparsed: [] },
+        { columnId: 'value', kind: 'text', source: 'unspecified', unparsedCount: 0, sampleUnparsed: [] },
+      ],
+      sourceRowIndexes: [2],
+      sourceColumnIndexes: [1, 2, 3, 4, 5],
+      formulaCellAddresses: ['D2'],
+      emptyStringCellAddresses: ['B2'],
+      cellSemanticsComplete: true,
+    })
+    expect(projection.cellSemanticsComplete).toBe(true)
+    const cellAt = createExcelCellSemanticsLookup(projection)
+    expect([0, 1, 2, 3, 4].map((columnIndex) => cellAt(0, columnIndex))).toEqual([
+      { formula: false, valueKind: 'blank' },
+      { formula: false, valueKind: 'empty-string' },
+      { formula: false, valueKind: 'whitespace' },
+      { formula: true, valueKind: 'value' },
+      { formula: false, valueKind: 'value' },
     ])
   })
 
