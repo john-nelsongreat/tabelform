@@ -212,10 +212,12 @@ function impactWarnings(
     || operation.type === 'reorderColumns'
     || operation.type === 'removeDuplicates'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
-  const includesFormulaCachedValues =
-    operation.type === 'handleMissingValues' || operation.type === 'removeDuplicates'
-      ? operation.formulaPolicy === 'include-cached-values'
-      : false
+  let includesFormulaCachedValues = false
+  if (operation.type === 'handleMissingValues') {
+    includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
+  } else if (operation.type === 'removeDuplicates') {
+    includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
+  }
 
   const formulasPresent = workbook.fidelity.some(
     (record) => record.feature === 'formulas'
@@ -460,22 +462,23 @@ export function applyExcelWorksheetOperation(
     }
 
     case 'handleMissingValues': {
-      const indexes = parsed.data.columnIds.map((id) => currentColumnIds.indexOf(id))
+      const operation = parsed.data
+      const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
       if (indexes.some((index) => index < 0)) {
         return failure('unknown-column', 'One or more missing-value columns no longer belong to this worksheet projection.')
       }
       columnsAffected = indexes.length
 
-      if (parsed.data.action.kind === 'drop-rows') {
+      if (operation.action.kind === 'drop-rows') {
         const keepIndexes: number[] = []
         for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
           const missing = indexes.map((columnIndex) => isMissingCell(
             projection.cellSemantics[rowIndex]![columnIndex]!,
-            parsed.data.missingPolicy,
-            parsed.data.formulaPolicy,
+            operation.missingPolicy,
+            operation.formulaPolicy,
           ))
           missingCellsDetected += missing.filter(Boolean).length
-          const shouldDrop = parsed.data.action.match === 'any'
+          const shouldDrop = operation.action.match === 'any'
             ? missing.some(Boolean)
             : missing.every(Boolean)
           if (shouldDrop) rowsAffected += 1
@@ -493,13 +496,13 @@ export function applyExcelWorksheetOperation(
           for (const columnIndex of indexes) {
             if (!isMissingCell(
               cellSemantics[rowIndex]![columnIndex]!,
-              parsed.data.missingPolicy,
-              parsed.data.formulaPolicy,
+              operation.missingPolicy,
+              operation.formulaPolicy,
             )) continue
-            rows[rowIndex]![columnIndex] = parsed.data.action.value
+            rows[rowIndex]![columnIndex] = operation.action.value
             cellSemantics[rowIndex]![columnIndex] = {
               formula: false,
-              valueKind: classifyCellValue(parsed.data.action.value),
+              valueKind: classifyCellValue(operation.action.value),
             }
             cellsAffected += 1
             missingCellsDetected += 1
@@ -518,7 +521,8 @@ export function applyExcelWorksheetOperation(
     }
 
     case 'removeDuplicates': {
-      const indexes = parsed.data.columnIds.map((id) => currentColumnIds.indexOf(id))
+      const operation = parsed.data
+      const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
       if (indexes.some((index) => index < 0)) {
         return failure('unknown-column', 'One or more duplicate-key columns no longer belong to this worksheet projection.')
       }
@@ -527,7 +531,7 @@ export function applyExcelWorksheetOperation(
         const tokens: string[] = []
         for (const columnIndex of indexes) {
           const semantics = projection.cellSemantics[rowIndex]![columnIndex]!
-          if (semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells') {
+          if (semantics.formula && operation.formulaPolicy === 'exclude-formula-cells') {
             return null
           }
           const value = projection.view.rows[rowIndex]![columnIndex] ?? ''
@@ -535,8 +539,8 @@ export function applyExcelWorksheetOperation(
           if (semantics.valueKind !== 'value') {
             token = 'missing:' + semantics.valueKind
           } else {
-            let normalized = parsed.data.trimValues ? value.trim() : value
-            if (!parsed.data.caseSensitive) normalized = normalized.toLocaleLowerCase('en-US')
+            let normalized = operation.trimValues ? value.trim() : value
+            if (!operation.caseSensitive) normalized = normalized.toLocaleLowerCase('en-US')
             token = 'value:' + normalized
           }
           if (semantics.formula) token = 'formula:' + token
@@ -547,7 +551,7 @@ export function applyExcelWorksheetOperation(
 
       const seen = new Set<string>()
       const keepIndexes: number[] = []
-      const orderedIndexes = parsed.data.keep === 'first'
+      const orderedIndexes = operation.keep === 'first'
         ? Array.from({ length: rowsBefore }, (_, index) => index)
         : Array.from({ length: rowsBefore }, (_, index) => rowsBefore - index - 1)
       for (const rowIndex of orderedIndexes) {
@@ -557,7 +561,7 @@ export function applyExcelWorksheetOperation(
           keepIndexes.push(rowIndex)
         }
       }
-      if (parsed.data.keep === 'last') keepIndexes.reverse()
+      if (operation.keep === 'last') keepIndexes.reverse()
       duplicatesRemoved = rowsBefore - keepIndexes.length
       rowsAffected = duplicatesRemoved
       next = withRows(projection, keepIndexes)
