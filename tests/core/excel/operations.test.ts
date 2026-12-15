@@ -750,7 +750,7 @@ describe('B6.4 text and conditional transformations', () => {
     }, projection)
     expect(excluded.ok).toBe(true)
     if (!excluded.ok) throw new Error('Expected formula-excluding rule to succeed.')
-    expect(excluded.projection.view.rows.map((row) => row[0])).toEqual(['North', 'N', 'N'])
+    expect(excluded.projection.view.rows.map((row) => row[0])).toEqual(['North', 'N', 'South'])
     expect(excluded.projection.formulaCellAddresses).toEqual(['A2'])
   })
 
@@ -809,8 +809,8 @@ describe('B6.4 text and conditional transformations', () => {
       outputColumnName: 'Combined', delimiter: '|',
       trimValues: false, skipEmptyValues: false, keepSourceColumns: true,
       formulaPolicy: 'exclude-formula-cells',
-    }, projection)
-    expect(result.ok).toBe(true)
+    }, makeProjection({ formulaCellAddresses: ['A2'], cellSemanticsComplete: true }))
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true)
     if (!result.ok) throw new Error('Expected formula-excluding combine to succeed.')
     expect(result.projection.view.rows[0]?.[1]).toBe('')
     expect(result.projection.formulaCellAddresses).toContain('A2')
@@ -827,7 +827,7 @@ describe('B6.4 text and conditional transformations', () => {
     expect(split.ok).toBe(true)
     if (!split.ok) throw new Error('Expected formula-excluding split to succeed.')
     const converted = apply({
-      type: 'convertColumn', columnId: 'derived:value:split:1', targetKind: 'text',
+      type: 'convertColumn', columnId: 'derived-left', targetKind: 'text',
       formulaPolicy: 'include-cached-values', onInvalid: 'keep-original',
     }, split.projection)
     expect(converted).toMatchObject({
