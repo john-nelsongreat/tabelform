@@ -300,7 +300,7 @@ jobs:
         run: |
           set +e
           mkdir -p /tmp/tabelform-xlsx-writer-research
-          for id in office-kit xlsxflow; do
+          for id in office-kit xlsxflow ts-xlsx; do
             prefix="/tmp/tabelform-writer-candidates/$id"
             cp scripts/xlsx-writer-new-workbook.mjs "$prefix/new-workbook.mjs"
             XLSX_WRITER_CANDIDATE="$id" XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
