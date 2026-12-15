@@ -430,7 +430,7 @@ jobs:
           python scripts/b6-6-zipcore-probe/advisory-fixtures.py \
             /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
             > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-fixture.json
-          zip_binary="scripts/b6-6-zipcore-probe/target/release/zip-crate-probe"
+          zip_binary="scripts/b6-6-zipcore-probe/target/release/tabelform-zip-probe"
           direct_binary="scripts/b6-6-zipcore-probe/target/release/zip-direct-probe"
           cargo build --release --manifest-path "$manifest"
           if "$direct_binary" /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
