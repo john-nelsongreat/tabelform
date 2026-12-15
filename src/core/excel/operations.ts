@@ -1278,7 +1278,7 @@ export function applyExcelWorksheetOperation(
         return failure('unknown-column', 'One or more columns selected for combining no longer belong to this worksheet projection.')
       }
       if (indexes.length < 2) return failure('invalid-operation', 'Select at least two columns to combine.')
-      const insertionIndex = Math.min(...indexes)
+      const insertionIndex = Math.min(...indexes) + (operation.keepSourceColumns ? 1 : 0)
       const sortedIndexes = [...indexes].sort((a, b) => a - b)
       const retainedNames = projection.view.columns.filter((_, index) =>
         operation.keepSourceColumns || !indexes.includes(index))
