@@ -643,6 +643,7 @@ describe('Excel import screen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
+    fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'renameColumn' } })
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code final' } })
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
     await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
