@@ -405,7 +405,7 @@ mod tests {
         let opaque_before = read_part(&source, "customXml/tabelform-research.xml");
         let source_names: Vec<String> = {
             let archive = ZipArchive::new(Cursor::new(&source)).expect("source ZIP opens");
-            archive.file_names().map(str::to_owned).collect()
+            archive.file_names().map(|name| name.expect("valid fixture member name").into_owned()).collect()
         };
 
         let output = patch_text_cell_impl(&source, "Data", "A1", "feature-rich edit")
@@ -413,7 +413,7 @@ mod tests {
 
         let output_names: Vec<String> = {
             let archive = ZipArchive::new(Cursor::new(&output)).expect("output ZIP reopens");
-            archive.file_names().map(str::to_owned).collect()
+            archive.file_names().map(|name| name.expect("valid fixture member name").into_owned()).collect()
         };
         assert_eq!(output_names, source_names, "the package part inventory is unchanged");
         assert_eq!(
