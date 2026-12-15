@@ -370,6 +370,18 @@ jobs:
             /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx
           manifest="scripts/b6-6-zipcore-probe/Cargo.toml"
           cargo generate-lockfile --manifest-path "$manifest"
+          if cargo install --locked --root /tmp/tabelform-cargo-audit cargo-audit \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-install.log 2>&1; then
+            if /tmp/tabelform-cargo-audit/bin/cargo-audit audit \
+              --file scripts/b6-6-zipcore-probe/Cargo.lock --json \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit.json; then
+              echo '{"cargoAudit":"pass"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+            else
+              echo '{"cargoAudit":"findings"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+            fi
+          else
+            echo '{"cargoAudit":"tool-install-failed"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+          fi
           cargo build --release --manifest-path "$manifest"
           cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-tree.txt
           cargo metadata --manifest-path "$manifest" --format-version 1 \
