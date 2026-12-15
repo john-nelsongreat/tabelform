@@ -60,20 +60,33 @@ try {
       { name: 'oversized', path: '/fixtures/oversized.xlsx', expected: false }
     ];
     const worker = new Worker('/worker.mjs', { type: 'module' });
+    let workerStartupError = null;
+    worker.addEventListener('error', event => {
+      workerStartupError = event.message || 'preflight worker failed to initialize';
+    });
     const results = [];
     try {
       for (const test of cases) {
+        if (workerStartupError) throw new Error(workerStartupError);
         const bytes = await (await fetch(test.path)).arrayBuffer();
         const result = await new Promise((resolve, reject) => {
-          const onError = event => { worker.removeEventListener('message', onMessage); reject(new Error(event.message)); };
-          const onMessage = event => {
-            if (event.data.name !== test.name) return;
+          let settled = false;
+          const finish = (callback, value) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
             worker.removeEventListener('message', onMessage);
             worker.removeEventListener('error', onError);
-            resolve(event.data);
+            callback(value);
+          };
+          const timer = setTimeout(() => finish(reject, new Error('worker response timeout for ' + test.name)), 15000);
+          const onError = event => finish(reject, new Error(event.message || 'worker error'));
+          const onMessage = event => {
+            if (event.data.name === test.name) finish(resolve, event.data);
           };
           worker.addEventListener('message', onMessage);
           worker.addEventListener('error', onError);
+          if (workerStartupError) return finish(reject, new Error(workerStartupError));
           worker.postMessage({ name: test.name, bytes }, [bytes]);
         });
         results.push({ ...result, expected: test.expected });
