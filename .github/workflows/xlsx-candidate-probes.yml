@@ -647,10 +647,11 @@ jobs:
       - name: Install leading candidates with Node 22.13
         run: |
           set -euo pipefail
-          for id in betteroffice ts-xlsx xlsxflow office-kit hucre; do
+          for id in ironsheet betteroffice ts-xlsx xlsxflow office-kit hucre; do
             mkdir -p "/tmp/node22-$id"
             printf '{"name":"node22-xlsx-research","version":"1.0.0","private":true}\n' > "/tmp/node22-$id/package.json"
           done
+          npm install --prefix /tmp/node22-ironsheet --ignore-scripts --no-audit --no-fund @ironsheet/node@0.2.0
           npm install --prefix /tmp/node22-betteroffice --ignore-scripts --no-audit --no-fund @betteroffice/xlsx@0.6.1
           npm install --prefix /tmp/node22-ts-xlsx --ignore-scripts --no-audit --no-fund @shbernal/ts-xlsx@4.0.0
           npm install --prefix /tmp/node22-xlsxflow --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
