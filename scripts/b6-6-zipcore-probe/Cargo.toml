@@ -16,6 +16,7 @@ name = "tabelform-zip-probe"
 path = "src/bin/zip-crate-probe.rs"
 
 [dependencies]
+tabelform-opc-preflight = { path = "../b6-6-opc-preflight" }
 zipcore = "=0.10.2"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
