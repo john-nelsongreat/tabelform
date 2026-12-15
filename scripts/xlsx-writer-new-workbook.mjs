@@ -15,6 +15,7 @@ if (id === 'office-kit') {
   const wbApi = await import('@office-kit/xlsx/workbook');
   const wsApi = await import('@office-kit/xlsx/worksheet');
   const styleApi = await import('@office-kit/xlsx/styles');
+  const cellApi = await import('@office-kit/xlsx/cell');
   const wb = wbApi.createWorkbook();
   const ws = wbApi.addWorksheet(wb, 'Report');
   wsApi.setCell(ws, 1, 1, 'Account');
@@ -27,7 +28,7 @@ if (id === 'office-kit') {
   styleApi.setBold(wb, header);
   styleApi.setCellBackgroundColor(wb, header, 'FFE0E7FF');
   const total = wsApi.ensureCell(ws, 4, 2);
-  wsApi.setFormula(total, 'SUM(B2:B3)', { cachedValue: 80.23 });
+  cellApi.setFormula(total, 'SUM(B2:B3)', { cachedValue: 80.23 });
   wsApi.addTable(ws, {
     id: 1, displayName: 'ReportTable', ref: 'A1:B3',
     columns: [{ id: 1, name: 'Account' }, { id: 2, name: 'Amount' }]
