@@ -18,11 +18,15 @@ def inject(source: Path, target: Path) -> None:
             text = data.decode("utf-8")
             if "tabelform-writer-research.xml" not in text:
                 text = text.replace("</Types>", '<Override PartName="/customXml/tabelform-writer-research.xml" ContentType="application/vnd.tabelform.research+xml"/></Types>')
+            if "/xl/sharedStrings.xml" not in text:
+                text = text.replace("</Types>", '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>')
             data = text.encode()
         elif name == "xl/_rels/workbook.xml.rels":
             text = data.decode("utf-8")
             if "urn:tabelform:writer-research:opaque-part" not in text:
                 text = text.replace("</Relationships>", '<Relationship Id="rId98765" Type="urn:tabelform:writer-research:opaque-part" Target="../customXml/tabelform-writer-research.xml"/></Relationships>')
+            if "relationships/sharedStrings" not in text:
+                text = text.replace("</Relationships>", '<Relationship Id="rId98764" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
             data = text.encode()
         elif name == "xl/workbook.xml":
             text = data.decode("utf-8")
@@ -36,16 +40,6 @@ def inject(source: Path, target: Path) -> None:
             if "WRAPPED_ONLY_SHARED_STRING" not in text:
                 wrapper = '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><c r="E1" t="s"><v>0</v></c></mc:Choice><mc:Fallback><c r="E1" t="s"><v>0</v></c></mc:Fallback></mc:AlternateContent>'
                 text = text.replace("</row>", wrapper + "</row>", 1)
-            data = text.encode()
-        elif name == "xl/_rels/workbook.xml.rels":
-            text = data.decode("utf-8")
-            if "relationships/sharedStrings" not in text:
-                text = text.replace("</Relationships>", '<Relationship Id="rId98764" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
-            data = text.encode()
-        elif name == "[Content_Types].xml":
-            text = data.decode("utf-8")
-            if "/xl/sharedStrings.xml" not in text:
-                text = text.replace("</Types>", '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>')
             data = text.encode()
         out.append((info, data))
         seen.add(name)
