@@ -34,12 +34,19 @@ pub fn validate_central_directory(bytes: &[u8]) -> Result<DirectorySummary, Stri
             return Err("multi-disk ZIP64 archives are not supported".into());
         }
         let z64 = usize::try_from(zip64_offset).map_err(|_| "ZIP64 directory offset overflow")?;
-        if bytes.get(z64..z64 + 4) != Some(ZIP64_EOCD) {
+        let fixed_end = z64.checked_add(56).ok_or("ZIP64 record offset overflow")?;
+        if fixed_end > bytes.len() || bytes.get(z64..z64 + 4) != Some(ZIP64_EOCD) {
             return Err("invalid ZIP64 end-of-central-directory record".into());
         }
         let record_size = u64_at(bytes, z64 + 4)?;
         if record_size < 44 {
             return Err("truncated ZIP64 end-of-central-directory record".into());
+        }
+        let full_record_end = z64.checked_add(12)
+            .and_then(|v| v.checked_add(usize::try_from(record_size).ok()?))
+            .ok_or("ZIP64 record size overflow")?;
+        if full_record_end > bytes.len() {
+            return Err("ZIP64 record extends beyond the ZIP file".into());
         }
         let z64_disk = u32_at(bytes, z64 + 16)?;
         let z64_cd_disk = u32_at(bytes, z64 + 20)?;
