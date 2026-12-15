@@ -57,6 +57,16 @@ try {
     sheet.rows[1][1] = marker;
     output = await api.saveXlsx(wb);
     editWriteMs = performance.now() - editStarted;
+  } else if (id === 'betteroffice') {
+    const api = await import('@betteroffice/xlsx');
+    await api.initWasm();
+    const wb = api.openWorkbook(bytes);
+    readMs = performance.now() - started;
+    const editStarted = performance.now();
+    wb.editCell(0, 1, 1, marker);
+    output = wb.save();
+    editWriteMs = performance.now() - editStarted;
+    wb.dispose();
   } else if (id === 'modern-xlsx') {
     const api = await import('modern-xlsx');
     await api.initWasm();
