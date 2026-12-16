@@ -12,6 +12,7 @@ interface CorpusEntry {
   id: string
   path: string
   classification: 'candidate' | 'quarantine'
+  expectedInspection?: 'inspect' | 'refuse'
   features: string[]
 }
 
@@ -21,15 +22,6 @@ const manifest = JSON.parse(
 
 const candidates = manifest.files.filter((entry) => entry.classification === 'candidate')
 const quarantine = manifest.files.filter((entry) => entry.classification === 'quarantine')
-const mustInspect = new Set([
-  'apache-poi-booleans-xlsx',
-  'apache-poi-unicodesheetname-xlsx',
-  'apache-poi-withtable-xlsx',
-  'closedxml-date1904system-xlsx',
-  'exceljs-1904-xlsx',
-  'exceljs-formulas-xlsx',
-  'exceljs-shared-string-with-escape-xlsx',
-])
 
 const corpusAvailable = existsSync(resolve(process.cwd(), '.cache/b6-6-corpus', candidates[0]?.path ?? ''))
 
@@ -60,12 +52,10 @@ describe.skipIf(!corpusAvailable)('B6.6 pinned public workbook corpus', () => {
       expect(result.errors.length).toBeGreaterThan(0)
     }
 
-    if (mustInspect.has(entry.id)) {
-      expect(result.ok, result.ok ? undefined : result.errors.map((error) => error.message).join('; ')).toBe(true)
-    }
-
+    expect(result.ok).toBe(entry.expectedInspection === 'inspect')
+    const refusal = result.ok ? '' : result.errors.map((error) => error.message).join('; ')
     console.info(
-      `[B6.6 corpus] ${entry.id}: ${result.ok ? 'inspected' : 'refused'}; features=${entry.features.join(',')}`,
+      `[B6.6 corpus] ${entry.id}: ${result.ok ? 'inspected' : 'refused'}; features=${entry.features.join(',')}; reason=${refusal}`,
     )
   }, 30_000)
 
