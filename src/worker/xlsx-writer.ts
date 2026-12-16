@@ -16,29 +16,8 @@ export function getXlsxSheetCount(rowCount: number): number {
   return Math.max(1, Math.ceil(rowCount / maxDataRowsPerSheet))
 }
 
-export type XlsxWriterErrorCode =
-  | 'invalid-dataset'
-  | 'column-limit'
-  | 'cell-limit'
-  | 'cell-text-limit'
-  | 'output-size-limit'
-  | 'cancelled'
-  | 'writer-failed'
-
-export type XlsxWriterResult =
-  | {
-      ok: true
-      blob: Blob
-      byteLength: number
-      rowCount: number
-      columnCount: number
-      sheetCount: number
-    }
-  | {
-      ok: false
-      code: XlsxWriterErrorCode
-      message: string
-    }
+export type { XlsxWriterErrorCode, XlsxWriterResult } from '../core/export/xlsx-result'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 
 export interface XlsxWriterOptions {
   signal?: AbortSignal
@@ -125,7 +104,6 @@ export async function createXlsxWorkbook(
   try {
     // sharedStrings:false avoids retaining a workbook-wide dictionary for high-cardinality data.
     const writer = new SheetWriter({ sharedStrings: false })
-    const maxDataRowsPerSheet = XLSX_MAX_ROWS_PER_SHEET - 1
     const sheetCount = getXlsxSheetCount(rowCount)
 
     for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex += 1) {
