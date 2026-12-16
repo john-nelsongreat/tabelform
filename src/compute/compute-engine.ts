@@ -53,7 +53,7 @@ export interface ComputeEngine {
   /** Serializes the final working data; worker engines return transferred bytes. */
   exportCsv(input: ExportCsvInput): Promise<ExportFileResult>
   /** Creates a new workbook in the dedicated compute Worker; never rewrites the source XLSX. */
-  exportXlsx(input: ExportXlsxInput): Promise<XlsxWriterResult>
+  exportXlsx?(input: ExportXlsxInput): Promise<XlsxWriterResult>
   /** Imports into the replay slot without touching the workspace dataset. */
   stageImport(input: ImportInput): Promise<ImportResult>
   /** Applies operations to the staged dataset only. */
