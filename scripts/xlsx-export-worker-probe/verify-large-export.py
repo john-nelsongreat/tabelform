@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Independently verify the 500k-row XLSX produced by the Chromium Worker probe."""
 import sys
+import zipfile
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from openpyxl import load_workbook
 
@@ -41,8 +43,19 @@ try:
         raise SystemExit(f"Last data row changed: {last_data}")
     if formula_text.value != "=1+1" or formula_text.data_type != "s":
         raise SystemExit("Formula-like source text was not preserved as a string cell.")
-    if sheet.freeze_panes != "A2":
-        raise SystemExit(f"Unexpected freeze pane setting: {sheet.freeze_panes}")
+    # Read-only worksheets do not expose freeze_panes; inspect the small sheetViews
+    # prefix directly without materializing the 500k-row sheet XML.
+    namespace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(path) as archive:
+        with archive.open("xl/worksheets/sheet1.xml") as worksheet_xml:
+            for _, element in ET.iterparse(worksheet_xml, events=("end",)):
+                if element.tag == f"{namespace}sheetViews":
+                    pane = element.find(f".//{namespace}pane")
+                    if pane is None or pane.attrib.get("topLeftCell") != "A2" or pane.attrib.get("ySplit") != "1":
+                        raise SystemExit(f"Unexpected freeze pane XML: {None if pane is None else pane.attrib}")
+                    break
+            else:
+                raise SystemExit("Worksheet view metadata is missing.")
 finally:
     workbook.close()
 
