@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 OUTPUT = Path(__file__).parent / "public" / "large-500k.csv"
-ROW_COUNT = 500_000
+ROW_COUNT = 499_999
 MAX_BYTES = 50 * 1024 * 1024
 
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
@@ -25,4 +25,4 @@ size = OUTPUT.stat().st_size
 if size > MAX_BYTES:
     OUTPUT.unlink(missing_ok=True)
     raise SystemExit(f"Fixture exceeds the existing 50 MiB upload cap: {size} bytes")
-print(f"Generated {ROW_COUNT:,} rows × 6 columns ({size:,} bytes): {OUTPUT}")
+print(f"Generated {ROW_COUNT:,} data rows × 6 columns ({size:,} bytes): {OUTPUT}")
