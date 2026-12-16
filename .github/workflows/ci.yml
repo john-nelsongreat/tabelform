@@ -47,7 +47,7 @@ jobs:
       - name: Download pinned public XLSX corpus
         run: npm run corpus:download
 
-      - name: Verify public workbook corpus provenance and OPC package shape
+      - name: Verify public workbook corpus provenance and ZIP signatures
         run: npm run corpus:verify
 
       - name: Inspect public workbook metadata corpus
