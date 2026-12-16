@@ -64,3 +64,24 @@ jobs:
 
       - name: End-to-end smoke test
         run: npm run test:e2e
+
+      - name: Build the XLSX export Worker probe
+        run: |
+          npx vite build scripts/xlsx-export-worker-probe \
+            --config scripts/xlsx-export-worker-probe/vite.config.ts \
+            --outDir /tmp/tabelform-xlsx-export-worker-dist
+
+      - name: Verify XLSX generation in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          npx vite preview scripts/xlsx-export-worker-probe \
+            --config scripts/xlsx-export-worker-probe/vite.config.ts \
+            --outDir /tmp/tabelform-xlsx-export-worker-dist \
+            --host 127.0.0.1 --port 4176 --strictPort \
+            > /tmp/tabelform-xlsx-export-worker-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          node scripts/xlsx-export-worker-probe/browser-smoke.mjs \
+            /tmp/tabelform-worker-export.xlsx
