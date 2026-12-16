@@ -46,6 +46,17 @@ export async function createXlsxWorkbook(
   const requestedOutputLimit = options.maxOutputBytes ?? XLSX_OUTPUT_LIMIT_BYTES
   const maxOutputBytes = Math.min(requestedOutputLimit, XLSX_OUTPUT_LIMIT_BYTES)
 
+  if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes <= 0) {
+    return {
+      ok: false,
+      code: 'invalid-dataset',
+      message: 'The XLSX output budget is invalid.',
+    }
+  }
+  if (options.signal?.aborted) {
+    return { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+  }
+
   if (!Array.isArray(columns) || !Array.isArray(rows) || columnCount === 0) {
     return {
       ok: false,
@@ -79,6 +90,9 @@ export async function createXlsxWorkbook(
     }
   }
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
+    if (options.signal?.aborted) {
+      return { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+    }
     const row = rows[rowIndex]
     if (!Array.isArray(row) || row.length !== columnCount) {
       return {
@@ -102,17 +116,6 @@ export async function createXlsxWorkbook(
           message: `A cell in data row ${(rowIndex + 1).toLocaleString('en-US')} exceeds Excel’s 32,767-character cell-text limit.`,
         }
       }
-    }
-  }
-
-  if (options.signal?.aborted) {
-    return { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
-  }
-  if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes <= 0) {
-    return {
-      ok: false,
-      code: 'invalid-dataset',
-      message: 'The XLSX output budget is invalid.',
     }
   }
 
