@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -31,7 +31,9 @@ const mustInspect = new Set([
   'exceljs-shared-string-with-escape-xlsx',
 ])
 
-describe('B6.6 pinned public workbook corpus', () => {
+const corpusAvailable = existsSync(resolve(process.cwd(), '.cache/b6-6-corpus', candidates[0]?.path ?? ''))
+
+describe.skipIf(!corpusAvailable)('B6.6 pinned public workbook corpus', () => {
   it.each(candidates)('$id is safely inspected or explicitly refused without source mutation', async (entry) => {
     const path = resolve(process.cwd(), '.cache/b6-6-corpus', entry.path)
     const bytes = new Uint8Array(readFileSync(path))
