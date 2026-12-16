@@ -1,6 +1,6 @@
 mod zip_directory;
 
-use std::io::{self, Cursor, Read};
+use std::io::{Cursor, Read};
 use zip::{CompressionMethod, ZipArchive};
 
 const MAX_PART_BYTES: u64 = 128 * 1024 * 1024;
