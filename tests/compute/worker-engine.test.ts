@@ -121,7 +121,7 @@ describe('WorkerEngine', () => {
     const fake = new FakeWorker()
     fake.autoRespond = false
     const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
-    const bytes = encode('id,name\\n001,Ada\\n')
+    const bytes = encode('id,name\n001,Ada\n')
     const dataset = await importDataset(engine, bytes, 7)
     const controller = new AbortController()
 
