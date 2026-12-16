@@ -195,7 +195,7 @@ export class WorkerEngine implements ComputeEngine {
           bytes: retained.bytes,
           settings: retained.settings,
         })
-        if (restored === null) return this.mainThread.exportXlsx(input)
+        if (restored === null) return this.exportXlsxFallback(input)
         if (restored.type !== 'importResult' || !restored.result.ok) {
           throw new Error('The background worker could not restore the imported data for XLSX export.')
         }
@@ -210,6 +210,18 @@ export class WorkerEngine implements ComputeEngine {
     } finally {
       input.signal?.removeEventListener('abort', cancel)
     }
+  }
+
+  private exportXlsxFallback(input: ExportXlsxInput): Promise<XlsxWriterResult> {
+    const fallback = this.mainThread.exportXlsx
+    if (fallback === undefined) {
+      return Promise.resolve({
+        ok: false,
+        code: 'writer-failed',
+        message: 'XLSX generation requires a dedicated background Worker; no main-thread fallback is available.',
+      })
+    }
+    return fallback.call(this.mainThread, input)
   }
 
   async stageImport(input: ImportInput): Promise<ImportResult> {
