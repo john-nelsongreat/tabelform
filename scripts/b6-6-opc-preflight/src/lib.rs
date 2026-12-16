@@ -1,6 +1,6 @@
 mod zip_directory;
 
-use std::io::{self, Cursor};
+use std::io::{self, Cursor, Read};
 use zip::{CompressionMethod, ZipArchive};
 
 const MAX_PART_BYTES: u64 = 128 * 1024 * 1024;
@@ -72,9 +72,35 @@ pub fn validate(bytes: &[u8]) -> Result<ValidationReport, String> {
             ));
         }
 
-        // Reading each entry to EOF verifies its declared size and CRC-32.
-        io::copy(&mut file, &mut io::sink())
-            .map_err(|error| format!("ZIP entry integrity check failed for {name}: {error}"))?;
+        // Do not rely solely on the ZIP crate's optional CRC behavior. Compute
+        // CRC-32 over the actual expanded bytes and compare it with the central
+        // directory value, including for Stored entries and data-descriptor files.
+        let expected_crc = file.crc32();
+        let mut crc = crc32fast::Hasher::new();
+        let mut expanded = 0_u64;
+        let mut buffer = [0_u8; 64 * 1024];
+        loop {
+            let count = file.read(&mut buffer)
+                .map_err(|error| format!("ZIP entry integrity check failed for {name}: {error}"))?;
+            if count == 0 {
+                break;
+            }
+            expanded = expanded.checked_add(count as u64)
+                .ok_or_else(|| format!("expanded byte count overflow for {name}"))?;
+            if expanded > size {
+                return Err(format!("ZIP entry {name} expands beyond its declared size"));
+            }
+            crc.update(&buffer[..count]);
+        }
+        if expanded != size {
+            return Err(format!("ZIP entry {name} expanded to {expanded} bytes; expected {size}"));
+        }
+        let actual_crc = crc.finalize();
+        if actual_crc != expected_crc {
+            return Err(format!(
+                "ZIP CRC-32 mismatch for {name}: central directory {expected_crc:08x}, actual {actual_crc:08x}"
+            ));
+        }
     }
 
     Ok(ValidationReport {
