@@ -1,4 +1,5 @@
 import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { ImportResult, ImportSettings } from '../core/types'
 import type {
@@ -7,6 +8,7 @@ import type {
   CommitStagedInput,
   ComputeEngine,
   ExportCsvInput,
+  ExportXlsxInput,
   ImportInput,
   PreviewInput,
   ProjectReplayInput,
@@ -22,6 +24,7 @@ import type {
   PreviewRequest,
   ProjectReplayRequest,
 } from './protocol'
+import type { ExportXlsxRequest, CancelXlsxExportRequest } from './xlsx-export-protocol'
 
 interface PendingRequest {
   resolve: (response: ComputeResponse) => void
@@ -39,6 +42,7 @@ type StepRequest =
   | PreviewRequest
   | AnalyzeExportRequest
   | ExportCsvRequest
+  | ExportXlsxRequest
 type StagedStepRequest = ProjectReplayRequest | CommitStagedRequest
 
 export interface WorkerEngineOptions {
@@ -148,6 +152,76 @@ export class WorkerEngine implements ComputeEngine {
     if (response === null) return this.mainThread.exportCsv(input)
     if (response.type !== 'exportResult') throw new Error(UNEXPECTED_RESPONSE)
     return response.result
+  }
+
+  async exportXlsx(input: ExportXlsxInput): Promise<XlsxWriterResult> {
+    if (input.signal?.aborted) {
+      return { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+    }
+
+    const request: ExportXlsxRequest = {
+      id: this.nextId++,
+      type: 'exportXlsx',
+      revision: input.revision,
+      operations: input.operations,
+    }
+    const cancel = (): void => {
+      const worker = this.worker
+      if (worker === null) return
+      const message: CancelXlsxExportRequest = {
+        id: this.nextId++,
+        type: 'cancelXlsxExport',
+        targetId: request.id,
+      }
+      try {
+        worker.postMessage(message)
+      } catch {
+        // Worker failure is reported through the pending export request.
+      }
+    }
+    input.signal?.addEventListener('abort', cancel, { once: true })
+
+    try {
+      let response = await this.send(request)
+      if (response?.type === 'needImport') {
+        const retained = this.retainedImport
+        if (retained === null) {
+          throw new Error('The background worker no longer has the imported data, and no copy was kept.')
+        }
+        const restored = await this.send({
+          id: this.nextId++,
+          type: 'import',
+          revision: retained.revision,
+          bytes: retained.bytes,
+          settings: retained.settings,
+        })
+        if (restored === null) return this.exportXlsxFallback(input)
+        if (restored.type !== 'importResult' || !restored.result.ok) {
+          throw new Error('The background worker could not restore the imported data for XLSX export.')
+        }
+        if (input.signal?.aborted) {
+          return { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+        }
+        response = await this.send(request)
+      }
+      if (response === null) return this.mainThread.exportXlsx(input)
+      if (response.type !== 'exportXlsxResult') throw new Error(UNEXPECTED_RESPONSE)
+      return response.result
+    } finally {
+      input.signal?.removeEventListener('abort', cancel)
+    }
+  }
+
+  private exportXlsxFallback(input: ExportXlsxInput): Promise<XlsxWriterResult> {
+    const fallback = this.mainThread.exportXlsx
+    if (fallback === undefined) {
+      return Promise.resolve({
+        ok: false,
+        code: 'writer-failed',
+        message: 'XLSX generation requires a dedicated background Worker; no main-thread fallback is available.',
+      })
+    }
+    return fallback.call(this.mainThread, input)
   }
 
   async stageImport(input: ImportInput): Promise<ImportResult> {

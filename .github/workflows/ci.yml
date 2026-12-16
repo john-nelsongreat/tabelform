@@ -44,6 +44,15 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Download pinned public XLSX corpus
+        run: npm run corpus:download
+
+      - name: Verify public workbook corpus provenance and ZIP signatures
+        run: npm run corpus:verify
+
+      - name: Inspect public workbook metadata corpus
+        run: npx vitest run tests/excel/real-world-corpus.test.ts --reporter=verbose
+
       - name: Unit tests
         run: npm run test
 
@@ -64,3 +73,49 @@ jobs:
 
       - name: End-to-end smoke test
         run: npm run test:e2e
+
+      - name: Set up Python workbook verifier
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install independent workbook verifier
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+
+      - name: Generate 500k-row XLSX input fixture
+        run: python scripts/xlsx-export-worker-probe/create-large-fixture.py
+
+      - name: Build the XLSX export Worker probe
+        run: |
+          npx vite build scripts/xlsx-export-worker-probe \
+            --config scripts/xlsx-export-worker-probe/vite.config.ts \
+            --outDir /tmp/tabelform-xlsx-export-worker-dist
+
+      - name: Verify XLSX generation in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          npx vite preview scripts/xlsx-export-worker-probe \
+            --config scripts/xlsx-export-worker-probe/vite.config.ts \
+            --outDir /tmp/tabelform-xlsx-export-worker-dist \
+            --host 127.0.0.1 --port 4176 --strictPort \
+            > /tmp/tabelform-xlsx-export-worker-preview.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          node scripts/xlsx-export-worker-probe/browser-smoke.mjs \
+            /tmp/tabelform-worker-export.xlsx \
+            /tmp/tabelform-worker-export-500k.xlsx
+
+      - name: Verify 500k-row XLSX with independent openpyxl reader
+        run: python scripts/xlsx-export-worker-probe/verify-large-export.py /tmp/tabelform-worker-export-500k.xlsx
+
+      - name: Upload XLSX desktop compatibility samples
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-xlsxflow-worker-desktop-check
+          path: |
+            /tmp/tabelform-worker-export.xlsx
+            /tmp/tabelform-worker-export-500k.xlsx
+          if-no-files-found: error
+          retention-days: 30

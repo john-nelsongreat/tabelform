@@ -1,5 +1,6 @@
 import { createExportFile, createExportSummary } from '../core/export/result'
 import type { ExportAnalysisResult, ExportFileResult } from '../core/export/result'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 import { importCsv } from '../core/import/import-csv'
 import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
@@ -10,6 +11,7 @@ import type {
   CommitStagedInput,
   ComputeEngine,
   ExportCsvInput,
+  ExportXlsxInput,
   ImportInput,
   PreviewInput,
   ProjectReplayInput,
@@ -57,6 +59,18 @@ export class MainThreadEngine implements ComputeEngine {
       applied.ok
         ? createExportFile(applied.dataset, applied.rowSources, input.options)
         : { ok: false, errors: applied.errors },
+    )
+  }
+
+  exportXlsx(input: ExportXlsxInput): Promise<XlsxWriterResult> {
+    return Promise.resolve(
+      input.signal?.aborted
+        ? { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+        : {
+            ok: false,
+            code: 'writer-failed',
+            message: 'XLSX generation requires the dedicated background Worker and is not run on the main thread.',
+          },
     )
   }
 
