@@ -2,6 +2,7 @@ import { SheetWriter } from '@xlsxflow/core'
 
 import { exportHeaders } from '../core/export/serialize'
 import type { Dataset } from '../core/types'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 
 export const XLSX_OUTPUT_LIMIT_BYTES = 256 * 1024 * 1024
 export const XLSX_MAX_DATA_CELLS = 3_000_000
@@ -17,7 +18,6 @@ export function getXlsxSheetCount(rowCount: number): number {
 }
 
 export type { XlsxWriterErrorCode, XlsxWriterResult } from '../core/export/xlsx-result'
-import type { XlsxWriterResult } from '../core/export/xlsx-result'
 
 export interface XlsxWriterOptions {
   signal?: AbortSignal
@@ -119,6 +119,7 @@ export async function createXlsxWorkbook(
   try {
     // sharedStrings:false avoids retaining a workbook-wide dictionary for high-cardinality data.
     const writer = new SheetWriter({ sharedStrings: false })
+    const maxDataRowsPerSheet = XLSX_MAX_ROWS_PER_SHEET - 1
     const sheetCount = getXlsxSheetCount(rowCount)
 
     for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex += 1) {
