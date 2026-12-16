@@ -7,7 +7,8 @@ import { importCsv } from '../../src/core/import/import-csv'
 import { applyOperations, previewStep } from '../../src/core/operations/applyOperations'
 import type { Operation } from '../../src/core/schemas/operations'
 import type { Dataset } from '../../src/core/types'
-import { handle, initialWorkerState, type WorkerState } from '../../src/worker/handle-message'
+import { handle, initialWorkerState, prepareXlsxExport, type WorkerState } from '../../src/worker/handle-message'
+import { createXlsxWorkbook } from '../../src/worker/xlsx-writer'
 
 const TRIM_ALL: Operation = { type: 'trim', scope: { kind: 'all' } }
 
@@ -34,6 +35,24 @@ class FakeWorker {
   postMessage(message: ComputeRequest, transfer: Transferable[] = []): void {
     this.received.push({ message, transfer })
     if (!this.autoRespond) return
+    if (message.type === 'cancelXlsxExport') return
+    if (message.type === 'exportXlsx') {
+      const prepared = prepareXlsxExport(this.state, message)
+      this.state = prepared.state
+      if (prepared.response !== undefined) {
+        this.respond(prepared.response)
+        return
+      }
+      void createXlsxWorkbook(prepared.dataset).then((result) => {
+        this.respond({
+          id: message.id,
+          type: 'exportXlsxResult',
+          revision: message.revision,
+          result,
+        })
+      })
+      return
+    }
     const outcome = handle(this.state, message)
     this.state = outcome.state
     this.respond(outcome.response)
@@ -81,6 +100,33 @@ async function importDataset(engine: WorkerEngine, bytes: Uint8Array, revision =
 describe('WorkerEngine', () => {
   beforeEach(() => {
     FakeWorker.instances = []
+  })
+
+  it('creates an XLSX workbook from the cached dataset inside the worker', async () => {
+    const fake = new FakeWorker()
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    const bytes = encode('id,name\\n001,Ada\\n')
+    const dataset = await importDataset(engine, bytes, 6)
+
+    const result = await engine.exportXlsx({ revision: 6, dataset, operations: [TRIM_ALL] })
+
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.byteLength).toBeGreaterThan(0)
+    expect(result.blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    expect(fake.received.at(-1)?.message.type).toBe('exportXlsx')
+  })
+
+  it('does not fall back to main-thread XLSX generation when Workers are unavailable', async () => {
+    const engine = new WorkerEngine({ createWorker: () => {
+      throw new Error('worker unavailable')
+    } })
+    const dataset = {
+      columns: [{ id: 'id', name: 'id', occurrence: 1, rawHeader: 'id', synthetic: false }],
+      rows: [['1']],
+    }
+    const result = await engine.exportXlsx({ revision: 1, dataset, operations: [] })
+    expect(result).toMatchObject({ ok: false, code: 'writer-failed' })
   })
 
   it('uses one lazily created worker for imports, applies and previews', async () => {
