@@ -102,7 +102,9 @@ try {
           const response = waitForMessage(test.name, test.timeoutMs);
           worker.postMessage({ name: test.name, engine, bytes }, [bytes]);
           const result = await response;
-          assert.equal(result.valid, test.expected, engine + '/' + test.name + ': ' + (result.error || 'unexpected result'));
+          if (result.valid !== test.expected) {
+            throw new Error(engine + '/' + test.name + ': expected valid=' + test.expected + ', received valid=' + result.valid + ' (' + (result.error || 'unexpected result') + ')')
+          };
           output.push({
             engine,
             name: test.name,
