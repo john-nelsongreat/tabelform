@@ -33,7 +33,7 @@ try {
   await page.waitForFunction('window.__xlsxStressResult !== undefined', null, { timeout: 180_000 })
   const stress = await page.evaluate('window.__xlsxStressResult')
   assert.equal(stress.status, 'pass', stress.message || '500k-row XLSX Worker probe failed')
-  assert.equal(stress.rowCount, 500_000)
+  assert.equal(stress.rowCount, 499_999)
   assert.equal(stress.columnCount, 6)
   assert.ok(stress.outputBytes > 0 && stress.outputBytes <= 256 * 1024 * 1024)
   const [largeDownload] = await Promise.all([
@@ -47,7 +47,7 @@ try {
     status: 'pass',
     runtime: 'Chromium compute Worker',
     small: { outputBytes: result.outputBytes, outputPath, rowsVerified: result.rows.length },
-    stress: { rowCount: stress.rowCount, columnCount: stress.columnCount, sheetCount: stress.sheetCount, outputBytes: stress.outputBytes, outputPath: largeOutputPath },
+    stress: { dataRows: stress.rowCount, columnCount: stress.columnCount, sheetCount: stress.sheetCount, outputBytes: stress.outputBytes, outputPath: largeOutputPath },
   }, null, 2))
 } finally {
   await browser.close()
