@@ -71,6 +71,9 @@ jobs:
       - name: Verify public workbook corpus provenance and OPC package shape
         run: npm run corpus:verify
 
+      - name: Inspect public workbook metadata corpus
+        run: npx vitest run tests/excel/real-world-corpus.test.ts --reporter=verbose
+
       - name: Build the XLSX export Worker probe
         run: |
           npx vite build scripts/xlsx-export-worker-probe \
