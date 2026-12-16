@@ -41,7 +41,7 @@ Record the SHA-256 of each downloaded file before opening it. Do not edit the or
 
 1. Open the 500k workbook directly in Excel desktop. Record open time and any warnings.
 2. Confirm Excel does not repair the workbook or remove content.
-3. Confirm the `Data` sheet contains 500,000 rows including the header and six columns.
+3. Confirm the `Data` sheet contains 500,000 rows including the header and six columns. Use Ctrl+End or the Name Box to verify Excel recognizes the used range through column F of the final row; do not rely only on a third-party reader's declared dimension metadata.
 4. Confirm first data identifier is `ID0000001` and last data identifier is `ID0499999`.
 5. Confirm `=1+1` at the first periodic formula-like text row is literal text, not a formula.
 6. Confirm the first row remains frozen and filtering/navigation works normally.
