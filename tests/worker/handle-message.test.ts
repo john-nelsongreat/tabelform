@@ -7,7 +7,7 @@ import { applyOperations, previewStep } from '../../src/core/operations/applyOpe
 import type { Operation } from '../../src/core/schemas/operations'
 import type { ImportSettings } from '../../src/core/types'
 import type { ComputeRequest } from '../../src/compute/protocol'
-import { handle, initialWorkerState, type WorkerState } from '../../src/worker/handle-message'
+import { handle, initialWorkerState, prepareXlsxExport, type WorkerState } from '../../src/worker/handle-message'
 
 const CSV = 'id, name \n1, Ada \n2,Grace\n'
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
@@ -550,3 +550,38 @@ describe('worker data safety', () => {
     expect(structuredClone(payload)).toEqual(payload)
   })
 })
+
+describe('worker XLSX export preparation', () => {
+  it('captures the cleaned dataset in the worker without transferring source bytes again', () => {
+    const { state } = importedState()
+    const prepared = prepareXlsxExport(state, {
+      id: 80,
+      type: 'exportXlsx',
+      revision: 4,
+      operations: [TRIM_ALL],
+    })
+
+    expect(prepared.response).toBeUndefined()
+    if (prepared.response !== undefined) return
+    expect(prepared.dataset.columns).toHaveLength(2)
+    expect(prepared.dataset.rows).toEqual([
+      ['1', 'Ada'],
+      ['2', 'Grace'],
+    ])
+    expect(prepared.state.current?.revision).toBe(4)
+  })
+
+  it('requires the matching workspace revision before starting a writer', () => {
+    const { state } = importedState()
+    const prepared = prepareXlsxExport(state, {
+      id: 81,
+      type: 'exportXlsx',
+      revision: 99,
+      operations: [],
+    })
+
+    expect(prepared.response).toEqual({ id: 81, type: 'needImport', revision: 99 })
+    expect(prepared.dataset).toBeUndefined()
+  })
+})
+
