@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Browser adapter dependency resolution is verified by the isolated Vite workflow job.
 /* global window */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
