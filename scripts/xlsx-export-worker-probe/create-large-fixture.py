@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a deterministic 500,000-row, six-column CSV for the B6.6 Worker stress probe."""
+"""Generate a deterministic 499,999-data-row, six-column CSV for the B6.6 Worker stress probe."""
 import csv
 from pathlib import Path
 
