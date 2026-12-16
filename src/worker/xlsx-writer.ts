@@ -11,6 +11,11 @@ export const XLSX_MAX_CELL_TEXT_LENGTH = 32_767
 
 const XLSX_MIME_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
+export function getXlsxSheetCount(rowCount: number): number {
+  const maxDataRowsPerSheet = XLSX_MAX_ROWS_PER_SHEET - 1
+  return Math.max(1, Math.ceil(rowCount / maxDataRowsPerSheet))
+}
+
 export type XlsxWriterErrorCode =
   | 'invalid-dataset'
   | 'column-limit'
@@ -121,7 +126,7 @@ export async function createXlsxWorkbook(
     // sharedStrings:false avoids retaining a workbook-wide dictionary for high-cardinality data.
     const writer = new SheetWriter({ sharedStrings: false })
     const maxDataRowsPerSheet = XLSX_MAX_ROWS_PER_SHEET - 1
-    const sheetCount = Math.max(1, Math.ceil(rowCount / maxDataRowsPerSheet))
+    const sheetCount = getXlsxSheetCount(rowCount)
 
     for (let sheetIndex = 0; sheetIndex < sheetCount; sheetIndex += 1) {
       const start = sheetIndex * maxDataRowsPerSheet
