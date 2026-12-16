@@ -3,7 +3,6 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { unzipSync } from 'fflate'
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)))
 const manifest = JSON.parse(await readFile(resolve(root, 'testdata/b6-6-corpus/manifest.json'), 'utf8'))
@@ -20,22 +19,13 @@ for (const entry of manifest.files) {
   }
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(`Not a ZIP-based workbook: ${entry.id}`)
 
-  if (entry.classification === 'quarantine') {
-    report.push({ id: entry.id, classification: entry.classification, packageCheck: 'quarantined-not-expanded' })
-    continue
-  }
-
-  const parts = unzipSync(new Uint8Array(bytes))
-  const partNames = Object.keys(parts)
-  const hasWorkbook = partNames.includes('xl/workbook.xml')
-  const hasContentTypes = partNames.includes('[Content_Types].xml')
-  const hasSheetLikePart = partNames.some((name) =>
-    /^(xl\/(worksheets|chartsheets|dialogSheets)\/).*\.xml$/i.test(name),
-  )
-  if (!hasWorkbook || !hasContentTypes || !hasSheetLikePart) {
-    throw new Error(`Required OPC workbook parts are missing: ${entry.id}`)
-  }
-  report.push({ id: entry.id, classification: entry.classification, packageCheck: 'pass', partCount: partNames.length })
+  // Do not expand archives in this intake script. The metadata corpus test applies
+  // Tabelform's bounded ZIP preflight before any OOXML part is decompressed.
+  report.push({
+    id: entry.id,
+    classification: entry.classification,
+    packageCheck: entry.classification === 'quarantine' ? 'quarantined-not-expanded' : 'zip-signature-only',
+  })
 }
 console.log(JSON.stringify({
   status: 'pass',
