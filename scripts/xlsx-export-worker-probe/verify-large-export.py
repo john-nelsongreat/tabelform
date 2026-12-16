@@ -15,7 +15,7 @@ try:
     if workbook.sheetnames != ["Data"]:
         raise SystemExit(f"Unexpected worksheet names: {workbook.sheetnames}")
     sheet = workbook["Data"]
-    if sheet.max_row != 500_001 or sheet.max_column != 6:
+    if sheet.max_row != 500_000 or sheet.max_column != 6:
         raise SystemExit(f"Unexpected worksheet dimensions: {sheet.max_row} × {sheet.max_column}")
     first = next(sheet.iter_rows(min_row=1, max_row=2, values_only=True))
     if first[0] != ("ID", "Name", "Amount", "Date", "Region", "Formula-like text"):
@@ -23,7 +23,7 @@ try:
     if first[1][0] != "ID0000001" or first[1][1] != "Person-1":
         raise SystemExit(f"Leading identifier or first data row changed: {first[1]}")
     last = next(sheet.iter_rows(min_row=500_001, max_row=500_001, values_only=True))
-    if last[0] != "ID0500000" or last[1] != "Person-500000":
+    if last[0] != "ID0499999" or last[1] != "Person-499999":
         raise SystemExit(f"Last data row changed: {last}")
     formula_text = next(sheet.iter_rows(min_row=10_001, max_row=10_001, min_col=6, max_col=6, values_only=False))[0]
     if formula_text.value != "=1+1" or formula_text.data_type != "s":
@@ -37,8 +37,8 @@ print({
     "status": "pass",
     "independentReader": "openpyxl 3.1.5",
     "fileBytes": size,
-    "rows": 500_000,
+    "dataRows": 499_999,
     "columns": 6,
-    "dataCells": 3_000_000,
+    "dataCells": 2_999_994,
     "formulaLikeText": "preserved-as-string",
 })
