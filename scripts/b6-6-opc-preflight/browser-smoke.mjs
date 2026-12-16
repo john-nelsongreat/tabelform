@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// CRC-32 is independently recomputed over expanded entry bytes in the WASM preflight.
 /* global Worker */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
