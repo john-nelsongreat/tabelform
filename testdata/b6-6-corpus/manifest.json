@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 1,
+  "description": "Pinned, redistributable public XLSX regression corpus. Files are fetched from source repositories at exact commits and verified by size and SHA-256.",
+  "sources": [
+    "Apache POI test-data/spreadsheet (Apache-2.0)",
+    "ClosedXML test resources (MIT)",
+    "Open XML SDK test assets (MIT)",
+    "ExcelJS integration fixtures (MIT)"
+  ],
+  "totalFiles": 38,
+  "totalBytes": 16123105,
+  "files": [
+    {
+      "id": "apache-poi-booleans-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/Booleans.xlsx",
+      "path": "candidates/apache-poi/Booleans.xlsx",
+      "bytes": 8612,
+      "sha256": "5803ffe3c16185b195d81bb475ed8b63623a4a19060f69165d97150708ec59da",
+      "features": [
+        "boolean-cells"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-link-external-workbook-b-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/link-external-workbook-b.xlsx",
+      "path": "candidates/apache-poi/link-external-workbook-b.xlsx",
+      "bytes": 4080,
+      "sha256": "6e0e5c2aa3bf870cfeba03cb2350c312c639f2875b6501029d0bc134916b2361",
+      "features": [
+        "external-workbook-relationship"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-unicodesheetname-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/unicodeSheetName.xlsx",
+      "path": "candidates/apache-poi/unicodeSheetName.xlsx",
+      "bytes": 8924,
+      "sha256": "2d7414dd71e5b3e33602c19ad454f072771ea164d7477a3b3b4cddf6c622dc67",
+      "features": [
+        "unicode-sheet-name"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-formulaevaltestdata-copy-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx",
+      "path": "candidates/apache-poi/FormulaEvalTestData_Copy.xlsx",
+      "bytes": 65011,
+      "sha256": "01b21647d53501e8ec10f4eb522945d41ea3c8d1fdd57f8b0142ec34884c33eb",
+      "features": [
+        "formula-cells",
+        "cached-values"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-withtable-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/WithTable.xlsx",
+      "path": "candidates/apache-poi/WithTable.xlsx",
+      "bytes": 9400,
+      "sha256": "624b33056b0d2686f4264eb21281fc0245167490463d2fdeb556984c239f7fa8",
+      "features": [
+        "excel-table"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-testsharedformulassetblank-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/testSharedFormulasSetBlank.xlsx",
+      "path": "candidates/apache-poi/testSharedFormulasSetBlank.xlsx",
+      "bytes": 8889,
+      "sha256": "c32169723f04c099700eca384550728a547aea1e969ff0cd50ff6071eaa847c0",
+      "features": [
+        "shared-formulas"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-customxmlmappings-inverse-order-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/CustomXmlMappings-inverse-order.xlsx",
+      "path": "candidates/apache-poi/CustomXmlMappings-inverse-order.xlsx",
+      "bytes": 9915,
+      "sha256": "acbba8c672a3977e24813f017c276986d06909760835a5a3a12899e2a8816c87",
+      "features": [
+        "custom-xml-mappings"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-twosheetsonehidden-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/TwoSheetsOneHidden.xlsx",
+      "path": "candidates/apache-poi/TwoSheetsOneHidden.xlsx",
+      "bytes": 7962,
+      "sha256": "3e9749837cac5a19a7628d7e60c1a1c6d0ff7657f27fa7904b217b96e0dc534f",
+      "features": [
+        "hidden-worksheet"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-conditional-formatting-cell-is-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/conditional_formatting_cell_is.xlsx",
+      "path": "candidates/apache-poi/conditional_formatting_cell_is.xlsx",
+      "bytes": 68571,
+      "sha256": "7deed8f22cb3cf45733a94b975950b49f6ab89e37e891e62f0be8a0b07d9bc26",
+      "features": [
+        "conditional-formatting"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-themes-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/Themes.xlsx",
+      "path": "candidates/apache-poi/Themes.xlsx",
+      "bytes": 9506,
+      "sha256": "675234ce15443e36e8bb41869cfc700143b1ac7152ebb7531fc49a92789b3be4",
+      "features": [
+        "theme-and-styles"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-charttitle-notitle-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/chartTitle_noTitle.xlsx",
+      "path": "candidates/apache-poi/chartTitle_noTitle.xlsx",
+      "bytes": 12623,
+      "sha256": "9be4f74eea0dcbb802473be420f0e0ce0c45a47deec398d71c7411483a4ddf70",
+      "features": [
+        "chart"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-picture-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/picture.xlsx",
+      "path": "candidates/apache-poi/picture.xlsx",
+      "bytes": 428616,
+      "sha256": "fea2f13189e87d06297d7b5313abca4d0b6cd8747d5ca450e4db11273b265279",
+      "features": [
+        "drawing-image"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-123233-charts-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/123233_charts.xlsx",
+      "path": "candidates/apache-poi/123233_charts.xlsx",
+      "bytes": 12957,
+      "sha256": "47e9e8dea87494d17dbacce9aa3a9ec31cb2b26b288de05ca95c0a4622ca7f80",
+      "features": [
+        "chart"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-dateformattests-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/DateFormatTests.xlsx",
+      "path": "candidates/apache-poi/DateFormatTests.xlsx",
+      "bytes": 12394,
+      "sha256": "16445dc0deba00671ee4315015a970d415ce9886da59c974532d946e99276c66",
+      "features": [
+        "date-number-formats"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-sharedhyperlink-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/sharedhyperlink.xlsx",
+      "path": "candidates/apache-poi/sharedhyperlink.xlsx",
+      "bytes": 9080,
+      "sha256": "91329edc5d293926c0294b6443449d90b3ac9d53a174c2f5c4d9e59ecea8fc73",
+      "features": [
+        "hyperlinks"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-headerfootercomplexformats-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/HeaderFooterComplexFormats.xlsx",
+      "path": "candidates/apache-poi/HeaderFooterComplexFormats.xlsx",
+      "bytes": 9543,
+      "sha256": "70828c7e2e8b0068410009e7ab5054e475d1195ad6c6f4303e03732ab8f7ca9c",
+      "features": [
+        "headers-footers"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-simple-monthly-budget-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/simple-monthly-budget.xlsx",
+      "path": "candidates/apache-poi/simple-monthly-budget.xlsx",
+      "bytes": 18700,
+      "sha256": "cae00c6894b95743017aeded4186f15a12c2d8382d71760029df490d58197db6",
+      "features": [
+        "multi-sheet-business-data"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "apache-poi-poc-xmlbomb-xlsx",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "license": "Apache-2.0",
+      "upstreamPath": "test-data/spreadsheet/poc-xmlbomb.xlsx",
+      "path": "quarantine/apache-poi/poc-xmlbomb.xlsx",
+      "bytes": 5240,
+      "sha256": "5edcd16d3efccd3a8ae5e0bddd7ae5ed52abb0359ba71af81370cbf869ab8d56",
+      "features": [
+        "hostile-xml-quarantine"
+      ],
+      "classification": "quarantine"
+    },
+    {
+      "id": "closedxml-dialogsheet-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/DialogSheet.xlsx",
+      "path": "candidates/closedxml/DialogSheet.xlsx",
+      "bytes": 15031,
+      "sha256": "d17c80f003b171a7575fe300c65f3dd0701abec548dfd1b2606694394144ff78",
+      "features": [
+        "dialog-sheet"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-pivottablewithtablesource-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/PivotTableWithTableSource.xlsx",
+      "path": "candidates/closedxml/PivotTableWithTableSource.xlsx",
+      "bytes": 15592,
+      "sha256": "d7d52ba1ada00b527570a95f77dce353323cee366e8f59f966bee4eba0e26097",
+      "features": [
+        "pivot-table"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-date1904system-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/Date1904System.xlsx",
+      "path": "candidates/closedxml/Date1904System.xlsx",
+      "bytes": 9731,
+      "sha256": "62c0a393a0030c2285b6b5c0d7cfcd0f503413f1bcc9d10253be48d902934531",
+      "features": [
+        "1904-date-system"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-excelproducedworkbookwithimages-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/ExcelProducedWorkbookWithImages.xlsx",
+      "path": "candidates/closedxml/ExcelProducedWorkbookWithImages.xlsx",
+      "bytes": 153686,
+      "sha256": "ba0ec247ce91891bc120d42768403e17b8c9868b33944dc818bfb2b5e2087133",
+      "features": [
+        "excel-produced-image-drawing"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-commentandbutton-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/CommentAndButton.xlsx",
+      "path": "candidates/closedxml/CommentAndButton.xlsx",
+      "bytes": 11802,
+      "sha256": "dd5e82d00baae1a57444a94598599890cf6947da3be7638edb6d30b7b5010191",
+      "features": [
+        "legacy-comment-form-control"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-templatewithtablesourcepivottables-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/TemplateWithTableSourcePivotTables.xlsx",
+      "path": "candidates/closedxml/TemplateWithTableSourcePivotTables.xlsx",
+      "bytes": 235954,
+      "sha256": "c61200baa55082139a1c9e5ccc159c100b708cd2bc5d5d1c2157fc018d629eaf",
+      "features": [
+        "pivot-table-table-source"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-tablewithcustomtheme-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/TableWithCustomTheme.xlsx",
+      "path": "candidates/closedxml/TableWithCustomTheme.xlsx",
+      "bytes": 11373,
+      "sha256": "7f045bb413eda03ca9a119aa82d4e4247b180699bff93ba627f15fe0bfcf41a6",
+      "features": [
+        "table-custom-theme"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-validationwithsheetreference-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/ValidationWithSheetReference.xlsx",
+      "path": "candidates/closedxml/ValidationWithSheetReference.xlsx",
+      "bytes": 9623,
+      "sha256": "08f451ea8947b8ef39b725cbdec79675a05cbb7076f9d713212100e559cd5c56",
+      "features": [
+        "data-validation-sheet-reference"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "closedxml-loadsheetswithcommas-xlsx",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "license": "MIT",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/LoadSheetsWithCommas.xlsx",
+      "path": "candidates/closedxml/LoadSheetsWithCommas.xlsx",
+      "bytes": 9483,
+      "sha256": "9dec00d3bc88db33ec0ebaff1caee726904da68018f711789b3244b91754d7d6",
+      "features": [
+        "comma-sheet-names"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "openxml-sdk-complex01-xlsx",
+      "repository": "dotnet/Open-XML-SDK",
+      "commit": "22db1ac1ac3ca99cacaf34218cd482820c13c549",
+      "license": "MIT",
+      "upstreamPath": "test/DocumentFormat.OpenXml.Tests.Assets/assets/TestFiles/Complex01.xlsx",
+      "path": "candidates/openxml-sdk/Complex01.xlsx",
+      "bytes": 116672,
+      "sha256": "86e256876dc2b6f4ed15cc0ffaafb4c5161b46294a19f2fe47fd6e5974906190",
+      "features": [
+        "complex-ooxml"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "openxml-sdk-comments-xlsx",
+      "repository": "dotnet/Open-XML-SDK",
+      "commit": "22db1ac1ac3ca99cacaf34218cd482820c13c549",
+      "license": "MIT",
+      "upstreamPath": "test/DocumentFormat.OpenXml.Tests.Assets/assets/TestFiles/Comments.xlsx",
+      "path": "candidates/openxml-sdk/Comments.xlsx",
+      "bytes": 11134,
+      "sha256": "624173b96cc768831aa78175650adfe1980399e6592946703c040757cc0a4110",
+      "features": [
+        "comments"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "openxml-sdk-extlst-xlsx",
+      "repository": "dotnet/Open-XML-SDK",
+      "commit": "22db1ac1ac3ca99cacaf34218cd482820c13c549",
+      "license": "MIT",
+      "upstreamPath": "test/DocumentFormat.OpenXml.Tests.Assets/assets/TestFiles/extlst.xlsx",
+      "path": "candidates/openxml-sdk/extlst.xlsx",
+      "bytes": 14845,
+      "sha256": "662aecb01feae58b9e6f6f99747dfbf05b10625873d28870169182b417a9e5fc",
+      "features": [
+        "extension-list"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "openxml-sdk-activexcontrols-o12-xl-controls-xlsx",
+      "repository": "dotnet/Open-XML-SDK",
+      "commit": "22db1ac1ac3ca99cacaf34218cd482820c13c549",
+      "license": "MIT",
+      "upstreamPath": "test/DocumentFormat.OpenXml.Tests.Assets/assets/TestDataStorage/O14ISOStrict/Graphics/ActiveXControls-O12-XL-Controls.xlsx",
+      "path": "quarantine/openxml-sdk/ActiveXControls-O12-XL-Controls.xlsx",
+      "bytes": 40819,
+      "sha256": "8d8fd08c2aa13384a7629047d308956c62c78b682d6fbae2cc79397140f947f8",
+      "features": [
+        "activex-quarantine"
+      ],
+      "classification": "quarantine"
+    },
+    {
+      "id": "exceljs-1904-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/1904.xlsx",
+      "path": "candidates/exceljs/1904.xlsx",
+      "bytes": 9524,
+      "sha256": "5d661c1e7d68e2191878af84447a5c54ad837e152dc829b96087e5bad9a07122",
+      "features": [
+        "1904-date-system"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-many-columns-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/many-columns.xlsx",
+      "path": "candidates/exceljs/many-columns.xlsx",
+      "bytes": 8885,
+      "sha256": "265f9f6afe084ef09d77affab1924a0c98f96712a19d887b8ba2c0b1c4310af0",
+      "features": [
+        "wide-worksheet"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-formulas-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/formulas.xlsx",
+      "path": "candidates/exceljs/formulas.xlsx",
+      "bytes": 9571,
+      "sha256": "dde85664357d0cb5d517ab2268dcd90e30e42f9105f43f7edf112a3b87e7344b",
+      "features": [
+        "formulas-cached-values"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-images-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/images.xlsx",
+      "path": "candidates/exceljs/images.xlsx",
+      "bytes": 23708,
+      "sha256": "180dc8577e8dce6be329a402d695ca9e8d87eb9bf0845cd67a905fc8cf52b35b",
+      "features": [
+        "images-drawings"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-chart-sheet-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/chart-sheet.xlsx",
+      "path": "candidates/exceljs/chart-sheet.xlsx",
+      "bytes": 14362,
+      "sha256": "d3caa6d3cd8b45526757f042891c741fbff7d640971727eac1b6b4be1e70acde",
+      "features": [
+        "chart-sheet"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-shared-string-with-escape-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/shared_string_with_escape.xlsx",
+      "path": "candidates/exceljs/shared_string_with_escape.xlsx",
+      "bytes": 8509,
+      "sha256": "eb3784518d5bed91355e8c77fa72c4395a66f6a62945ff1b2b41993b329a3b70",
+      "features": [
+        "shared-string-xml-escaping"
+      ],
+      "classification": "candidate"
+    },
+    {
+      "id": "exceljs-huge-xlsx",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "license": "MIT",
+      "upstreamPath": "spec/integration/data/huge.xlsx",
+      "path": "candidates/exceljs/huge.xlsx",
+      "bytes": 14682778,
+      "sha256": "9d8f63dd6e44963fd0e6a6a5eb5dd7f945ba914449b9ef0b59f9aee097deaf64",
+      "features": [
+        "large-workbook"
+      ],
+      "classification": "candidate"
+    }
+  ]
+}
