@@ -108,7 +108,7 @@ describe('WorkerEngine', () => {
     const bytes = encode('id,name\n001,Ada\n')
     const dataset = await importDataset(engine, bytes, 6)
 
-    const result = await engine.exportXlsx({ revision: 6, dataset, operations: [TRIM_ALL] })
+    const result = await engine.exportXlsx({ revision: 6, operations: [TRIM_ALL] })
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -127,7 +127,6 @@ describe('WorkerEngine', () => {
 
     const pending = engine.exportXlsx({
       revision: 7,
-      dataset,
       operations: [],
       signal: controller.signal,
     })
@@ -158,7 +157,7 @@ describe('WorkerEngine', () => {
       columns: [{ id: 'id', name: 'id', occurrence: 1, rawHeader: 'id', synthetic: false }],
       rows: [['1']],
     }
-    const result = await engine.exportXlsx({ revision: 1, dataset, operations: [] })
+    const result = await engine.exportXlsx({ revision: 1, operations: [] })
     expect(result).toMatchObject({ ok: false, code: 'writer-failed' })
   })
 
