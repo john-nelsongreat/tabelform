@@ -23,7 +23,9 @@
     "perf:ops": "node scripts/perf-ops.mjs",
     "perf:export": "node scripts/perf-export.mjs",
     "verify:spreadsheets": "node scripts/spreadsheet-verification/verify-spreadsheets.mjs",
-    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:scope && npm run check:dist && npm run dev:check"
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run check:scope && npm run check:dist && npm run dev:check",
+    "corpus:download": "node scripts/b6-6-corpus-download.mjs",
+    "corpus:verify": "node scripts/b6-6-corpus-verify.mjs"
   },
   "dependencies": {
     "fflate": "0.8.4",
