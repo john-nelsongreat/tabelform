@@ -1138,7 +1138,7 @@ jobs:
       - name: Install and build Ironsheet browser adapter
         run: |
           set -euo pipefail
-          npm install --prefix /tmp/tabelform-ironsheet-browser --no-audit --no-fund @ironsheet/browser@0.2.0
+          npm install --prefix /tmp/tabelform-ironsheet-browser --no-audit --no-fund @ironsheet/browser@0.2.0 vite@8.4.4
           ln -s /tmp/tabelform-ironsheet-browser/node_modules \
             scripts/b6-6-ironsheet-browser-probe/node_modules
           npx vite build scripts/b6-6-ironsheet-browser-probe \
