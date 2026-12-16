@@ -86,7 +86,10 @@ async function importLargeFixture(engine: WorkerEngine): Promise<{ rowCount: num
   if (!response.ok) throw new Error('The 500,000-row CSV fixture could not be loaded.')
   const bytes = new Uint8Array(await response.arrayBuffer())
   const imported = await engine.import({ revision: 2, bytes, settings: {} })
-  if (!imported.ok) throw new Error('The compute Worker refused the 500,000-row CSV fixture.')
+  if (!imported.ok) {
+    const detail = imported.errors.map((error) => `${error.code}: ${error.message}`).join('; ')
+    throw new Error(`The compute Worker refused the 499,999-data-row CSV fixture: ${detail}`)
+  }
   return {
     rowCount: imported.dataset.rows.length,
     columnCount: imported.dataset.columns.length,
@@ -100,8 +103,8 @@ largeButton.addEventListener('click', async () => {
   try {
     const engine = new WorkerEngine()
     const imported = await importLargeFixture(engine)
-    if (imported.rowCount !== 500_000 || imported.columnCount !== 6) {
-      throw new Error(`Expected 500,000 rows × 6 columns; received ${imported.rowCount} × ${imported.columnCount}.`)
+    if (imported.rowCount !== 499_999 || imported.columnCount !== 6) {
+      throw new Error(`Expected 499,999 data rows × 6 columns; received ${imported.rowCount} × ${imported.columnCount}.`)
     }
     const exported = await engine.exportXlsx({ revision: 2, operations: [] })
     if (!exported.ok) throw new Error(exported.message)
