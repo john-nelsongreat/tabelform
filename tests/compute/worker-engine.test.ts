@@ -117,6 +117,39 @@ describe('WorkerEngine', () => {
     expect(fake.received.at(-1)?.message.type).toBe('exportXlsx')
   })
 
+  it('sends an explicit cancellation message to the worker for an in-flight XLSX export', async () => {
+    const fake = new FakeWorker()
+    fake.autoRespond = false
+    const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
+    const bytes = encode('id,name\\n001,Ada\\n')
+    const dataset = await importDataset(engine, bytes, 7)
+    const controller = new AbortController()
+
+    const pending = engine.exportXlsx({
+      revision: 7,
+      dataset,
+      operations: [],
+      signal: controller.signal,
+    })
+    await flush()
+    const exportRequest = lastRequest(fake)
+    expect(exportRequest.type).toBe('exportXlsx')
+
+    controller.abort()
+    const cancelRequest = lastRequest(fake)
+    expect(cancelRequest.type).toBe('cancelXlsxExport')
+    if (cancelRequest.type !== 'cancelXlsxExport') return
+    expect(cancelRequest.targetId).toBe(exportRequest.id)
+
+    fake.respond({
+      id: exportRequest.id,
+      type: 'exportXlsxResult',
+      revision: 7,
+      result: { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' },
+    })
+    await expect(pending).resolves.toMatchObject({ ok: false, code: 'cancelled' })
+  })
+
   it('does not fall back to main-thread XLSX generation when Workers are unavailable', async () => {
     const engine = new WorkerEngine({ createWorker: () => {
       throw new Error('worker unavailable')
