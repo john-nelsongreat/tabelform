@@ -105,7 +105,7 @@ describe('WorkerEngine', () => {
   it('creates an XLSX workbook from the cached dataset inside the worker', async () => {
     const fake = new FakeWorker()
     const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
-    const bytes = encode('id,name\\n001,Ada\\n')
+    const bytes = encode('id,name\n001,Ada\n')
     const dataset = await importDataset(engine, bytes, 6)
 
     const result = await engine.exportXlsx({ revision: 6, dataset, operations: [TRIM_ALL] })
