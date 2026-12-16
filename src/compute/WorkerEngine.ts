@@ -21,11 +21,10 @@ import type {
   ComputeRequest,
   ComputeResponse,
   ExportCsvRequest,
-  ExportXlsxRequest,
-  CancelXlsxExportRequest,
   PreviewRequest,
   ProjectReplayRequest,
 } from './protocol'
+import type { ExportXlsxRequest, CancelXlsxExportRequest } from './xlsx-export-protocol'
 
 interface PendingRequest {
   resolve: (response: ComputeResponse) => void
