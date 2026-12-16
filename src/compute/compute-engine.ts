@@ -3,6 +3,7 @@ import type { SerializeOptions } from '../core/export/serialize'
 import type { ApplyOperationsResult, PreviewStepResult } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { Dataset, ImportResult, ImportSettings } from '../core/types'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 
 export interface ImportInput {
   revision: number
@@ -39,6 +40,10 @@ export interface ExportCsvInput extends AnalyzeExportInput {
   options: SerializeOptions
 }
 
+export interface ExportXlsxInput extends AnalyzeExportInput {
+  signal?: AbortSignal
+}
+
 export interface ComputeEngine {
   import(input: ImportInput): Promise<ImportResult>
   apply(input: ApplyInput): Promise<ApplyOperationsResult>
@@ -47,6 +52,8 @@ export interface ComputeEngine {
   analyzeExport(input: AnalyzeExportInput): Promise<ExportAnalysisResult>
   /** Serializes the final working data; worker engines return transferred bytes. */
   exportCsv(input: ExportCsvInput): Promise<ExportFileResult>
+  /** Creates a new workbook in the dedicated compute Worker; never rewrites the source XLSX. */
+  exportXlsx(input: ExportXlsxInput): Promise<XlsxWriterResult>
   /** Imports into the replay slot without touching the workspace dataset. */
   stageImport(input: ImportInput): Promise<ImportResult>
   /** Applies operations to the staged dataset only. */
