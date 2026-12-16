@@ -40,7 +40,9 @@ export interface ExportCsvInput extends AnalyzeExportInput {
   options: SerializeOptions
 }
 
-export interface ExportXlsxInput extends AnalyzeExportInput {
+export interface ExportXlsxInput {
+  revision: number
+  operations: Operation[]
   signal?: AbortSignal
 }
 
