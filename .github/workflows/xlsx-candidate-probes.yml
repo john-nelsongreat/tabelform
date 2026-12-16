@@ -1,5 +1,9 @@
 name: XLSX candidate evaluation
 
+concurrency:
+  group: b6-6-xlsx-candidate-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   pull_request:
@@ -7,6 +11,15 @@ on:
       - "scripts/xlsx-candidate-probes.mjs"
       - "scripts/xlsx-browser-probe/**"
       - "scripts/xlsx-candidate-fixtures.py"
+      - "scripts/xlsx-writer-research*"
+      - "scripts/xlsx-writer-new-*"
+      - "scripts/xlsx-writer-security-*"
+      - "scripts/xlsx-writer-large-*"
+      - "scripts/xlsx-writer-streaming-*"
+      - "scripts/b6-6-opc-preflight/**"
+      - "scripts/b6-6-rust-writer-probes/**"
+      - "scripts/b6-6-zipcore-probe/**"
+      - "scripts/b6-6-ironsheet-browser-probe/**"
       - "tests/core/excel/ooxml-metadata-reader.integration.test.ts"
       - "tests/core/excel/real-workbook-preflight.test.ts"
       - "tests/core/excel/worksheet-extraction.integration.test.ts"
@@ -116,7 +129,7 @@ jobs:
       - name: Verify browser worker in Chromium
         run: |
           set -euo pipefail
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           npx vite preview scripts/xlsx-browser-probe --config scripts/xlsx-browser-probe/vite.config.ts --outDir /tmp/xlsx-reader-browser-dist --host 127.0.0.1 --port 4174 --strictPort > /tmp/xlsx-reader-preview.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
@@ -163,5 +176,1016 @@ jobs:
         with:
           name: xlsx-candidate-evaluation
           path: /tmp/tabelform-xlsx-probes/
+          if-no-files-found: error
+          retention-days: 30
+
+  writer-research:
+    name: B6.6 isolated writer round-trip research
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Set up Rust toolchain and WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install independent fixture and workbook oracle tools
+        run: |
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
+
+      - name: Generate feature-rich workbook and inject opaque sentinels
+        run: |
+          set -euo pipefail
+          python scripts/xlsx-candidate-fixtures.py build
+          python scripts/xlsx-writer-research-fixtures.py inject \
+            /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
+          python - <<'PY'
+          import openpyxl
+          p = "/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          w = openpyxl.load_workbook(p, data_only=False)
+          assert "Data" in w.sheetnames
+          print({"sheets": w.sheetnames, "B2": w["Data"]["B2"].value, "C2": w["Data"]["C2"].value})
+          PY
+
+      - name: Build and exercise rxls and sheetpatch native and WASM surfaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust /tmp/tabelform-xlsx-writer-research/security
+          manifest="scripts/b6-6-rust-writer-probes/Cargo.toml"
+          cargo build --release --manifest-path "$manifest"
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/rust/cargo-tree.txt
+          cargo metadata --manifest-path "$manifest" --format-version 1 \
+            > /tmp/tabelform-xlsx-writer-research/rust/cargo-metadata.json
+          cp scripts/b6-6-rust-writer-probes/Cargo.lock \
+            /tmp/tabelform-xlsx-writer-research/rust/Cargo.lock
+          binary="scripts/b6-6-rust-writer-probes/target/release/tabelform-rust-writer-probes"
+          fixture="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          no_mc="/tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx"
+          python - "$fixture" "$no_mc" <<'PY'
+          import re, sys, zipfile
+          source, target = sys.argv[1:3]
+          with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+              for info in zin.infolist():
+                  data = zin.read(info.filename)
+                  if info.filename == "xl/worksheets/sheet1.xml":
+                      data = re.sub(rb"<mc:AlternateContent\b.*?</mc:AlternateContent>", b"", data, flags=re.S)
+                  zout.writestr(info, data)
+          PY
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            python scripts/xlsx-writer-security-fixtures.py "$fixture" \
+              "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
+              > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
+          done
+          python scripts/xlsx-writer-security-fixtures.py "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx zip64 \
+            > /tmp/tabelform-xlsx-writer-research/security/zip64-fixture.json
+
+          "$binary" rxls edit "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-run.json
+          python scripts/xlsx-writer-research-fixtures.py verify "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/rxls-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-verify.json
+
+          "$binary" sheetpatch probe "$fixture" \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-markup-compatibility-probe.json
+          if "$binary" sheetpatch edit "$fixture" \
+            /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-output.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-run.json 2>&1; then
+            echo '{"candidate":"sheetpatch","fullMarkup":"accepted"}' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-disposition.json
+          else
+            printf '{"candidate":"sheetpatch","fullMarkup":"refused","reason":"fail-closed on unsupported worksheet markup"}\n' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-full-markup-disposition.json
+          fi
+          if "$binary" sheetpatch edit "$no_mc" \
+            /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-run.json 2>&1; then
+            python scripts/xlsx-writer-research-fixtures.py verify "$no_mc" \
+              /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+            python scripts/xlsx-writer-raw-record-verify.py "$no_mc" \
+              /tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
+          else
+            printf '{"candidate":"sheetpatch","researchPass":false,"reason":"refused reduced supported-scope fixture"}\n' \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-verify.json
+          fi
+
+          "$binary" rxls new /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-new-run.json
+          python scripts/xlsx-writer-new-verify.py \
+            /tmp/tabelform-xlsx-writer-research/rxls-new-workbook.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-new-verify.json
+
+          zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
+          "$binary" rxls edit "$zip64" \
+            /tmp/tabelform-xlsx-writer-research/rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-zip64-run.json
+          python scripts/xlsx-writer-research-fixtures.py verify "$zip64" \
+            /tmp/tabelform-xlsx-writer-research/rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rxls-zip64-verify.json
+          "$binary" sheetpatch probe "$zip64" \
+            > /tmp/tabelform-xlsx-writer-research/sheetpatch-zip64-probe.json
+
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            for candidate in rxls sheetpatch; do
+              "$binary" "$candidate" probe \
+                "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+                > "/tmp/tabelform-xlsx-writer-research/security/$candidate-$kind-probe.json"
+            done
+          done
+
+          python scripts/xlsx-writer-large-fixture.py --rows 100000 \
+            --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/rust/large-fixture.json
+          for candidate in rxls sheetpatch; do
+            if timeout 180 /usr/bin/time -v \
+              -o "/tmp/tabelform-xlsx-writer-research/$candidate-large-time.txt" \
+              "$binary" "$candidate" edit \
+              /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+              "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/$candidate-large-run.json"; then
+              python scripts/xlsx-writer-large-verify.py \
+                "/tmp/tabelform-xlsx-writer-research/$candidate-large-roundtrip.xlsx" \
+                > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+            else
+              printf '{"candidate":"%s","pass":false,"reason":"large workbook edit refused or timed out"}\n' "$candidate" \
+                > "/tmp/tabelform-xlsx-writer-research/$candidate-large-verify.json"
+            fi
+          done
+
+          set -euo pipefail
+          wasm_dir="scripts/b6-6-rust-writer-probes/target/wasm32-unknown-unknown/release"
+          cargo build --release --target wasm32-unknown-unknown --lib \
+            --no-default-features --features sheetpatch --manifest-path "$manifest"
+          sheetpatch_wasm="$wasm_dir/tabelform_rust_writer_probes.wasm"
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust/wasm-sheetpatch
+          stat -c '%n %s bytes' "$sheetpatch_wasm" \
+            > /tmp/tabelform-xlsx-writer-research/rust/sheetpatch-wasm-size.txt
+          wasm_bindgen_version=$(python - <<'PY'
+          import tomllib
+          with open("scripts/b6-6-rust-writer-probes/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))
+          PY
+          )
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          wasm-bindgen --target web --out-name sheetpatch \
+            --out-dir /tmp/tabelform-xlsx-writer-research/rust/wasm-sheetpatch "$sheetpatch_wasm"
+
+          cargo build --release --target wasm32-unknown-unknown --lib \
+            --no-default-features --features rxls --manifest-path "$manifest"
+          rxls_wasm="$wasm_dir/tabelform_rust_writer_probes.wasm"
+          mkdir -p /tmp/tabelform-xlsx-writer-research/rust/wasm-rxls
+          stat -c '%n %s bytes' "$rxls_wasm" \
+            > /tmp/tabelform-xlsx-writer-research/rust/rxls-wasm-size.txt
+          wasm-bindgen --target web --out-name rxls \
+            --out-dir /tmp/tabelform-xlsx-writer-research/rust/wasm-rxls "$rxls_wasm"
+
+
+      - name: Evaluate zipcore ZIP64 package-layer candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-writer-research/zipcore
+          cp /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx
+          manifest="scripts/b6-6-zipcore-probe/Cargo.toml"
+          cargo generate-lockfile --manifest-path "$manifest"
+          if cargo install --locked --root /tmp/tabelform-cargo-audit cargo-audit \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-install.log 2>&1; then
+            if PATH="/tmp/tabelform-cargo-audit/bin:$PATH" cargo audit \
+              --file scripts/b6-6-zipcore-probe/Cargo.lock --json \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit.json; then
+              echo '{"cargoAudit":"pass"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+            else
+              echo '{"cargoAudit":"findings"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+            fi
+          else
+            echo '{"cargoAudit":"tool-install-failed"}' > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-audit-status.json
+          fi
+          cargo build --release --manifest-path "$manifest"
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-tree.txt
+          cargo metadata --manifest-path "$manifest" --format-version 1 \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/cargo-metadata.json
+          cp scripts/b6-6-zipcore-probe/Cargo.lock \
+            /tmp/tabelform-xlsx-writer-research/zipcore/Cargo.lock
+          binary="scripts/b6-6-zipcore-probe/target/release/tabelform-zipcore-probe"
+          "$binary" /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.json
+          "$binary" /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-copy.json
+          python scripts/b6-6-zipcore-probe/extra-field-fixtures.py create \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/security/local-central-extra.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/local-central-fixture.json
+          "$binary" /tmp/tabelform-xlsx-writer-research/security/local-central-extra.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zipcore-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zipcore-copy.json
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/zipcore/large-peak-rss-kb.txt \
+            "$binary" /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-copy.json
+          if cargo build --release --target wasm32-unknown-unknown --lib \
+            --manifest-path "$manifest" \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.log 2>&1; then
+            wasm_path="scripts/b6-6-zipcore-probe/target/wasm32-unknown-unknown/release/tabelform_zipcore_probe.wasm"
+            mkdir -p /tmp/tabelform-xlsx-writer-research/zipcore/wasm
+            wasm-bindgen --target web --out-name zipcore_probe \
+              --out-dir /tmp/tabelform-xlsx-writer-research/zipcore/wasm "$wasm_path"
+            stat -c '%n %s bytes' "$wasm_path" \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-size.txt
+            echo '{"wasmBuild":"pass"}' > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.json
+          else
+            echo '{"wasmBuild":"fail"}' > /tmp/tabelform-xlsx-writer-research/zipcore/wasm-build.json
+          fi
+          python - /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx <<'PY'
+          import sys, zipfile
+          source, target = sys.argv[1:3]
+          marker = bytes.fromhex("feca080054414245464f524d")
+          with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zout:
+              for info in zin.infolist():
+                  data = zin.read(info.filename)
+                  if info.filename == "customXml/tabelform-writer-research.xml":
+                      info.extra = (info.extra or b"") + marker
+                  zout.writestr(info, data)
+          PY
+          "$binary" /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zipcore-extra-field-copy.json
+          python scripts/b6-6-zipcore-probe/advisory-fixtures.py \
+            /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-fixture.json
+          zip_binary="scripts/b6-6-zipcore-probe/target/release/tabelform-zip-probe"
+          direct_binary="scripts/b6-6-zipcore-probe/target/release/zip-direct-probe"
+          cargo build --release --manifest-path "$manifest"
+          if "$direct_binary" /tmp/tabelform-xlsx-writer-research/security/unicode-path-mismatch.zip \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-direct.json 2>&1; then
+            echo '{"unicodePathMismatch":"accepted"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-status.json
+            echo "ZIP crate accepted a Unicode Path identity mismatch" >&2
+            exit 1
+          else
+            direct_status=$?
+            if [ "$direct_status" -ne 1 ]; then
+              echo "ZIP crate crashed on Unicode Path identity fixture (exit $direct_status)" >&2
+              exit 1
+            fi
+            echo '{"unicodePathMismatch":"rejected"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/unicode-path-status.json
+          fi
+          if timeout 5s "$direct_binary" \
+            /tmp/tabelform-xlsx-writer-research/security/zip64-eocd-flood.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct.json 2>&1; then
+            echo '{"zip64EocdFlood":"completed"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+          else
+            direct_status=$?
+            if [ "$direct_status" -eq 124 ]; then
+              echo '{"zip64EocdFlood":"timeout"}' \
+                > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+              echo "ZIP crate parser timed out on ZIP64 EOCD signature flood" >&2
+              exit 1
+            elif [ "$direct_status" -ne 1 ]; then
+              echo "ZIP crate crashed on ZIP64 EOCD signature flood (exit $direct_status)" >&2
+              exit 1
+            fi
+            echo '{"zip64EocdFlood":"rejected-quickly"}' \
+              > /tmp/tabelform-xlsx-writer-research/zipcore/zip64-eocd-direct-status.json
+          fi
+          cargo tree --manifest-path "$manifest" > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-tree.txt
+          "$zip_binary" /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-feature-rich-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-feature-rich-copy.json
+          "$zip_binary" /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-zip64-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-zip64-copy.json
+          "$zip_binary" /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.json
+          "$zip_binary" /tmp/tabelform-xlsx-writer-research/security/local-central-extra.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zip-crate-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zip-crate-copy.json
+          python scripts/b6-6-zipcore-probe/extra-field-fixtures.py verify \
+            /tmp/tabelform-xlsx-writer-research/security/local-central-extra.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zipcore-copy.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/local-central-zip-crate-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/local-central-extra-preservation.json
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-peak-rss-kb.txt \
+            "$zip_binary" /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-large-100k-copy.json
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            if "$zip_binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-should-not-exist.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-run.json" 2>&1; then
+              echo "zip crate probe unexpectedly accepted $kind fixture" >&2
+              exit 1
+            else
+              printf '{"candidate":"zip-9.9.0","scenario":"%s","refused":true}\\n' "$kind" \
+                > "/tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-$kind-refusal.json"
+            fi
+          done
+          python - /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/feature-rich-copy.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/zip-crate-extra-field-copy.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/extra-field-preservation.json <<'PY'
+          import json, sys, zipfile
+          source, zipcore_copy, zip_copy = sys.argv[1:4]
+          def extra(path):
+              with zipfile.ZipFile(path) as archive:
+                  return archive.getinfo("customXml/tabelform-writer-research.xml").extra.hex()
+          before, core, mature = extra(source), extra(zipcore_copy), extra(zip_copy)
+          result = {
+              "sourceExtraHex": before,
+              "zipcoreExtraHex": core,
+              "zipCrateExtraHex": mature,
+              "zipcorePreserved": before == core,
+              "zipCratePreserved": before == mature,
+          }
+          print(json.dumps(result, indent=2))
+          if not result["zipCratePreserved"]:
+              raise SystemExit("zip 9.9.0 failed to preserve the custom extra field")
+          PY
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            if "$binary" "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-should-not-exist.xlsx" \
+              > "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-run.json" 2>&1; then
+              echo "zipcore probe unexpectedly accepted $kind fixture" >&2
+              exit 1
+            else
+              printf '{"scenario":"%s","refused":true}\\n' "$kind" \
+                > "/tmp/tabelform-xlsx-writer-research/zipcore/$kind-refusal.json"
+            fi
+          done
+
+      - name: Install pinned candidate packages in isolated prefixes
+        shell: bash
+        run: |
+          set -euo pipefail
+          install_candidate() {
+            local id="$1" package="$2" version="$3"
+            local prefix="/tmp/tabelform-writer-candidates/$id"
+            mkdir -p "$prefix"
+            printf '{"name":"tabelform-writer-research","version":"1.0.0","private":true}\n' > "$prefix/package.json"
+            npm view "$package@$version" dist.tarball dist.integrity license engines dependencies --json > "/tmp/$id-provenance.json"
+            npm pack "$package@$version" --pack-destination "$prefix" >/dev/null
+            (cd "$prefix" && sha256sum ./*.tgz) > "/tmp/$id-tarball.sha256"
+            npm install --prefix "$prefix" --ignore-scripts --no-audit --no-fund "$package@$version"
+            npm ls --prefix "$prefix" --all --json > "/tmp/$id-dependencies.json" || true
+            npm audit --prefix "$prefix" --audit-level=low --json > "/tmp/$id-audit.json" || true
+          }
+          install_candidate sheetkit @sheetkit/node 1.2.0
+          install_candidate opencalc @opencalc/engine 0.0.1
+          install_candidate ironsheet @ironsheet/node 0.2.0
+          install_candidate office-kit @office-kit/xlsx 0.28.0
+          install_candidate xlsxflow @xlsxflow/core 1.2.1
+          install_candidate hucre hucre 1.4.0
+          install_candidate modern-xlsx modern-xlsx 1.3.0
+          install_candidate betteroffice @betteroffice/xlsx 0.6.1
+          install_candidate ts-xlsx @shbernal/ts-xlsx 4.0.0
+          install_candidate alosha @alosha/xlsx 0.14.0
+          install_candidate xlsx-format xlsx-format 2.5.0
+          install_candidate wasm-xlsxwriter wasm-xlsxwriter 0.13.1
+          install_candidate rxls-render-worker @rxls/render-worker 0.2.0
+
+      - name: Run candidate edit-save-reopen and package-fidelity checks
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-xlsx-writer-research
+          run_candidate() {
+            local id="$1" prefix="/tmp/tabelform-writer-candidates/$1"
+            cp scripts/xlsx-writer-research.mjs "$prefix/evaluate.mjs"
+            XLSX_WRITER_CANDIDATE="$id" \
+            XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx" \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              node "$prefix/evaluate.mjs" > "/tmp/tabelform-xlsx-writer-research/$id-run.json"
+            if [ -f "/tmp/tabelform-xlsx-writer-research/$id-opaque-roundtrip.xlsx" ]; then
+              python scripts/xlsx-writer-research-fixtures.py verify \
+                /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+                "/tmp/tabelform-xlsx-writer-research/$id-opaque-roundtrip.xlsx" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-verify.json"
+            else
+              printf '{"candidate":"%s","researchPass":false,"reason":"no output workbook"}\n' "$id" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-verify.json"
+            fi
+          }
+          run_candidate sheetkit
+          run_candidate opencalc
+          run_candidate ironsheet
+          if [ -f /tmp/tabelform-xlsx-writer-research/ironsheet-opaque-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-raw-record-verify.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              /tmp/tabelform-xlsx-writer-research/ironsheet-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/ironsheet-raw-record-verify.json
+          fi
+          if [ -f /tmp/tabelform-xlsx-writer-research/sheetkit-opaque-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-raw-record-verify.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              /tmp/tabelform-xlsx-writer-research/sheetkit-opaque-roundtrip.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/sheetkit-raw-record-verify.json
+          fi
+          run_candidate office-kit
+          run_candidate xlsxflow
+          run_candidate hucre
+          run_candidate modern-xlsx
+          run_candidate betteroffice
+          run_candidate ts-xlsx
+          run_candidate alosha
+          run_candidate xlsx-format
+          echo "Candidate execution complete; see per-candidate reports." > /tmp/tabelform-xlsx-writer-research/summary.txt
+          exit 0
+
+      - name: Probe hostile ZIP inputs and fail-closed behavior
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-xlsx-writer-research/security
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          for kind in crc duplicate duplicate-critical traversal oversized; do
+            python scripts/xlsx-writer-security-fixtures.py "$source" \
+              "/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" "$kind" \
+              > "/tmp/tabelform-xlsx-writer-research/security/$kind-fixture.json"
+          done
+          printf "candidate,scenario,result,output_bytes\n" > /tmp/tabelform-xlsx-writer-research/security/summary.csv
+          for id in sheetkit opencalc ironsheet betteroffice xlsxflow office-kit ts-xlsx alosha xlsx-format hucre; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/security-evaluate.mjs"
+            for kind in crc duplicate duplicate-critical traversal oversized; do
+              scenario="security-$kind"
+              XLSX_WRITER_CANDIDATE="$id" \
+              XLSX_WRITER_SCENARIO="$scenario" \
+              XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-writer-research/security/$kind.xlsx" \
+              XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research/security" \
+                timeout 120 node "$prefix/security-evaluate.mjs" \
+                > "/tmp/tabelform-xlsx-writer-research/security/$id-$kind-run.json" 2>&1
+              if [ -f "/tmp/tabelform-xlsx-writer-research/security/$id-$scenario-roundtrip.xlsx" ]; then
+                bytes=$(stat -c%s "/tmp/tabelform-xlsx-writer-research/security/$id-$scenario-roundtrip.xlsx")
+                printf "%s,%s,ACCEPTED,%s\n" "$id" "$kind" "$bytes" >> /tmp/tabelform-xlsx-writer-research/security/summary.csv
+              else
+                printf "%s,%s,REFUSED,0\n" "$id" "$kind" >> /tmp/tabelform-xlsx-writer-research/security/summary.csv
+              fi
+            done
+          done
+
+      - name: Verify ZIP64 edit routing candidates
+        shell: bash
+        run: |
+          set +e
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          zip64="/tmp/tabelform-xlsx-writer-research/security/zip64.xlsx"
+          python scripts/xlsx-writer-security-fixtures.py "$source" "$zip64" zip64
+          for id in sheetkit opencalc ironsheet betteroffice xlsxflow hucre; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/zip64-evaluate.mjs"
+            XLSX_WRITER_CANDIDATE="$id" \
+            XLSX_WRITER_SCENARIO=zip64 \
+            XLSX_WRITER_FIXTURE="$zip64" \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              timeout 180 node "$prefix/zip64-evaluate.mjs" \
+              > "/tmp/tabelform-xlsx-writer-research/$id-zip64-run.json" 2>&1
+          done
+          better_output="/tmp/tabelform-xlsx-writer-research/betteroffice-zip64-roundtrip.xlsx"
+          if [ ! -f "$better_output" ]; then
+            echo '{"candidate":"betteroffice","zip64":"refused"}' \
+              > /tmp/tabelform-xlsx-writer-research/betteroffice-zip64-verify.json
+          else
+            python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$better_output" \
+              > /tmp/tabelform-xlsx-writer-research/betteroffice-zip64-verify.json || true
+          fi
+          xlsxflow_output="/tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-roundtrip.xlsx"
+          if [ -f "$xlsxflow_output" ]; then
+            echo "XlsxFlow accepted ZIP64; verify its output explicitly" >&2
+            python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$xlsxflow_output" \
+              > /tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-verify.json || true
+          else
+            echo '{"candidate":"xlsxflow","zip64":"refused"}' \
+              > /tmp/tabelform-xlsx-writer-research/xlsxflow-zip64-verify.json
+          fi
+          hucre_output="/tmp/tabelform-xlsx-writer-research/hucre-zip64-roundtrip.xlsx"
+          if [ -f "$hucre_output" ]; then
+            python scripts/xlsx-writer-research-fixtures.py verify "$zip64" "$hucre_output" \
+              > /tmp/tabelform-xlsx-writer-research/hucre-zip64-verify.json || true
+          else
+            echo '{"candidate":"hucre","zip64":"refused"}' \
+              > /tmp/tabelform-xlsx-writer-research/hucre-zip64-verify.json
+          fi
+          true
+
+      - name: Compare new-workbook authoring paths
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-xlsx-writer-research
+          for id in office-kit xlsxflow ts-xlsx wasm-xlsxwriter hucre; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-new-workbook.mjs "$prefix/new-workbook.mjs"
+            XLSX_WRITER_CANDIDATE="$id" XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              node "$prefix/new-workbook.mjs" > "/tmp/tabelform-xlsx-writer-research/$id-new-run.json" 2>&1
+            output="/tmp/tabelform-xlsx-writer-research/$id-new-workbook.xlsx"
+            if [ -f "$output" ]; then
+              if [ "$id" = "wasm-xlsxwriter" ]; then
+                python scripts/xlsx-writer-new-verify.py "$output" wasm-writer \
+                  > "/tmp/tabelform-xlsx-writer-research/$id-new-verify.json"
+              else
+                python scripts/xlsx-writer-new-verify.py "$output" \
+                  > "/tmp/tabelform-xlsx-writer-research/$id-new-verify.json"
+              fi
+            else
+              printf '{"candidate":"%s","researchPass":false,"reason":"no new workbook output"}\n' "$id" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-new-verify.json"
+            fi
+          done
+
+      - name: Benchmark large-workbook edit throughput and memory
+        shell: bash
+        run: |
+          set +e
+          python scripts/xlsx-writer-large-fixture.py --rows 100000 \
+            --output /tmp/tabelform-xlsx-probes/large-100k.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/large-fixture.json
+          for id in betteroffice xlsxflow ts-xlsx hucre ironsheet sheetkit; do
+            prefix="/tmp/tabelform-writer-candidates/$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/large-evaluate.mjs"
+            /usr/bin/time -f '%M' -o "/tmp/tabelform-xlsx-writer-research/$id-large-peak-rss-kb.txt" \
+              env XLSX_WRITER_CANDIDATE="$id" \
+              XLSX_WRITER_SCENARIO=large \
+              XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-probes/large-100k.xlsx" \
+              XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+              timeout 180 node "$prefix/large-evaluate.mjs" \
+              > "/tmp/tabelform-xlsx-writer-research/$id-large-run.json" 2>&1
+            output="/tmp/tabelform-xlsx-writer-research/$id-large-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-large-verify.py "$output" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-large-verify.json"
+            else
+              printf '{"candidate":"%s","pass":false,"reason":"no large workbook output"}\n' "$id" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-large-verify.json"
+            fi
+          done
+
+      - name: Benchmark XlsxFlow async streaming workbook creation
+        shell: bash
+        run: |
+          set +e
+          prefix="/tmp/tabelform-writer-candidates/xlsxflow"
+          cp scripts/xlsx-writer-streaming-benchmark.mjs "$prefix/streaming-benchmark.mjs"
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/xlsxflow-streaming-peak-rss-kb.txt \
+            env XLSX_WRITER_ROWS=100000 \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research" \
+            node "$prefix/streaming-benchmark.mjs" \
+            > /tmp/tabelform-xlsx-writer-research/xlsxflow-streaming-run.json 2>&1
+          python scripts/xlsx-writer-streaming-verify.py \
+            /tmp/tabelform-xlsx-writer-research/xlsxflow-streamed-100000.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/xlsxflow-streaming-verify.json
+
+      - name: Benchmark Hucre multi-sheet constant-memory streaming writer
+        shell: bash
+        run: |
+          set +e
+          prefix="/tmp/tabelform-writer-candidates/hucre"
+          cp scripts/xlsx-writer-hucre-stream-benchmark.mjs "$prefix/hucre-stream-benchmark.mjs"
+          /usr/bin/time -f '%M' -o /tmp/tabelform-xlsx-writer-research/hucre-streaming-peak-rss-kb.txt \
+            env XLSX_WRITER_ROWS=100000 \
+            XLSX_WRITER_OUT="/tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx" \
+            node "$prefix/hucre-stream-benchmark.mjs" \
+            > /tmp/tabelform-xlsx-writer-research/hucre-streaming-run.json 2>&1
+          if [ -f /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx ]; then
+            python scripts/xlsx-writer-hucre-stream-verify.py \
+              /tmp/tabelform-xlsx-writer-research/hucre-streamed-100000.xlsx \
+              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json || true
+          else
+            echo '{"candidate":"hucre","pass":false,"reason":"no streaming output"}' \
+              > /tmp/tabelform-xlsx-writer-research/hucre-streaming-verify.json
+          fi
+
+      - name: Compare byte-exact ZIP record preservation
+        shell: bash
+        run: |
+          set +e
+          source="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx"
+          no_mc="/tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx"
+          for id in betteroffice xlsxflow hucre ts-xlsx office-kit alosha xlsx-format rxls; do
+            output="/tmp/tabelform-xlsx-writer-research/$id-opaque-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-raw-record-verify.py "$source" "$output" \
+                > "/tmp/tabelform-xlsx-writer-research/$id-raw-record-verify.json"
+            fi
+          done
+          sheetpatch_output="/tmp/tabelform-xlsx-writer-research/sheetpatch-opaque-roundtrip.xlsx"
+          if [ -f "$sheetpatch_output" ]; then
+            python scripts/xlsx-writer-raw-record-verify.py "$no_mc" "$sheetpatch_output" \
+              > /tmp/tabelform-xlsx-writer-research/sheetpatch-raw-record-verify.json
+          fi
+
+      - name: Install LibreOffice for independent reopen checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
+
+      - name: Independent LibreOffice reopen oracle
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/tabelform-xlsx-writer-research/libreoffice
+          cp /tmp/tabelform-xlsx-probes/feature-rich.xlsx /tmp/tabelform-xlsx-writer-research/
+          cp /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx /tmp/tabelform-xlsx-writer-research/
+          soffice --version > /tmp/tabelform-xlsx-writer-research/libreoffice/version.txt
+          python scripts/b6-6-zipcore-probe/libreoffice-reopen-verify.py \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-xlsx-writer-research/libreoffice \
+            > /tmp/tabelform-xlsx-writer-research/libreoffice/reopen-summary.json
+
+      - name: Collect provenance and upload research evidence
+        if: always()
+        run: |
+          mkdir -p /tmp/tabelform-xlsx-writer-research/provenance
+          cp /tmp/*-provenance.json /tmp/tabelform-xlsx-writer-research/provenance/ 2>/dev/null || true
+          cp /tmp/*-tarball.sha256 /tmp/tabelform-xlsx-writer-research/provenance/ 2>/dev/null || true
+          cp /tmp/*-dependencies.json /tmp/tabelform-xlsx-writer-research/provenance/ 2>/dev/null || true
+          cp /tmp/*-audit.json /tmp/tabelform-xlsx-writer-research/provenance/ 2>/dev/null || true
+          node --version > /tmp/tabelform-xlsx-writer-research/provenance/node-version.txt
+          npm --version > /tmp/tabelform-xlsx-writer-research/provenance/npm-version.txt
+
+      - name: Upload B6.6 candidate evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-xlsx-writer-research
+          path: /tmp/tabelform-xlsx-writer-research/
+          if-no-files-found: error
+          retention-days: 30
+
+  node22-compatibility:
+    name: Node 22.13 compatibility for leading candidates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js 22.13
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22.13.0
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install independent workbook oracle
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+
+      - name: Build opaque source fixture
+        run: |
+          python scripts/xlsx-candidate-fixtures.py build
+          python scripts/xlsx-writer-research-fixtures.py inject \
+            /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
+
+      - name: Install leading candidates with Node 22.13
+        run: |
+          set -euo pipefail
+          for id in ironsheet betteroffice ts-xlsx xlsxflow office-kit hucre; do
+            mkdir -p "/tmp/node22-$id"
+            printf '{"name":"node22-xlsx-research","version":"1.0.0","private":true}\n' > "/tmp/node22-$id/package.json"
+          done
+          npm install --prefix /tmp/node22-ironsheet --ignore-scripts --no-audit --no-fund @ironsheet/node@0.2.0
+          npm install --prefix /tmp/node22-betteroffice --ignore-scripts --no-audit --no-fund @betteroffice/xlsx@0.6.1
+          npm install --prefix /tmp/node22-ts-xlsx --ignore-scripts --no-audit --no-fund @shbernal/ts-xlsx@4.0.0
+          npm install --prefix /tmp/node22-xlsxflow --ignore-scripts --no-audit --no-fund @xlsxflow/core@1.2.1
+          npm install --prefix /tmp/node22-office-kit --ignore-scripts --no-audit --no-fund @office-kit/xlsx@0.28.0
+          set +e
+          npm install --prefix /tmp/node22-hucre --ignore-scripts --no-audit --no-fund --engine-strict=false hucre@1.4.0
+          echo "$?" > /tmp/node22-hucre-install-exit-code.txt
+          set -e
+
+      - name: Run Node 22.13 edit-save probes
+        shell: bash
+        run: |
+          set +e
+          mkdir -p /tmp/tabelform-node22-writer
+          for id in betteroffice ts-xlsx xlsxflow office-kit hucre; do
+            prefix="/tmp/node22-$id"
+            cp scripts/xlsx-writer-research.mjs "$prefix/evaluate.mjs"
+            XLSX_WRITER_CANDIDATE="$id" \
+            XLSX_WRITER_FIXTURE="/tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx" \
+            XLSX_WRITER_OUT="/tmp/tabelform-node22-writer" \
+              node "$prefix/evaluate.mjs" > "/tmp/tabelform-node22-writer/$id-run.json" 2>&1
+            output="/tmp/tabelform-node22-writer/$id-opaque-roundtrip.xlsx"
+            if [ -f "$output" ]; then
+              python scripts/xlsx-writer-research-fixtures.py verify \
+                /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx "$output" \
+                > "/tmp/tabelform-node22-writer/$id-verify.json"
+            else
+              printf '{"candidate":"%s","runtimeCompatible":false}\n' "$id" \
+                > "/tmp/tabelform-node22-writer/$id-verify.json"
+            fi
+          done
+          node --version > /tmp/tabelform-node22-writer/node-version.txt
+
+      - name: Upload Node 22.13 compatibility evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-node22-compatibility
+          path: /tmp/tabelform-node22-writer/
+          if-no-files-found: error
+          retention-days: 30
+
+  opc-preflight-research:
+    name: Verify compact BetterOffice OPC preflight composition
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Rust and WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Set up Python fixture tools
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install fixture dependencies
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+
+      - name: Build hostile fixtures
+        run: |
+          python scripts/xlsx-candidate-fixtures.py build
+          python scripts/xlsx-writer-research-fixtures.py inject \
+            /tmp/tabelform-xlsx-probes/feature-rich.xlsx \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx
+          mkdir -p /tmp/tabelform-opc-preflight
+          for kind in crc duplicate duplicate-critical traversal oversized zip64 zip64-eocd-flood; do
+            python scripts/xlsx-writer-security-fixtures.py \
+              /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+              "/tmp/tabelform-opc-preflight/$kind.xlsx" "$kind"
+          done
+
+      - name: Run native preflight against valid and hostile inputs
+        shell: bash
+        run: |
+          set +e
+          manifest="scripts/b6-6-opc-preflight/Cargo.toml"
+          cargo run --quiet --manifest-path "$manifest" -- \
+            /tmp/tabelform-xlsx-probes/feature-rich-opaque.xlsx \
+            > /tmp/tabelform-opc-preflight/valid.json 2>&1
+          valid_status=$?
+          printf "valid_fixture_exit=%s\n" "$valid_status" >> /tmp/tabelform-opc-preflight/status.txt
+          cargo run --quiet --manifest-path "$manifest" -- \
+            /tmp/tabelform-opc-preflight/zip64.xlsx \
+            > /tmp/tabelform-opc-preflight/zip64-valid.json 2>&1
+          zip64_status=$?
+          printf "zip64_fixture_exit=%s\n" "$zip64_status" >> /tmp/tabelform-opc-preflight/status.txt
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            cargo run --quiet --manifest-path "$manifest" -- \
+              "/tmp/tabelform-opc-preflight/$kind.xlsx" \
+              > "/tmp/tabelform-opc-preflight/$kind.json" 2>&1
+            status=$?
+            printf "%s_exit=%s\n" "$kind" "$status" >> /tmp/tabelform-opc-preflight/status.txt
+          done
+          if [ "$valid_status" -ne 0 ] || [ "$zip64_status" -ne 0 ]; then exit 1; fi
+          for kind in crc duplicate duplicate-critical traversal oversized zip64-eocd-flood; do
+            grep -q '"valid":false' "/tmp/tabelform-opc-preflight/$kind.json" || exit 1
+          done
+
+      - name: Build and bind the compact preflight for browser WASM
+        run: |
+          manifest="scripts/b6-6-opc-preflight/Cargo.toml"
+          cargo build --quiet --manifest-path "$manifest" --lib \
+            --target wasm32-unknown-unknown --release
+          wasm_path="scripts/b6-6-opc-preflight/target/wasm32-unknown-unknown/release/tabelform_opc_preflight.wasm"
+          stat -c '%n %s bytes' "$wasm_path" > /tmp/tabelform-opc-preflight/wasm-size.txt
+          cp "$wasm_path" /tmp/tabelform-opc-preflight/tabelform_opc_preflight.wasm
+          wasm_bindgen_version=$(python - <<'PY'
+          import tomllib
+          with open("scripts/b6-6-opc-preflight/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))
+          PY
+          )
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          mkdir -p /tmp/tabelform-opc-preflight/pkg
+          wasm-bindgen --target web --out-dir /tmp/tabelform-opc-preflight/pkg "$wasm_path"
+          node scripts/b6-6-opc-preflight/smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-probes \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/wasm-worker-smoke.json
+
+      - name: Upload OPC preflight evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-opc-preflight
+          path: /tmp/tabelform-opc-preflight/
+          if-no-files-found: error
+          retention-days: 30
+
+  opc-preflight-browser:
+    name: Run OPC preflight inside a real Chromium Web Worker
+    needs: [writer-research, opc-preflight-research]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Python workbook verifier
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install independent workbook verifier
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+
+      - name: Download preflight WASM evidence
+        uses: actions/download-artifact@v6
+        with:
+          name: b6-6-opc-preflight
+          path: /tmp/tabelform-opc-preflight
+
+      - name: Download writer fixture evidence
+        uses: actions/download-artifact@v6
+        with:
+          name: b6-6-xlsx-writer-research
+          path: /tmp/tabelform-xlsx-writer-research
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --prefix /tmp/tabelform-browser-test --no-audit --no-fund playwright@1.57.0
+          npx --prefix /tmp/tabelform-browser-test playwright install chromium
+
+      - name: Validate packages in Chromium Web Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          node scripts/b6-6-opc-preflight/browser-smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+
+      - name: Verify composed SheetPatch and rxls writers in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-rust-writer-probes/browser-smoke.mjs \
+            /tmp/tabelform-opc-preflight/pkg \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/chromium-writer-worker-smoke.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-sheetpatch-verify.json
+          python scripts/xlsx-writer-raw-record-verify.py \
+            /tmp/tabelform-xlsx-writer-research/security/feature-rich-opaque-no-mc.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-sheetpatch-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-opc-preflight/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-rxls-zip64-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
+
+      - name: Verify ZIP64 package engines in Chromium Worker
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-zipcore-probe/browser-smoke.mjs \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/chromium-worker-smoke.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-valid.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-valid-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-zip64.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-zip64-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-large.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zipcore-large-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-valid.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-valid-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/security/zip64.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-zip64.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-zip64-verify.json
+          python scripts/b6-6-zipcore-probe/raw-copy-verify.py \
+            /tmp/tabelform-xlsx-writer-research/zipcore/large-100k-source.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-large.xlsx \
+            > /tmp/tabelform-xlsx-writer-research/zipcore/browser-zip-crate-large-verify.json
+          python - /tmp/tabelform-xlsx-writer-research/security/zip-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zipcore-extra-field.xlsx \
+            /tmp/tabelform-xlsx-writer-research/zipcore/browser/browser-zip-crate-extra-field.xlsx <<'PY'
+          import sys, zipfile
+          source, core, mature = sys.argv[1:4]
+          def extra(path):
+              with zipfile.ZipFile(path) as archive:
+                  return archive.getinfo("customXml/tabelform-writer-research.xml").extra
+          before, core_after, mature_after = extra(source), extra(core), extra(mature)
+          if before != mature_after:
+              raise SystemExit("zip 9.9.0 browser copy did not preserve the custom extra field")
+          print({
+              "zipcorePreservedCustomExtra": before == core_after,
+              "zipCratePreservedCustomExtra": before == mature_after,
+              "sourceExtraHex": before.hex(),
+              "zipcoreExtraHex": core_after.hex(),
+              "zipCrateExtraHex": mature_after.hex(),
+          })
+          PY
+
+      - name: Install and build Ironsheet browser adapter
+        run: |
+          set -euo pipefail
+          npm install --prefix /tmp/tabelform-ironsheet-browser --no-audit --no-fund @ironsheet/browser@0.2.0
+          ln -s /tmp/tabelform-ironsheet-browser/node_modules \
+            scripts/b6-6-ironsheet-browser-probe/node_modules
+          npx vite build scripts/b6-6-ironsheet-browser-probe \
+            --config scripts/b6-6-ironsheet-browser-probe/vite.config.ts \
+            --outDir /tmp/tabelform-ironsheet-browser-dist
+
+      - name: Verify Ironsheet browser Worker mutation and security gates
+        env:
+          PLAYWRIGHT_MODULE: /tmp/tabelform-browser-test/node_modules/playwright/index.mjs
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-ironsheet-browser-probe/browser-smoke.mjs \
+            /tmp/tabelform-ironsheet-browser-dist \
+            /tmp/tabelform-xlsx-writer-research \
+            /tmp/tabelform-opc-preflight \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-worker-smoke.json
+          python scripts/xlsx-writer-research-fixtures.py verify \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-valid-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-verify.json
+          python scripts/xlsx-writer-raw-record-verify.py \
+            /tmp/tabelform-xlsx-writer-research/feature-rich-opaque.xlsx \
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-valid-roundtrip.xlsx \
+            > /tmp/tabelform-opc-preflight/ironsheet-browser-raw-record-verify.json
+          if [ -f /tmp/tabelform-xlsx-writer-research/browser-ironsheet-zip64-roundtrip.xlsx ]; then
+            python scripts/xlsx-writer-research-fixtures.py verify \
+              /tmp/tabelform-opc-preflight/zip64.xlsx \
+              /tmp/tabelform-xlsx-writer-research/browser-ironsheet-zip64-roundtrip.xlsx \
+              > /tmp/tabelform-opc-preflight/ironsheet-browser-zip64-verify.json
+          fi
+
+      - name: Upload Chromium worker evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-opc-preflight-chromium
+          path: |
+            /tmp/tabelform-opc-preflight/chromium-worker-smoke.json
+            /tmp/tabelform-opc-preflight/chromium-writer-worker-smoke.json
+            /tmp/tabelform-opc-preflight/browser-sheetpatch-verify.json
+            /tmp/tabelform-opc-preflight/browser-sheetpatch-raw-record-verify.json
+            /tmp/tabelform-opc-preflight/browser-rxls-zip64-verify.json
+            /tmp/tabelform-xlsx-writer-research/browser-*-roundtrip.xlsx
+            /tmp/tabelform-opc-preflight/ironsheet-browser-worker-smoke.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-verify.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-raw-record-verify.json
+            /tmp/tabelform-opc-preflight/ironsheet-browser-zip64-verify.json
+            /tmp/tabelform-xlsx-writer-research/browser-ironsheet-*-roundtrip.xlsx
           if-no-files-found: error
           retention-days: 30

@@ -1,0 +1,18 @@
+[package]
+name = "tabelform-opc-preflight"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "tabelform-opc-preflight"
+path = "src/main.rs"
+
+[dependencies]
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
