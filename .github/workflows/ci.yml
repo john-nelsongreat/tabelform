@@ -65,6 +65,12 @@ jobs:
       - name: End-to-end smoke test
         run: npm run test:e2e
 
+      - name: Download pinned public XLSX corpus
+        run: npm run corpus:download
+
+      - name: Verify public workbook corpus provenance and OPC package shape
+        run: npm run corpus:verify
+
       - name: Build the XLSX export Worker probe
         run: |
           npx vite build scripts/xlsx-export-worker-probe \
