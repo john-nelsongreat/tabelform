@@ -1,4 +1,4 @@
-import type { XlsxWriterResult } from '../worker/xlsx-writer'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
 
 export interface ExportXlsxRequest {
   id: number
