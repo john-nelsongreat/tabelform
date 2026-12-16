@@ -10,6 +10,8 @@ import { importCsv } from '../core/import/import-csv'
 import { applyOperations, previewStep } from '../core/operations/applyOperations'
 import type { ApplyOperationsResult } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
+import type { XlsxWriterResult } from '../core/export/xlsx-result'
+import type { ExportXlsxRequest } from '../compute/xlsx-export-protocol'
 import type { Dataset } from '../core/types'
 
 export interface WorkerDatasetSlot {
@@ -89,6 +91,42 @@ function workingResult(
     result,
     state: { ...state, exportCache: { revision, operationsKey, result } },
   }
+}
+
+
+export type XlsxExportPreparation =
+  | { state: WorkerState; dataset: Dataset; response?: never }
+  | { state: WorkerState; dataset?: never; response: ComputeResponse }
+
+/** Applies the requested cleaning operations once and captures an immutable export snapshot. */
+export function prepareXlsxExport(
+  state: WorkerState,
+  request: ExportXlsxRequest,
+): XlsxExportPreparation {
+  const working = workingResult(state, request.revision, request.operations)
+  if (working === null) {
+    return {
+      state,
+      response: { id: request.id, type: 'needImport', revision: request.revision },
+    }
+  }
+  if (!working.result.ok) {
+    const result: XlsxWriterResult = {
+      ok: false,
+      code: 'operation-failed',
+      message: 'The selected cleaning steps could not be applied, so no XLSX file was created.',
+    }
+    return {
+      state: working.state,
+      response: {
+        id: request.id,
+        type: 'exportXlsxResult',
+        revision: request.revision,
+        result,
+      },
+    }
+  }
+  return { state: working.state, dataset: working.result.dataset }
 }
 
 /**
@@ -226,6 +264,17 @@ export function handle(state: WorkerState, request: ComputeRequest): HandleResul
       }
       return { state: working.state, response }
     }
+
+    case 'exportXlsx':
+    case 'cancelXlsxExport':
+      return {
+        state,
+        response: {
+          id: request.id,
+          type: 'failed',
+          message: 'XLSX export messages must be handled by the asynchronous worker dispatcher.',
+        },
+      }
 
     case 'exportCsv': {
       const working = workingResult(state, request.revision, request.operations)
