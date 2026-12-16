@@ -1,0 +1,900 @@
+{
+  "before": {
+    "fileName": "tabelform-worker-export.xlsx",
+    "bytes": 2663,
+    "fileSha256": "43e2d1e34883214c18aeb62b2a922bc33baf904a741b0fdaf35d5981ac5e33a1",
+    "entryCount": 7,
+    "zipIntegrityPassed": true,
+    "zipTestZipBadEntry": null,
+    "duplicateEntryNames": [],
+    "parts": {
+      "_rels/.rels": {
+        "bytes": 300,
+        "compressedBytes": 182,
+        "crc32": "2ef4875d",
+        "sha256": "0f1a595970d369fa6b683d76ca7fb977bd6cb64e7d8fd890722532683b765125",
+        "actualSha256ReadBytes": 300
+      },
+      "xl/workbook.xml": {
+        "bytes": 302,
+        "compressedBytes": 198,
+        "crc32": "ced2cdee",
+        "sha256": "46021d739d523fcc6f2467efeb11b725e3ff90c6497f1eff557eb2e2bd3536bd",
+        "actualSha256ReadBytes": 302
+      },
+      "xl/_rels/workbook.xml.rels": {
+        "bytes": 575,
+        "compressedBytes": 221,
+        "crc32": "e2501422",
+        "sha256": "bbdc9abb3e9c6024cefd462fd740db7734603c4ef9ac6b265185afd94fbce12b",
+        "actualSha256ReadBytes": 575
+      },
+      "xl/worksheets/sheet1.xml": {
+        "bytes": 817,
+        "compressedBytes": 378,
+        "crc32": "8f7156b9",
+        "sha256": "4e3094642716829fd9eaca9510ec60eadfd1182239347d762cbd1de084626cae",
+        "actualSha256ReadBytes": 817
+      },
+      "[Content_Types].xml": {
+        "bytes": 838,
+        "compressedBytes": 290,
+        "crc32": "9225bdd2",
+        "sha256": "4e5829c51addea9fc0f3ef5b442494a2461c837ffb74c47683ec2e067d7cc95d",
+        "actualSha256ReadBytes": 838
+      },
+      "xl/sharedStrings.xml": {
+        "bytes": 159,
+        "compressedBytes": 134,
+        "crc32": "5b4fe72b",
+        "sha256": "fff6d64d3b32b1aa167ae172e7426ec868714be0abe93bcc1d14e244072b3496",
+        "actualSha256ReadBytes": 159
+      },
+      "xl/styles.xml": {
+        "bytes": 705,
+        "compressedBytes": 338,
+        "crc32": "b391ce4c",
+        "sha256": "8a62de8a965ab493d31cd84a4c717f7cf1d0c1e679e8c771d40de1637b585ed9",
+        "actualSha256ReadBytes": 705
+      }
+    },
+    "metadata": {
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "sheetId": "1",
+            "state": "visible",
+            "relationshipId": "rId1"
+          }
+        ],
+        "workbookPrAttributes": null,
+        "date1904Attribute": null,
+        "dateSystem": "1900 (default)",
+        "fileVersion": null,
+        "calcPr": null,
+        "bookViews": [],
+        "definedNames": [],
+        "absPath": null
+      },
+      "sheets": {
+        "xl/worksheets/sheet1.xml": {
+          "rootTag": "worksheet",
+          "dimensionRef": null,
+          "sheetViews": [
+            {
+              "attributes": {
+                "workbookViewId": "0"
+              },
+              "pane": {
+                "ySplit": "1",
+                "xSplit": "0",
+                "topLeftCell": "A2",
+                "activePane": "bottomLeft",
+                "state": "frozen"
+              },
+              "selections": []
+            }
+          ],
+          "sheetFormatPr": null,
+          "cols": [],
+          "pageMargins": null
+        }
+      },
+      "docProps": {}
+    },
+    "sheetData": {
+      "xl/worksheets/sheet1.xml": {
+        "canonicalRowSha256": "8ea809182582419acab30c6861fbf1b424fc7e6cc7fdfe2dffdd3917ee437094",
+        "rowCount": 3,
+        "cellCount": 6,
+        "formulaCount": 0,
+        "firstFormulaCell": null,
+        "minRow": 1,
+        "maxRow": 3,
+        "minCol": 1,
+        "maxCol": 2,
+        "rowNumberMismatches": 0,
+        "xmlCellTypeCounts": {
+          "xml:inlineStr": 6
+        },
+        "header": [
+          "ID",
+          "Formula-like text"
+        ],
+        "firstDataRow": [
+          "00123",
+          "=1+1"
+        ],
+        "lastDataRow": null,
+        "f10001": null,
+        "sampleRows": {
+          "1": [
+            "ID",
+            "Formula-like text"
+          ],
+          "2": [
+            "00123",
+            "=1+1"
+          ],
+          "3": [
+            "00007",
+            " leading and trailing "
+          ]
+        }
+      }
+    },
+    "sourceLabel": "downloaded-artifact/tabelform-worker-export.xlsx"
+  },
+  "after": {
+    "fileName": "tabelform-worker-export-saved-by-excel.xlsx",
+    "bytes": 8592,
+    "fileSha256": "79c2e61d78ab818f081e43a4b5ceb889d202aa64601f6fa432cc77f98600a45e",
+    "entryCount": 10,
+    "zipIntegrityPassed": true,
+    "zipTestZipBadEntry": null,
+    "duplicateEntryNames": [],
+    "parts": {
+      "[Content_Types].xml": {
+        "bytes": 1168,
+        "compressedBytes": 350,
+        "crc32": "689dee62",
+        "sha256": "bfa02ea1994b73dca866ea3b6596340fe00063d19eab5957c7d8e6a5fa10599a",
+        "actualSha256ReadBytes": 1168
+      },
+      "_rels/.rels": {
+        "bytes": 588,
+        "compressedBytes": 244,
+        "crc32": "233055b5",
+        "sha256": "73e5a29f48d5ab979eeda062493bc7e679265c1344ef936978b8becec5549497",
+        "actualSha256ReadBytes": 588
+      },
+      "xl/workbook.xml": {
+        "bytes": 1579,
+        "compressedBytes": 686,
+        "crc32": "5f2cda0c",
+        "sha256": "d03b7aca466c4be09ce708b68e2d129bc149f18d76bedfeaa82597d9c95d5f66",
+        "actualSha256ReadBytes": 1579
+      },
+      "xl/_rels/workbook.xml.rels": {
+        "bytes": 698,
+        "compressedBytes": 243,
+        "crc32": "97943e81",
+        "sha256": "353383fbe90f202be596bdf0a86439c704d7024f4f8c19ebc9d06b42a341dba1",
+        "actualSha256ReadBytes": 698
+      },
+      "xl/worksheets/sheet1.xml": {
+        "bytes": 1385,
+        "compressedBytes": 571,
+        "crc32": "fce0c350",
+        "sha256": "f94660039ef8c1ae53e4e2ec98f41c4d07cc80755346663bf37752fb6c31796e",
+        "actualSha256ReadBytes": 1385
+      },
+      "xl/theme/theme1.xml": {
+        "bytes": 8721,
+        "compressedBytes": 1976,
+        "crc32": "41b460f6",
+        "sha256": "0c8f48efbaa9f9470fd12aea56b8b7f992d43343c84808b46a0d1738ca46c7ab",
+        "actualSha256ReadBytes": 8721
+      },
+      "xl/styles.xml": {
+        "bytes": 1562,
+        "compressedBytes": 648,
+        "crc32": "d3e16c52",
+        "sha256": "54d8c151297a5a3320cfa99090e31b9670f45b00986f6b7b0768b4336f347f04",
+        "actualSha256ReadBytes": 1562
+      },
+      "xl/sharedStrings.xml": {
+        "bytes": 332,
+        "compressedBytes": 220,
+        "crc32": "96d96391",
+        "sha256": "a59b980c5f434784f0f56a24b5bfa3f416bfe3a16c95f026b17caf38c9a55512",
+        "actualSha256ReadBytes": 332
+      },
+      "docProps/core.xml": {
+        "bytes": 500,
+        "compressedBytes": 297,
+        "crc32": "49324f04",
+        "sha256": "74b3ac67c528cfc53fa7549f64a02c3877e5dc34e4ff63b537c9b344f62876b4",
+        "actualSha256ReadBytes": 500
+      },
+      "docProps/app.xml": {
+        "bytes": 764,
+        "compressedBytes": 383,
+        "crc32": "751f4bc6",
+        "sha256": "f510c3be8737277b08763689ebf41bcfa9537ba1b49a772acb72729a16420d3f",
+        "actualSha256ReadBytes": 764
+      }
+    },
+    "metadata": {
+      "workbook": {
+        "sheets": [
+          {
+            "name": "Data",
+            "sheetId": "1",
+            "state": "visible",
+            "relationshipId": "rId1"
+          }
+        ],
+        "workbookPrAttributes": {
+          "defaultThemeVersion": "202300"
+        },
+        "date1904Attribute": null,
+        "dateSystem": "1900 (default)",
+        "fileVersion": {
+          "appName": "xl",
+          "lastEdited": "7",
+          "lowestEdited": "7",
+          "rupBuild": "30625"
+        },
+        "calcPr": {
+          "calcId": "0"
+        },
+        "bookViews": [
+          {
+            "xWindow": "-120",
+            "yWindow": "600",
+            "windowWidth": "20730",
+            "windowHeight": "11040",
+            "{http://schemas.microsoft.com/office/spreadsheetml/2015/revision2}uid": "{00000000-000D-0000-FFFF-FFFF00000000}"
+          }
+        ],
+        "definedNames": [],
+        "absPath": "<local-session-temp-directory>/"
+      },
+      "sheets": {
+        "xl/worksheets/sheet1.xml": {
+          "rootTag": "worksheet",
+          "dimensionRef": "A1:B3",
+          "sheetViews": [
+            {
+              "attributes": {
+                "tabSelected": "1",
+                "workbookViewId": "0"
+              },
+              "pane": {
+                "ySplit": "1",
+                "topLeftCell": "A2",
+                "activePane": "bottomLeft",
+                "state": "frozen"
+              },
+              "selections": [
+                {
+                  "pane": "bottomLeft"
+                }
+              ]
+            }
+          ],
+          "sheetFormatPr": {
+            "defaultRowHeight": "15",
+            "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.25"
+          },
+          "cols": [],
+          "pageMargins": "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+        }
+      },
+      "docProps": {
+        "Application": "Microsoft Excel",
+        "DocSecurity": "0",
+        "AppVersion": "16.0300"
+      }
+    },
+    "sheetData": {
+      "xl/worksheets/sheet1.xml": {
+        "canonicalRowSha256": "8ea809182582419acab30c6861fbf1b424fc7e6cc7fdfe2dffdd3917ee437094",
+        "rowCount": 3,
+        "cellCount": 6,
+        "formulaCount": 0,
+        "firstFormulaCell": null,
+        "minRow": 1,
+        "maxRow": 3,
+        "minCol": 1,
+        "maxCol": 2,
+        "rowNumberMismatches": 0,
+        "xmlCellTypeCounts": {
+          "xml:s": 6
+        },
+        "header": [
+          "ID",
+          "Formula-like text"
+        ],
+        "firstDataRow": [
+          "00123",
+          "=1+1"
+        ],
+        "lastDataRow": null,
+        "f10001": null,
+        "sampleRows": {
+          "1": [
+            "ID",
+            "Formula-like text"
+          ],
+          "2": [
+            "00123",
+            "=1+1"
+          ],
+          "3": [
+            "00007",
+            " leading and trailing "
+          ]
+        }
+      }
+    },
+    "sourceLabel": "local-saved-copy/tabelform-worker-export-saved-by-excel.xlsx"
+  },
+  "parts": {
+    "added": [
+      "docProps/app.xml",
+      "docProps/core.xml",
+      "xl/theme/theme1.xml"
+    ],
+    "removed": [],
+    "renamed": [],
+    "changed": [
+      {
+        "part": "[Content_Types].xml",
+        "before": {
+          "bytes": 838,
+          "compressedBytes": 290,
+          "crc32": "9225bdd2",
+          "sha256": "4e5829c51addea9fc0f3ef5b442494a2461c837ffb74c47683ec2e067d7cc95d",
+          "actualSha256ReadBytes": 838
+        },
+        "after": {
+          "bytes": 1168,
+          "compressedBytes": 350,
+          "crc32": "689dee62",
+          "sha256": "bfa02ea1994b73dca866ea3b6596340fe00063d19eab5957c7d8e6a5fa10599a",
+          "actualSha256ReadBytes": 1168
+        }
+      },
+      {
+        "part": "_rels/.rels",
+        "before": {
+          "bytes": 300,
+          "compressedBytes": 182,
+          "crc32": "2ef4875d",
+          "sha256": "0f1a595970d369fa6b683d76ca7fb977bd6cb64e7d8fd890722532683b765125",
+          "actualSha256ReadBytes": 300
+        },
+        "after": {
+          "bytes": 588,
+          "compressedBytes": 244,
+          "crc32": "233055b5",
+          "sha256": "73e5a29f48d5ab979eeda062493bc7e679265c1344ef936978b8becec5549497",
+          "actualSha256ReadBytes": 588
+        }
+      },
+      {
+        "part": "xl/_rels/workbook.xml.rels",
+        "before": {
+          "bytes": 575,
+          "compressedBytes": 221,
+          "crc32": "e2501422",
+          "sha256": "bbdc9abb3e9c6024cefd462fd740db7734603c4ef9ac6b265185afd94fbce12b",
+          "actualSha256ReadBytes": 575
+        },
+        "after": {
+          "bytes": 698,
+          "compressedBytes": 243,
+          "crc32": "97943e81",
+          "sha256": "353383fbe90f202be596bdf0a86439c704d7024f4f8c19ebc9d06b42a341dba1",
+          "actualSha256ReadBytes": 698
+        }
+      },
+      {
+        "part": "xl/sharedStrings.xml",
+        "before": {
+          "bytes": 159,
+          "compressedBytes": 134,
+          "crc32": "5b4fe72b",
+          "sha256": "fff6d64d3b32b1aa167ae172e7426ec868714be0abe93bcc1d14e244072b3496",
+          "actualSha256ReadBytes": 159
+        },
+        "after": {
+          "bytes": 332,
+          "compressedBytes": 220,
+          "crc32": "96d96391",
+          "sha256": "a59b980c5f434784f0f56a24b5bfa3f416bfe3a16c95f026b17caf38c9a55512",
+          "actualSha256ReadBytes": 332
+        }
+      },
+      {
+        "part": "xl/styles.xml",
+        "before": {
+          "bytes": 705,
+          "compressedBytes": 338,
+          "crc32": "b391ce4c",
+          "sha256": "8a62de8a965ab493d31cd84a4c717f7cf1d0c1e679e8c771d40de1637b585ed9",
+          "actualSha256ReadBytes": 705
+        },
+        "after": {
+          "bytes": 1562,
+          "compressedBytes": 648,
+          "crc32": "d3e16c52",
+          "sha256": "54d8c151297a5a3320cfa99090e31b9670f45b00986f6b7b0768b4336f347f04",
+          "actualSha256ReadBytes": 1562
+        }
+      },
+      {
+        "part": "xl/workbook.xml",
+        "before": {
+          "bytes": 302,
+          "compressedBytes": 198,
+          "crc32": "ced2cdee",
+          "sha256": "46021d739d523fcc6f2467efeb11b725e3ff90c6497f1eff557eb2e2bd3536bd",
+          "actualSha256ReadBytes": 302
+        },
+        "after": {
+          "bytes": 1579,
+          "compressedBytes": 686,
+          "crc32": "5f2cda0c",
+          "sha256": "d03b7aca466c4be09ce708b68e2d129bc149f18d76bedfeaa82597d9c95d5f66",
+          "actualSha256ReadBytes": 1579
+        }
+      },
+      {
+        "part": "xl/worksheets/sheet1.xml",
+        "before": {
+          "bytes": 817,
+          "compressedBytes": 378,
+          "crc32": "8f7156b9",
+          "sha256": "4e3094642716829fd9eaca9510ec60eadfd1182239347d762cbd1de084626cae",
+          "actualSha256ReadBytes": 817
+        },
+        "after": {
+          "bytes": 1385,
+          "compressedBytes": 571,
+          "crc32": "fce0c350",
+          "sha256": "f94660039ef8c1ae53e4e2ec98f41c4d07cc80755346663bf37752fb6c31796e",
+          "actualSha256ReadBytes": 1385
+        }
+      }
+    ],
+    "identical": [],
+    "samePartNames": false
+  },
+  "contentTypes": {
+    "defaults": {
+      "before": {
+        "rels": "application/vnd.openxmlformats-package.relationships+xml",
+        "xml": "application/xml"
+      },
+      "after": {
+        "rels": "application/vnd.openxmlformats-package.relationships+xml",
+        "xml": "application/xml"
+      },
+      "added": [],
+      "removed": [],
+      "changed": {}
+    },
+    "overrides": {
+      "before": {
+        "/xl/workbook.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        "/xl/worksheets/sheet1.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+        "/xl/sharedStrings.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml",
+        "/xl/styles.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"
+      },
+      "after": {
+        "/xl/workbook.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
+        "/xl/worksheets/sheet1.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml",
+        "/xl/theme/theme1.xml": "application/vnd.openxmlformats-officedocument.theme+xml",
+        "/xl/styles.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml",
+        "/xl/sharedStrings.xml": "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml",
+        "/docProps/core.xml": "application/vnd.openxmlformats-package.core-properties+xml",
+        "/docProps/app.xml": "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+      },
+      "added": [
+        "/docProps/app.xml",
+        "/docProps/core.xml",
+        "/xl/theme/theme1.xml"
+      ],
+      "removed": [],
+      "changed": {}
+    },
+    "same": false
+  },
+  "relationships": {
+    "partsAdded": [],
+    "partsRemoved": [],
+    "partsChanged": [
+      "_rels/.rels",
+      "xl/_rels/workbook.xml.rels"
+    ],
+    "partsIdentical": [],
+    "relationshipIdChanges": [
+      {
+        "part": "xl/_rels/workbook.xml.rels",
+        "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings",
+        "target": "sharedStrings.xml",
+        "beforeIds": [
+          "rId2"
+        ],
+        "afterIds": [
+          "rId4"
+        ]
+      }
+    ],
+    "perPart": {
+      "_rels/.rels": {
+        "status": "changed",
+        "beforeCount": 1,
+        "afterCount": 3,
+        "addedRelationships": [
+          [
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+            "docProps/app.xml",
+            null
+          ],
+          [
+            "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+            "docProps/core.xml",
+            null
+          ]
+        ],
+        "removedRelationships": [],
+        "idChanges": [],
+        "before": [
+          {
+            "id": "rId1",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+            "target": "xl/workbook.xml",
+            "targetMode": null
+          }
+        ],
+        "after": [
+          {
+            "id": "rId3",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties",
+            "target": "docProps/app.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId2",
+            "type": "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
+            "target": "docProps/core.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId1",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
+            "target": "xl/workbook.xml",
+            "targetMode": null
+          }
+        ]
+      },
+      "xl/_rels/workbook.xml.rels": {
+        "status": "changed",
+        "beforeCount": 3,
+        "afterCount": 4,
+        "addedRelationships": [
+          [
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+            "theme/theme1.xml",
+            null
+          ]
+        ],
+        "removedRelationships": [],
+        "idChanges": [
+          {
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings",
+            "target": "sharedStrings.xml",
+            "beforeIds": [
+              "rId2"
+            ],
+            "afterIds": [
+              "rId4"
+            ]
+          }
+        ],
+        "before": [
+          {
+            "id": "rId1",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+            "target": "worksheets/sheet1.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId2",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings",
+            "target": "sharedStrings.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId3",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+            "target": "styles.xml",
+            "targetMode": null
+          }
+        ],
+        "after": [
+          {
+            "id": "rId3",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles",
+            "target": "styles.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId2",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+            "target": "theme/theme1.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId1",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet",
+            "target": "worksheets/sheet1.xml",
+            "targetMode": null
+          },
+          {
+            "id": "rId4",
+            "type": "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings",
+            "target": "sharedStrings.xml",
+            "targetMode": null
+          }
+        ]
+      }
+    }
+  },
+  "workbookMetadata": {
+    "before": {
+      "sheets": [
+        {
+          "name": "Data",
+          "sheetId": "1",
+          "state": "visible",
+          "relationshipId": "rId1"
+        }
+      ],
+      "workbookPrAttributes": null,
+      "date1904Attribute": null,
+      "dateSystem": "1900 (default)",
+      "fileVersion": null,
+      "calcPr": null,
+      "bookViews": [],
+      "definedNames": [],
+      "absPath": null
+    },
+    "after": {
+      "sheets": [
+        {
+          "name": "Data",
+          "sheetId": "1",
+          "state": "visible",
+          "relationshipId": "rId1"
+        }
+      ],
+      "workbookPrAttributes": {
+        "defaultThemeVersion": "202300"
+      },
+      "date1904Attribute": null,
+      "dateSystem": "1900 (default)",
+      "fileVersion": {
+        "appName": "xl",
+        "lastEdited": "7",
+        "lowestEdited": "7",
+        "rupBuild": "30625"
+      },
+      "calcPr": {
+        "calcId": "0"
+      },
+      "bookViews": [
+        {
+          "xWindow": "-120",
+          "yWindow": "600",
+          "windowWidth": "20730",
+          "windowHeight": "11040",
+          "{http://schemas.microsoft.com/office/spreadsheetml/2015/revision2}uid": "{00000000-000D-0000-FFFF-FFFF00000000}"
+        }
+      ],
+      "definedNames": [],
+      "absPath": "<local-session-temp-directory>/"
+    },
+    "sheetNamesOrderStateEqual": true,
+    "dateSystemEqual": true,
+    "dateSystemBefore": "1900 (default)",
+    "dateSystemAfter": "1900 (default)",
+    "date1904AttributeBefore": null,
+    "date1904AttributeAfter": null,
+    "definedNamesEqual": true
+  },
+  "sheetMetadata": {
+    "xl/worksheets/sheet1.xml": {
+      "before": {
+        "rootTag": "worksheet",
+        "dimensionRef": null,
+        "sheetViews": [
+          {
+            "attributes": {
+              "workbookViewId": "0"
+            },
+            "pane": {
+              "ySplit": "1",
+              "xSplit": "0",
+              "topLeftCell": "A2",
+              "activePane": "bottomLeft",
+              "state": "frozen"
+            },
+            "selections": []
+          }
+        ],
+        "sheetFormatPr": null,
+        "cols": [],
+        "pageMargins": null
+      },
+      "after": {
+        "rootTag": "worksheet",
+        "dimensionRef": "A1:B3",
+        "sheetViews": [
+          {
+            "attributes": {
+              "tabSelected": "1",
+              "workbookViewId": "0"
+            },
+            "pane": {
+              "ySplit": "1",
+              "topLeftCell": "A2",
+              "activePane": "bottomLeft",
+              "state": "frozen"
+            },
+            "selections": [
+              {
+                "pane": "bottomLeft"
+              }
+            ]
+          }
+        ],
+        "sheetFormatPr": {
+          "defaultRowHeight": "15",
+          "{http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac}dyDescent": "0.25"
+        },
+        "cols": [],
+        "pageMargins": "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/>"
+      },
+      "freezePaneBefore": {
+        "state": "frozen",
+        "ySplit": "1",
+        "xSplit": "0",
+        "topLeftCell": "A2",
+        "activePane": "bottomLeft",
+        "normalizedYSplit": 1,
+        "normalizedXSplit": 0
+      },
+      "freezePaneAfter": {
+        "state": "frozen",
+        "ySplit": "1",
+        "xSplit": null,
+        "topLeftCell": "A2",
+        "activePane": "bottomLeft",
+        "normalizedYSplit": 1,
+        "normalizedXSplit": 0
+      },
+      "freezePaneStructuralMatch": true,
+      "topLeftCellBefore": "A2",
+      "topLeftCellAfter": "A2",
+      "topLeftCellChangedForSavedScrollView": false
+    }
+  },
+  "sheetData": {
+    "xl/worksheets/sheet1.xml": {
+      "before": {
+        "canonicalRowSha256": "8ea809182582419acab30c6861fbf1b424fc7e6cc7fdfe2dffdd3917ee437094",
+        "rowCount": 3,
+        "cellCount": 6,
+        "formulaCount": 0,
+        "firstFormulaCell": null,
+        "minRow": 1,
+        "maxRow": 3,
+        "minCol": 1,
+        "maxCol": 2,
+        "rowNumberMismatches": 0,
+        "xmlCellTypeCounts": {
+          "xml:inlineStr": 6
+        },
+        "header": [
+          "ID",
+          "Formula-like text"
+        ],
+        "firstDataRow": [
+          "00123",
+          "=1+1"
+        ],
+        "lastDataRow": null,
+        "f10001": null,
+        "sampleRows": {
+          "1": [
+            "ID",
+            "Formula-like text"
+          ],
+          "2": [
+            "00123",
+            "=1+1"
+          ],
+          "3": [
+            "00007",
+            " leading and trailing "
+          ]
+        }
+      },
+      "after": {
+        "canonicalRowSha256": "8ea809182582419acab30c6861fbf1b424fc7e6cc7fdfe2dffdd3917ee437094",
+        "rowCount": 3,
+        "cellCount": 6,
+        "formulaCount": 0,
+        "firstFormulaCell": null,
+        "minRow": 1,
+        "maxRow": 3,
+        "minCol": 1,
+        "maxCol": 2,
+        "rowNumberMismatches": 0,
+        "xmlCellTypeCounts": {
+          "xml:s": 6
+        },
+        "header": [
+          "ID",
+          "Formula-like text"
+        ],
+        "firstDataRow": [
+          "00123",
+          "=1+1"
+        ],
+        "lastDataRow": null,
+        "f10001": null,
+        "sampleRows": {
+          "1": [
+            "ID",
+            "Formula-like text"
+          ],
+          "2": [
+            "00123",
+            "=1+1"
+          ],
+          "3": [
+            "00007",
+            " leading and trailing "
+          ]
+        }
+      },
+      "valuesAndFormulasIdentical": true,
+      "rowCountMatches": true,
+      "cellCountMatches": true,
+      "formulaCountMatches": true,
+      "canonicalHashMatches": true,
+      "maxRowColMatches": true
+    }
+  },
+  "docPropsAfter": {
+    "Application": "Microsoft Excel",
+    "DocSecurity": "0",
+    "AppVersion": "16.0300"
+  },
+  "zipIntegrity": {
+    "beforePassed": true,
+    "afterPassed": true
+  },
+  "savedByApplication": "Microsoft Excel",
+  "savedByAppVersion": "16.0300",
+  "allChecksPassed": true,
+  "evidenceNote": "Comparison of the downloaded CI artifact with the copy saved by Microsoft Excel desktop. All cell values, types and formulas were streamed and canonicalised on both sides; Excel's save normalises storage to shared strings and adds standard theme/docProps parts.",
+  "absPathRedactionNote": "Excel saves x15ac:absPath pointing at the local folder containing the saved copy; the local path is replaced with a placeholder in committed evidence."
+}
