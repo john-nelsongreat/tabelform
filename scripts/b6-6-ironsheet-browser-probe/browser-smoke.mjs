@@ -51,7 +51,10 @@ try {
     const response = await page.evaluate(async ({ name, values }) => {
       const run = (window).runIronsheet;
       if (typeof run !== 'function') throw new Error('Ironsheet worker bridge not ready');
-      return run(name, new Uint8Array(values));
+      const result = await run(name, new Uint8Array(values));
+      return result.output instanceof ArrayBuffer
+        ? { ...result, output: Array.from(new Uint8Array(result.output)) }
+        : result;
     }, { name, values: Array.from(bytes) });
     const { output, ...summary } = response;
     results.push(summary);
