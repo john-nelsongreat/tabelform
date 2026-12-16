@@ -33,10 +33,18 @@ export async function createXlsxWorkbook(
   dataset: Dataset,
   options: XlsxWriterOptions = {},
 ): Promise<XlsxWriterResult> {
+  if (dataset === null || typeof dataset !== 'object') {
+    return {
+      ok: false,
+      code: 'invalid-dataset',
+      message: 'The workbook dataset is unavailable.',
+    }
+  }
   const { columns, rows } = dataset
-  const columnCount = columns.length
-  const rowCount = rows.length
-  const maxOutputBytes = options.maxOutputBytes ?? XLSX_OUTPUT_LIMIT_BYTES
+  const columnCount = Array.isArray(columns) ? columns.length : 0
+  const rowCount = Array.isArray(rows) ? rows.length : 0
+  const requestedOutputLimit = options.maxOutputBytes ?? XLSX_OUTPUT_LIMIT_BYTES
+  const maxOutputBytes = Math.min(requestedOutputLimit, XLSX_OUTPUT_LIMIT_BYTES)
 
   if (!Array.isArray(columns) || !Array.isArray(rows) || columnCount === 0) {
     return {
@@ -80,6 +88,13 @@ export async function createXlsxWorkbook(
       }
     }
     for (const cell of row) {
+      if (typeof cell !== 'string') {
+        return {
+          ok: false,
+          code: 'invalid-dataset',
+          message: 'A dataset cell is not a string; no implicit type conversion was applied.',
+        }
+      }
       if (cell.length > XLSX_MAX_CELL_TEXT_LENGTH) {
         return {
           ok: false,
