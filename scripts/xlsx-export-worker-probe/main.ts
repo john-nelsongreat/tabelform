@@ -4,6 +4,14 @@ import { WorkerEngine } from '../../src/compute/WorkerEngine'
 
 declare global {
   interface Window {
+    __xlsxStressResult?: {
+      status: 'pass' | 'fail'
+      message?: string
+      rowCount?: number
+      columnCount?: number
+      outputBytes?: number
+      sheetCount?: number
+    }
     __xlsxExportResult?: {
       status: 'pass' | 'fail'
       message?: string
@@ -62,5 +70,56 @@ button.addEventListener('click', async () => {
     status.textContent = `FAIL — ${message}`
   } finally {
     button.disabled = false
+  }
+})
+
+const largeButton = document.querySelector<HTMLButtonElement>('#generate-large')
+const largeStatus = document.querySelector<HTMLElement>('#large-status')
+const largeLink = document.querySelector<HTMLAnchorElement>('#large-download-link')
+
+if (largeButton === null || largeStatus === null || largeLink === null) {
+  throw new Error('The large XLSX Worker probe controls are incomplete.')
+}
+
+async function importLargeFixture(engine: WorkerEngine): Promise<{ rowCount: number; columnCount: number }> {
+  const response = await fetch('/large-500k.csv')
+  if (!response.ok) throw new Error('The 500,000-row CSV fixture could not be loaded.')
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  const imported = await engine.import({ revision: 2, bytes, settings: {} })
+  if (!imported.ok) throw new Error('The compute Worker refused the 500,000-row CSV fixture.')
+  return {
+    rowCount: imported.dataset.rows.length,
+    columnCount: imported.dataset.columns.length,
+  }
+}
+
+largeButton.addEventListener('click', async () => {
+  largeButton.disabled = true
+  largeStatus.textContent = 'Importing and generating 3,000,000 cells in the compute Worker…'
+  window.__xlsxStressResult = undefined
+  try {
+    const engine = new WorkerEngine()
+    const imported = await importLargeFixture(engine)
+    if (imported.rowCount !== 500_000 || imported.columnCount !== 6) {
+      throw new Error(`Expected 500,000 rows × 6 columns; received ${imported.rowCount} × ${imported.columnCount}.`)
+    }
+    const exported = await engine.exportXlsx({ revision: 2, operations: [] })
+    if (!exported.ok) throw new Error(exported.message)
+    largeLink.href = URL.createObjectURL(exported.blob)
+    largeLink.hidden = false
+    window.__xlsxStressResult = {
+      status: 'pass',
+      rowCount: imported.rowCount,
+      columnCount: imported.columnCount,
+      outputBytes: exported.byteLength,
+      sheetCount: exported.sheetCount,
+    }
+    largeStatus.textContent = 'PASS — 500,000 rows exported in the compute Worker.'
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    window.__xlsxStressResult = { status: 'fail', message }
+    largeStatus.textContent = `FAIL — ${message}`
+  } finally {
+    largeButton.disabled = false
   }
 })
