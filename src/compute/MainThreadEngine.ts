@@ -62,12 +62,16 @@ export class MainThreadEngine implements ComputeEngine {
     )
   }
 
-  exportXlsx(_input: ExportXlsxInput): Promise<XlsxWriterResult> {
-    return Promise.resolve({
-      ok: false,
-      code: 'writer-failed',
-      message: 'XLSX generation requires the dedicated background Worker and is not run on the main thread.',
-    })
+  exportXlsx(input: ExportXlsxInput): Promise<XlsxWriterResult> {
+    return Promise.resolve(
+      input.signal?.aborted
+        ? { ok: false, code: 'cancelled', message: 'The XLSX export was cancelled.' }
+        : {
+            ok: false,
+            code: 'writer-failed',
+            message: 'XLSX generation requires the dedicated background Worker and is not run on the main thread.',
+          },
+    )
   }
 
   stageImport(input: ImportInput): Promise<ImportResult> {
