@@ -15,17 +15,30 @@ try:
     if workbook.sheetnames != ["Data"]:
         raise SystemExit(f"Unexpected worksheet names: {workbook.sheetnames}")
     sheet = workbook["Data"]
-    if sheet.max_row != 500_000 or sheet.max_column != 6:
-        raise SystemExit(f"Unexpected worksheet dimensions: {sheet.max_row} × {sheet.max_column}")
-    first = next(sheet.iter_rows(min_row=1, max_row=2, values_only=True))
-    if first[0] != ("ID", "Name", "Amount", "Date", "Region", "Formula-like text"):
-        raise SystemExit(f"Unexpected header row: {first[0]}")
-    if first[1][0] != "ID0000001" or first[1][1] != "Person-1":
-        raise SystemExit(f"Leading identifier or first data row changed: {first[1]}")
-    last = next(sheet.iter_rows(min_row=500_001, max_row=500_001, values_only=True))
-    if last[0] != "ID0499999" or last[1] != "Person-499999":
-        raise SystemExit(f"Last data row changed: {last}")
-    formula_text = next(sheet.iter_rows(min_row=10_001, max_row=10_001, min_col=6, max_col=6, values_only=False))[0]
+    # XlsxFlow's streaming worksheet omits the optional <dimension> element.
+    # Reset openpyxl's declared bounds and stream every row to verify the actual used range.
+    sheet.reset_dimensions()
+    row_count = 0
+    header = first_data = last_data = formula_text = None
+    for row_count, row in enumerate(sheet.iter_rows(values_only=False), start=1):
+        if row_count == 1:
+            header = tuple(cell.value for cell in row)
+        elif row_count == 2:
+            first_data = tuple(cell.value for cell in row)
+        elif row_count == 10_001:
+            formula_text = row[5]
+        elif row_count == 500_000:
+            last_data = tuple(cell.value for cell in row)
+        if row_count > 500_000:
+            raise SystemExit("The workbook contains more rows than expected.")
+    if row_count != 500_000:
+        raise SystemExit(f"Unexpected streamed worksheet row count: {row_count}")
+    if header != ("ID", "Name", "Amount", "Date", "Region", "Formula-like text"):
+        raise SystemExit(f"Unexpected header row: {header}")
+    if first_data[0] != "ID0000001" or first_data[1] != "Person-1":
+        raise SystemExit(f"Leading identifier or first data row changed: {first_data}")
+    if last_data[0] != "ID0499999" or last_data[1] != "Person-499999":
+        raise SystemExit(f"Last data row changed: {last_data}")
     if formula_text.value != "=1+1" or formula_text.data_type != "s":
         raise SystemExit("Formula-like source text was not preserved as a string cell.")
     if sheet.freeze_panes != "A2":
