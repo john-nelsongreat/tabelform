@@ -1024,6 +1024,14 @@ jobs:
         with:
           node-version: 24
 
+      - name: Set up Python workbook verifier
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install independent workbook verifier
+        run: python -m pip install --disable-pip-version-check openpyxl==3.1.5
+
       - name: Download preflight WASM evidence
         uses: actions/download-artifact@v6
         with:
