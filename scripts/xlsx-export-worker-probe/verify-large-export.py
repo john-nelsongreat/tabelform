@@ -20,7 +20,7 @@ try:
     sheet.reset_dimensions()
     row_count = 0
     header = first_data = last_data = formula_text = None
-    for row_count, row in enumerate(sheet.iter_rows(values_only=False), start=1):
+    for row_count, row in enumerate(sheet.iter_rows(max_col=6, values_only=False), start=1):
         if row_count == 1:
             header = tuple(cell.value for cell in row)
         elif row_count == 2:
