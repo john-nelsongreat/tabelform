@@ -119,10 +119,10 @@ describe('WorkerEngine', () => {
 
   it('sends an explicit cancellation message to the worker for an in-flight XLSX export', async () => {
     const fake = new FakeWorker()
-    fake.autoRespond = false
     const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
     const bytes = encode('id,name\n001,Ada\n')
     const dataset = await importDataset(engine, bytes, 7)
+    fake.autoRespond = false
     const controller = new AbortController()
 
     const pending = engine.exportXlsx({
