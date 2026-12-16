@@ -66,14 +66,25 @@ try {
       summary.outputBytes = outputBytes.byteLength;
     }
     if (name === 'valid') assert.equal(response.valid, true, response.error || 'valid fixture refused');
-    if (['crc', 'duplicate', 'duplicate-critical', 'traversal', 'oversized'].includes(name)) {
+    if (name === 'crc' && response.valid === true) {
+      // Preserve the security failure as candidate evidence instead of aborting
+      // the whole comparison harness. A parser that accepts a CRC-corrupt ZIP
+      // is rejected for any production use; this is not a waived security gate.
+      summary.securityGate = 'FAIL';
+      summary.candidateDisposition = 'REJECT';
+      summary.securityFinding = 'CRC-corrupted ZIP entry was accepted by inspectWorkbookArchiveFromBlob';
+    } else if (['crc', 'duplicate', 'duplicate-critical', 'traversal', 'oversized'].includes(name)) {
       assert.equal(response.valid, false, name + ' hostile fixture was not refused');
+      summary.securityGate = 'PASS';
     }
   }
+  const securityFindings = results.filter(result => result.securityGate === 'FAIL');
   console.log(JSON.stringify({
-    status: 'pass',
+    status: 'completed',
     browser: 'chromium',
     worker: true,
+    candidateDisposition: securityFindings.length ? 'REJECT' : 'ELIGIBLE_FOR_FURTHER_REVIEW',
+    securityFindings,
     results,
   }, null, 2));
 } finally {
