@@ -22,7 +22,8 @@
       "features": [
         "boolean-cells"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-link-external-workbook-b-xlsx",
@@ -36,7 +37,8 @@
       "features": [
         "external-workbook-relationship"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-unicodesheetname-xlsx",
@@ -50,7 +52,8 @@
       "features": [
         "unicode-sheet-name"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-formulaevaltestdata-copy-xlsx",
@@ -65,7 +68,8 @@
         "formula-cells",
         "cached-values"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-withtable-xlsx",
@@ -79,7 +83,8 @@
       "features": [
         "excel-table"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-testsharedformulassetblank-xlsx",
@@ -93,7 +98,8 @@
       "features": [
         "shared-formulas"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-customxmlmappings-inverse-order-xlsx",
@@ -107,7 +113,8 @@
       "features": [
         "custom-xml-mappings"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-twosheetsonehidden-xlsx",
@@ -121,7 +128,8 @@
       "features": [
         "hidden-worksheet"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-conditional-formatting-cell-is-xlsx",
@@ -135,7 +143,8 @@
       "features": [
         "conditional-formatting"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-themes-xlsx",
@@ -149,7 +158,8 @@
       "features": [
         "theme-and-styles"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-charttitle-notitle-xlsx",
@@ -163,7 +173,8 @@
       "features": [
         "chart"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-picture-xlsx",
@@ -177,7 +188,8 @@
       "features": [
         "drawing-image"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     },
     {
       "id": "apache-poi-123233-charts-xlsx",
@@ -191,7 +203,8 @@
       "features": [
         "chart"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     },
     {
       "id": "apache-poi-dateformattests-xlsx",
@@ -205,7 +218,8 @@
       "features": [
         "date-number-formats"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-sharedhyperlink-xlsx",
@@ -219,7 +233,8 @@
       "features": [
         "hyperlinks"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-headerfootercomplexformats-xlsx",
@@ -233,7 +248,8 @@
       "features": [
         "headers-footers"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "apache-poi-simple-monthly-budget-xlsx",
@@ -247,7 +263,8 @@
       "features": [
         "multi-sheet-business-data"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     },
     {
       "id": "apache-poi-poc-xmlbomb-xlsx",
@@ -275,7 +292,8 @@
       "features": [
         "dialog-sheet"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     },
     {
       "id": "closedxml-pivottablewithtablesource-xlsx",
@@ -289,7 +307,8 @@
       "features": [
         "pivot-table"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-date1904system-xlsx",
@@ -303,7 +322,8 @@
       "features": [
         "1904-date-system"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-excelproducedworkbookwithimages-xlsx",
@@ -317,7 +337,8 @@
       "features": [
         "excel-produced-image-drawing"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-commentandbutton-xlsx",
@@ -331,7 +352,8 @@
       "features": [
         "legacy-comment-form-control"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-templatewithtablesourcepivottables-xlsx",
@@ -345,7 +367,8 @@
       "features": [
         "pivot-table-table-source"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-tablewithcustomtheme-xlsx",
@@ -359,7 +382,8 @@
       "features": [
         "table-custom-theme"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-validationwithsheetreference-xlsx",
@@ -373,7 +397,8 @@
       "features": [
         "data-validation-sheet-reference"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "closedxml-loadsheetswithcommas-xlsx",
@@ -387,7 +412,8 @@
       "features": [
         "comma-sheet-names"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "openxml-sdk-complex01-xlsx",
@@ -401,7 +427,8 @@
       "features": [
         "complex-ooxml"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "openxml-sdk-comments-xlsx",
@@ -415,7 +442,8 @@
       "features": [
         "comments"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "openxml-sdk-extlst-xlsx",
@@ -429,7 +457,8 @@
       "features": [
         "extension-list"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "openxml-sdk-activexcontrols-o12-xl-controls-xlsx",
@@ -457,7 +486,8 @@
       "features": [
         "1904-date-system"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "exceljs-many-columns-xlsx",
@@ -471,7 +501,8 @@
       "features": [
         "wide-worksheet"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "exceljs-formulas-xlsx",
@@ -485,7 +516,8 @@
       "features": [
         "formulas-cached-values"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "exceljs-images-xlsx",
@@ -499,7 +531,8 @@
       "features": [
         "images-drawings"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "exceljs-chart-sheet-xlsx",
@@ -513,7 +546,8 @@
       "features": [
         "chart-sheet"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     },
     {
       "id": "exceljs-shared-string-with-escape-xlsx",
@@ -527,7 +561,8 @@
       "features": [
         "shared-string-xml-escaping"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "inspect"
     },
     {
       "id": "exceljs-huge-xlsx",
@@ -541,7 +576,8 @@
       "features": [
         "large-workbook"
       ],
-      "classification": "candidate"
+      "classification": "candidate",
+      "expectedInspection": "refuse"
     }
   ]
 }
