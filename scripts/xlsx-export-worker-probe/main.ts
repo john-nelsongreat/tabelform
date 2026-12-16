@@ -34,7 +34,6 @@ button.addEventListener('click', async () => {
 
     const exported = await engine.exportXlsx({
       revision: 1,
-      dataset: imported.dataset,
       operations: [],
     })
     if (!exported.ok) throw new Error(exported.message)
