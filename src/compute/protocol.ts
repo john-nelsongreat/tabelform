@@ -3,6 +3,7 @@ import type { SerializeOptions } from '../core/export/serialize'
 import type { PreviewStepResult, ApplyOperationsResult } from '../core/operations/types'
 import type { Operation } from '../core/schemas/operations'
 import type { ImportResult, ImportSettings } from '../core/types'
+import type { CancelXlsxExportRequest, ExportXlsxRequest, ExportXlsxResultResponse } from './xlsx-export-protocol'
 
 /** Requests and responses are plain, structured-clone-safe data. */
 export interface ImportRequest {
@@ -79,6 +80,8 @@ export type ComputeRequest =
   | DiscardStagedRequest
   | AnalyzeExportRequest
   | ExportCsvRequest
+  | ExportXlsxRequest
+  | CancelXlsxExportRequest
 
 export interface ImportResultResponse {
   id: number
@@ -170,4 +173,5 @@ export type ComputeResponse =
   | DiscardedResponse
   | AnalyzeResultResponse
   | ExportResultResponse
+  | ExportXlsxResultResponse
   | FailedResponse
