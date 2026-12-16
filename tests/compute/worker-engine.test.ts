@@ -106,7 +106,7 @@ describe('WorkerEngine', () => {
     const fake = new FakeWorker()
     const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
     const bytes = encode('id,name\n001,Ada\n')
-    const dataset = await importDataset(engine, bytes, 6)
+    await importDataset(engine, bytes, 6)
 
     const result = await engine.exportXlsx({ revision: 6, operations: [TRIM_ALL] })
 
@@ -121,7 +121,7 @@ describe('WorkerEngine', () => {
     const fake = new FakeWorker()
     const engine = new WorkerEngine({ createWorker: () => fake.asWorker() })
     const bytes = encode('id,name\n001,Ada\n')
-    const dataset = await importDataset(engine, bytes, 7)
+    await importDataset(engine, bytes, 7)
     fake.autoRespond = false
     const controller = new AbortController()
 
@@ -153,10 +153,6 @@ describe('WorkerEngine', () => {
     const engine = new WorkerEngine({ createWorker: () => {
       throw new Error('worker unavailable')
     } })
-    const dataset = {
-      columns: [{ id: 'id', name: 'id', occurrence: 1, rawHeader: 'id', synthetic: false }],
-      rows: [['1']],
-    }
     const result = await engine.exportXlsx({ revision: 1, operations: [] })
     expect(result).toMatchObject({ ok: false, code: 'writer-failed' })
   })
