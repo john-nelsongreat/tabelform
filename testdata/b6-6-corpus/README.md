@@ -16,7 +16,7 @@ npm run corpus:download
 npm run corpus:verify
 ```
 
-The downloader verifies exact byte size and SHA-256 before accepting a file. The verifier checks the pinned files and basic ZIP/OPC package shape. It does **not** prove workbook fidelity or write-back compatibility; those are separate acceptance tests.
+The downloader verifies exact byte size and SHA-256 before accepting a file. The verifier checks pinned byte sizes, SHA-256 hashes and ZIP signatures without expanding archive contents. The metadata corpus test then applies Tabelform's bounded ZIP preflight before extracting OOXML parts. This intake stage does **not** prove workbook fidelity or write-back compatibility; those are separate acceptance tests.
 
 ## Feature coverage
 
