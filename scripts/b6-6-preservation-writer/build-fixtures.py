@@ -154,7 +154,16 @@ def build_zip(
                 values = struct.pack("<QQ", uncompressed_len, compressed_len)
             local_extra += extra_field(0x0001, values)
         if entry.descriptor:
-            fixed_crc, fixed_compressed, fixed_uncompressed = 0, 0, 0
+            fixed_crc = 0
+            if entry.zip64_entry:
+                # ZIP64 entries use sentinel sizes in the local header even
+                # when a data descriptor carries the final sizes; the local
+                # ZIP64 extra field holds zero sizes per APPNOTE 4.3.9.2.
+                fixed_compressed = 0xFFFFFFFF
+                fixed_uncompressed = 0xFFFFFFFF
+            else:
+                fixed_compressed = 0
+                fixed_uncompressed = 0
         elif entry.zip64_entry:
             fixed_crc = actual_crc
             fixed_compressed = 0xFFFFFFFF
@@ -673,13 +682,18 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
         '<row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c><c r="C2"/></row>'
         "</sheetData>"
     )
+    # 64-bit data descriptors are paired with ZIP64 per-entry extras so the
+    # descriptor width is unambiguous for independent ZIP readers (including
+    # LibreOffice, which determines descriptor width from the local ZIP64 extra).
+    # Descriptor entries are Deflate because OOXML package readers may reject
+    # Stored entries carrying a data descriptor flag.
     payloads = [
         ("[Content_Types].xml", CONTENT_TYPES_BASE, "deflated", "signed32"),
         ("_rels/.rels", ROOT_RELS_BASE, "deflated", "unsigned32"),
         (
             "xl/workbook.xml",
             workbook_xml([("Data", 1, "visible", "rId1")]),
-            "stored",
+            "deflated",
             "signed64",
         ),
         ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS_BASE, "deflated", "unsigned64"),
@@ -697,6 +711,7 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
         )
         entry.comment = f"comment:{name}".encode("utf-8")
         entry.descriptor = descriptor
+        entry.zip64_entry = descriptor in ("signed64", "unsigned64")
         entries.append(entry)
     return build_zip(
         entries,
@@ -1568,6 +1583,7 @@ FIXTURES: list[Fixture] = [
             "per-entry-comments",
             "independent-local-central-extras",
             "data-descriptors-signed-unsigned-32-64",
+            "zip64-entry-extras-for-64-bit-descriptors",
         ],
         build_positive_zip32_comments_extras_descriptors,
     ),

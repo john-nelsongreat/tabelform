@@ -9,7 +9,7 @@
   "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
   "license": "MIT",
   "fixtureCount": 56,
-  "totalBytes": 140842,
+  "totalBytes": 140943,
   "fixtures": [
     {
       "id": "positive-zip32-minimal",
@@ -67,14 +67,15 @@
       "path": "fixtures/positive-zip32-comments-extras-descriptors.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
-      "bytes": 3001,
-      "sha256": "a03e0a38d9a094b834e4c86714920df04f10caa31aa807f4e44144f5236ac567",
+      "bytes": 3102,
+      "sha256": "ff19c15ae3079518db90bb0ff483dca6ce8d963501ebbdaffed12ea339a8fcff",
       "features": [
         "zip32",
         "archive-comment",
         "per-entry-comments",
         "independent-local-central-extras",
-        "data-descriptors-signed-unsigned-32-64"
+        "data-descriptors-signed-unsigned-32-64",
+        "zip64-entry-extras-for-64-bit-descriptors"
       ],
       "expectedInspection": "inspect",
       "expectedInspectionError": null,
