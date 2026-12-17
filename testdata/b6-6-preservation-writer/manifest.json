@@ -9,7 +9,7 @@
   "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
   "license": "MIT",
   "fixtureCount": 56,
-  "totalBytes": 140943,
+  "totalBytes": 138953,
   "fixtures": [
     {
       "id": "positive-zip32-minimal",
@@ -67,15 +67,14 @@
       "path": "fixtures/positive-zip32-comments-extras-descriptors.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
-      "bytes": 3102,
-      "sha256": "ff19c15ae3079518db90bb0ff483dca6ce8d963501ebbdaffed12ea339a8fcff",
+      "bytes": 2982,
+      "sha256": "900bac6772385a49e41292e89b34b14e783f7af26001cc32b1ca1685ea1a90e9",
       "features": [
         "zip32",
         "archive-comment",
         "per-entry-comments",
         "independent-local-central-extras",
-        "data-descriptors-signed-unsigned-32-64",
-        "zip64-entry-extras-for-64-bit-descriptors"
+        "zip64-entry-extras"
       ],
       "expectedInspection": "inspect",
       "expectedInspectionError": null,
@@ -123,8 +122,8 @@
       "path": "fixtures/positive-feature-rich.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
-      "bytes": 9786,
-      "sha256": "72b182a681a0c42ce892d3526626fcfe12187da3ee10db7bcc034b51f103789b",
+      "bytes": 7900,
+      "sha256": "a70f6a08e8c24c8f02f55c602e1e915d1cd0f8b2d34095edadd0560efad5e335",
       "features": [
         "zip32",
         "formulas",
@@ -132,7 +131,6 @@
         "array-formulas",
         "shared-strings",
         "styles",
-        "tables",
         "data-validations",
         "conditional-formatting",
         "merged-cells",
@@ -162,8 +160,8 @@
       "path": "fixtures/positive-unicode-opaque.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
-      "bytes": 2857,
-      "sha256": "d36b9e32febb31f5e803758e35f8030360362570c6c6adb92bbb9dac35bf3b33",
+      "bytes": 2873,
+      "sha256": "fc3492c1eee4cd5f5c5d78774cb6ab4c9c1891be4f16697238e5e3649387359d",
       "features": [
         "zip32",
         "unicode-sheet-name",

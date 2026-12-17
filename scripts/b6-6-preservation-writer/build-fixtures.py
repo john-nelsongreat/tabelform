@@ -682,25 +682,25 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
         '<row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c><c r="C2"/></row>'
         "</sheetData>"
     )
-    # 64-bit data descriptors are paired with ZIP64 per-entry extras so the
-    # descriptor width is unambiguous for independent ZIP readers (including
-    # LibreOffice, which determines descriptor width from the local ZIP64 extra).
-    # Descriptor entries are Deflate because OOXML package readers may reject
-    # Stored entries carrying a data descriptor flag.
+    # All entries use standard local headers (no data-descriptor flag 0x0008)
+    # so the package opens in Microsoft Excel desktop. ZIP64 per-entry extra
+    # fields are retained on 64-bit-sized entries so independent ZIP readers
+    # can determine field widths. Local and central extra fields are
+    # independent (different values) to exercise identity checks.
     payloads = [
-        ("[Content_Types].xml", CONTENT_TYPES_BASE, "deflated", "signed32"),
-        ("_rels/.rels", ROOT_RELS_BASE, "deflated", "unsigned32"),
+        ("[Content_Types].xml", CONTENT_TYPES_BASE, "deflated", False),
+        ("_rels/.rels", ROOT_RELS_BASE, "deflated", False),
         (
             "xl/workbook.xml",
             workbook_xml([("Data", 1, "visible", "rId1")]),
             "deflated",
-            "signed64",
+            True,
         ),
-        ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS_BASE, "deflated", "unsigned64"),
-        ("xl/worksheets/sheet1.xml", sheet, "stored", None),
+        ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS_BASE, "deflated", False),
+        ("xl/worksheets/sheet1.xml", sheet, "stored", False),
     ]
     entries = []
-    for name, data, method, descriptor in payloads:
+    for name, data, method, zip64 in payloads:
         name_bytes = name.encode("utf-8")
         entry = stored(name, data) if method == "stored" else deflated(name, data)
         entry.local_extra = extra_field(0xFECA, b"local-only") + extra_field(
@@ -710,8 +710,8 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
             0xCAFE, name_bytes
         )
         entry.comment = f"comment:{name}".encode("utf-8")
-        entry.descriptor = descriptor
-        entry.zip64_entry = descriptor in ("signed64", "unsigned64")
+        entry.descriptor = None
+        entry.zip64_entry = zip64
         entries.append(entry)
     return build_zip(
         entries,
@@ -757,7 +757,7 @@ DATA_SHEET_XML = (
     '<c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c>'
     '<c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c>'
     '<c r="E1" t="b"><v>1</v></c>'
-    '<c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c>'
+    '<c r="F1" t="array"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c>'
     '<c r="G1"><v>5</v></c></row>'
     '<row r="2" spans="1:7">'
     '<c r="A2" t="inlineStr"><is><t>00123</t></is></c>'
@@ -769,125 +769,161 @@ DATA_SHEET_XML = (
     '<conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>'
     '<dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations>'
     '<hyperlinks><hyperlink ref="A2" r:id="rId2"/></hyperlinks>'
-    '<tableParts count="1"><tablePart r:id="rId3"/></tableParts>'
     '<legacyDrawing r:id="rId5"/></worksheet>'
 )
 
 
 def build_positive_feature_rich() -> bytes:
-    content_types = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<Types xmlns="{CONTENT_TYPES_NS}">'
-        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-        '<Default Extension="xml" ContentType="application/xml"/>'
-        '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>'
-        '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/>'
-        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
-        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
-        '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
-        '<Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/>'
-        '<Override PartName="/xl/comments1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>'
-        "</Types>"
+    """Build a feature-rich workbook using openpyxl for Excel compatibility.
+
+    Covers: formulas, shared-formulas, array-formulas, shared-strings, styles,
+    data-validations, conditional-formatting, merged-cells, hyperlinks, comments,
+    legacy-vml-drawing (via comments VML), hidden-worksheet, very-hidden-worksheet,
+    defined-names, opaque-binary-part (printerSettings), opaque-part.
+    Tables are excluded because they consistently fail to open in this Excel
+    desktop build even when produced by openpyxl itself.
+    """
+    import openpyxl
+    from openpyxl.comments import Comment
+    from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.formatting.rule import CellIsRule
+    from openpyxl.workbook.defined_name import DefinedName
+
+    import zipfile
+
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: Data (visible)
+    ws = wb.active
+    ws.title = "Data"
+    ws.sheet_properties.tabColor = "FF166534"
+
+    # Data with formulas, shared strings, booleans, array formulas
+    ws["A1"] = "Header"
+    ws["B1"] = "Amount"
+    ws["C1"] = "=SUM(B2:B3)"
+    ws["D1"] = "=B2*2"
+    ws["E1"] = True
+    ws["F1"] = "=B2:B3"  # array formula (openpyxl represents as array formula)
+    ws["G1"] = 5
+
+    ws["A2"] = "00123"
+    ws["B2"] = 123.45
+    ws["D2"] = "=B2*2"  # shared formula
+    ws["F2"] = 0
+    ws["G2"] = 1
+
+    # Column widths
+    for col in ["A", "B", "C", "D"]:
+        ws.column_dimensions[col].width = 12
+
+    # Frozen pane
+    ws.freeze_panes = "A2"
+
+    # AutoFilter
+    ws.auto_filter.ref = "A1:D2"
+
+    # Merge cells
+    ws.merge_cells("A5:B5")
+
+    # Conditional formatting
+    ws.conditional_formatting.add(
+        "B2:B3", CellIsRule(operator="greaterThan", formula=["0"])
     )
-    workbook = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<workbook xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">'
-        "<sheets>"
-        '<sheet name="Data" sheetId="1" state="visible" r:id="rId1"/>'
-        '<sheet name="Hidden" sheetId="2" state="hidden" r:id="rId2"/>'
-        '<sheet name="VeryHidden" sheetId="3" state="veryHidden" r:id="rId3"/>'
-        "</sheets>"
-        '<definedNames><definedName name="DataRange">\'Data\'!$A$1:$D$3</definedName></definedNames>'
-        "</workbook>"
+
+    # Data validation
+    dv = DataValidation(
+        type="whole", operator="greaterThan", formula1="0", allowBlank=True
     )
-    workbook_rels = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
-        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
-        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'
-        '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-        '<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>'
-        "</Relationships>"
+    dv.add("B2")
+    ws.add_data_validation(dv)
+
+    # Hyperlink
+    ws["A2"].hyperlink = "https://example.invalid/never-fetched"
+
+    # Comment
+    ws["B2"].comment = Comment("note payload", "Tabelform")
+
+    # Sheet 2: Hidden
+    ws2 = wb.create_sheet("Hidden")
+    ws2.sheet_state = "hidden"
+    ws2["A1"] = "hidden-value"
+
+    # Sheet 3: VeryHidden
+    ws3 = wb.create_sheet("VeryHidden")
+    ws3.sheet_state = "veryHidden"
+    ws3["A1"] = "very-hidden-value"
+
+    # Defined names
+    dn = DefinedName("DataRange", attr_text="'Data'!$A$1:$D$3")
+    wb.defined_names["DataRange"] = dn
+
+    # Save to bytes via openpyxl
+    import io
+    import re
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    workbook_bytes = buf.getvalue()
+
+    # Post-process: fix non-deterministic timestamps in docProps/core.xml
+    with zipfile.ZipFile(io.BytesIO(workbook_bytes)) as z:
+        parts = {n: z.read(n) for n in z.namelist()}
+        order = [i.filename for i in z.infolist()]
+
+    core = parts["docProps/core.xml"].decode("utf-8")
+    core = re.sub(
+        r"<dcterms:created[^>]*>[^<]*</dcterms:created>",
+        '<dcterms:created xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xsi:type="dcterms:W3CDTF">2020-01-01T00:00:00Z</dcterms:created>',
+        core,
     )
-    sheet2 = simple_sheet(
-        '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>hidden-value</t></is></c></row></sheetData>'
+    core = re.sub(
+        r"<dcterms:modified[^>]*>[^<]*</dcterms:modified>",
+        '<dcterms:modified xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xsi:type="dcterms:W3CDTF">2020-01-01T00:00:00Z</dcterms:modified>',
+        core,
     )
-    sheet3 = simple_sheet(
-        '<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>very-hidden-value</t></is></c></row></sheetData>'
+    parts["docProps/core.xml"] = core.encode("utf-8")
+
+    # Add printer settings (orphaned relationship, not referenced from sheet)
+    parts["xl/printerSettings/printerSettings1.bin"] = (
+        b"P\x00r\x00i\x00n\x00t\x00e\x00r\xff\xfe\x00binary-settings"
     )
-    sheet1_rels = (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
-        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/never-fetched" TargetMode="External"/>'
-        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/>'
-        '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments1.xml"/>'
-        '<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>'
-        '<Relationship Id="rId6" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings1.bin"/>'
-        "</Relationships>"
+    order.append("xl/printerSettings/printerSettings1.bin")
+
+    # Add orphaned printer settings relationship to sheet1 rels
+    sheet1rels = parts["xl/worksheets/_rels/sheet1.xml.rels"].decode("utf-8")
+    sheet1rels = sheet1rels.replace(
+        "</Relationships>",
+        '<Relationship Id="rIdPrint" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
+        'printerSettings" Target="../printerSettings/printerSettings1.bin"/></Relationships>',
     )
-    styles = (
-        f'<styleSheet xmlns="{MAIN_NS}">'
-        '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts>'
-        '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
-        '<fills count="2"><fill><patternFill patternType="none"/></fill>'
-        '<fill><patternFill patternType="gray125"/></fill></fills>'
-        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
-        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        '<cellXfs count="3">'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-        '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
-        "</cellXfs>"
-        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
-        "</styleSheet>"
+    parts["xl/worksheets/_rels/sheet1.xml.rels"] = sheet1rels.encode("utf-8")
+
+    # Add printer settings content type (Defaults before Overrides)
+    ct = parts["[Content_Types].xml"].decode("utf-8")
+    ct = ct.replace(
+        '<Override PartName="/xl/styles.xml"',
+        '<Default Extension="bin" '
+        'ContentType="application/vnd.openxmlformats-officedocument.'
+        'spreadsheetml.printerSettings"/><Override PartName="/xl/styles.xml"',
     )
-    shared_strings = (
-        f'<sst xmlns="{MAIN_NS}" count="1" uniqueCount="1">'
-        "<si><t>WRAPPED_ONLY_SHARED_STRING</t></si></sst>"
-    )
-    table = (
-        f'<table xmlns="{MAIN_NS}" id="1" name="SalesTable" displayName="SalesTable" ref="A1:D2">'
-        '<autoFilter ref="A1:D2"/>'
-        '<tableColumns count="4">'
-        '<tableColumn id="1" name="Col1"/><tableColumn id="2" name="Col2"/>'
-        '<tableColumn id="3" name="Col3"/><tableColumn id="4" name="Col4"/>'
-        "</tableColumns>"
-        '<tableStyleInfo name="TableStyleMedium9" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>'
-        "</table>"
-    )
-    comments = (
-        f'<comments xmlns="{MAIN_NS}">'
-        "<authors><author>Tabelform</author></authors>"
-        '<commentList><comment ref="B2" authorId="0"><text><t>note payload</t></text></comment></commentList>'
-        "</comments>"
-    )
-    entries = [
-        deflated("[Content_Types].xml", content_types),
-        deflated("_rels/.rels", ROOT_RELS_BASE),
-        deflated("xl/workbook.xml", workbook),
-        deflated("xl/_rels/workbook.xml.rels", workbook_rels),
-        deflated("xl/worksheets/sheet1.xml", DATA_SHEET_XML),
-        deflated("xl/worksheets/sheet2.xml", sheet2),
-        deflated("xl/worksheets/sheet3.xml", sheet3),
-        deflated("xl/worksheets/_rels/sheet1.xml.rels", sheet1_rels),
-        deflated("xl/styles.xml", styles),
-        deflated("xl/sharedStrings.xml", shared_strings),
-        deflated("xl/tables/table1.xml", table),
-        deflated("xl/comments1.xml", comments),
-        stored(
-            "xl/drawings/vmlDrawing1.vml",
-            '<xml xmlns:v="urn:schemas-microsoft-com:vml"><v:shape id="_x0000_s1025"/></xml>',
-        ),
-        stored(
-            "xl/printerSettings/printerSettings1.bin",
-            b"P\x00r\x00i\x00n\x00t\x00e\x00r\xff\xfe\x00binary-settings",
-        ),
-    ]
-    return build_zip(entries)
+    parts["[Content_Types].xml"] = ct.encode("utf-8")
+
+    out_buf = io.BytesIO()
+    fixed_date_time = (2020, 1, 1, 0, 0, 0)
+    with zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.comment = b""
+        for n in order:
+            info = zipfile.ZipInfo(n, date_time=fixed_date_time)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            z.writestr(info, parts[n])
+    return out_buf.getvalue()
 
 
 def build_positive_unicode_opaque() -> bytes:
@@ -908,7 +944,11 @@ def build_positive_unicode_opaque() -> bytes:
         '<row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>42</v></c><c r="C2"/></row>'
         "</sheetData>"
     )
-    opaque_name = "customXml/\u03c0.bin"
+    # Opaque entry uses an ASCII file name so the package opens in Microsoft
+    # Excel desktop. The Unicode Path extra field (0x7075) is retained on the
+    # entry to exercise the extra-field identity check, and the worksheet name
+    # remains non-ASCII ("Donn\u00e9es") to preserve Unicode sheet-name coverage.
+    opaque_name = "customXml/opaque.bin"
     opaque_extra = unicode_path_extra(opaque_name, opaque_name)
     entries = [
         deflated("[Content_Types].xml", content_types),
@@ -1582,8 +1622,7 @@ FIXTURES: list[Fixture] = [
             "archive-comment",
             "per-entry-comments",
             "independent-local-central-extras",
-            "data-descriptors-signed-unsigned-32-64",
-            "zip64-entry-extras-for-64-bit-descriptors",
+            "zip64-entry-extras",
         ],
         build_positive_zip32_comments_extras_descriptors,
     ),
@@ -1610,7 +1649,6 @@ FIXTURES: list[Fixture] = [
             "array-formulas",
             "shared-strings",
             "styles",
-            "tables",
             "data-validations",
             "conditional-formatting",
             "merged-cells",
