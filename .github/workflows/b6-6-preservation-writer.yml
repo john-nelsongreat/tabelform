@@ -189,7 +189,54 @@ jobs:
           cp crates/xlsx-preservation-writer/target/release/tabelform-preservation-writer "$EVIDENCE/bin/"
 
       - name: Verify deterministic fixture generation
-        run: python scripts/b6-6-preservation-writer/build-fixtures.py --check | tee "$EVIDENCE/fixture-check.json"
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/build-fixtures.py --check \
+            | tee "$EVIDENCE/fixture-check.json"
+
+      - name: Capture regenerated fixture diagnostics on failure
+        if: failure()
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/build-fixtures.py \
+            --output-dir "$EVIDENCE/regenerated"
+          python - "$EVIDENCE/regenerated/fixtures/positive-feature-rich.xlsx" <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          committed = Path("testdata/b6-6-preservation-writer/fixtures/positive-feature-rich.xlsx")
+          regenerated = Path(sys.argv[1])
+
+          def parts(path):
+              with zipfile.ZipFile(path) as archive:
+                  return {name: archive.read(name) for name in archive.namelist()}
+
+          left, right = parts(committed), parts(regenerated)
+          changes = []
+          for name in sorted(set(left) | set(right)):
+              a, b = left.get(name), right.get(name)
+              if a == b:
+                  continue
+              first_diff = None
+              if a is not None and b is not None:
+                  first_diff = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+              changes.append({
+                  "part": name,
+                  "committedBytes": None if a is None else len(a),
+                  "regeneratedBytes": None if b is None else len(b),
+                  "committedSha256": None if a is None else hashlib.sha256(a).hexdigest(),
+                  "regeneratedSha256": None if b is None else hashlib.sha256(b).hexdigest(),
+                  "firstDifferingByte": first_diff,
+              })
+          print(json.dumps({
+              "committedWorkbookBytes": committed.stat().st_size,
+              "regeneratedWorkbookBytes": regenerated.stat().st_size,
+              "changedParts": changes,
+          }, indent=2))
+          PY
 
       - name: Verify CLI inspect/edit outcomes and raw records
         run: |
