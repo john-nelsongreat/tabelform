@@ -48,13 +48,10 @@ PROVENANCE = (
 LICENSE = "MIT"
 
 # Raw DEFLATE (fixed bytes, not generated at build time) for 300,000 ASCII '0' bytes.
-# Used only by the compression-bomb refusal fixture.
+# Used only by the compression-bomb refusal fixture (308 compressed bytes, >200:1).
 BOMB_DATA = b"0" * 300_000
 BOMB_COMPRESSED = base64.b64decode(
     "7cEBDQAAAMKgSu+fzh4OKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
@@ -159,6 +156,9 @@ def build_zip(
         if entry.descriptor:
             fixed_crc = 0
             if entry.zip64_entry:
+                # ZIP64 entries use sentinel sizes in the local header even
+                # when a data descriptor carries the final sizes; the local
+                # ZIP64 extra field holds zero sizes per APPNOTE 4.3.9.2.
                 fixed_compressed = 0xFFFFFFFF
                 fixed_uncompressed = 0xFFFFFFFF
             else:
@@ -352,21 +352,21 @@ def central_records(data: bytes | bytearray) -> list[dict]:
         fields = struct.unpack_from("<IHHHHHHIIIHHHHHII", data, position)
         (
             _,
-            _,
-            _,
+            _version_made,
+            _version_needed,
             flags,
             method,
-            _,
-            _,
+            _time,
+            _date,
             crc,
             compressed,
             uncompressed,
             name_len,
             extra_len,
             comment_len,
-            _,
-            _,
-            _,
+            _disk,
+            _internal,
+            _external,
             fixed_offset,
         ) = fields
         name_offset = position + 46
@@ -440,7 +440,9 @@ def local_record_end(data: bytes | bytearray, record: dict) -> int:
             for signed in (True, False):
                 cursor = end
                 if signed:
-                    if data[cursor : cursor + 4] != struct.pack("<I", SIGNATURE_DESCRIPTOR):
+                    if data[cursor : cursor + 4] != struct.pack(
+                        "<I", SIGNATURE_DESCRIPTOR
+                    ):
                         continue
                     cursor += 4
                 if cursor + 4 > len(data):
@@ -514,6 +516,7 @@ def make_central_stored(name: str, offset: int, data: bytes) -> bytes:
             0,
             0,
             0,
+            0,
             offset,
         )
         + name_bytes
@@ -555,14 +558,14 @@ ROOT_RELS_BASE = (
     '<?xml version="1.0" encoding="UTF-8"?>'
     f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
-    '</Relationships>'
+    "</Relationships>"
 )
 
 WORKBOOK_RELS_BASE = (
     '<?xml version="1.0" encoding="UTF-8"?>'
     f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-    '</Relationships>'
+    "</Relationships>"
 )
 
 
@@ -654,6 +657,7 @@ def patch_content_types(entries: list[Entry], transform: Callable[[str], str]) -
 # Positive fixtures
 # --------------------------------------------------------------------------------------
 
+
 def build_positive_zip32_minimal() -> bytes:
     sheet = minimal_sheet_xml()
     entries = [
@@ -678,6 +682,11 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
         '<row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c><c r="C2"/></row>'
         "</sheetData>"
     )
+    # All entries use standard local headers (no data-descriptor flag 0x0008)
+    # so the package opens in Microsoft Excel desktop. ZIP64 per-entry extra
+    # fields are retained on 64-bit-sized entries so independent ZIP readers
+    # can determine field widths. Local and central extra fields are
+    # independent (different values) to exercise identity checks.
     payloads = [
         ("[Content_Types].xml", CONTENT_TYPES_BASE, "deflated", False),
         ("_rels/.rels", ROOT_RELS_BASE, "deflated", False),
@@ -687,7 +696,7 @@ def build_positive_zip32_comments_extras_descriptors() -> bytes:
             "deflated",
             True,
         ),
-        ("_rels/.rels", ROOT_RELS_BASE, "deflated", False),
+        ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS_BASE, "deflated", False),
         ("xl/worksheets/sheet1.xml", sheet, "stored", False),
     ]
     entries = []
@@ -736,24 +745,25 @@ def build_positive_zip64_features() -> bytes:
 DATA_SHEET_XML = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
     f'<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">'
-    '<sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G5"/>'
+    '<sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G2"/>'
     '<sheetViews><sheetView workbookViewId="0">'
     '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
-    '<selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews>'
-    '<sheetFormatPr defaultRowHeight="15"/>'
+    '<selection pane="bottomLeft" activeCell="B2" sqref="B2"/>'
+    "</sheetView></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>"
     '<cols><col min="1" max="4" width="12" customWidth="1"/></cols>'
-    '<sheetData>'
-    '<row r="1"><c r="A1" t="s"><v>0</v></c>'
+    '<sheetData><row r="1" spans="1:7">'
+    '<c r="A1" t="s"><v>0</v></c>'
     '<c r="B1" t="inlineStr"><is><t>Amount</t></is></c>'
     '<c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c>'
     '<c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c>'
     '<c r="E1" t="b"><v>1</v></c>'
-    '<c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c>'
+    '<c r="F1" t="array"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c>'
     '<c r="G1"><v>5</v></c></row>'
-    '<row r="2"><c r="A2" t="inlineStr"><is><t>00123</t></is></c>'
-    '<c r="B2" t="n"><v>123.45</v></c>'
+    '<row r="2" spans="1:7">'
+    '<c r="A2" t="inlineStr"><is><t>00123</t></is></c>'
+    '<c r="B2" s="2"><v>123.45</v></c>'
     '<c r="D2"><f t="shared" si="0"/><v>134.78</v></c>'
-    '<c r="F2" t="n"><v>0</v></c><c r="G2" t="n"><v>1</v></c></row></sheetData>'
+    '<c r="F2"><v>0</v></c><c r="G2" s="1"/></row></sheetData>'
     '<autoFilter ref="A1:D2"/>'
     '<mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells>'
     '<conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>'
