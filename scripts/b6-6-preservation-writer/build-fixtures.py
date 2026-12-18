@@ -799,7 +799,13 @@ def build_positive_feature_rich() -> bytes:
 
     import zipfile  # only to decompress openpyxl's output; repackaged via build_zip
 
-    # Pin OpenPyXL version used for fixture construction.
+    # Pin the exact interpreter and OpenPyXL versions used to generate the
+    # committed XML fixture. Patch-level Python changes have altered serialization.
+    if sys.version_info[:3] != (3, 13, 15):
+        raise RuntimeError(
+            f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} "
+            "!= pinned 3.13.15 for fixture generation"
+        )
     if openpyxl.__version__ != "3.1.5":
         raise RuntimeError(
             f"openpyxl {openpyxl.__version__} != pinned 3.1.5 for fixture generation"
