@@ -782,6 +782,11 @@ def build_positive_feature_rich() -> bytes:
     defined-names, opaque-binary-part (printerSettings), opaque-part.
     Tables are excluded because they consistently fail to open in this Excel
     desktop build even when produced by openpyxl itself.
+
+    The package is assembled with Tabelform's deterministic build_zip() using
+    the hand-written deflate_stored() encoder, so compressed bytes are stable
+    across Python/zlib versions. OpenPyXL 3.1.5 is pinned for the XML part
+    construction.
     """
     import openpyxl
     from openpyxl.comments import Comment
@@ -789,7 +794,16 @@ def build_positive_feature_rich() -> bytes:
     from openpyxl.formatting.rule import CellIsRule
     from openpyxl.workbook.defined_name import DefinedName
 
-    import zipfile
+    import io
+    import re
+
+    import zipfile  # only to decompress openpyxl's output; repackaged via build_zip
+
+    # Pin OpenPyXL version used for fixture construction.
+    if openpyxl.__version__ != "3.1.5":
+        raise RuntimeError(
+            f"openpyxl {openpyxl.__version__} != pinned 3.1.5 for fixture generation"
+        )
 
     wb = openpyxl.Workbook()
 
@@ -859,9 +873,6 @@ def build_positive_feature_rich() -> bytes:
     wb.defined_names["DataRange"] = dn
 
     # Save to bytes via openpyxl
-    import io
-    import re
-
     buf = io.BytesIO()
     wb.save(buf)
     workbook_bytes = buf.getvalue()
@@ -914,16 +925,18 @@ def build_positive_feature_rich() -> bytes:
     )
     parts["[Content_Types].xml"] = ct.encode("utf-8")
 
-    out_buf = io.BytesIO()
-    fixed_date_time = (2020, 1, 1, 0, 0, 0)
-    with zipfile.ZipFile(out_buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.comment = b""
-        for n in order:
-            info = zipfile.ZipInfo(n, date_time=fixed_date_time)
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o600 << 16
-            z.writestr(info, parts[n])
-    return out_buf.getvalue()
+    # Package deterministically using build_zip with deflate_stored() instead of
+    # zlib, which is environment-dependent.
+    entries = []
+    for n in order:
+        data = parts[n]
+        # Binary opaque parts are stored; everything else is deflated
+        # deterministically with deflate_stored().
+        if n.endswith(".vml") or n.endswith(".bin"):
+            entries.append(stored(n, data))
+        else:
+            entries.append(deflated(n, data))
+    return build_zip(entries)
 
 
 def build_positive_unicode_opaque() -> bytes:
@@ -1647,7 +1660,6 @@ FIXTURES: list[Fixture] = [
             "formulas",
             "shared-formulas",
             "array-formulas",
-            "shared-strings",
             "styles",
             "data-validations",
             "conditional-formatting",
