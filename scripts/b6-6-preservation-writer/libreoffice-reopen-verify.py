@@ -184,8 +184,15 @@ def verify_fixture(
     record["sourceConversion"] = source_conv
     record["outputConversion"] = output_conv
     if source_conv.get("returncode") != 0 or not source_conv.get("exists"):
-        errors.append(f"LibreOffice failed to open source fixture: {source_conv}")
+        # A secondary application may not support a valid Excel feature combination.
+        # Do not treat an unopenable baseline as a writer regression or a pass.
+        record["status"] = "skipped"
+        record["skipReason"] = (
+            "LibreOffice could not open the unmodified source fixture; "
+            "output comparison was not attempted."
+        )
         return record
+    record["status"] = "verified"
     if output_conv.get("returncode") != 0 or not output_conv.get("exists"):
         errors.append(f"LibreOffice failed to open edited output: {output_conv}")
         return record
@@ -378,12 +385,21 @@ def main() -> int:
         for result in results
         if result["errors"]
     ]
+    skipped = [
+        {"id": result["id"], "reason": result.get("skipReason", "baseline unsupported")}
+        for result in results
+        if result.get("status") == "skipped"
+    ]
+    verified = sum(1 for result in results if result.get("status") == "verified")
     report = {
-        "status": "pass" if not failures else "fail",
+        "status": "fail" if failures else ("pass_with_skips" if skipped else "pass"),
         "oracle": "LibreOffice",
         "libreOfficeVersion": version,
         "soffice": soffice,
-        "fixturesVerified": len(results),
+        "fixturesAttempted": len(results),
+        "fixturesVerified": verified,
+        "fixturesSkipped": len(skipped),
+        "skippedFixtures": skipped,
         "failures": failures,
         "results": results,
         "note": (
@@ -404,7 +420,7 @@ def main() -> int:
             ensure_ascii=False,
         )
     )
-    return 0 if report["status"] == "pass" else 1
+    return 0 if not failures else 1
 
 
 if __name__ == "__main__":
