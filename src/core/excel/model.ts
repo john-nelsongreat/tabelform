@@ -99,6 +99,7 @@ export const excelFidelityRecordSchema = z.object({
     'external-links',
     'boolean-cells',
     'pivot-tables',
+    'extension-lists',
     'unknown-package-parts',
   ]),
   status: z.enum(['preserved', 'normalized', 'unsupported', 'not-inspected', 'lost']),
