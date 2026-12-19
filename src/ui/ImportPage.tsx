@@ -289,30 +289,34 @@ export function ImportPage() {
         </p>
       </section>
 
-      <section aria-labelledby="file-heading" className="flex flex-col gap-3">
-        <h2 id="file-heading" className={SECTION_TITLE}>
-          <FileUp aria-hidden className="h-4 w-4 shrink-0 text-brand" />
-          Choose a file
-        </h2>
-        <p className={PROSE_SMALL}>
-          Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
-          {MAX_FILE_BYTES / MiB} MiB before anything is read.
-        </p>
-        <p className={PROSE_SMALL}>
-          Records are counted including the header row: above {WARN_RECORD_COUNT.toLocaleString('en-US')} Tabelform
-          warns, and above {MAX_RECORD_COUNT.toLocaleString('en-US')} the file is refused.
-        </p>
-
-        <FileChooser
-          fileName={bytes !== null ? fileName : null}
-          onFile={(file) => void readAndOpen(file)}
-          inputRef={fileInput}
-          disabled={savingToProject}
-        />
-        {fileReadError !== null && (
-          <p role="alert" className="text-sm text-danger">{fileReadError}</p>
-        )}
-      </section>
+      {searchParams.get('unified') !== '1' && (
+        <section aria-labelledby="file-heading" className="flex flex-col gap-3">
+          <h2 id="file-heading" className={SECTION_TITLE}>
+            <FileUp aria-hidden className="h-4 w-4 shrink-0 text-brand" />
+            Choose a file
+          </h2>
+          <p className={PROSE_SMALL}>
+            Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
+            {MAX_FILE_BYTES / MiB} MiB before anything is read.
+          </p>
+          <p className={PROSE_SMALL}>
+            Records are counted including the header row: above {WARN_RECORD_COUNT.toLocaleString('en-US')} Tabelform
+            warns, and above {MAX_RECORD_COUNT.toLocaleString('en-US')} the file is refused.
+          </p>
+  
+          <FileChooser
+            fileName={bytes !== null ? fileName : null}
+            onFile={(file) => void readAndOpen(file)}
+            inputRef={fileInput}
+            disabled={savingToProject}
+          />
+          {fileReadError !== null && (
+            <p role="alert" className="text-sm text-danger">{fileReadError}</p>
+          )}
+        </section>
+  
+  
+      )}
 
       {bytes === null && <SampleDataBlock />}
 
