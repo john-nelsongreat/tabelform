@@ -738,12 +738,17 @@ export function ExcelImportPage() {
       )}
 
       {qualityBundle !== null && (
-        <DataQualityCentre
-          quality={qualityBundle.quality}
-          profile={qualityBundle.profile}
-          issues={qualityBundle.issues}
-          recommendations={qualityBundle.recommendations}
-        />
+        <details className="rounded-lg border border-line bg-surface p-3">
+          <summary className="cursor-pointer text-base font-semibold text-ink">Data Quality Centre · {activeWorksheet?.worksheet.name ?? 'Worksheet'}</summary>
+          <div className="mt-3">
+            <DataQualityCentre
+              quality={qualityBundle.quality}
+              profile={qualityBundle.profile}
+              issues={qualityBundle.issues}
+              recommendations={qualityBundle.recommendations}
+            />
+          </div>
+        </details>
       )}
 
       {activeWorksheet !== null && activeWorksheet.operations.projection !== null && workbook !== null && (
