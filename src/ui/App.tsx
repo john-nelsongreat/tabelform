@@ -91,7 +91,7 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[]
 
 function CsvImportRoute() {
   const [params] = useSearchParams()
-  return params.get('unified') === '1' || params.has('projectId')
+  return params.get('unified') === '1' || (params.has('projectId') && params.has('reopenedDataset'))
     ? <ImportPage />
     : <Navigate to="/clean" replace />
 }
@@ -102,7 +102,7 @@ function ExcelImportRoute() {
   const pendingFile = typeof File !== 'undefined' && typeof state === 'object' && state !== null
     && 'unifiedImportFile' in state && state.unifiedImportFile instanceof File
   const projectRestore = params.has('projectId') && params.has('workbookId')
-  return pendingFile || params.get('unified') === '1' || projectRestore || params.has('projectId')
+  return pendingFile || params.get('unified') === '1' || projectRestore
     ? (
       <ExcelEngineProvider>
         <ExcelSessionProvider>
