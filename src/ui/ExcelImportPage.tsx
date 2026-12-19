@@ -1,6 +1,6 @@
 import { FileSpreadsheet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ExcelExtractionWarning, ExcelExtractionWarningCode } from '../core/excel/extract'
 import type { ExcelWorksheet } from '../core/excel/model'
 import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
@@ -128,6 +128,8 @@ export function ExcelImportPage() {
   const [readingFile, setReadingFile] = useState(false)
   const headerRowInput = useRef<HTMLInputElement>(null)
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const queryProjectId = searchParams.get('projectId')
   const queryWorkbookId = searchParams.get('workbookId')
   const { projects, refresh: refreshProjects } = useProjectStore()
@@ -263,6 +265,27 @@ export function ExcelImportPage() {
     }
   }
 
+  const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
+    && location.state !== null && 'unifiedImportFile' in location.state
+    && location.state.unifiedImportFile instanceof File
+    ? location.state.unifiedImportFile
+    : null
+
+  useEffect(() => {
+    if (pendingUnifiedFile === null) return
+    navigate('/excel?unified=1', { replace: true, state: null })
+    const request = ++fileReadRequest.current
+    setFileReadError(null)
+    setReadingFile(true)
+    void readFileBytes(pendingUnifiedFile).then((fileBytes) => {
+      if (request === fileReadRequest.current) openFile(pendingUnifiedFile.name, fileBytes)
+    }).catch((cause: unknown) => {
+      if (request === fileReadRequest.current) setFileReadError(cause instanceof Error ? cause.message : 'The selected workbook could not be read.')
+    }).finally(() => {
+      if (request === fileReadRequest.current) setReadingFile(false)
+    })
+  }, [location.key, navigate, openFile, pendingUnifiedFile])
+
   function applyHeaderRow(): void {
     if (activeWorksheet === null) return
     const next = Number(headerRowInput.current?.value ?? '')
@@ -319,44 +342,18 @@ export function ExcelImportPage() {
         </p>
       </section>
 
-      <section aria-labelledby="excel-file-heading" className="flex flex-col gap-3">
-        <h2 id="excel-file-heading" className={SECTION_TITLE}>
-          <FileSpreadsheet aria-hidden className="h-4 w-4 shrink-0 text-brand" />
-          Choose a workbook
-        </h2>
-        <p className={PROSE_SMALL}>
-          Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
-          {MAX_FILE_BYTES / MiB} MiB before anything is parsed.
-        </p>
-        <FileChooser
-          fileName={bytes !== null ? fileName : null}
-          onFile={(file) => void readAndOpen(file)}
-          inputRef={fileInput}
-          inputId="excel-file"
-          label="Choose an XLSX workbook"
-          accept={XLSX_ACCEPT}
-          dropLabel="Drop an XLSX workbook here, or press Enter to choose a file"
-          disabled={isBusy || readingFile}
-        />
-        {fileReadError !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {fileReadError}
+      {searchParams.get('unified') !== '1' && searchParams.get('workbookId') === null && (
+        <section aria-labelledby="excel-file-heading" className="flex flex-col gap-3">
+          <h2 id="excel-file-heading" className={SECTION_TITLE}>
+            <FileSpreadsheet aria-hidden className="h-4 w-4 shrink-0 text-brand" />
+            Choose a workbook
+          </h2>
+          <p className={PROSE_SMALL}>
+            Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
+            {MAX_FILE_BYTES / MiB} MiB before anything is parsed.
           </p>
-        )}
-        {saveError !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {saveError}
-          </p>
-        )}
-      </section>
-
-      <p
-        role="status"
-        aria-label="Excel preview progress status"
-        className={isBusy || readingFile ? 'text-sm font-medium text-ink' : 'sr-only'}
-      >
-        {readingFile ? `Reading ${fileName}…` : status}
-      </p>
+    
+      )}
 
       {error !== null && (
         <section role="alert" aria-labelledby="excel-error-heading" className={ALERT_CARD}>
