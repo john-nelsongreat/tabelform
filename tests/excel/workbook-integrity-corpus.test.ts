@@ -71,8 +71,8 @@ const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'large-workbook': ['unknown-package-parts'],
   'legacy-comment-form-control': ['comments', 'unknown-package-parts'],
   'multi-sheet-business-data': ['defined-names'],
-  'pivot-table': ['tables', 'unknown-package-parts'],
-  'pivot-table-table-source': ['tables', 'unknown-package-parts'],
+  'pivot-table': ['pivot-tables'],
+  'pivot-table-table-source': ['tables', 'pivot-tables'],
   'shared-string-xml-escaping': ['unknown-package-parts'],
   'unicode-sheet-name': ['unknown-package-parts'],
   'wide-worksheet': ['unknown-package-parts'],
@@ -148,7 +148,7 @@ describe('B6.7 workbook integrity and regression corpus', () => {
       )
       expect(new Set(worksheets.map((sheet) => sheet.name.toLocaleLowerCase('en-US'))).size, entry.id)
         .toBe(worksheets.length)
-      expect(workbook.fidelity.length, entry.id).toBe(17)
+      expect(workbook.fidelity.length, entry.id).toBe(18)
       expect(workbook.fidelity.every((record) => record.status !== 'lost'), entry.id).toBe(true)
 
       for (const feature of entry.features) {
