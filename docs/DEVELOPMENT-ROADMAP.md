@@ -747,7 +747,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 **Required verification:** Recommendation correctness, preview consistency, approval/cancel behavior and no-mutation-before-approval tests.
 
 ### B7.6 — Build the Data Quality Centre UI
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED UNTIL BATCH 7 CLOSES**
+
+**Implementation evidence (2026-12-19):** The reusable Data Quality Centre is wired to both the CSV Cleaning workspace and active Excel worksheet using the shared parser-neutral report contract. It includes five metric cards, column profiling, severity filters, selectable issue details, source row/column references and direct navigation to affected table rows/columns. Recommendation cards show before/after estimates, sample references and risks; dismissals are scoped to suggestion ID and dataset revision. Component tests cover overview, filtering, detail, preview, dismissal, keyboard navigation and Excel lineage. Exact-head CI and browser accessibility checks pending.
 
 Build project/dataset quality overview, column-level findings, filters, issue details and before/after comparisons. Make technical explanations understandable to beginners while exposing the underlying rule for advanced users.
 
