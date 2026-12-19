@@ -50,6 +50,14 @@ describe('application shell navigation', () => {
     expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
   })
 
+  it.each(['/import', '/excel'])('redirects bare legacy route %s to the unified Cleaning entry', async (path) => {
+    renderApp(path)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Import a CSV' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Preview an Excel worksheet' })).not.toBeInTheDocument()
+  })
+
   it('keeps the skip link as the first focusable element and points it at the main content', () => {
     const { container } = renderApp()
 
