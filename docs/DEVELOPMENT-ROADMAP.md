@@ -747,6 +747,21 @@ Build project/dataset quality overview, column-level findings, filters, issue de
 
 **Required verification:** Component and Playwright tests for empty/populated states, filtering, navigation, accessibility and correct project/dataset scoping.
 
+### B7.7 — Consolidate CSV and Excel import entry points
+[ ] **NOT STARTED — OWNER-REQUESTED WALKTHROUGH FOLLOW-UP**
+
+Remove the standalone **Import CSV** and **Import Excel** pages from the primary application navigation. Keep the existing CSV and Excel import capabilities and processing pipelines; this is a navigation and entry-point consolidation, not removal of either format.
+
+Add one clearly labelled **Import** button in the upper-right area of the Cleaning workspace. Activating it opens a single file picker that accepts supported CSV and Excel files (including the Excel extensions already supported by the application). The user selects one file per import action; the flow must not present separate CSV/Excel import destinations or require the user to choose a format first.
+
+Detect and validate the selected file type, then route automatically into the matching cleaning workflow:
+- CSV file → existing CSV import/cleaning flow.
+- Excel workbook → existing Excel preflight, worksheet-selection/extraction and cleaning flow.
+
+Keep the Home, Cleaning, Recipes and Project destinations. Remove obsolete standalone import destinations from navigation and ensure direct links or stale routes do not expose duplicate import pages. Preserve existing import validation, error handling, progress, cancellation, project persistence and source-file integrity behavior. Reject unsupported file types with a clear, accessible explanation.
+
+**Required verification:** Navigation tests prove the two standalone import destinations are absent and the four retained destinations remain. UI and end-to-end tests prove the single Cleaning-workspace Import action accepts supported CSV and Excel files, routes each to the correct existing flow, rejects unsupported files, handles cancellation/errors, and does not regress multi-sheet Excel import or CSV import. Verify keyboard access, screen-reader naming, responsive placement in the upper-right workspace header and no duplicate import entry points.
+
 **Batch exit criteria:** Both CSV and Excel datasets receive consistent, explainable quality assessments and safe recommendations.
 
 ---
