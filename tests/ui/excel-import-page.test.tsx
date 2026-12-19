@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { StrictMode } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { IDBFactory } from 'fake-indexeddb'
 import { Blob as NodeBlob } from 'node:buffer'
@@ -166,6 +166,20 @@ function previewButton(name: string): HTMLElement {
   return screen.getByRole('button', { name: new RegExp(`Preview ${name}`) })
 }
 
+function previewTable(): HTMLElement {
+  return within(screen.getByRole('region', { name: /Preview rows for worksheet/ })).getByRole('table')
+}
+
+function candidateTable(): HTMLElement {
+  return within(screen.getByRole('region', { name: /Candidate rows for worksheet/ })).getByRole('table')
+}
+
+function worksheetTables(): HTMLElement[] {
+  return screen.getAllByRole('region')
+    .filter((region) => /(?:Candidate|Preview) rows for worksheet/.test(region.getAttribute('aria-label') ?? ''))
+    .map((region) => within(region).getByRole('table'))
+}
+
 function deferred<T>(): {
   promise: Promise<T>
   resolve: (value: T) => void
@@ -296,7 +310,7 @@ describe('Excel import screen', () => {
         name: 'Drop an XLSX workbook here, or press Enter to choose a file',
       }),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
   })
 
   it('auto-selects and previews the first visible worksheet as one independent dataset', async () => {
@@ -306,7 +320,7 @@ describe('Excel import screen', () => {
     setup(engine)
     await upload()
 
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
     expect(worksheetCheckbox('Data')).toBeChecked()
     expect(worksheetCheckbox('Secret')).not.toBeChecked()
     expect(previewButton('Data')).toHaveAttribute('aria-pressed', 'true')
@@ -327,7 +341,7 @@ describe('Excel import screen', () => {
     engine.onExtract = extractFromRows
     setup(engine)
     await upload()
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
 
     fireEvent.click(worksheetCheckbox('Customers'))
     await waitFor(() =>
@@ -336,7 +350,7 @@ describe('Excel import screen', () => {
     expect(worksheetCheckbox('Data')).toBeChecked()
     expect(worksheetCheckbox('Customers')).toBeChecked()
     expect(previewButton('Customers')).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Customer ID'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Customer ID'))
     expect(engine.extractInputs).toHaveLength(2)
     expect(engine.extractInputs.at(-1)).toMatchObject({
       worksheetId: '2',
@@ -352,22 +366,22 @@ describe('Excel import screen', () => {
       worksheetId: '2',
       headerRowIndex: 2,
     })
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Ada'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Ada'))
     expect(
       screen.getByRole('columnheader', { name: 'Name' }),
     ).toBeInTheDocument()
 
     fireEvent.click(previewButton('Data'))
-    expect(screen.getByRole('table')).toHaveTextContent('00123')
+    expect(previewTable()).toHaveTextContent('00123')
     expect(screen.getByLabelText('Header row for Data')).toHaveValue(1)
     expect(engine.extractInputs).toHaveLength(3)
 
     fireEvent.click(previewButton('Customers'))
-    expect(screen.getByRole('table')).toHaveTextContent('Ada')
+    expect(previewTable()).toHaveTextContent('Ada')
     expect(screen.getByLabelText('Header row for Customers')).toHaveValue(2)
 
     fireEvent.click(worksheetCheckbox('Secret'))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('very-hidden-value'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('very-hidden-value'))
     expect(
       screen.getByText(/This worksheet is marked very hidden in the workbook/),
     ).toBeInTheDocument()
@@ -387,25 +401,25 @@ describe('Excel import screen', () => {
     engine.onExtract = extractFromRows
     setup(engine)
     await upload()
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
 
     fireEvent.click(worksheetCheckbox('Customers'))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Ada'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Ada'))
     expect(worksheetCheckbox('Data')).toBeChecked()
 
     fireEvent.click(worksheetCheckbox('Customers'))
     expect(screen.queryByRole('button', { name: /Preview Customers/ })).not.toBeInTheDocument()
     expect(worksheetCheckbox('Customers')).not.toBeChecked()
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
     expect(worksheetCheckbox('Data')).toBeChecked()
 
     fireEvent.click(worksheetCheckbox('Data'))
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
     expect(screen.getByText(/Select one or more worksheets to read/)).toBeInTheDocument()
     expect(worksheetCheckbox('Data')).not.toBeChecked()
 
     fireEvent.click(worksheetCheckbox('Secret'))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('very-hidden-value'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('very-hidden-value'))
     expect(worksheetCheckbox('Secret')).toBeChecked()
   })
 
@@ -425,7 +439,7 @@ describe('Excel import screen', () => {
     )
     expect(screen.getByRole('alert')).toHaveTextContent('The file is not an XLSX workbook.')
     expect(engine.extractInputs).toEqual([])
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
   })
 
   it('surfaces a background Worker failure and can retry full inspection', async () => {
@@ -448,7 +462,7 @@ describe('Excel import screen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('stopped unexpectedly')
 
     fireEvent.click(screen.getByRole('button', { name: 'Inspect this workbook again' }))
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    await waitFor(() => expect(previewTable()).toBeInTheDocument())
     expect(engine.inspectInputs).toHaveLength(2)
     expect(engine.extractInputs.length).toBeGreaterThan(0)
   })
@@ -472,7 +486,7 @@ describe('Excel import screen', () => {
     }
     setup(engine)
     await upload()
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('00123'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
 
     fireEvent.click(worksheetCheckbox('Empty'))
     await waitFor(() =>
@@ -483,12 +497,12 @@ describe('Excel import screen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Worksheet "Empty" contains no cells to preview.',
     )
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
     expect(worksheetCheckbox('Data')).toBeChecked()
     expect(previewButton('Empty')).toHaveTextContent('Needs attention')
 
     fireEvent.click(previewButton('Data'))
-    expect(screen.getByRole('table')).toHaveTextContent('00123')
+    expect(previewTable()).toHaveTextContent('00123')
 
     fireEvent.click(previewButton('Empty'))
     engine.onExtract = async (input) => {
@@ -496,7 +510,7 @@ describe('Excel import screen', () => {
       return extractionFor(EMPTY, [['Value'], ['now-present']], input)
     }
     fireEvent.click(screen.getByRole('button', { name: 'Try this worksheet again' }))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('now-present'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('now-present'))
     expect(previewButton('Empty')).toHaveTextContent('Ready')
   })
 
@@ -514,7 +528,7 @@ describe('Excel import screen', () => {
     await waitFor(() => expect(pending).toHaveLength(1))
 
     fireEvent.click(worksheetCheckbox('Data'))
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
     fireEvent.click(worksheetCheckbox('Data'))
     await waitFor(() => expect(pending).toHaveLength(2))
 
@@ -530,7 +544,7 @@ describe('Excel import screen', () => {
         ),
       )
     })
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
 
     await act(async () => {
       pending[1]!.resolve(
@@ -544,8 +558,8 @@ describe('Excel import screen', () => {
         ),
       )
     })
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('current-data'))
-    expect(screen.getByRole('table')).not.toHaveTextContent('stale-data')
+    await waitFor(() => expect(previewTable()).toHaveTextContent('current-data'))
+    expect(previewTable()).not.toHaveTextContent('stale-data')
 
     fireEvent.click(worksheetCheckbox('Data'))
     await waitFor(() =>
@@ -561,7 +575,7 @@ describe('Excel import screen', () => {
         'Reading worksheet "Data" was cancelled before it completed.',
       ),
     )
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
   })
 
   it('renders worksheet selection, warnings and fidelity notes as accessible text', async () => {
@@ -597,7 +611,7 @@ describe('Excel import screen', () => {
     setup(engine)
     await upload()
 
-    await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+    await waitFor(() => expect(previewTable()).toBeInTheDocument())
     expect(
       screen.getByText(
         'The file contents are XLSX, but the filename does not use the .xlsx extension.',
@@ -611,8 +625,8 @@ describe('Excel import screen', () => {
         'Formula cells show the saved cached result; Tabelform does not recalculate formulas.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByRole('table')).toHaveTextContent('2024-01-02T00:00:00.000Z')
-    expect(screen.getByRole('table')).toHaveTextContent('spaced')
+    expect(previewTable()).toHaveTextContent('2024-01-02T00:00:00.000Z')
+    expect(previewTable()).toHaveTextContent('spaced')
   })
 
   it('previews operations separately, invalidates stale previews, and supports undo and redo', async () => {
@@ -621,47 +635,45 @@ describe('Excel import screen', () => {
     engine.onExtract = async (input) => extractionFor(DATA, ROWS.Data!, input)
     setup(engine)
     await upload()
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
-    expect(screen.getByRole('table')).toHaveTextContent('00123')
+    await waitFor(() => expect(worksheetTables()).toHaveLength(1))
+    expect(previewTable()).toHaveTextContent('00123')
 
     fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'renameColumn' } })
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code renamed' } })
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
 
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
-    let tables = screen.getAllByRole('table')
-    expect(tables[0]).toHaveTextContent('Code renamed')
-    expect(tables[1]).toHaveTextContent('Code')
-    expect(tables[1]).not.toHaveTextContent('Code renamed')
+    await waitFor(() => expect(worksheetTables()).toHaveLength(2))
+    expect(candidateTable()).toHaveTextContent('Code renamed')
+    expect(previewTable()).toHaveTextContent('Code')
+    expect(previewTable()).not.toHaveTextContent('Code renamed')
 
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code revised' } })
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
+    await waitFor(() => expect(worksheetTables()).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
-    tables = screen.getAllByRole('table')
-    expect(tables[0]).toHaveTextContent('Code revised')
-    expect(tables[1]).not.toHaveTextContent('Code revised')
+    await waitFor(() => expect(worksheetTables()).toHaveLength(2))
+    expect(candidateTable()).toHaveTextContent('Code revised')
+    expect(previewTable()).not.toHaveTextContent('Code revised')
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply operation' }))
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(1))
-    expect(screen.getByRole('table')).toHaveTextContent('Code revised')
+    await waitFor(() => expect(worksheetTables()).toHaveLength(1))
+    expect(previewTable()).toHaveTextContent('Code revised')
     expect(screen.getByText(/1 applied \/ 1 recorded/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
-    expect(screen.getByRole('table')).not.toHaveTextContent('Code revised')
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Code'))
+    expect(previewTable()).not.toHaveTextContent('Code revised')
 
     fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code revised'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Code revised'))
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Code'))
     fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'renameColumn' } })
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Code final' } })
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
-    await waitFor(() => expect(screen.getAllByRole('table')).toHaveLength(2))
+    await waitFor(() => expect(worksheetTables()).toHaveLength(2))
     fireEvent.click(screen.getByRole('button', { name: 'Apply operation' }))
-    await waitFor(() => expect(screen.getByRole('table')).toHaveTextContent('Code final'))
+    await waitFor(() => expect(previewTable()).toHaveTextContent('Code final'))
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled()
   })
 
