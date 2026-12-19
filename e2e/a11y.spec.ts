@@ -191,7 +191,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('cleaning screen with the sample loaded and the export copy visible', async ({ page }) => {
-      await page.goto(at('/import?unified=1'))
+      await page.goto(at('/clean'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
       await page.getByRole('button', { name: 'Continue to cleaning' }).click()
