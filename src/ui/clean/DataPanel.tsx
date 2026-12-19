@@ -90,6 +90,7 @@ export function DataPanel({
             showHidden={showHidden}
             focusRowIndex={view === 'imported' ? focusRowIndex : null}
             focusColumnId={view === 'imported' ? focusColumnId : null}
+            idPrefix={view === 'imported' ? 'cleaning-imported' : 'cleaning-cleaned'}
             {...(view === 'cleaned' ? { isCellChanged } : {})}
           />
         </>
