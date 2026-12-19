@@ -461,6 +461,25 @@ describe('Excel import screen', () => {
     expect(screen.queryByRole('region', { name: /Preview rows for worksheet/ })).not.toBeInTheDocument()
   })
 
+  it('keeps the previous workbook session when a newly selected workbook fails preflight', async () => {
+    const engine = fakeEngine()
+    engine.onInspect = async (input) => inspection([DATA], input.workbookId)
+    engine.onExtract = extractFromRows
+    setup(engine)
+    await upload()
+    await waitFor(() => expect(previewTable()).toHaveTextContent('00123'))
+
+    engine.onInspect = async () => ({
+      ok: false,
+      errors: [{ code: 'workbook-metadata-invalid', message: 'Rejected second workbook during preflight.' }],
+    })
+    const input = screen.getByLabelText('Choose an XLSX workbook')
+    fireEvent.change(input, { target: { files: [new File(['invalid'], 'broken.xlsx')] } })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Rejected second workbook'))
+    expect(previewTable()).toHaveTextContent('00123')
+    expect(screen.getByRole('button', { name: 'Save selected worksheets' })).toBeEnabled()
+  })
+
   it('surfaces a background Worker failure and can retry full inspection', async () => {
     const engine = fakeEngine()
     let attempts = 0
