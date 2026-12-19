@@ -1,16 +1,12 @@
 import { FileSpreadsheet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ExcelExtractionWarning, ExcelExtractionWarningCode } from '../core/excel/extract'
 import type { ExcelWorksheet } from '../core/excel/model'
-import { sharedDatasetViewFromExcelProjection } from '../core/shared/dataset-view'
-import { measureDatasetQualityDimensions } from '../core/shared/quality-metrics'
-import { profileDatasetView } from '../core/shared/profile'
-import { detectDatasetQualityIssues } from '../core/shared/quality-issues'
-import { buildQualityRecommendations } from '../core/shared/recommendations'
 import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
 import { MAX_FILE_BYTES, WARN_FILE_BYTES } from '../core/import/limits'
 import { readFileBytes } from '../core/import/read-file'
+import { nextRevision } from '../compute/revisions'
 import type { Column, Dataset, DatasetView } from '../core/types'
 import { downloadBytes, releaseDownload } from './download'
 import { useProjectStore } from './projects/project-store-context'
@@ -19,9 +15,11 @@ import {
   useExcelSession,
   type ExcelWorksheetExtractionStatus,
 } from './excel/excel-session-context'
+import { useExcelEngine } from './excel/excel-engine-context'
 import { PagedTable } from './PagedTable'
-import { DataQualityCentre } from './clean/DataQualityCentre'
 import { ExcelWorksheetOperationsPanel } from './excel/ExcelWorksheetOperationsPanel'
+import { DataQualityCentre } from './clean/DataQualityCentre'
+import { buildExcelWorksheetQualityBundle } from './excel/quality-bundle'
 import {
   ALERT_CARD,
   BTN_DANGER,
@@ -114,6 +112,7 @@ export function ExcelImportPage() {
     error,
     isBusy,
     openFile,
+    openValidatedFile,
     selectWorksheet,
     previewWorksheet,
     setHeaderRowIndex,
@@ -127,13 +126,18 @@ export function ExcelImportPage() {
     redoOperation,
     resetOperations,
   } = useExcelSession()
+  const excelEngine = useExcelEngine()
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
+  const routedUnifiedFile = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
+  const [qualityFocus, setQualityFocus] = useState<{ rowIndex: number | null; columnId: string | null }>({ rowIndex: null, columnId: null })
   const headerRowInput = useRef<HTMLInputElement>(null)
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const queryProjectId = searchParams.get('projectId')
   const queryWorkbookId = searchParams.get('workbookId')
   const { projects, refresh: refreshProjects } = useProjectStore()
@@ -154,19 +158,11 @@ export function ExcelImportPage() {
 
   const effectiveTargetProjectId = targetProjectId || availableProjects[0]?.id || ''
 
-  const qualityBundle = useMemo(() => {
-    if (activeWorksheet === null || activeWorksheet.operations.projection === null || activeWorksheet.extraction === null) return null
-    const shared = sharedDatasetViewFromExcelProjection(
-      activeWorksheet.operations.projection,
-      activeWorksheet.extraction.valueSemantics,
-    )
-    const quality = measureDatasetQualityDimensions(shared)
-    const profile = profileDatasetView(shared)
-    const issues = detectDatasetQualityIssues(shared)
-    if (!quality.ok || !profile.ok || !issues.ok) return null
-    const recommendations = buildQualityRecommendations(issues.report, Math.max(1, activeWorksheet.operations.version))
-    return { quality: quality.quality, profile: profile.profile, issues: issues.report, recommendations: recommendations.recommendations }
-  }, [activeWorksheet])
+  useEffect(() => {
+    if (queryProjectId !== null && availableProjects.some((project) => project.id === queryProjectId)) {
+      setTargetProjectId(queryProjectId)
+    }
+  }, [availableProjects, queryProjectId])
 
   useEffect(() => releaseDownload, [])
 
@@ -251,6 +247,12 @@ export function ExcelImportPage() {
     (selection) => selection.status === 'extracting',
   )
   const preview = activeWorksheet?.extraction ?? null
+  const qualityBundle = useMemo(
+    () => preview === null
+      ? null
+      : buildExcelWorksheetQualityBundle(preview.projection, preview.valueSemantics),
+    [preview],
+  )
   const previewDataset = useMemo(
     () => (activeWorksheet?.dataset == null ? null : datasetFromView(activeWorksheet.dataset)),
     [activeWorksheet],
@@ -272,7 +274,20 @@ export function ExcelImportPage() {
     try {
       const fileBytes = await readFileBytes(file)
       if (request !== fileReadRequest.current) return
-      openFile(file.name, fileBytes)
+      const revision = nextRevision()
+      const inspection = await excelEngine.inspect({
+        revision,
+        workbookId: `excel-workbook-${revision}`,
+        sourceFileId: `excel-source-${revision}`,
+        fileName: file.name,
+        bytes: fileBytes,
+      })
+      if (request !== fileReadRequest.current) return
+      if (!inspection.ok) {
+        setFileReadError(inspection.errors.map((error) => error.message).join(' ') || 'The selected workbook could not be validated.')
+        return
+      }
+      openValidatedFile(file.name, fileBytes, revision, inspection)
     } catch (cause) {
       if (request !== fileReadRequest.current) return
       setFileReadError(
@@ -282,6 +297,21 @@ export function ExcelImportPage() {
       if (request === fileReadRequest.current) setReadingFile(false)
     }
   }
+
+  const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
+    && location.state !== null && 'unifiedImportFile' in location.state
+    && location.state.unifiedImportFile instanceof File
+    ? location.state.unifiedImportFile
+    : null
+
+  useEffect(() => {
+    if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
+    routedUnifiedFile.current = pendingUnifiedFile
+    const params = new URLSearchParams(location.search)
+    params.set('unified', '1')
+    navigate(`/excel?${params.toString()}`, { replace: true, state: null })
+    void readAndOpen(pendingUnifiedFile)
+  }, [location.key, location.search, navigate, pendingUnifiedFile, readAndOpen])
 
   function applyHeaderRow(): void {
     if (activeWorksheet === null) return
@@ -339,36 +369,38 @@ export function ExcelImportPage() {
         </p>
       </section>
 
-      <section aria-labelledby="excel-file-heading" className="flex flex-col gap-3">
-        <h2 id="excel-file-heading" className={SECTION_TITLE}>
-          <FileSpreadsheet aria-hidden className="h-4 w-4 shrink-0 text-brand" />
-          Choose a workbook
-        </h2>
-        <p className={PROSE_SMALL}>
-          Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
-          {MAX_FILE_BYTES / MiB} MiB before anything is parsed.
-        </p>
-        <FileChooser
-          fileName={bytes !== null ? fileName : null}
-          onFile={(file) => void readAndOpen(file)}
-          inputRef={fileInput}
-          inputId="excel-file"
-          label="Choose an XLSX workbook"
-          accept={XLSX_ACCEPT}
-          dropLabel="Drop an XLSX workbook here, or press Enter to choose a file"
-          disabled={isBusy || readingFile}
-        />
-        {fileReadError !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {fileReadError}
+      {searchParams.get('unified') !== '1' && searchParams.get('workbookId') === null && (
+        <section aria-labelledby="excel-file-heading" className="flex flex-col gap-3">
+          <h2 id="excel-file-heading" className={SECTION_TITLE}>
+            <FileSpreadsheet aria-hidden className="h-4 w-4 shrink-0 text-brand" />
+            Choose a workbook
+          </h2>
+          <p className={PROSE_SMALL}>
+            Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
+            {MAX_FILE_BYTES / MiB} MiB before anything is parsed.
           </p>
-        )}
-        {saveError !== null && (
-          <p role="alert" className="text-sm text-danger">
-            {saveError}
-          </p>
-        )}
-      </section>
+          <FileChooser
+            fileName={bytes !== null ? fileName : null}
+            onFile={(file) => void readAndOpen(file)}
+            inputRef={fileInput}
+            inputId="excel-file"
+            label="Choose an XLSX workbook"
+            accept={XLSX_ACCEPT}
+            dropLabel="Drop an XLSX workbook here, or press Enter to choose a file"
+            disabled={isBusy || readingFile}
+          />
+          {fileReadError !== null && (
+            <p role="alert" className="text-sm text-danger">
+              {fileReadError}
+            </p>
+          )}
+          {saveError !== null && (
+            <p role="alert" className="text-sm text-danger">
+              {saveError}
+            </p>
+          )}
+        </section>
+      )}
 
       <p
         role="status"
@@ -399,7 +431,7 @@ export function ExcelImportPage() {
                 type="button"
                 onClick={() => {
                   retryInspection()
-                  fileInput.current?.focus()
+                  if (searchParams.get('unified') !== '1') fileInput.current?.focus()
                 }}
                 className={BTN_DANGER}
               >
@@ -409,12 +441,15 @@ export function ExcelImportPage() {
             <button
               type="button"
               onClick={() => {
-                fileInput.current?.click()
-                fileInput.current?.focus()
+                if (searchParams.get('unified') === '1') navigate('/clean')
+                else {
+                  fileInput.current?.click()
+                  fileInput.current?.focus()
+                }
               }}
               className={BTN_DANGER}
             >
-              Choose another workbook
+              {searchParams.get('unified') === '1' ? 'Return to Cleaning to choose another file' : 'Choose another workbook'}
             </button>
           </div>
         </section>
@@ -737,20 +772,6 @@ export function ExcelImportPage() {
         </section>
       )}
 
-      {qualityBundle !== null && (
-        <details className="rounded-lg border border-line bg-surface p-3">
-          <summary className="cursor-pointer text-base font-semibold text-ink">Data Quality Centre · {activeWorksheet?.worksheet.name ?? 'Worksheet'}</summary>
-          <div className="mt-3">
-            <DataQualityCentre
-              quality={qualityBundle.quality}
-              profile={qualityBundle.profile}
-              issues={qualityBundle.issues}
-              recommendations={qualityBundle.recommendations}
-            />
-          </div>
-        </details>
-      )}
-
       {activeWorksheet !== null && activeWorksheet.operations.projection !== null && workbook !== null && (
         <ExcelWorksheetOperationsPanel
           key={activeWorksheet.worksheet.id + ':' + activeWorksheet.operations.version}
@@ -782,8 +803,19 @@ export function ExcelImportPage() {
             regionLabel={'Candidate rows for worksheet ' + activeWorksheet.worksheet.name}
             emptyMessage="The candidate contains no rows."
             showHidden={false}
+            idPrefix="excel-candidate"
           />
         </section>
+      )}
+
+      {qualityBundle !== null && (
+        <DataQualityCentre
+          quality={qualityBundle.quality}
+          profile={qualityBundle.profile}
+          issues={qualityBundle.issues}
+          recommendations={qualityBundle.recommendations}
+          onNavigateToReference={(rowIndex, columnId) => setQualityFocus({ rowIndex, columnId })}
+        />
       )}
 
       {preview !== null && previewDataset !== null && activeWorksheet !== null && (
@@ -798,6 +830,9 @@ export function ExcelImportPage() {
             regionLabel={`Preview rows for worksheet ${preview.projection.worksheetName}`}
             emptyMessage="The selected header row has no data rows under it."
             showHidden={false}
+            focusRowIndex={qualityFocus.rowIndex}
+            focusColumnId={qualityFocus.columnId}
+            idPrefix="excel-preview"
           />
         </section>
       )}
