@@ -27,7 +27,7 @@
 | B6.4 | `docs/B6.4-TEXT-CONDITIONAL-TRANSFORMATIONS.md`; Unicode, conditional and split/combine tests | Implemented | Awaiting owner walkthrough |
 | B6.5 | PR #48 merged as `bc30977d3cad85b11066a6038b60c0fc1ac33de2`; preview/confirm/history/undo/redo tests; exact-head CI run 49540551321 passed | Implemented; history remains session-only and previews execute on the main thread | Awaiting owner walkthrough |
 | B6.6 | New-workbook writer adapter was implemented separately; existing-workbook preservation research/prototype is on PR #80, exact head `e9c0a726c65c4a535e6ca889f76969993aa66d0e`; dedicated B6.6 and ordinary CI passed per exact-head run evidence | Research and isolated preservation prototype complete; production existing-workbook export integration is not approved or enabled | Owner's prior instruction keeps PR #80 draft/unmerged and write-back disabled |
-| B6.7 | Existing 38-file public corpus and CI download/provenance/inspection path predate this task; new feature-to-evidence and manifest-integrity assertions are in this branch | In progress pending exact-head CI | Owner acceptance follows technical pass |
+| B6.7 | PR #81, branch `batch6-7-workbook-integrity-corpus`; exact head `8c7007b9ce309a5c30ca82f1385e5cfbf2166c69`; CI run 50428185720 passed full unit suite, build, guards, Chromium E2E 198/198, and independent 500,000-row XLSX Worker/OpenPyXL verification | Implemented; exact-head technical verification passed | Awaiting owner acceptance |
 
 **B6.6 distinction:** The completed B6.6 work is the writer research, architecture, isolated preservation implementation and verification milestone. It is not a production XLSX export release. PR #80 remains Draft and unmerged; production existing-workbook write-back remains disabled. The original roadmap wording that describes B6.6 as a user-facing export implementation must not be used to imply that such a feature is available.
 
@@ -46,7 +46,7 @@ B6.7 adds a dedicated test for:
 - 1904 date system, hidden worksheets and tables;
 - quarantine separation.
 
-The B6.7 test and report are on branch `batch6-7-workbook-integrity-corpus`. Exact-head CI must pass before this task can be marked implemented.
+The B6.7 test and report are on branch `batch6-7-workbook-integrity-corpus`. Exact-head CI passed on `8c7007b9ce309a5c30ca82f1385e5cfbf2166c69` (run 50428185720). The corpus test asserts all 20 fidelity categories, feature-specific OOXML evidence, source-byte immutability and explicit quarantine. B6.7 is technically implemented and awaits owner acceptance.
 
 ## 4. Owner-verification boundary
 
