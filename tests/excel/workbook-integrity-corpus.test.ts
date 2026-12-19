@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { inspectExcelWorkbook } from '../../src/core/excel/inspect'
+import type { ExcelFidelityRecord } from '../../src/core/excel/model'
 import { OoxmlExcelWorkbookMetadataReader } from '../../src/core/excel/ooxml-metadata-reader'
 
 interface CorpusEntry {
@@ -38,7 +39,7 @@ const quarantine = manifest.files.filter((entry) => entry.classification === 'qu
 const corpusRoot = resolve(process.cwd(), '.cache/b6-6-corpus')
 const corpusAvailable = candidates.length > 0 && existsSync(resolve(corpusRoot, candidates[0]!.path))
 
-const featureRecords: Record<string, string[]> = {
+const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'formula-cells': ['formulas'],
   'formulas-cached-values': ['formulas', 'cached-values'],
   'cached-values': ['cached-values'],
