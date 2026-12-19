@@ -30,6 +30,7 @@ import { OperationBuilder } from './OperationBuilder'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
 import { VersionSavePanel } from './VersionSavePanel'
+import { UnifiedImportEntry } from './UnifiedImportEntry'
 
 function columnRefs(columns: readonly Column[]): ColumnRef[] {
   return columns.map((column) => ({ name: column.name, occurrence: column.occurrence }))
@@ -119,9 +120,12 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-          Cleaning workspace
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+            Cleaning workspace
+          </h1>
+          <UnifiedImportEntry />
+        </div>
         <p
           role="status"
           aria-label="File reading status"
@@ -280,11 +284,12 @@ export function CleaningWorkspace() {
     <div className="flex flex-col gap-[var(--cs-gap-panel)] wide:grid wide:grid-cols-[65fr_35fr] wide:grid-rows-[auto_minmax(0,1fr)] wide:items-start wide:gap-[var(--cs-gap-panel)]">
       {/* The notices block spans both grid columns, so every row template below it stays intact. */}
       <div className="flex flex-col gap-4 wide:col-span-2">
-        <section className="flex flex-col gap-2">
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-            Cleaning workspace
-          </h1>
-          <p className={PROSE}>
+        <section className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+              Cleaning workspace
+            </h1>
+            <p className={PROSE}>
             <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
             {plural(operations.length, 'step')}.
           </p>
@@ -295,7 +300,9 @@ export function CleaningWorkspace() {
             >
               Saved recipes
             </Link>
-          </p>
+            </p>
+          </div>
+          <UnifiedImportEntry />
         </section>
 
         <p
