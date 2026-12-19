@@ -38,7 +38,7 @@ async function openSampleFromHome(page: Page): Promise<void> {
 
 /** Upload method: clicking the in-page "Try the sample file" button on the empty import screen. */
 async function openSampleFromImport(page: Page): Promise<void> {
-  await page.goto(at('/import'))
+  await page.goto(at('/import?unified=1'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
 }
@@ -89,7 +89,9 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
 
     // Upload method: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', join(ROOT, 'fixtures', 'customers-messy.csv'))
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(join(ROOT, 'fixtures', 'customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await expect(page.getByText('File: customers-messy.csv')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
@@ -126,7 +128,9 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sample cleanup')
 
     // Upload method: Playwright's setInputFiles with the same bundled file, read from the repo.
-    await page.setInputFiles('#csv-file', SAMPLE_CSV)
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(SAMPLE_CSV)
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     const result = page.getByRole('region', { name: 'Replay result' })
