@@ -97,12 +97,13 @@ afterEach(() => {
 })
 
 describe('cleaning workspace empty state', () => {
-  it('explains that no data is imported and links to the import screen', () => {
+  it('explains that no data is imported and exposes the unified Import action', () => {
     const harness = setup()
 
     expect(screen.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
     expect(screen.getByText(/No data is imported yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Import a CSV file' }).getAttribute('href')).toBe('/import')
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Import a CSV file' })).toBeNull()
     expect(screen.queryByLabelText('Operation')).toBeNull()
     expect(harness.cleaning().operations).toEqual([])
   })
@@ -110,14 +111,14 @@ describe('cleaning workspace empty state', () => {
   it('explains the empty state using only the actions that exist on the page', () => {
     setup()
 
-    const explanation = screen.getByText(/two actions put data here/)
-    expect(explanation.textContent).toMatch(/CSV file/i)
+    const explanation = screen.getByText(/This screen works on the dataset loaded/)
+    expect(explanation.textContent).toMatch(/CSV or Excel/i)
     expect(explanation.textContent).toMatch(/saved recipe/i)
     expect(explanation.textContent).not.toMatch(/coming soon/i)
 
     const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(2)
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/import', '/recipes'])
+    expect(links).toHaveLength(1)
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/recipes'])
     expect(screen.getByRole('link', { name: 'Saved recipes' })).toBeInTheDocument()
   })
 
@@ -137,7 +138,7 @@ describe('cleaning workspace empty state', () => {
 
     expect(screen.queryByText('Reading the file…')).toBeNull()
     expect(screen.getByText(/The last import failed/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Import a CSV file' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
   })
 
   it('keeps one status region that survives the read returning to idle', async () => {
