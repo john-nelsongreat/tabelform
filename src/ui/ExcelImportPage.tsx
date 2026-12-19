@@ -244,12 +244,16 @@ export function ExcelImportPage() {
     (selection) => selection.status === 'extracting',
   )
   const preview = activeWorksheet?.extraction ?? null
-  const qualityBundle = useMemo(
-    () => preview === null
-      ? null
-      : buildExcelWorksheetQualityBundle(preview.projection, preview.valueSemantics),
-    [preview],
-  )
+  const qualityBundle = useMemo(() => {
+    if (activeWorksheet === null || activeWorksheet.operations.projection === null || activeWorksheet.extraction === null) {
+      return null
+    }
+    return buildExcelWorksheetQualityBundle(
+      activeWorksheet.operations.projection,
+      activeWorksheet.extraction.valueSemantics,
+      activeWorksheet.operations.version,
+    )
+  }, [activeWorksheet])
   const previewDataset = useMemo(
     () => (activeWorksheet?.dataset == null ? null : datasetFromView(activeWorksheet.dataset)),
     [activeWorksheet],
