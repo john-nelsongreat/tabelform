@@ -1,0 +1,47 @@
+# XLSX hybrid prototype — slice 1
+
+**Status: experimental, isolated, not production-enabled.**
+
+This first slice wraps the pinned SheetPatch 1.2.0 source snapshot
+(`8a51f3d085a92726387f6bb9de0825d6e3f62ad3`) behind a narrow WebAssembly API.
+
+## Current capability
+
+- Accept an existing XLSX byte array.
+- Apply one literal text value to one existing worksheet cell.
+- Return a new XLSX byte array only after successful edit and serialization.
+- Keep the caller's source bytes untouched.
+- Surface unsupported structures as errors; there is no fallback writer.
+- No-op serialization must be byte-identical.
+- Untouched opaque package-part content must remain unchanged.\n- Untouched local ZIP records (header, compressed payload and descriptor) and central-directory entries must remain byte-identical apart from relocated local-record offsets.
+
+## Explicit non-goals
+
+No new workbook creation, numeric/date/formula editing, multi-cell transactions,
+ZIP64 editing, macro-enabled editing, formula recalculation, package compaction,
+UI integration, persistence integration, or production write-back.
+
+The caller must first pass the existing `inspectExcelWorkbook()` full preflight.
+This wrapper does not replace or weaken that security boundary.
+
+## First verification gate
+
+The isolated crate tests a minimal OOXML package, one text-cell edit, reopen/read,
+source immutability, untouched opaque-part content, and byte-identical no-op save.
+CI also checks compilation for `wasm32-unknown-unknown`.
+
+Prototype 2 now includes adversarial local/central extra fields, package-wide raw-record
+comparisons for untouched OOXML parts, source immutability, literal formula-like text,
+fail-closed invalid-input handling, formula protection, unsupported-markup refusal,
+and no-op byte identity. CI runs native tests, strict Clippy, Rust formatting, and a
+WebAssembly compile check.
+
+A browser Worker smoke test and independent LibreOffice reopen checks remain separate
+integration gates; they are not claimed as completed by this isolated Rust CI.
+
+## Known constraints inherited from the candidate
+
+SheetPatch 1.2.0 refuses ZIP64 and unsupported worksheet markup including
+`mc:AlternateContent`. It protects formula cells, merged non-anchor cells,
+table headers and cells with relevant metadata. These refusals are expected
+behavior; the prototype must preserve them.
