@@ -51,7 +51,7 @@ export function UnifiedImportEntry() {
         return
       }
       if (detected.format === 'xlsx') {
-        navigate('/excel', { state: { unifiedImportFile: file } })
+        navigate('/excel?unified=1', { state: { unifiedImportFile: file } })
         return
       }
       setMessage(
