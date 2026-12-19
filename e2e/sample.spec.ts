@@ -36,9 +36,9 @@ async function openSampleFromHome(page: Page): Promise<void> {
   await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
 }
 
-/** Upload method: clicking the in-page "Try the sample file" button on the empty import screen. */
+/** Upload method: clicking the sample button in the empty Cleaning workspace. */
 async function openSampleFromImport(page: Page): Promise<void> {
-  await page.goto(at('/import?unified=1'))
+  await page.goto(at('/clean'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
 }
