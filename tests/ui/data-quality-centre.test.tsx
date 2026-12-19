@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { DataQualityCentre } from '../../src/ui/clean/DataQualityCentre'
 import type { DatasetQualityDimensions } from '../../src/core/shared/quality-metrics'
@@ -84,8 +84,11 @@ describe('DataQualityCentre', () => {
     expect(screen.getByText(/Customers/)).toBeTruthy()
   })
 
-  test('shows selected finding details and source references', () => {
-    render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} />)
+  test('shows selected finding details and navigates to the affected row and column', () => {
+    const onNavigateToReference = vi.fn()
+    render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} onNavigateToReference={onNavigateToReference} />)
     expect(screen.getByText(/Affected: row 4, Name/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to row 4 · Name' }))
+    expect(onNavigateToReference).toHaveBeenCalledWith(4, 'c1')
   })
 })
