@@ -408,7 +408,7 @@ export function ExcelImportPage() {
                 type="button"
                 onClick={() => {
                   retryInspection()
-                  fileInput.current?.focus()
+                  if (searchParams.get('unified') !== '1') fileInput.current?.focus()
                 }}
                 className={BTN_DANGER}
               >
@@ -418,12 +418,15 @@ export function ExcelImportPage() {
             <button
               type="button"
               onClick={() => {
-                fileInput.current?.click()
-                fileInput.current?.focus()
+                if (searchParams.get('unified') === '1') navigate('/clean')
+                else {
+                  fileInput.current?.click()
+                  fileInput.current?.focus()
+                }
               }}
               className={BTN_DANGER}
             >
-              Choose another workbook
+              {searchParams.get('unified') === '1' ? 'Return to Cleaning to choose another file' : 'Choose another workbook'}
             </button>
           </div>
         </section>
