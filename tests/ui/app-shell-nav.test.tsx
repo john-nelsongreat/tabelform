@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('application shell navigation', () => {
-  it('exposes exactly one navigation landmark and the six workspace links', () => {
+  it('exposes exactly one navigation landmark and the four primary destinations', () => {
     renderApp()
 
     const navigation = screen.getAllByRole('navigation')
@@ -37,18 +37,10 @@ describe('application shell navigation', () => {
     const main = screen.getByRole('navigation', { name: 'Main' })
 
     expect(within(main).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
-    expect(within(main).getByRole('link', { name: 'Import CSV' })).toHaveAttribute(
-      'href',
-      '/import',
-    )
-    expect(within(main).getByRole('link', { name: 'Import Excel' })).toHaveAttribute(
-      'href',
-      '/excel',
-    )
     expect(within(main).getByRole('link', { name: 'Cleaning' })).toHaveAttribute('href', '/clean')
     expect(within(main).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes')
     expect(within(main).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
-    expect(within(main).getAllByRole('link')).toHaveLength(6)
+    expect(within(main).getAllByRole('link')).toHaveLength(4)
   })
 
   it('keeps the skip link as the first focusable element and points it at the main content', () => {
