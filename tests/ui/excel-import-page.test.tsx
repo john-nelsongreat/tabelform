@@ -293,6 +293,25 @@ describe('Excel import screen', () => {
     }
   })
 
+  it('keeps the project selected in the unified import route as the XLSX save destination', async () => {
+    const factory = new IDBFactory()
+    vi.stubGlobal('indexedDB', factory)
+    vi.stubGlobal('Blob', NodeBlob)
+    try {
+      const repository = createProjectRepository(factory)
+      const project = await repository.createProject({ name: 'Requested destination' })
+      const engine = fakeEngine()
+      engine.onInspect = async () => inspection([DATA])
+      engine.onExtract = extractFromRows
+      setup(engine, repository, `/excel?projectId=${encodeURIComponent(project.id)}`)
+      await upload()
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save selected worksheets' })).toBeEnabled())
+      expect(screen.getByRole('combobox', { name: 'Destination project' })).toHaveValue(project.id)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('states the XLSX-only limits and accept list before a file is chosen', () => {
     setup(fakeEngine())
 
