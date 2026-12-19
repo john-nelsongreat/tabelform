@@ -9,12 +9,13 @@ const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 /** Input method for the uploads that use this helper: Playwright's setInputFiles on the labelled file input. */
 async function upload(page: Page, name: string): Promise<void> {
-  await page.setInputFiles('#csv-file', fixture(name))
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture(name))
 }
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function headerLabels(page: Page): Promise<string[]> {
@@ -113,9 +114,10 @@ test.describe('import screen at 1440 px', () => {
 
   test('shows the limits before a file is chosen and links from home', async ({ page }) => {
     await page.goto(at('/'))
-    await page.getByRole('link', { name: 'Import a CSV' }).click()
+    await page.getByRole('link', { name: 'Cleaning' }).click()
+    await page.getByRole('button', { name: 'Import' }).click()
 
-    await expect(page).toHaveURL(/\/import$/)
+    await expect(page).toHaveURL(/\/clean$/)
     await expect(page.getByText(/comfortable up to 20 MiB/i)).toBeVisible()
     await expect(page.getByText(/refused above 50 MiB/i)).toBeVisible()
     await expect(page.getByText(/never uploaded/i)).toBeVisible()
