@@ -289,8 +289,8 @@ export function ProjectOverviewPage() {
         {project !== null && (
           <div className="flex flex-wrap items-center gap-2">
             {project.archivedAt === null && (
-              <Link to={`/import?projectId=${encodeURIComponent(project.id)}`} className={BTN_SECONDARY}>
-                Import CSV to project
+              <Link to={`/clean?projectId=${encodeURIComponent(project.id)}`} className={BTN_SECONDARY}>
+                Import file to project
               </Link>
             )}
             <button type="button" className={BTN_SECONDARY} disabled={backupBusy} onClick={() => void exportBackup()}>
@@ -347,7 +347,7 @@ export function ProjectOverviewPage() {
               <div className={CARD}>
                 <p className="text-sm text-ink-muted">No Excel workbooks have been saved to this project.</p>
                 {project.archivedAt === null && (
-                  <p className="mt-2 text-sm"><Link to="/excel" className={LINK}>Import an XLSX workbook</Link></p>
+                  <p className="mt-2 text-sm"><Link to={`/clean?projectId=${encodeURIComponent(project.id)}`} className={LINK}>Open Cleaning to import a file</Link></p>
                 )}
               </div>
             ) : (
@@ -388,7 +388,7 @@ export function ProjectOverviewPage() {
             {datasets.length === 0 ? (
               <div className={CARD}>
                 <p className="font-medium text-ink">No datasets in this project yet.</p>
-                <p className="mt-1 text-sm text-ink-muted">Import a CSV to add the first dataset to this project.</p>
+                <p className="mt-1 text-sm text-ink-muted">Open Cleaning and use Import to add a CSV or Excel dataset to this project.</p>
               </div>
             ) : (
               <ul className="flex flex-col gap-2">
