@@ -30,6 +30,7 @@ import { OperationBuilder } from './OperationBuilder'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
 import { VersionSavePanel } from './VersionSavePanel'
+import { UnifiedImportButton } from '../UnifiedImportButton'
 
 function columnRefs(columns: readonly Column[]): ColumnRef[] {
   return columns.map((column) => ({ name: column.name, occurrence: column.occurrence }))
@@ -119,9 +120,12 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-          Cleaning workspace
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+            Cleaning workspace
+          </h1>
+          <UnifiedImportButton />
+        </div>
         <p
           role="status"
           aria-label="File reading status"
@@ -281,9 +285,12 @@ export function CleaningWorkspace() {
       {/* The notices block spans both grid columns, so every row template below it stays intact. */}
       <div className="flex flex-col gap-4 wide:col-span-2">
         <section className="flex flex-col gap-2">
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-            Cleaning workspace
-          </h1>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+              Cleaning workspace
+            </h1>
+            <UnifiedImportButton />
+          </div>
           <p className={PROSE}>
             <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
             {plural(operations.length, 'step')}.
