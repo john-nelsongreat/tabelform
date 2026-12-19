@@ -47,6 +47,7 @@ const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'theme-and-styles': ['styles'],
   'table-custom-theme': ['styles', 'tables'],
   'date-number-formats': ['number-formats'],
+  '1904-date-system': [],
   'hidden-worksheet': ['hidden-sheets'],
   'excel-table': ['tables'],
   chart: ['charts'],
