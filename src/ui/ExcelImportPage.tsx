@@ -132,6 +132,7 @@ export function ExcelImportPage() {
   const fileReadRequest = useRef(0)
   const routedUnifiedFile = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
+  const [pendingInspectionFile, setPendingInspectionFile] = useState<{ fileName: string; bytes: Uint8Array } | null>(null)
   const [readingFile, setReadingFile] = useState(false)
   const [qualityFocus, setQualityFocus] = useState<{ rowIndex: number | null; columnId: string | null }>({ rowIndex: null, columnId: null })
   const headerRowInput = useRef<HTMLInputElement>(null)
@@ -268,12 +269,14 @@ export function ExcelImportPage() {
     restoreRequest.current = null
     pendingRestore.current = null
     setFileReadError(null)
+    setPendingInspectionFile(null)
     setSaveError(null)
     setSaveMessage(null)
     setReadingFile(true)
     try {
       const fileBytes = await readFileBytes(file)
       if (request !== fileReadRequest.current) return
+      setPendingInspectionFile({ fileName: file.name, bytes: fileBytes })
       const revision = nextRevision()
       const inspection = await excelEngine.inspect({
         revision,
@@ -288,6 +291,7 @@ export function ExcelImportPage() {
         return
       }
       openValidatedFile(file.name, fileBytes, revision, inspection)
+      setPendingInspectionFile(null)
     } catch (cause) {
       if (request !== fileReadRequest.current) return
       setFileReadError(
@@ -297,6 +301,35 @@ export function ExcelImportPage() {
       if (request === fileReadRequest.current) setReadingFile(false)
     }
   }, [excelEngine.inspect, openValidatedFile])
+
+  const retryPendingInspection = useCallback(async (): Promise<void> => {
+    if (pendingInspectionFile === null) return
+    const request = ++fileReadRequest.current
+    setFileReadError(null)
+    setReadingFile(true)
+    try {
+      const revision = nextRevision()
+      const inspection = await excelEngine.inspect({
+        revision,
+        workbookId: `excel-workbook-${revision}`,
+        sourceFileId: `excel-source-${revision}`,
+        fileName: pendingInspectionFile.fileName,
+        bytes: pendingInspectionFile.bytes,
+      })
+      if (request !== fileReadRequest.current) return
+      if (!inspection.ok) {
+        setFileReadError(inspection.errors.map((error) => error.message).join(' ') || 'The selected workbook could not be validated.')
+        return
+      }
+      openValidatedFile(pendingInspectionFile.fileName, pendingInspectionFile.bytes, revision, inspection)
+      setPendingInspectionFile(null)
+    } catch (cause) {
+      if (request !== fileReadRequest.current) return
+      setFileReadError(cause instanceof Error ? cause.message : 'The selected workbook could not be inspected.')
+    } finally {
+      if (request === fileReadRequest.current) setReadingFile(false)
+    }
+  }, [excelEngine.inspect, openValidatedFile, pendingInspectionFile])
 
   const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
     && location.state !== null && 'unifiedImportFile' in location.state
@@ -390,9 +423,19 @@ export function ExcelImportPage() {
             disabled={isBusy || readingFile}
           />
           {fileReadError !== null && (
-            <p role="alert" className="text-sm text-danger">
-              {fileReadError}
-            </p>
+            <div className="flex flex-col items-start gap-2">
+              <p role="alert" className="text-sm text-danger">{fileReadError}</p>
+              {pendingInspectionFile !== null && (
+                <button
+                  type="button"
+                  className={BTN_SECONDARY}
+                  disabled={readingFile}
+                  onClick={() => void retryPendingInspection()}
+                >
+                  Inspect this workbook again
+                </button>
+              )}
+            </div>
           )}
           {saveError !== null && (
             <p role="alert" className="text-sm text-danger">
