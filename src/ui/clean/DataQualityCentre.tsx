@@ -12,6 +12,7 @@ interface DataQualityCentreProps {
   profile: DatasetViewProfile
   issues: DatasetQualityIssueReport
   recommendations: readonly QualityRecommendation[]
+  onNavigateToReference?: (rowIndex: number, columnId: string | null) => void
 }
 
 const RULE_LABELS: Record<QualityIssueRule, string> = {
@@ -38,7 +39,7 @@ function referenceLabel(issue: QualityIssue): string {
   }).join('; ')
 }
 
-export function DataQualityCentre({ quality, profile, issues, recommendations }: DataQualityCentreProps) {
+export function DataQualityCentre({ quality, profile, issues, recommendations, onNavigateToReference }: DataQualityCentreProps) {
   const [filter, setFilter] = useState<IssueFilter>('all')
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState<DismissedSuggestion[]>([])
@@ -134,6 +135,20 @@ export function DataQualityCentre({ quality, profile, issues, recommendations }:
               <h4 className="text-sm font-semibold text-ink">Finding details</h4>
               <p className="mt-1 text-sm text-ink-muted">{selectedIssue.explanation}</p>
               <p className="mt-2 text-xs text-ink-muted">Affected: {referenceLabel(selectedIssue)}</p>
+              {onNavigateToReference !== undefined && selectedIssue.references.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {selectedIssue.references.slice(0, 20).map((reference, index) => (
+                    <button
+                      key={`${reference.rowIndex}:${reference.columnId ?? ''}:${index}`}
+                      type="button"
+                      className="min-h-9 rounded-md border border-line-strong px-2 text-xs font-medium text-ink hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                      onClick={() => onNavigateToReference(reference.rowIndex, reference.columnId)}
+                    >
+                      Go to row {reference.rowIndex}{reference.columnName === null ? '' : ` · ${reference.columnName}`}
+                    </button>
+                  ))}
+                </div>
+              )}
               {selectedIssue.sampled && <p className="mt-1 text-xs text-warning">This finding is based on a bounded sample.</p>}
             </article>
           )}
