@@ -52,7 +52,7 @@ async function openSampleWorkspace(page: Page): Promise<void> {
 
 async function openFixtureWorkspace(page: Page, file: string, records: string): Promise<void> {
   await page.goto(at('/import'))
-  await page.setInputFiles('#csv-file', fixture(file))
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture(file))
   await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: records }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
@@ -259,7 +259,7 @@ test.describe('data grid typography', () => {
     ])
 
     await page.goto(at('/import'))
-    await page.setInputFiles('#csv-file', fixture('inventory-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('inventory-messy.csv'))
     await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '4 records' }).waitFor()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
