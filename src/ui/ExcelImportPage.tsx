@@ -273,7 +273,9 @@ export function ExcelImportPage() {
 
   useEffect(() => {
     if (pendingUnifiedFile === null) return
-    navigate('/excel?unified=1', { replace: true, state: null })
+    const params = new URLSearchParams(location.search)
+    params.set('unified', '1')
+    navigate(`/excel?${params.toString()}`, { replace: true, state: null })
     const request = ++fileReadRequest.current
     setFileReadError(null)
     setReadingFile(true)
