@@ -13,7 +13,7 @@ export function Home() {
         Tabelform
       </h1>
       <p className="text-ink-muted">
-        CSV import, cleaning, recipes and export all work. Everything runs in your browser
+        CSV and Excel import, cleaning, recipes and export all work. Everything runs in your browser
         &mdash; your files are never uploaded.
       </p>
       <p className="text-ink-muted">
