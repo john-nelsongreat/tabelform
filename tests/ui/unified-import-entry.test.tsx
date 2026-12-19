@@ -59,6 +59,15 @@ describe('UnifiedImportEntry', () => {
     expect(mockAdopt).not.toHaveBeenCalled()
   })
 
+  test('preserves project context when routing a validated CSV file', async () => {
+    mockState.search = '?projectId=project-7'
+    mockDetectFormat.mockReturnValue({ format: 'csv', reason: 'text', hints: { extension: '.csv', mimeType: 'text/csv' } })
+    render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
+    const file = new File(['A,B\\n1,2'], 'project.csv', { type: 'text/csv' })
+    fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/import?projectId=project-7&unified=1'))
+  })
+
   test('does not replace the active dataset when CSV validation fails', async () => {
     mockDetectFormat.mockReturnValue({ format: 'csv', reason: 'text', hints: { extension: '.csv', mimeType: 'text/csv' } })
     mockImport.mockResolvedValue({ ok: false, errors: [{ message: 'CSV validation failed.' }] })
