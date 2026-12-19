@@ -17,6 +17,7 @@ export interface ExcelWorksheetQualityBundle {
 export function buildExcelWorksheetQualityBundle(
   projection: ExcelWorksheetDatasetProjection,
   valueSemantics: ExcelValueSemantics,
+  datasetRevision: number = projection.view.provenance.revision,
   dismissed: readonly DismissedSuggestion[] = [],
 ): ExcelWorksheetQualityBundle | null {
   const shared = sharedDatasetViewFromExcelProjection(projection, valueSemantics)
@@ -24,7 +25,7 @@ export function buildExcelWorksheetQualityBundle(
   const profile = profileDatasetView(shared)
   const issues = detectDatasetQualityIssues(shared)
   if (!quality.ok || !profile.ok || !issues.ok) return null
-  const recommendations = buildQualityRecommendations(issues.report, projection.view.provenance.revision, dismissed)
+  const recommendations = buildQualityRecommendations(issues.report, datasetRevision, dismissed)
   return {
     quality: quality.quality,
     profile: profile.profile,
