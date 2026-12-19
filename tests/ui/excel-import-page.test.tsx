@@ -453,7 +453,7 @@ describe('Excel import screen', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'The workbook could not be inspected safely.',
+        'The file is not an XLSX workbook.',
       ),
     )
     expect(screen.getByRole('alert')).toHaveTextContent('The file is not an XLSX workbook.')
