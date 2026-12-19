@@ -250,7 +250,7 @@ export function ExcelImportPage() {
     return buildExcelWorksheetQualityBundle(
       activeWorksheet.operations.projection,
       activeWorksheet.extraction.valueSemantics,
-      activeWorksheet.operations.version,
+      Math.max(1, activeWorksheet.operations.version),
     )
   }, [activeWorksheet])
   const previewDataset = useMemo(
