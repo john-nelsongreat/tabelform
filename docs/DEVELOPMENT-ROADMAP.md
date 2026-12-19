@@ -619,7 +619,7 @@ Store original workbook bytes and Excel-specific metadata through the project st
 
 **Required verification:** Binary integrity, reload/reopen, multi-sheet relationship and project isolation tests.
 
-**Batch exit criteria:** Users can import, inspect, preview, select and persist real XLSX workbooks in a project using the independent Excel engine.
+**Batch exit criteria:** B5.1–B5.6 are technically implemented and merged, with the approved read-only Excel engine, independent worksheet projections and project persistence. Batch 5 remains **implemented — awaiting owner verification** until the product-owner walkthrough in `docs/BATCH-5-6-STATUS-RECONCILIATION.md` confirms multi-sheet import, project save/reopen and backup/restore. Do not describe Batch 5 as owner-verified before that walkthrough is reported.
 
 ---
 
@@ -627,7 +627,7 @@ Store original workbook bytes and Excel-specific metadata through the project st
 
 **Purpose:** Make Excel a useful data-preparation engine, not merely a file viewer.
 
-**Dependencies:** Batch 5 owner verified.
+**Dependencies:** Batch 5 technical implementation is complete; owner verification is pending. B6 cleaning review can be performed against the merged B5 baseline, but Batch 6 owner closure depends on the consolidated B5/B6 owner walkthrough.
 
 ### B6.1 — Implement worksheet-scoped row and column operations
 [P] IMPLEMENTED — AWAITING OWNER VERIFICATION
