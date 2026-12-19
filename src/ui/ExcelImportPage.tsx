@@ -780,6 +780,7 @@ export function ExcelImportPage() {
             regionLabel={'Candidate rows for worksheet ' + activeWorksheet.worksheet.name}
             emptyMessage="The candidate contains no rows."
             showHidden={false}
+            idPrefix="excel-candidate"
           />
         </section>
       )}
@@ -808,6 +809,7 @@ export function ExcelImportPage() {
             showHidden={false}
             focusRowIndex={qualityFocus.rowIndex}
             focusColumnId={qualityFocus.columnId}
+            idPrefix="excel-preview"
           />
         </section>
       )}
