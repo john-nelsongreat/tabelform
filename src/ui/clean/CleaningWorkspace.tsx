@@ -134,27 +134,16 @@ export function CleaningWorkspace() {
           {isReading ? 'Reading the file…' : ''}
         </p>
         <p className={PROSE}>
-          No data is imported yet. Import a CSV file first, then come back here to build cleaning
-          steps.
+          No data is imported yet. Use Import above to choose a CSV or Excel file and start cleaning.
         </p>
         <p className={PROSE_SMALL}>
-          This screen works on whatever is loaded in this browser session, and two actions put data
-          here: importing a CSV file on the import screen, and replaying a saved recipe, which reads
-          the file you choose and loads that recipe’s steps into the steps panel.
+          This workspace keeps the CSV and Excel processing engines separate while providing one place to begin either import. Replaying a saved recipe also loads its chosen file here.
         </p>
         {importResult !== null && !importResult.ok && (
           <p className="text-sm text-danger">
             The last import failed. Check the import screen for the exact error.
           </p>
         )}
-        <p>
-          <Link
-            to="/import"
-            className={LINK}
-          >
-            Import a CSV file
-          </Link>
-        </p>
         <p>
           <Link
             to="/recipes"
