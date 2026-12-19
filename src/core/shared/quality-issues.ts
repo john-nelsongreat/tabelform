@@ -189,14 +189,14 @@ export function detectDatasetQualityIssues(
   // Declared kinds are authoritative only when explicitly supplied by the user or workbook.
   for (let columnIndex = 0; columnIndex < view.columns.length; columnIndex += 1) {
     const kind = view.kinds[columnIndex]!
-    if (kind.source !== 'unspecified' && kind.unparsedCount > 0) {
-      for (const sample of kind.sampleUnparsed) {
-        const rowIndex = view.rows.findIndex((_, index) => (accepted.value.lineage?.rowOrigins[index]?.row ?? index + 1) === sample.rowSource)
-        if (rowIndex < 0) continue
+    if (kind.source !== 'unspecified') {
+      for (let rowIndex = 0; rowIndex < view.rows.length; rowIndex += 1) {
+        const cell = view.rows[rowIndex]?.[columnIndex] ?? ''
+        if (cell === '' || isValidForKind(cell, kind.kind)) continue
         add({
-          id: `invalid:${columnIndex}:${sample.rowSource}`, rule: 'invalid-declared-value', severity: 'error',
+          id: `invalid:${columnIndex}:${rowIndex}`, rule: 'invalid-declared-value', severity: 'error',
           message: `Value does not match the declared ${kind.kind} kind in ${view.columns[columnIndex]}.`,
-          explanation: 'The existing import/type assessment recorded this value as unparsed; the original string is preserved.',
+          explanation: 'The value fails the strict parser for its explicitly declared kind; the original string is preserved.',
           references: [ref(accepted.value, rowIndex, columnIndex)], sampled: false,
         })
       }
