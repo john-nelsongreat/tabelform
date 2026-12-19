@@ -155,7 +155,9 @@ export function ExcelImportPage() {
     const workbookId = queryWorkbookId
     if (projectId === null || workbookId === null) return
     const requestKey = `${projectId}:${workbookId}`
-    if (restoreRequest.current === requestKey) return
+    // Do not suppress a second effect setup for the same key. React StrictMode
+    // deliberately cleans up and replays effects in development; suppressing the
+    // replay would leave the first request inactive and the workbook unopened.
     restoreRequest.current = requestKey
     let active = true
     void excelPersistence.get(projectId, workbookId).then(async (saved) => {
@@ -164,9 +166,10 @@ export function ExcelImportPage() {
         setSaveError('The saved Excel workbook could not be found in this project.')
         return
       }
+      const originalBytes = new Uint8Array(await saved.sourceFile.bytes.arrayBuffer())
+      if (!active || restoreRequest.current !== requestKey) return
       pendingRestore.current = { worksheetHeaderRows: saved.workbook.worksheetHeaderRows }
       setTargetProjectId(projectId)
-      const originalBytes = new Uint8Array(await saved.sourceFile.bytes.arrayBuffer())
       openFile(saved.sourceFile.fileName, originalBytes)
     }).catch((cause: unknown) => {
       if (active && restoreRequest.current === requestKey) setSaveError(cause instanceof Error ? cause.message : 'The saved workbook could not be reopened.')
