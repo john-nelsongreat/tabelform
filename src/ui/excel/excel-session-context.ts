@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 
 import type { ExcelWorksheetExtractionResult } from '../../core/excel/extract'
+import type { ExcelWorkbookInspectionResult } from '../../core/excel/inspect'
 import type {
   ExcelWorksheetDatasetProjection,
   ExcelWorkbook,
@@ -73,6 +74,8 @@ export interface ExcelSessionValue {
   error: ExcelSessionError | null
   isBusy: boolean
   openFile: (fileName: string, bytes: Uint8Array) => void
+  /** Commits a file only after its workbook package has passed inspection. */
+  openValidatedFile: (fileName: string, bytes: Uint8Array, revision: number, outcome: Extract<ExcelWorkbookInspectionResult, { ok: true }>) => void
   selectWorksheet: (worksheetId: string, selected: boolean) => void
   previewWorksheet: (worksheetId: string) => void
   setHeaderRowIndex: (worksheetId: string, headerRowIndex: number) => void
