@@ -10,7 +10,6 @@ import { FileChooser } from './FileChooser'
 import { useImportSession } from './import-session-context'
 import { useOptionalProjectStore } from './projects/project-store-context'
 import { PreviewTable } from './PreviewTable'
-import { SampleDataBlock } from './sample-data'
 import {
   ALERT_CARD,
   BTN_DANGER,
@@ -318,7 +317,6 @@ export function ImportPage() {
   
       )}
 
-      {bytes === null && <SampleDataBlock />}
 
       {bytes !== null && (
         <section aria-labelledby="settings-heading" className="flex flex-col gap-3">
