@@ -75,6 +75,7 @@ export function CleaningWorkspace() {
   const [missingMatch, setMissingMatch] = useState<MissingMatchChoice>('any')
   const [fillValue, setFillValue] = useState('')
   const [view, setView] = useState<TableView>('imported')
+  const [qualityFocus, setQualityFocus] = useState<{ rowIndex: number | null; columnId: string | null }>({ rowIndex: null, columnId: null })
   const [showHidden, setShowHidden] = useState(false)
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
@@ -337,6 +338,10 @@ export function CleaningWorkspace() {
             profile={qualityBundle.profile}
             issues={qualityBundle.issues}
             recommendations={qualityBundle.recommendations}
+            onNavigateToReference={(rowIndex, columnId) => {
+              setView('imported')
+              setQualityFocus({ rowIndex, columnId })
+            }}
           />
         )}
 
@@ -488,6 +493,8 @@ export function CleaningWorkspace() {
           showHidden={showHidden}
           onToggleHidden={() => setShowHidden((current) => !current)}
           isCellChanged={isCellChanged}
+          focusRowIndex={qualityFocus.rowIndex}
+          focusColumnId={qualityFocus.columnId}
         />
       </div>
     </div>
