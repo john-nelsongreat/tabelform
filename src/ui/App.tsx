@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   BookOpen,
-  FileSpreadsheet,
-  FileUp,
   FolderOpen,
   House,
   ListChecks,
@@ -15,7 +13,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 
 import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
@@ -86,8 +84,6 @@ const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
 
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
   { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/import', label: 'Import CSV', icon: FileUp, end: false },
-  { to: '/excel', label: 'Import Excel', icon: FileSpreadsheet, end: false },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
@@ -97,23 +93,39 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[]
  * The boundary is keyed by pathname, so navigating away from a crashed page
  * unmounts the error screen and starts the next route with a clean slate.
  */
+function hasRoutedImportFile(state: unknown): boolean {
+  if (typeof state !== 'object' || state === null || !('importFile' in state)) return false
+  return typeof File !== 'undefined' && state.importFile instanceof File
+}
+
+function CsvImportRoute() {
+  const location = useLocation()
+  const projectId = new URLSearchParams(location.search).get('projectId')
+  if (!hasRoutedImportFile(location.state) && projectId === null) return <Navigate to="/clean" replace />
+  return <ImportPage />
+}
+
+function ExcelImportRoute() {
+  const location = useLocation()
+  const params = new URLSearchParams(location.search)
+  if (!hasRoutedImportFile(location.state) && params.get('projectId') === null) return <Navigate to="/clean" replace />
+  return (
+    <ExcelEngineProvider>
+      <ExcelSessionProvider>
+        <ExcelImportPage />
+      </ExcelSessionProvider>
+    </ExcelEngineProvider>
+  )
+}
+
 function RoutedContent() {
   const { pathname } = useLocation()
   return (
     <ErrorBoundary key={pathname}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/import" element={<ImportPage />} />
-        <Route
-          path="/excel"
-          element={
-            <ExcelEngineProvider>
-              <ExcelSessionProvider>
-                <ExcelImportPage />
-              </ExcelSessionProvider>
-            </ExcelEngineProvider>
-          }
-        />
+        <Route path="/import" element={<CsvImportRoute />} />
+        <Route path="/excel" element={<ExcelImportRoute />} />
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
