@@ -75,6 +75,15 @@ describe('DataQualityCentre', () => {
     expect(screen.getByText('No suggestions are available from the current findings.')).toBeTruthy()
   })
 
+  test('keeps Excel worksheet identity visible in the shared quality centre', () => {
+    const excelQuality = { ...quality, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    const excelProfile = { ...profile, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    const excelIssues = { ...issues, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    render(<DataQualityCentre quality={excelQuality} profile={excelProfile} issues={excelIssues} recommendations={[]} />)
+    expect(screen.getByText('EXCEL dataset')).toBeTruthy()
+    expect(screen.getByText(/Customers/)).toBeTruthy()
+  })
+
   test('shows selected finding details and source references', () => {
     render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} />)
     expect(screen.getByText(/Affected: row 4, Name/)).toBeTruthy()
