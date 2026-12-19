@@ -235,4 +235,105 @@ describe('shared DatasetView quality assessment', () => {
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors[0]?.code).toBe('invalid-shape')
   })
+  test('detects exact duplicate records and identifies only later repeated rows', () => {
+    const duplicateView = view({
+      columns: ['Account', 'Amount'],
+      rows: [['A-01', '10'], ['B-02', '20'], ['A-01', '10'], ['C-03', '30'], ['B-02', '20']],
+      kinds: [kind('account', { kind: 'identifier' }), kind('amount', { kind: 'numeric' })],
+      rowCount: 5,
+    })
+    const result = assessDatasetViewQuality(sharedDatasetViewFromCsv({
+      ...duplicateView,
+      provenance: { workspace: 'csv', fileName: 'duplicates.csv', revision: 1 },
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(issue(result.quality.issues, 'duplicate-rows')).toMatchObject({
+      count: 2,
+      rowIndexes: [3, 5],
+      locationsTruncated: false,
+      rule: expect.stringContaining('exact-row-equality'),
+    })
+  })
+
+  test('detects mixed date lexeme formats without interpreting ambiguous dates', () => {
+    const mixedDates = view({
+      columns: ['Date'],
+      rows: [['2026-01-02'], ['2026-02-03'], ['03/04/2026'], ['2026-04-05'], ['05-06-2026']],
+      kinds: [kind('date', { kind: 'date', source: 'user-declared' })],
+      rowCount: 5,
+    })
+    const result = assessDatasetViewQuality(sharedDatasetViewFromCsv({
+      ...mixedDates,
+      provenance: { workspace: 'csv', fileName: 'dates.csv', revision: 1 },
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(issue(result.quality.issues, 'inconsistent-format')).toMatchObject({
+      count: 2,
+      rowIndexes: [3, 5],
+      columnIds: ['date'],
+    })
+  })
+
+  test('reports numeric-dominant columns with exceptional lexical values', () => {
+    const mixed = view({
+      columns: ['Quantity'],
+      rows: [['10'], ['20'], ['30'], ['40'], ['unknown'], ['50']],
+      kinds: [kind('quantity', { kind: 'numeric', source: 'user-declared' })],
+      rowCount: 6,
+    })
+    const result = assessDatasetViewQuality(sharedDatasetViewFromCsv({
+      ...mixed,
+      provenance: { workspace: 'csv', fileName: 'quantities.csv', revision: 1 },
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(issue(result.quality.issues, 'suspicious-type-mixture')).toMatchObject({
+      count: 1,
+      rowIndexes: [5],
+      columnIds: ['quantity'],
+    })
+  })
+
+  test('does not flag ordinary mixed text or leading-zero identifiers as type anomalies', () => {
+    const ordinary = view({
+      columns: ['Label', 'Code'],
+      rows: [['North', '0012'], ['South', '0013'], ['East', '0014'], ['West', '0015'], ['Central', '0016']],
+      kinds: [kind('label'), kind('code', { kind: 'identifier', source: 'user-declared' })],
+      rowCount: 5,
+    })
+    const result = assessDatasetViewQuality(sharedDatasetViewFromCsv({
+      ...ordinary,
+      provenance: { workspace: 'csv', fileName: 'ordinary.csv', revision: 1 },
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.quality.issues.filter((item) =>
+      item.code === 'inconsistent-format' || item.code === 'suspicious-type-mixture',
+    )).toEqual([])
+  })
+
+  test('bounds duplicate row locations while retaining exact counts on large views', () => {
+    const largeRows = Array.from({ length: 10_000 }, () => ['same', 'record'])
+    const large = view({
+      columns: ['A', 'B'],
+      rows: largeRows,
+      kinds: [kind('a'), kind('b')],
+      rowCount: largeRows.length,
+    })
+    const result = assessDatasetViewQuality(sharedDatasetViewFromCsv({
+      ...large,
+      provenance: { workspace: 'csv', fileName: 'large.csv', revision: 1 },
+    }))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(issue(result.quality.issues, 'duplicate-rows')).toMatchObject({
+      count: 9_999,
+      rowIndexes: expect.arrayContaining([2]),
+      locationsTruncated: true,
+    })
+    expect(issue(result.quality.issues, 'duplicate-rows')?.rowIndexes).toHaveLength(100)
+  })
+
 })
