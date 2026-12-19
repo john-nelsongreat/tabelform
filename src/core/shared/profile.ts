@@ -110,7 +110,7 @@ function inferKind(summary: SampleSummary): { kind: InferredProfileKind; confide
   if (booleanRatio === 1) return { kind: 'boolean', confidence: 1 }
   if (identifierRatio === 1) return { kind: 'identifier', confidence: 1 }
   const distinctRatio = summary.counts.size / total
-  if (summary.counts.size <= MAX_CATEGORY_VALUES && distinctRatio <= 0.2) {
+  if (summary.counts.size <= MAX_CATEGORY_VALUES && distinctRatio <= 0.5) {
     return { kind: 'categorical', confidence: 1 - distinctRatio }
   }
   return { kind: 'text', confidence: Math.max(numericRatio, dateRatio, booleanRatio) }

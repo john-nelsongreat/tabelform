@@ -54,7 +54,7 @@ describe('shared DatasetView column profiling', () => {
   })
 
   test('uses the same profile contract for Excel and retains worksheet identity', () => {
-    const source = view([['A'], ['B'], ['A']], ['Category'], {
+    const source = view([['A'], ['B'], ['A'], ['A'], ['B']], ['Category'], {
       provenance: { workspace: 'excel', fileName: 'book.xlsx', revision: 2 },
     })
     const result = profileDatasetView(excelInput(source))
