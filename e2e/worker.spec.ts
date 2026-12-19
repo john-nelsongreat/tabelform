@@ -117,7 +117,10 @@ test.describe('web worker', () => {
     await expect(page.getByLabel('Delimiter')).toBeVisible()
 
     await page.selectOption('#delimiter', ';')
-    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
+
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
 
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('customers-clean.csv', { timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
