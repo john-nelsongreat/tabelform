@@ -7,8 +7,9 @@ const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'fixture
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function continueToCleaning(page: Page): Promise<void> {
@@ -31,7 +32,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('duplicates-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
@@ -77,7 +78,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('duplicates-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
@@ -115,7 +116,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('missing-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
@@ -153,7 +154,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('missing-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
@@ -201,7 +202,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('missing-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('missing-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('10 records')
     await continueToCleaning(page)
 
@@ -251,7 +252,7 @@ test.describe('duplicates and missing values at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('duplicates-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('duplicates-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('11 records')
     await continueToCleaning(page)
 
@@ -278,7 +279,7 @@ test.describe('duplicates and missing values at 375 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('leading-zeros-long-ids.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('leading-zeros-long-ids.csv'))
     await continueToCleaning(page)
 
     await page.selectOption('#operation', 'removeDuplicates')
