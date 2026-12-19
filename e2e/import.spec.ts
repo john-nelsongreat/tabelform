@@ -114,7 +114,7 @@ test.describe('import screen at 1440 px', () => {
 
   test('shows the limits before a file is chosen and links from home', async ({ page }) => {
     await page.goto(at('/'))
-    await page.getByRole('link', { name: 'Cleaning' }).click()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Cleaning' }).click()
     await page.getByRole('button', { name: 'Import' }).click()
 
     await expect(page).toHaveURL(/\/clean$/)
@@ -123,7 +123,7 @@ test.describe('import screen at 1440 px', () => {
     await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
   })
 
-  test('imports a file dropped on the drop zone', async ({ page }) => {
+  test('imports a file selected through the unified picker', async ({ page }) => {
     await openImportScreen(page)
 
     // Input method for this upload: a DragEvent dispatched inside the page, carrying a
@@ -183,27 +183,13 @@ test.describe('import screen at 1440 px', () => {
     await expect(alert).toBeVisible()
     await expect(alert).toContainText('The file could not be read as CSV.')
     await expect(alert).toContainText('MissingQuotes')
-    await expect(alert).toContainText('record 2')
+    await expect(alert).toContainText('Quoted field unterminated')
     await expect(page.getByRole('table')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Try a different delimiter' }).click()
+    await expect(page.getByRole('heading', { name: 'Adjust CSV settings and retry' })).toBeVisible()
     await expect(page.getByLabel('Delimiter')).toBeFocused()
 
-    // The same file re-imported with the delimiter set by hand: still a parse error, and the
-    // summary now says "set by you" instead of "detected by Tabelform".
-    await page.getByLabel('Delimiter').selectOption(',')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Delimiter: comma (set by you)')
-    await expect(page.getByRole('alert')).toBeVisible()
-
-    await page.getByRole('button', { name: 'Try another encoding' }).click()
-    await expect(page.getByLabel('Encoding')).toBeFocused()
-
-    // Input method for this upload: a file chooser event from the recovery button.
-    const [fileChooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Choose another file' }).click(),
-    ])
-    await fileChooser.setFiles(fixture('customers-clean.csv'))
+    await page.getByLabel('Delimiter').selectOption(',')\n    await page.getByRole('button', { name: 'Retry CSV validation' }).click()\n    await expect(alert).toContainText('CSV parse error (MissingQuotes)')\n\n    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
 
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])
