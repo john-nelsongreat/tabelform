@@ -142,7 +142,7 @@ export function ExcelImportPage() {
   const queryWorkbookId = searchParams.get('workbookId')
   const { projects, refresh: refreshProjects } = useProjectStore()
   const excelPersistence = useMemo(() => createProjectExcelPersistence(), [])
-  const [targetProjectId, setTargetProjectId] = useState('')
+  const [targetProjectId, setTargetProjectId] = useState(queryProjectId ?? '')
   const [savingWorkbook, setSavingWorkbook] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -182,7 +182,6 @@ export function ExcelImportPage() {
       const originalBytes = new Uint8Array(await saved.sourceFile.bytes.arrayBuffer())
       if (!active || restoreRequest.current !== requestKey) return
       pendingRestore.current = { worksheetHeaderRows: saved.workbook.worksheetHeaderRows }
-      setTargetProjectId(projectId)
       openFile(saved.sourceFile.fileName, originalBytes)
     }).catch((cause: unknown) => {
       if (active && restoreRequest.current === requestKey) setSaveError(cause instanceof Error ? cause.message : 'The saved workbook could not be reopened.')
@@ -297,7 +296,7 @@ export function ExcelImportPage() {
     } finally {
       if (request === fileReadRequest.current) setReadingFile(false)
     }
-  }, [excelEngine, openValidatedFile])
+  }, [excelEngine.inspect, openValidatedFile])
 
   const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
     && location.state !== null && 'unifiedImportFile' in location.state
