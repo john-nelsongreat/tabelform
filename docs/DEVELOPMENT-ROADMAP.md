@@ -727,7 +727,9 @@ Detect missing values, duplicate records/keys, inconsistent formats, invalid val
 **Required verification:** Positive and negative fixtures, false-positive controls, row/column reference tests and performance tests.
 
 ### B7.4 — Implement smart type and pattern detection
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
+
+**Implementation evidence (2026-12-19):** Branch `batch7-4-smart-type-pattern-detection` adds a parser-neutral, read-only detector for numbers, ISO and locale-ambiguous dates, booleans, categories, identifiers and phone-like values. Suggestions include heuristic confidence, ambiguity flags, up to five original examples and Excel source-row lineage. Deterministic sampling is capped at 5,000 rows. Leading-zero IDs are prioritized; locale separators and slash dates are not guessed or normalized. Focused fixtures cover locale ambiguity, identifiers, phone-like values, Excel lineage, immutability and sampling. Exact-head CI pending.
 
 Suggest likely dates, numbers, categories, identifiers, phone-like values and inconsistent patterns without automatically changing stored values. Account for leading zeros, locale ambiguity and mixed values. Present confidence and examples where meaningful.
 
