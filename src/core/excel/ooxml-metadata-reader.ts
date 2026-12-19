@@ -685,6 +685,7 @@ function buildFidelityRecords(input: {
   const imageParts = pathsMatching((path) => path.startsWith('xl/media/'))
   const macroParts = pathsMatching((path) => /(^|\/)vbaProject\.bin$/i.test(path))
   const externalParts = pathsMatching((path) => path.startsWith('xl/externalLinks/'))
+  const pivotTableParts = pathsMatching((path) => path.startsWith('xl/pivotTables/'))
   const knownPath = (path: string) =>
     path === '[Content_Types].xml' ||
     path.startsWith('_rels/') ||
@@ -725,6 +726,7 @@ function buildFidelityRecords(input: {
     fidelityRecord('macros', macroParts, macroParts.length ? 'Macro project parts are present but macro-enabled workbooks are not accepted.' : 'No VBA project part detected.', macroParts.length ? 'unsupported' : 'not-inspected'),
     fidelityRecord('external-links', externalParts.length || input.externalTargets.length ? [...externalParts, 'xl/workbook.xml'] : [], (externalParts.length + input.externalTargets.length) + ' external-link package parts or relationships detected; no target was fetched.'),
     fidelityRecord('boolean-cells', booleanCellParts, booleanCells + ' Boolean-typed worksheet cells detected from OOXML cell type attributes.'),
+    fidelityRecord('pivot-tables', pivotTableParts, pivotTableParts.length + ' pivot-table definition parts detected; pivot caches and source relationships remain read-only.'),
     fidelityRecord('unknown-package-parts', unknownParts, unknownParts.length + ' unclassified package parts remain in the immutable source file.'),
   ]
 }
