@@ -7,7 +7,7 @@ export type DateOrder = 'dmy' | 'mdy' | 'ymd' | 'ambiguous'
 export type DecimalStyle = 'dot' | 'comma' | 'ambiguous'
 
 export interface PatternDetectionOptions {
-  dateOrder?: Exclude<DateOrder, 'ambiguous'>
+  dateOrder?: 'dmy' | 'mdy'
   decimalStyle?: Exclude<DecimalStyle, 'ambiguous'>
   sampleLimit?: number
   examplesPerColumn?: number
@@ -64,10 +64,17 @@ function dateEvidence(value: string, preferred?: 'dmy' | 'mdy'): { valid: boolea
   if (!match) return { valid: false, ambiguous: false, order: 'ambiguous' }
   const first = Number(match[1]), second = Number(match[2]), rawYear = Number(match[3])
   const year = rawYear < 100 ? (rawYear >= 50 ? 1900 + rawYear : 2000 + rawYear) : rawYear
-  if (first > 12 && second <= 12) return { valid: second >= 1 && first <= 31, ambiguous: false, order: 'dmy' }
-  if (second > 12 && first <= 12) return { valid: first >= 1 && second <= 31, ambiguous: false, order: 'mdy' }
+  const calendarValid = (month: number, day: number): boolean => {
+    const date = new Date(Date.UTC(year, month - 1, day))
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  }
+  if (first > 12 && second <= 12) return { valid: calendarValid(second, first), ambiguous: false, order: 'dmy' }
+  if (second > 12 && first <= 12) return { valid: calendarValid(first, second), ambiguous: false, order: 'mdy' }
   if (first >= 1 && first <= 12 && second >= 1 && second <= 12) {
-    return { valid: true, ambiguous: true, order: preferred ?? 'ambiguous' }
+    const order = preferred ?? 'ambiguous'
+    const valid = preferred === 'dmy' ? calendarValid(second, first)
+      : preferred === 'mdy' ? calendarValid(first, second) : calendarValid(first, second) || calendarValid(second, first)
+    return { valid, ambiguous: preferred === undefined, order }
   }
   return { valid: false, ambiguous: false, order: 'ambiguous' }
 }
