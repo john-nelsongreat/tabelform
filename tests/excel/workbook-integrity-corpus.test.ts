@@ -57,6 +57,25 @@ const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'images-drawings': ['images'],
   'excel-produced-image-drawing': ['images'],
   'external-workbook-relationship': ['external-links'],
+  'activex-quarantine': ['unknown-package-parts'],
+  'boolean-cells': ['unknown-package-parts'],
+  'chart-sheet': ['charts'],
+  'comma-sheet-names': ['unknown-package-parts'],
+  'complex-ooxml': ['unknown-package-parts'],
+  'conditional-formatting': ['styles'],
+  'custom-xml-mappings': ['unknown-package-parts'],
+  'dialog-sheet': ['hidden-sheets'],
+  'extension-list': ['unknown-package-parts'],
+  'headers-footers': ['unknown-package-parts'],
+  'hostile-xml-quarantine': ['unknown-package-parts'],
+  'large-workbook': ['unknown-package-parts'],
+  'legacy-comment-form-control': ['comments', 'unknown-package-parts'],
+  'multi-sheet-business-data': ['defined-names'],
+  'pivot-table': ['tables', 'unknown-package-parts'],
+  'pivot-table-table-source': ['tables', 'unknown-package-parts'],
+  'shared-string-xml-escaping': ['unknown-package-parts'],
+  'unicode-sheet-name': ['unknown-package-parts'],
+  'wide-worksheet': ['unknown-package-parts'],
 }
 
 describe('B6.7 workbook integrity and regression corpus', () => {
@@ -133,6 +152,7 @@ describe('B6.7 workbook integrity and regression corpus', () => {
       expect(workbook.fidelity.every((record) => record.status !== 'lost'), entry.id).toBe(true)
 
       for (const feature of entry.features) {
+        expect(featureRecords[feature], `${entry.id}: feature ${feature} has no fidelity mapping`).toBeDefined()
         for (const recordName of featureRecords[feature] ?? []) {
           const record = fidelityByFeature.get(recordName)
           expect(record, `${entry.id}: missing ${recordName} fidelity record`).toBeDefined()
