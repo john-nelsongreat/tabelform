@@ -734,7 +734,9 @@ Suggest likely dates, numbers, categories, identifiers, phone-like values and in
 **Required verification:** Diverse locale/format fixtures, ambiguous cases, confidence calibration checks and proof that detection is non-mutating.
 
 ### B7.5 — Implement recommendation and preview pipeline
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
+
+**Implementation evidence (2026-12-19):** Branch `batch7-5-recommendation-preview-pipeline` adds issue-to-recommendation conversion with stable dataset-revision fingerprints, risk statements and before/after previews. Exact duplicate removal is the only immediately executable suggestion and is exposed only after explicit approval; missing values and type/format anomalies require manual choices. Dismissals are revision-scoped. Tests cover preview correctness, no mutation before approval, approval gating, dismissal and stale-report rejection. Exact-head CI pending.
 
 Convert findings into actionable suggestions. Every suggestion must state the issue, proposed operation, expected affected records, risks and preview. Require explicit approval before applying changes. Allow dismissing suggestions and avoid repeatedly presenting dismissed items without a meaningful data change.
 
