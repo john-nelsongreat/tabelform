@@ -87,22 +87,20 @@ export function DataQualityCentre({ quality, profile, issues, recommendations, o
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby="quality-columns-heading" className="min-w-0">
           <h3 id="quality-columns-heading" className="mb-2 text-base font-semibold text-ink">Column profile</h3>
-          <div role="region" aria-label="Column quality profile table" tabIndex={0} className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface-muted text-ink-muted">
-                <tr><th scope="col" className="p-2">Column</th><th scope="col" className="p-2">Detected</th><th scope="col" className="p-2">Confidence</th><th scope="col" className="p-2">Empty</th></tr>
-              </thead>
-              <tbody>
-                {profile.columns.map((column) => (
-                  <tr key={column.columnId} className="border-t border-line">
-                    <th scope="row" className="p-2 font-medium text-ink">{column.displayName}</th>
-                    <td className="p-2 text-ink-muted">{column.inferredKind}</td>
-                    <td className="p-2 tabular-nums text-ink-muted">{Math.round(column.inferenceConfidence * 100)}%</td>
-                    <td className="p-2 tabular-nums text-ink-muted">{column.emptyCount.toLocaleString()}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div role="region" aria-label="Column quality profiles" tabIndex={0} className="overflow-x-auto rounded-lg border border-line">
+            <ul className="min-w-[28rem] divide-y divide-line">
+              {profile.columns.map((column) => (
+                <li key={column.columnId} className="grid grid-cols-2 gap-2 p-3 sm:grid-cols-4">
+                  <div className="col-span-2 sm:col-span-4">
+                    <p className="text-sm font-medium text-ink">{column.displayName}</p>
+                  </div>
+                  <dl><dt className="text-xs text-ink-muted">Detected</dt><dd className="text-sm text-ink">{column.inferredKind}</dd></dl>
+                  <dl><dt className="text-xs text-ink-muted">Confidence</dt><dd className="text-sm tabular-nums text-ink">{Math.round(column.inferenceConfidence * 100)}%</dd></dl>
+                  <dl><dt className="text-xs text-ink-muted">Empty</dt><dd className="text-sm tabular-nums text-ink">{column.emptyCount.toLocaleString()}</dd></dl>
+                  <dl><dt className="text-xs text-ink-muted">Non-empty</dt><dd className="text-sm tabular-nums text-ink">{column.nonEmptyCount.toLocaleString()}</dd></dl>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
