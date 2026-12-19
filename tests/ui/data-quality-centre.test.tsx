@@ -7,6 +7,7 @@ import { DataQualityCentre } from '../../src/ui/clean/DataQualityCentre'
 import type { DatasetQualityDimensions } from '../../src/core/shared/quality-metrics'
 import type { DatasetViewProfile } from '../../src/core/shared/profile'
 import type { DatasetQualityIssueReport } from '../../src/core/shared/quality-issues'
+import type { QualityRecommendation } from '../../src/core/shared/recommendations'
 
 const quality: DatasetQualityDimensions = {
   datasetId: 'csv-1', workspace: 'csv', workbookId: null, worksheetId: null, worksheetName: null,
@@ -43,6 +44,37 @@ describe('DataQualityCentre', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter quality findings' }), { target: { value: 'error' } })
     expect(screen.getByText('No findings match this filter.')).toBeTruthy()
   })
+  test('shows before/after preview risks and allows dismissing a suggestion for the current revision', () => {
+    const recommendation: QualityRecommendation = {
+      id: 'csv-1:r1:duplicate-record:2:c1',
+      datasetId: 'csv-1',
+      datasetRevision: 1,
+      rule: 'duplicate-record',
+      operation: 'remove-duplicate-records',
+      title: 'Review duplicate records',
+      issue: 'Two duplicate rows were found.',
+      expectedAffectedRecords: 1,
+      risks: ['Repeated transactions may be legitimate.'],
+      preview: {
+        affectedRows: [2, 4],
+        affectedColumns: ['Name'],
+        before: { rowCount: 4, issueCount: 1 },
+        after: { expectedRowCount: 3, expectedIssueCount: 0 },
+        sampleReferences: [{ rowIndex: 4, sourceRow: null, columnIndex: 1, columnId: 'c1', columnName: 'Name' }],
+        explanation: 'One repeated row would be removed.',
+      },
+      status: 'awaiting-approval',
+      approvalRequired: true,
+    }
+    render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[recommendation]} />)
+    expect(screen.getByText(/Before: 4 rows/)).toBeTruthy()
+    expect(screen.getByText(/After: 3 rows estimated/)).toBeTruthy()
+    expect(screen.getByText(/Repeated transactions may be legitimate/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss suggestion' }))
+    expect(screen.queryByRole('heading', { name: 'Review duplicate records' })).toBeNull()
+    expect(screen.getByText('No suggestions are available from the current findings.')).toBeTruthy()
+  })
+
   test('shows selected finding details and source references', () => {
     render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} />)
     expect(screen.getByText(/Affected: row 4, Name/)).toBeTruthy()
