@@ -2,7 +2,7 @@
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CleanPage } from '../../src/ui/CleanPage'
 import { CleaningSessionProvider } from '../../src/ui/cleaning-session'
@@ -10,6 +10,10 @@ import { useCleaningSession, type CleaningSessionValue } from '../../src/ui/clea
 import { ImportPage } from '../../src/ui/ImportPage'
 import { ImportSessionProvider } from '../../src/ui/import-session'
 import { useImportSession, type ImportSessionValue } from '../../src/ui/import-session-context'
+
+vi.mock('../../src/ui/clean/UnifiedImportEntry', () => ({
+  UnifiedImportEntry: () => <button type="button">Import</button>,
+}))
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 
