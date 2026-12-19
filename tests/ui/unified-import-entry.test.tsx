@@ -4,14 +4,14 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { UnifiedImportEntry } from '../../src/ui/clean/UnifiedImportEntry'
 
-const { mockImport, mockAdopt, mockNavigate, mockDetectFormat } = vi.hoisted(() => ({ mockImport: vi.fn(), mockAdopt: vi.fn(), mockNavigate: vi.fn(), mockDetectFormat: vi.fn() }))
+const { mockImport, mockAdopt, mockNavigate, mockDetectFormat, mockSearch } = vi.hoisted(() => ({ mockImport: vi.fn(), mockAdopt: vi.fn(), mockNavigate: vi.fn(), mockDetectFormat: vi.fn(), mockSearch: '' }))
 vi.mock('../../src/ui/compute/compute-engine-context', () => ({ useComputeEngine: () => ({ import: mockImport }) }))
 vi.mock('../../src/ui/import-session-context', () => ({ useImportSession: () => ({ adoptImport: mockAdopt }) }))
 vi.mock('../../src/core/import/read-file', () => ({ readFileBytes: vi.fn(async () => new Uint8Array([65, 44, 66, 10, 49, 44, 50])) }))
 vi.mock('../../src/core/import/detect-format', () => ({ detectFormat: mockDetectFormat }))
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
-  return { ...actual, useNavigate: () => mockNavigate, useLocation: () => ({ search: '' }) }
+  return { ...actual, useNavigate: () => mockNavigate, useLocation: () => ({ search: mockSearch }) }
 })
 
 describe('UnifiedImportEntry', () => {
@@ -20,6 +20,7 @@ describe('UnifiedImportEntry', () => {
     mockAdopt.mockReset()
     mockNavigate.mockReset()
     mockDetectFormat.mockReset()
+    mockSearch = ''
     mockDetectFormat.mockReturnValue({ format: 'unknown', reason: 'test', hints: { extension: null, mimeType: null } })
     mockImport.mockResolvedValue({
       ok: true,
@@ -54,6 +55,34 @@ describe('UnifiedImportEntry', () => {
     fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/excel?unified=1', { state: { unifiedImportFile: file } }))
     expect(mockAdopt).not.toHaveBeenCalled()
+  })
+
+  test('does not replace the active dataset when CSV validation fails', async () => {
+    mockDetectFormat.mockReturnValue({ format: 'csv', reason: 'text', hints: { extension: '.csv', mimeType: 'text/csv' } })
+    mockImport.mockResolvedValue({ ok: false, errors: [{ message: 'CSV validation failed.' }] })
+    render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
+    const file = new File(['bad'], 'invalid.csv', { type: 'text/csv' })
+    fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('CSV validation failed'))
+    expect(mockAdopt).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  test('preserves project context when routing an XLSX workbook', async () => {
+    mockSearch = '?projectId=project-7'
+    mockDetectFormat.mockReturnValue({ format: 'xlsx', reason: 'xlsx package', hints: { extension: '.xlsx', mimeType: null } })
+    render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
+    const file = new File(['workbook'], 'project.xlsx')
+    fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/excel?projectId=project-7&unified=1', { state: { unifiedImportFile: file } }))
+  })
+
+  test('does nothing when the file picker is cancelled', () => {
+    render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
+    fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [] } })
+    expect(mockImport).not.toHaveBeenCalled()
+    expect(mockAdopt).not.toHaveBeenCalled()
+    expect(mockNavigate).not.toHaveBeenCalled()
   })
 
   test('rejects unsupported file types with an accessible message', async () => {
