@@ -23,6 +23,26 @@ describe('quality recommendation and preview pipeline', () => {
     expect(result.recommendations[0]?.risks.length).toBeGreaterThan(0)
   })
 
+  test('counts only the repeated row as affected, not its retained original', () => {
+    const duplicate: QualityIssue = {
+      id: 'duplicate-record:1:4',
+      rule: 'duplicate-record',
+      severity: 'warning',
+      message: 'Repeated record',
+      explanation: 'The full row exactly matches an earlier record.',
+      sampled: false,
+      references: [
+        { rowIndex: 2, sourceRow: null, columnIndex: null, columnId: null, columnName: null },
+        { rowIndex: 5, sourceRow: null, columnIndex: null, columnId: null, columnName: null },
+      ],
+    }
+    const result = buildQualityRecommendations(report([duplicate]), 3)
+    expect(result.recommendations[0]).toMatchObject({
+      expectedAffectedRecords: 1,
+      preview: { affectedRows: [2, 5], after: { expectedRowCount: 9 } },
+    })
+  })
+
   test('missing values are review-only and never invent a replacement', () => {
     const result = buildQualityRecommendations(report([issue('missing-value', 4, 'Amount')]), 1)
     expect(result.recommendations[0]).toMatchObject({ operation: 'review-missing-values', approvalRequired: true })
