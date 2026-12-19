@@ -154,6 +154,12 @@ export function ExcelImportPage() {
 
   const effectiveTargetProjectId = targetProjectId || availableProjects[0]?.id || ''
 
+  useEffect(() => {
+    if (queryProjectId !== null && availableProjects.some((project) => project.id === queryProjectId)) {
+      setTargetProjectId(queryProjectId)
+    }
+  }, [availableProjects, queryProjectId])
+
   useEffect(() => releaseDownload, [])
 
   useEffect(() => {
