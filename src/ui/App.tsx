@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import {
   BookOpen,
-  FileSpreadsheet,
-  FileUp,
   FolderOpen,
   House,
   ListChecks,
@@ -15,7 +13,7 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
@@ -86,12 +84,34 @@ const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
 
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
   { to: '/', label: 'Home', icon: House, end: true },
-  { to: '/import', label: 'Import CSV', icon: FileUp, end: false },
-  { to: '/excel', label: 'Import Excel', icon: FileSpreadsheet, end: false },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
+
+function CsvImportRoute() {
+  const [params] = useSearchParams()
+  return params.get('unified') === '1' || (params.has('projectId') && params.has('reopenedDataset'))
+    ? <ImportPage />
+    : <Navigate to="/clean" replace />
+}
+
+function ExcelImportRoute() {
+  const [params] = useSearchParams()
+  const { state } = useLocation()
+  const pendingFile = typeof File !== 'undefined' && typeof state === 'object' && state !== null
+    && 'unifiedImportFile' in state && state.unifiedImportFile instanceof File
+  const projectRestore = params.has('projectId') && params.has('workbookId')
+  return pendingFile || params.get('unified') === '1' || projectRestore
+    ? (
+      <ExcelEngineProvider>
+        <ExcelSessionProvider>
+          <ExcelImportPage />
+        </ExcelSessionProvider>
+      </ExcelEngineProvider>
+    )
+    : <Navigate to="/clean" replace />
+}
 
 /**
  * The boundary is keyed by pathname, so navigating away from a crashed page
@@ -103,17 +123,8 @@ function RoutedContent() {
     <ErrorBoundary key={pathname}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/import" element={<ImportPage />} />
-        <Route
-          path="/excel"
-          element={
-            <ExcelEngineProvider>
-              <ExcelSessionProvider>
-                <ExcelImportPage />
-              </ExcelSessionProvider>
-            </ExcelEngineProvider>
-          }
-        />
+        <Route path="/import" element={<CsvImportRoute />} />
+        <Route path="/excel" element={<ExcelImportRoute />} />
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
