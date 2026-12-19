@@ -477,7 +477,7 @@ describe('Excel import screen', () => {
     fireEvent.change(input, { target: { files: [new File(['invalid'], 'broken.xlsx')] } })
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Rejected second workbook'))
     expect(previewTable()).toHaveTextContent('00123')
-    expect(screen.getByRole('button', { name: 'Save selected worksheets' })).toBeEnabled()
+    expect(worksheetCheckbox('Data')).toBeChecked()
   })
 
   it('surfaces a background Worker failure and can retry full inspection', async () => {
@@ -494,7 +494,7 @@ describe('Excel import screen', () => {
 
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        'The Excel background Worker failed.',
+        'The Excel background worker stopped unexpectedly.',
       ),
     )
     expect(screen.getByRole('alert')).toHaveTextContent('stopped unexpectedly')
