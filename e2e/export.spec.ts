@@ -27,8 +27,9 @@ function ensureLargeFixture(): void {
 }
 
 async function openWorkspace(page: Page, file: string): Promise<void> {
-  await page.goto(at('/import'))
-  await page.setInputFiles('#csv-file', fixture(file))
+  await page.goto(at('/clean'))
+  await page.getByRole('button', { name: 'Import' }).click()
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture(file))
   await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('records')
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
@@ -254,8 +255,9 @@ test.describe('export screen at 1440 px', () => {
 
   test('names the cleaned file after the imported file', async ({ page }) => {
     await installDownloadCapture(page)
-    await page.goto(at('/import'))
-    await page.setInputFiles('#csv-file', {
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'Staff Data (final).csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1,Ada\n', 'utf8'),
@@ -366,8 +368,9 @@ test.describe('export screen at 1440 px', () => {
     await installDownloadCapture(page)
     ensureLargeFixture()
 
-    await page.goto(at('/import'))
-    await page.setInputFiles('#csv-file', LARGE_FIXTURE)
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(LARGE_FIXTURE)
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText(
       `${LARGE_FIXTURE_ROWS.toLocaleString('en-US')} records`,
