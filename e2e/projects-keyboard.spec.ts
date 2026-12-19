@@ -176,7 +176,7 @@ test.describe('projects keyboard operation', () => {
     // AppShell moves focus to the first navigation link on the next animation frame.
     // Wait for that intentional focus move before testing the subsequent tab sequence.
     await expect.poll(() => activeName(page)).toBe('Home')
-    const navOrder = await tabTimes(page, 5)
+    const navOrder = await tabTimes(page, 4)
     expect(navOrder).toEqual(['Home', 'Cleaning', 'Recipes', 'Projects'])
 
     // Tabbing past the last navigation link enters the page content instead of
