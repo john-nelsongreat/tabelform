@@ -349,12 +349,12 @@ export function RecipesPage() {
             later.
           </p>
           <p className={PROSE}>
-            No recipes are saved yet — import a CSV file, add steps in the cleaning workspace, and
-            save them as a recipe.
+            No recipes are saved yet — import a CSV or Excel file from the Cleaning workspace, add steps,
+            and save them as a recipe.
           </p>
           <p>
-            <Link to="/import" className={LINK}>
-              Import a CSV file
+            <Link to="/clean" className={LINK}>
+              Open Cleaning workspace
             </Link>
           </p>
         </section>
