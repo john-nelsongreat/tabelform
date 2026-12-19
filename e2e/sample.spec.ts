@@ -66,14 +66,10 @@ test.describe('sample data at 1440 px', () => {
   test('opens the bundled sample from Home through the normal import path', async ({ page }) => {
     await openSampleFromHome(page)
 
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('6 columns')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('sample-customers.csv')
-    await expect(page.getByRole('heading', { name: 'Warnings' })).toHaveCount(0)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Download original file' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Continue to cleaning' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
+    await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
+    await expect(page.getByRole('table')).toBeVisible()
+    await expect(page.getByText('sample-customers.csv')).toBeVisible()
   })
 
   test('offers the sample in the import empty state until a real upload replaces it', async ({
