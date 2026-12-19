@@ -26,6 +26,17 @@ describe('app shell', () => {
     ).toBeInTheDocument()
   })
 
+  it('keeps only the four primary destinations after import consolidation', () => {
+    renderAt('/')
+    const navigation = screen.getByRole('navigation', { name: 'Main' })
+    expect(navigation.querySelector('a[href="/"]')).toHaveTextContent('Home')
+    expect(navigation.querySelector('a[href="/clean"]')).toHaveTextContent('Cleaning')
+    expect(navigation.querySelector('a[href="/recipes"]')).toHaveTextContent('Recipes')
+    expect(navigation.querySelector('a[href="/projects"]')).toHaveTextContent('Projects')
+    expect(screen.queryByRole('link', { name: 'Import CSV' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
+  })
+
   it('renders not found for an unknown route', () => {
     renderAt('/does-not-exist')
 
