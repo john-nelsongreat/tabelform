@@ -129,6 +129,7 @@ export function ExcelImportPage() {
   const routedUnifiedFile = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
+  const [qualityFocus, setQualityFocus] = useState<{ rowIndex: number | null; columnId: string | null }>({ rowIndex: null, columnId: null })
   const headerRowInput = useRef<HTMLInputElement>(null)
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -789,6 +790,7 @@ export function ExcelImportPage() {
           profile={qualityBundle.profile}
           issues={qualityBundle.issues}
           recommendations={qualityBundle.recommendations}
+          onNavigateToReference={(rowIndex, columnId) => setQualityFocus({ rowIndex, columnId })}
         />
       )}
 
@@ -804,6 +806,8 @@ export function ExcelImportPage() {
             regionLabel={`Preview rows for worksheet ${preview.projection.worksheetName}`}
             emptyMessage="The selected header row has no data rows under it."
             showHidden={false}
+            focusRowIndex={qualityFocus.rowIndex}
+            focusColumnId={qualityFocus.columnId}
           />
         </section>
       )}
