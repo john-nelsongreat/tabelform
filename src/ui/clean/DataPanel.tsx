@@ -17,6 +17,8 @@ interface DataPanelProps {
   showHidden: boolean
   onToggleHidden: () => void
   isCellChanged: (rowIndex: number, columnIndex: number) => boolean
+  focusRowIndex?: number | null
+  focusColumnId?: string | null
 }
 
 export function DataPanel({
@@ -30,6 +32,8 @@ export function DataPanel({
   showHidden,
   onToggleHidden,
   isCellChanged,
+  focusRowIndex = null,
+  focusColumnId = null,
 }: DataPanelProps) {
   return (
     <section aria-labelledby="data-heading" className="flex flex-col gap-3">
@@ -84,6 +88,8 @@ export function DataPanel({
             regionLabel={view === 'cleaned' ? 'Cleaned data rows' : 'Imported data rows'}
             emptyMessage="The header has no data records under it."
             showHidden={showHidden}
+            focusRowIndex={view === 'imported' ? focusRowIndex : null}
+            focusColumnId={view === 'imported' ? focusColumnId : null}
             {...(view === 'cleaned' ? { isCellChanged } : {})}
           />
         </>
