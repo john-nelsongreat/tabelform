@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { columnDisplayNames } from '../../core/import/dataset'
 import type { ColumnRef, Operation } from '../../core/schemas/operations'
@@ -14,6 +14,7 @@ import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
 import { ALERT_CARD, LINK, PROSE, PROSE_SMALL, WARNING_CARD } from '../styles'
 import { DataPanel, type TableView } from './DataPanel'
+import { SampleDataBlock } from '../sample-data'
 import { DataQualityCentre } from './DataQualityCentre'
 import {
   describeOperation,
@@ -47,6 +48,7 @@ function selectable(columns: readonly Column[], ids: readonly string[]): Column[
 }
 
 export function CleaningWorkspace() {
+  const navigate = useNavigate()
   const { fileName, result: importResult, isReading, importRevision } = useImportSession()
   const {
     operations,
@@ -140,6 +142,7 @@ export function CleaningWorkspace() {
         <p className={PROSE_SMALL}>
           This screen works on the dataset loaded in this browser session. You can import a CSV or Excel workbook, or replay a saved recipe.
         </p>
+        <SampleDataBlock onOpened={() => navigate('/import?unified=1')} />
         {importResult !== null && !importResult.ok && (
           <p className="text-sm text-danger">
             The last import failed. Check the import screen for the exact error.
