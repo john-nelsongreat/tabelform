@@ -126,6 +126,7 @@ export function ExcelImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
+  const routedUnifiedFile = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
   const headerRowInput = useRef<HTMLInputElement>(null)
@@ -280,7 +281,8 @@ export function ExcelImportPage() {
     : null
 
   useEffect(() => {
-    if (pendingUnifiedFile === null) return
+    if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
+    routedUnifiedFile.current = pendingUnifiedFile
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
     navigate(`/excel?${params.toString()}`, { replace: true, state: null })
