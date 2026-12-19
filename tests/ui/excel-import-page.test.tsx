@@ -302,7 +302,7 @@ describe('Excel import screen', () => {
     const summary = await screen.findByText('Data Quality Centre · Data')
     fireEvent.click(summary)
     expect(screen.getByRole('heading', { name: 'Data Quality Centre' })).toBeInTheDocument()
-    expect(screen.getByText(/Workbook:.*excel-workbook-/)).toBeInTheDocument()
+    expect(screen.getByText(/Data · \d+ rows · \d+ columns/)).toBeInTheDocument()
   })
 
   it('keeps the project selected in the unified import route as the XLSX save destination', async () => {
