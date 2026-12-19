@@ -223,7 +223,7 @@ type RouteKey = 'shell' | 'clean' | 'recipes'
 async function prepare(page: Page, route: RouteKey): Promise<void> {
   if (route === 'shell') return
   if (route === 'clean') {
-    await page.goto(at('/import'))
+    await page.goto(at('/import?unified=1'))
     await page.getByRole('button', { name: 'Try the sample file' }).click()
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()

@@ -742,15 +742,17 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 **Required verification:** Recommendation correctness, preview consistency, approval/cancel behavior and no-mutation-before-approval tests.
 
 ### B7.6 — Build the Data Quality Centre UI
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — CI PASSED**
 
-**Implementation evidence (2026-12-19):** Fresh branch `batch7-6-data-quality-centre-ui-main` adds a reusable, accessible Data Quality Centre to both the CSV Cleaning workspace and active Excel worksheet. It presents quality metrics and denominators, column profiles, severity-filtered findings, source row/column references with navigation to the affected table row, and risk-labelled before/after suggestions with revision-scoped dismissal. Excel quality is worksheet-scoped and expandable beside the preview. Component tests cover CSV/Excel identity, metrics, filters, findings and references. Exact-head CI pending.
+**Integration evidence (2026-12-19):** PR #98 merged to main as `ecc1aaa4bb1be8501c3692c8f0278abb941e2845`; exact-head CI run `50468899476` passed, including typecheck, lint, unit tests, production build, Chromium E2E and independent workbook verification. The reusable Data Quality Centre is scoped to CSV datasets and active Excel worksheets; it shows metrics, column profiles, filtered findings, explanations, source-row/column navigation, and revision-scoped, risk-labelled previews. Owner verification is deferred until Batch 7 exit.
+
 
 
 ### B7.7 — Consolidate CSV and Excel import entry points
-[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED TO BATCH EXIT**
+[~] **IN PROGRESS — FINAL BATCH TASK**
 
-**Implementation evidence (2026-12-19):** Unified entry work is underway on branch `batch7-7-unified-import-entry-stacked`: one Cleaning workspace Import picker, content-based CSV/XLSX detection, CSV validation before active-session adoption, routing into the existing separate CSV/Excel engines, consolidated four-item navigation, stale route redirection and project-context preservation. Exact-head CI and final end-to-end journey verification pending.
+**Implementation evidence (2026-12-19):** Branch `batch7-7-unified-import-entry-final` adds one Import action to the Cleaning workspace; a single content-detected CSV/XLSX picker; CSV encoding, delimiter and header retry controls that preserve the active dataset until successful validation; XLSX package preflight before replacing the active Excel session; routing into the existing CSV preview or Excel Worker/worksheet flow; consolidated Home/Cleaning/Recipes/Projects navigation; stale bare-route redirects; and project-context preservation for both formats. Focused tests cover format routing, unsupported files, cancellation, failed CSV validation, settings retry, project context, navigation, accessibility and existing Excel worksheet behavior. Exact-head CI pending. Owner walkthrough remains deferred to the Batch 7 exit.
+
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations

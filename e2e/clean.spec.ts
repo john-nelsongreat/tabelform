@@ -10,8 +10,9 @@ const MIDDLE_DOT = String.fromCharCode(0xb7)
 const PREVIEW_OUT_OF_DATE = 'Preview is out of date — preview again'
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function continueToCleaning(page: Page): Promise<void> {
@@ -31,7 +32,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
@@ -71,7 +72,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('empty-rows-variants.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('empty-rows-variants.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('7 records')
     await continueToCleaning(page)
 
@@ -109,7 +110,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
@@ -145,7 +146,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('leading-zeros-long-ids.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('leading-zeros-long-ids.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
 
@@ -171,7 +172,7 @@ test.describe('cleaning workspace at 1440 px', () => {
     // Input method for this upload: setInputFiles with an in-memory buffer, so this test
     // creates the 250-record file itself instead of adding another fixture.
     const lines = Array.from({ length: 250 }, (_, index) => `${index},  value ${index}  `)
-    await page.setInputFiles('#csv-file', {
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( {
       name: 'many-rows.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from(`id,note\n${lines.join('\n')}\n`),
@@ -219,7 +220,7 @@ test.describe('cleaning workspace at 375 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('leading-zeros-long-ids.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('leading-zeros-long-ids.csv'))
     await continueToCleaning(page)
 
     await page.getByRole('button', { name: 'Add step' }).click()

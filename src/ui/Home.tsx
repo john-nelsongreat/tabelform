@@ -52,18 +52,10 @@ export function Home() {
       )}
       <p className="text-ink-muted">
         <Link
-          to="/import"
+          to="/clean"
           className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
-          Import a CSV
-        </Link>
-      </p>
-      <p className="text-ink-muted">
-        <Link
-          to="/excel"
-          className="rounded-sm font-medium text-ink underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
-          Preview an Excel worksheet
+          Open Cleaning to import a CSV or Excel file
         </Link>
       </p>
       <p className="text-ink-muted">
@@ -74,7 +66,7 @@ export function Home() {
           Saved recipes
         </Link>
       </p>
-      <SampleDataBlock onOpened={() => navigate('/import')} />
+      <SampleDataBlock onOpened={() => navigate('/clean')} />
     </section>
   )
 }

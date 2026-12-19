@@ -9,10 +9,9 @@ import { buildMultiWorksheetFixture, buildWorksheetFixture } from '../tests/supp
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 async function openExcelScreen(page: Page): Promise<void> {
-  await page.goto(at('/excel'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Preview an Excel worksheet',
-  )
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 function fixturePath(name: string, bytes?: Uint8Array): string {
@@ -49,7 +48,7 @@ test.describe('Excel worksheet preview', () => {
     })
 
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
 
     const table = page.getByRole('table')
     await expect(table).toBeVisible({ timeout: 30_000 })
@@ -109,8 +108,7 @@ test.describe('Excel worksheet preview', () => {
     page,
   }) => {
     await openExcelScreen(page)
-    await page.setInputFiles(
-      '#excel-file',
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
       fixturePath('multi.xlsx', buildMultiWorksheetFixture()),
     )
 
@@ -158,7 +156,7 @@ test.describe('Excel worksheet preview', () => {
     page,
   }) => {
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('broken.txt'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('broken.txt'))
 
     await expect(page.getByRole('alert')).toContainText(
       'The workbook could not be inspected safely.',
@@ -174,7 +172,7 @@ test.describe('Excel worksheet preview', () => {
     // width pushed the page to 400 px at a 375 px viewport; 340 px reproduces it on every platform.
     await page.setViewportSize({ width: 340, height: 900 })
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
 
     const sizes = await page.evaluate(() => ({
@@ -196,7 +194,7 @@ test.describe('Excel worksheet preview', () => {
     })
 
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
 
     await expect(page.getByRole('alert')).toContainText('The Excel background Worker failed.')
     await expect(page.getByRole('alert')).toContainText(

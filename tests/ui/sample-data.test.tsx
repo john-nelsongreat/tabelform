@@ -24,9 +24,8 @@ async function clickSample(): Promise<void> {
   await waitFor(
     () => {
       if (
-        screen.queryByText('File: sample-customers.csv') === null
-        || screen.queryByText('30 records') === null
-        || screen.queryByText('6 columns') === null
+        screen.queryAllByText(/sample-customers\.csv/).length === 0
+        || (screen.queryByRole('table') === null && screen.queryByRole('button', { name: 'Download original file' }) === null)
       ) {
         throw new Error('the sample import has not finished parsing')
       }
@@ -42,28 +41,20 @@ describe('sample data entry points', () => {
     expect(screen.getByRole('button', { name: 'Try the sample file' })).toBeInTheDocument()
   })
 
-  it('shows the sample button in the import empty state and hides it once a file is open', async () => {
-    renderAt('/import')
+  it('shows the sample button in the Cleaning empty state and hides it once a file is open', async () => {
+    renderAt('/clean')
 
     expect(screen.getByRole('heading', { level: 2, name: 'Sample data (fictional)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try the sample file' })).toBeInTheDocument()
 
-    const input = screen.getByLabelText('Choose a CSV file')
-    await act(async () => {
-      fireEvent.change(input, { target: { files: [new File([new TextEncoder().encode('id,name\n1,Ada\n').buffer], 'mine.csv')] } })
-    })
-    await waitFor(
-      () => {
-        if (screen.queryByText('File: mine.csv') === null) throw new Error('the upload has not finished')
-      },
-    )
+    await clickSample()
 
     expect(screen.queryByRole('button', { name: 'Try the sample file' })).toBeNull()
     expect(screen.queryByRole('heading', { level: 2, name: 'Sample data (fictional)' })).toBeNull()
   })
 
   it('names the helper activities the sample supports', () => {
-    renderAt('/import')
+    renderAt('/clean')
 
     expect(screen.getByText(/fictional customer list/)).toBeInTheDocument()
     expect(screen.getByText(/removing empty rows and duplicates/)).toBeInTheDocument()
@@ -78,10 +69,9 @@ describe('sample data entry points', () => {
 
     await clickSample()
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Import a CSV' })).toBeInTheDocument()
-    expect(screen.getByText('File: sample-customers.csv')).toBeInTheDocument()
-    expect(screen.getByText('30 records')).toBeInTheDocument()
-    expect(screen.getByText('6 columns')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
+    expect(screen.getByText('sample-customers.csv', { exact: true })).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 })
 
@@ -105,7 +95,7 @@ describe('sample data original download', () => {
   })
 
   it('downloads the original file with exactly the bundled bytes', async () => {
-    renderAt('/import')
+    renderAt('/clean')
 
     await clickSample()
     fireEvent.click(screen.getByRole('button', { name: 'Download original file' }))
