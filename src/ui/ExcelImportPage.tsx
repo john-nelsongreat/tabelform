@@ -3,6 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ExcelExtractionWarning, ExcelExtractionWarningCode } from '../core/excel/extract'
 import type { ExcelWorksheet } from '../core/excel/model'
+import { sharedDatasetViewFromExcelProjection } from '../core/shared/dataset-view'
+import { measureDatasetQualityDimensions } from '../core/shared/quality-metrics'
+import { profileDatasetView } from '../core/shared/profile'
+import { detectDatasetQualityIssues } from '../core/shared/quality-issues'
+import { buildQualityRecommendations } from '../core/shared/recommendations'
 import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
 import { MAX_FILE_BYTES, WARN_FILE_BYTES } from '../core/import/limits'
 import { readFileBytes } from '../core/import/read-file'
@@ -15,6 +20,7 @@ import {
   type ExcelWorksheetExtractionStatus,
 } from './excel/excel-session-context'
 import { PagedTable } from './PagedTable'
+import { DataQualityCentre } from './clean/DataQualityCentre'
 import { ExcelWorksheetOperationsPanel } from './excel/ExcelWorksheetOperationsPanel'
 import {
   ALERT_CARD,
@@ -147,6 +153,20 @@ export function ExcelImportPage() {
   )
 
   const effectiveTargetProjectId = targetProjectId || availableProjects[0]?.id || ''
+
+  const qualityBundle = useMemo(() => {
+    if (activeWorksheet === null || activeWorksheet.operations.projection === null || activeWorksheet.extraction === null) return null
+    const shared = sharedDatasetViewFromExcelProjection(
+      activeWorksheet.operations.projection,
+      activeWorksheet.extraction.valueSemantics,
+    )
+    const quality = measureDatasetQualityDimensions(shared)
+    const profile = profileDatasetView(shared)
+    const issues = detectDatasetQualityIssues(shared)
+    if (!quality.ok || !profile.ok || !issues.ok) return null
+    const recommendations = buildQualityRecommendations(issues.report, Math.max(1, activeWorksheet.operations.version))
+    return { quality: quality.quality, profile: profile.profile, issues: issues.report, recommendations: recommendations.recommendations }
+  }, [activeWorksheet])
 
   useEffect(() => releaseDownload, [])
 
@@ -715,6 +735,20 @@ export function ExcelImportPage() {
             )
           })}
         </section>
+      )}
+
+      {qualityBundle !== null && (
+        <details className="rounded-lg border border-line bg-surface p-3">
+          <summary className="cursor-pointer text-base font-semibold text-ink">Data Quality Centre · {activeWorksheet?.worksheet.name ?? 'Worksheet'}</summary>
+          <div className="mt-3">
+            <DataQualityCentre
+              quality={qualityBundle.quality}
+              profile={qualityBundle.profile}
+              issues={qualityBundle.issues}
+              recommendations={qualityBundle.recommendations}
+            />
+          </div>
+        </details>
       )}
 
       {activeWorksheet !== null && activeWorksheet.operations.projection !== null && workbook !== null && (
