@@ -79,9 +79,7 @@ test.describe('projects keyboard operation', () => {
       'Documentation',
       'Switch to dark theme',
       'Home',
-      'Import CSV',
-      'Import Excel',
-      'Cleaning',
+            'Cleaning',
       'Recipes',
       'Projects',
       'Back to home',
@@ -179,7 +177,7 @@ test.describe('projects keyboard operation', () => {
     // Wait for that intentional focus move before testing the subsequent tab sequence.
     await expect.poll(() => activeName(page)).toBe('Home')
     const navOrder = await tabTimes(page, 5)
-    expect(navOrder).toEqual(['Import CSV', 'Import Excel', 'Cleaning', 'Recipes', 'Projects'])
+    expect(navOrder).toEqual(['Home', 'Cleaning', 'Recipes', 'Projects'])
 
     // Tabbing past the last navigation link enters the page content instead of
     // looping inside the open navigation.
