@@ -745,7 +745,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 **Required verification:** Recommendation correctness, preview consistency, approval/cancel behavior and no-mutation-before-approval tests.
 
 ### B7.6 — Build the Data Quality Centre UI
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED UNTIL BATCH 7 CLOSES**
+
+**Implementation evidence (2026-12-19):** The reusable Data Quality Centre is wired to the CSV Cleaning workspace with five independent metric cards, column profile, severity filters, selectable finding details and row/column/source-row references. Recommendation cards show before/after estimates, sample references and risks; dismissal is scoped to suggestion ID and dataset revision. B7.7 connects the same report component to the active Excel worksheet using its workbook/worksheet and source-row lineage. Component tests cover overview, filtering, detail, preview, dismissal and Excel lineage. Exact-head CI and browser accessibility checks pending.
 
 Build project/dataset quality overview, column-level findings, filters, issue details and before/after comparisons. Make technical explanations understandable to beginners while exposing the underlying rule for advanced users.
 
@@ -754,7 +756,7 @@ Build project/dataset quality overview, column-level findings, filters, issue de
 ### B7.7 — Consolidate CSV and Excel import entry points
 [~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED TO BATCH EXIT**
 
-**Implementation evidence (2026-12-19):** Branch `batch7-7-unified-import-entry-stacked` adds one accessible Import picker to the Cleaning workspace, content-based CSV/XLSX detection, CSV pre-validation before adopting the new active import, and routing into the existing CSV preview/cleaning or Excel inspection/worksheet flow. Main navigation removes standalone Import CSV and Import Excel entries; stale bare routes redirect to Cleaning, while internal unified/project flows remain supported. Unified destinations suppress their old duplicate pickers. Unsupported/empty/encrypted/corrupt/ZIP64 inputs receive explicit feedback. Project query context is preserved. Focused tests cover the unified picker, unsupported files and retained four-item navigation. Exact-head CI and full browser journey verification pending; owner walkthrough occurs after the whole Batch 7 exit criteria.
+**Implementation evidence (2026-12-19):** Branch `batch7-7-unified-import-entry-stacked` adds one accessible Import picker to the Cleaning workspace, content-based CSV/XLSX detection, CSV pre-validation before adopting the new active import, and routing into the existing CSV preview/cleaning or Excel inspection/worksheet flow. Main navigation removes standalone Import CSV and Import Excel entries; stale bare routes redirect to Cleaning, while internal unified/project flows remain supported. Unified destinations suppress their old duplicate pickers. Unsupported/empty/encrypted/corrupt/ZIP64 inputs receive explicit feedback. Project query context is preserved. Focused tests cover the unified picker, unsupported files, CSV pre-validation/no-active-dataset-replacement, project context, Excel worksheet quality lineage and retained four-item navigation. Exact-head CI and full browser journey verification pending; owner walkthrough occurs after the whole Batch 7 exit criteria.
 
 Remove the standalone **Import CSV** and **Import Excel** pages from the primary application navigation. Keep the existing CSV and Excel import capabilities and processing pipelines; this is a navigation and entry-point consolidation, not removal of either format.
 
