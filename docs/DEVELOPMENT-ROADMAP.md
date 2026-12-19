@@ -720,7 +720,9 @@ Implement separate measurable indicators for completeness, uniqueness, validity,
 **Required verification:** Metric calculation tests, edge cases, score explanations and tests proving scores do not misrepresent unknown accuracy.
 
 ### B7.3 — Implement data-quality issue detection
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
+
+**Implementation evidence (2026-12-19):** Branch `batch7-3-data-quality-issue-detection` extends the shared read-only quality report with exact duplicate whole-row detection, conservative mixed date-format and declared-kind type-mixture findings, and explicit rule/row/column evidence. Issue location lists are capped at 100 with exact counts retained; duplicate tracking has a documented 500,000-row ceiling. Positive/negative fixtures and a 10,000-row bounded-location test added. Exact-head CI pending. Batch 7 owner walkthrough remains deferred until B7.7.
 
 Detect missing values, duplicate records/keys, inconsistent formats, invalid values against known rules, suspicious type mixtures and structural anomalies. Each finding must identify the affected column/records and the rule that produced it.
 
