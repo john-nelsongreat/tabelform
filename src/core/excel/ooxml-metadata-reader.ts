@@ -61,6 +61,7 @@ interface WorksheetXmlInfo {
   cachedValueCount: number
   booleanCellCount: number
   extensionListCount: number
+  headerFooterCount: number
   validationCount: number
   hyperlinkCount: number
   maxRow: number
@@ -496,6 +497,7 @@ function parseWorksheetXml(
     cachedValueCount: 0,
     booleanCellCount: 0,
     extensionListCount: 0,
+    headerFooterCount: 0,
     validationCount: 0,
     hyperlinkCount: 0,
     maxRow: 0,
@@ -530,6 +532,8 @@ function parseWorksheetXml(
         if (id) info.drawingRelationshipIds.push(id)
       } else if (name === 'extLst') {
         info.extensionListCount += 1
+      } else if (name === 'headerFooter') {
+        info.headerFooterCount += 1
       } else if (name === 'dataValidation') {
         info.validationCount += 1
       } else if (name === 'hyperlink') {
@@ -666,6 +670,7 @@ function buildFidelityRecords(input: {
   externalTargets: string[]
   hasHiddenSheets: boolean
   extensionListPaths: string[]
+  headerFooterPaths: string[]
 }): ExcelFidelityRecord[] {
   const all = input.packagePaths
   const worksheetXml = input.worksheetInfo
@@ -737,6 +742,7 @@ function buildFidelityRecords(input: {
     fidelityRecord('boolean-cells', booleanCellParts, booleanCells + ' Boolean-typed worksheet cells detected from OOXML cell type attributes.'),
     fidelityRecord('pivot-tables', pivotTableParts, pivotTableParts.length + ' pivot-table definition parts detected; pivot caches and source relationships remain read-only.'),
     fidelityRecord('extension-lists', input.extensionListPaths, input.extensionListPaths.length + ' OOXML extension-list elements detected in workbook or worksheet XML.'),
+    fidelityRecord('headers-footers', input.headerFooterPaths, input.headerFooterPaths.length + ' worksheet header/footer declarations detected.'),
     fidelityRecord('unknown-package-parts', unknownParts, unknownParts.length + ' unclassified package parts remain in the immutable source file.'),
   ]
 }
@@ -889,6 +895,7 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
         ...(workbookInfo.extensionListCount > 0 ? ['xl/workbook.xml'] : []),
         ...worksheetDescriptors.flatMap((sheet, index) => worksheetInfo[index]?.extensionListCount ? [sheet.partPath] : []),
       ],
+      headerFooterPaths: worksheetDescriptors.flatMap((sheet, index) => worksheetInfo[index]?.headerFooterCount ? [sheet.partPath] : []),
     })
 
     return {
