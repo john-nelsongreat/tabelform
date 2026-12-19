@@ -182,7 +182,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with the sample loaded', async ({ page }) => {
-      await page.goto(at('/import?unified=1'))
+      await page.goto(at('/clean'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
       await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
