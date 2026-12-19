@@ -30,6 +30,7 @@ import { OperationBuilder } from './OperationBuilder'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
 import { VersionSavePanel } from './VersionSavePanel'
+import { UnifiedImportEntry } from './UnifiedImportEntry'
 
 function columnRefs(columns: readonly Column[]): ColumnRef[] {
   return columns.map((column) => ({ name: column.name, occurrence: column.occurrence }))
@@ -120,9 +121,12 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-          Cleaning workspace
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+            Cleaning workspace
+          </h1>
+          <UnifiedImportEntry />
+        </div>
         <p
           role="status"
           aria-label="File reading status"
@@ -131,27 +135,16 @@ export function CleaningWorkspace() {
           {isReading ? 'Reading the file…' : ''}
         </p>
         <p className={PROSE}>
-          No data is imported yet. Import a CSV file first, then come back here to build cleaning
-          steps.
+          No data is imported yet. Use Import above to choose a CSV file or Excel workbook, then build cleaning steps here.
         </p>
         <p className={PROSE_SMALL}>
-          This screen works on whatever is loaded in this browser session, and two actions put data
-          here: importing a CSV file on the import screen, and replaying a saved recipe, which reads
-          the file you choose and loads that recipe’s steps into the steps panel.
+          This screen works on the dataset loaded in this browser session. You can import a CSV or Excel workbook, or replay a saved recipe.
         </p>
         {importResult !== null && !importResult.ok && (
           <p className="text-sm text-danger">
             The last import failed. Check the import screen for the exact error.
           </p>
         )}
-        <p>
-          <Link
-            to="/import"
-            className={LINK}
-          >
-            Import a CSV file
-          </Link>
-        </p>
         <p>
           <Link
             to="/recipes"
@@ -281,11 +274,12 @@ export function CleaningWorkspace() {
     <div className="flex flex-col gap-[var(--cs-gap-panel)] wide:grid wide:grid-cols-[65fr_35fr] wide:grid-rows-[auto_minmax(0,1fr)] wide:items-start wide:gap-[var(--cs-gap-panel)]">
       {/* The notices block spans both grid columns, so every row template below it stays intact. */}
       <div className="flex flex-col gap-4 wide:col-span-2">
-        <section className="flex flex-col gap-2">
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-            Cleaning workspace
-          </h1>
-          <p className={PROSE}>
+        <section className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+              Cleaning workspace
+            </h1>
+            <p className={PROSE}>
             <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
             {plural(operations.length, 'step')}.
           </p>
@@ -296,7 +290,9 @@ export function CleaningWorkspace() {
             >
               Saved recipes
             </Link>
-          </p>
+            </p>
+          </div>
+          <UnifiedImportEntry />
         </section>
 
         <p
