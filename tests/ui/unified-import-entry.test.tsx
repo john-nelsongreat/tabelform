@@ -4,11 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { UnifiedImportEntry } from '../../src/ui/clean/UnifiedImportEntry'
 
-const mockImport = vi.fn()
-const mockAdopt = vi.fn()
-const mockNavigate = vi.fn()
+const { mockImport, mockAdopt, mockNavigate } = vi.hoisted(() => ({ mockImport: vi.fn(), mockAdopt: vi.fn(), mockNavigate: vi.fn() }))
 vi.mock('../../src/ui/compute/compute-engine-context', () => ({ useComputeEngine: () => ({ import: mockImport }) }))
 vi.mock('../../src/ui/import-session-context', () => ({ useImportSession: () => ({ adoptImport: mockAdopt }) }))
+vi.mock('../../src/core/import/read-file', () => ({ readFileBytes: vi.fn(async () => new Uint8Array([0, 0, 0, 0])) }))
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
   return { ...actual, useNavigate: () => mockNavigate, useLocation: () => ({ search: '' }) }
