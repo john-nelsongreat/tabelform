@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import { columnDisplayNames } from '../core/import/dataset'
 import type { Column, Dataset } from '../core/types'
@@ -53,6 +53,10 @@ export interface PagedTableProps {
   showHidden: boolean
   /** Absolute row index in `dataset`; used by the cleaning view to mark changed cells. */
   isCellChanged?: (rowIndex: number, columnIndex: number) => boolean
+  /** 1-based source row reference from a quality finding. */
+  focusRowIndex?: number | null
+  /** Stable column id from a quality finding. */
+  focusColumnId?: string | null
 }
 
 export function PagedTable({
@@ -62,6 +66,8 @@ export function PagedTable({
   emptyMessage,
   showHidden,
   isCellChanged,
+  focusRowIndex = null,
+  focusColumnId = null,
 }: PagedTableProps) {
   const [requestedPage, setRequestedPage] = useState(0)
   const displayNames = columnDisplayNames(dataset.columns)
@@ -73,6 +79,30 @@ export function PagedTable({
   const pageIndex = Math.min(requestedPage, pageCount - 1)
   const start = pageIndex * PAGE_SIZE
   const pageRows = dataset.rows.slice(start, start + PAGE_SIZE)
+
+  useEffect(() => {
+    if (focusRowIndex === null) return
+    setRequestedPage(Math.floor((focusRowIndex - 1) / PAGE_SIZE))
+  }, [focusRowIndex])
+
+  useEffect(() => {
+    if (focusRowIndex === null) return
+    const targetPage = Math.floor((focusRowIndex - 1) / PAGE_SIZE)
+    if (pageIndex !== targetPage) return
+    const row = document.getElementById(`dataset-row-${focusRowIndex}`)
+    if (row !== null) {
+      if (typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' })
+      row.focus()
+    }
+  }, [focusRowIndex, pageIndex])
+
+  useEffect(() => {
+    if (focusColumnId === null) return
+    const column = document.getElementById(`dataset-column-${focusColumnId}`)
+    if (column !== null && typeof column.scrollIntoView === 'function') {
+      column.scrollIntoView({ block: 'nearest', inline: 'center' })
+    }
+  }, [focusColumnId])
 
   return (
     <>
@@ -94,6 +124,7 @@ export function PagedTable({
                 // so it scrolls away and leaves a sticky header with no bottom rule.
                 return (
                   <th
+                    id={`dataset-column-${column.id}`}
                     key={column.id}
                     scope="col"
                     className={`sticky top-0 z-10 bg-surface px-[var(--cs-cell-pad-x)] py-2 align-top font-semibold text-ink shadow-[inset_0_-1px_0_var(--cs-border)] ${
@@ -113,7 +144,7 @@ export function PagedTable({
             {pageRows.map((row, offset) => {
               const rowIndex = start + offset
               return (
-                <tr key={rowIndex} className={offset % 2 === 1 ? 'bg-surface-muted' : 'bg-surface'}>
+                <tr id={`dataset-row-${rowIndex + 1}`} key={rowIndex} tabIndex={-1} className={offset % 2 === 1 ? 'bg-surface-muted' : 'bg-surface'}>
                   {row.map((cell, columnIndex) => {
                     const changed = isCellChanged?.(rowIndex, columnIndex) ?? false
                     const numeric = numericColumns[columnIndex] ?? false
