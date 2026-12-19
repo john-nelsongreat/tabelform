@@ -138,7 +138,7 @@ export function ExcelImportPage() {
   const queryWorkbookId = searchParams.get('workbookId')
   const { projects, refresh: refreshProjects } = useProjectStore()
   const excelPersistence = useMemo(() => createProjectExcelPersistence(), [])
-  const [targetProjectId, setTargetProjectId] = useState('')
+  const [targetProjectId, setTargetProjectId] = useState(queryProjectId ?? '')
   const [savingWorkbook, setSavingWorkbook] = useState(false)
   const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
