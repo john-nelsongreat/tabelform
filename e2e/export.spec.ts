@@ -280,7 +280,7 @@ test.describe('export screen at 1440 px', () => {
 
     await page.goto(at('/clean'))
     await page.getByRole('button', { name: 'Import' }).click()
-    await page.setInputFiles('#csv-file', {
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( {
       name: 'formula-like-cleaned.csv',
       mimeType: 'text/csv;charset=utf-8',
       buffer: download.bytes,
@@ -435,8 +435,8 @@ test.describe('project CSV export and original download', () => {
     await page.getByLabel('Project name').fill('Project export')
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Project export' })).toBeVisible()
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.setInputFiles('#csv-file', {
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( {
       name: 'project-export.csv',
       mimeType: 'text/csv',
       buffer: originalBytes,
