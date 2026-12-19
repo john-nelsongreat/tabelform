@@ -8,7 +8,7 @@ import type { Column, Dataset } from '../../src/core/types'
 
 const columns: Column[] = [{ id: 'amount', name: 'Amount', occurrence: 1, rawHeader: 'Amount', synthetic: false }]
 const rows = Array.from({ length: 250 }, (_, index) => [String(index + 1)])
-const dataset: Dataset = { columns, rows, rowCount: rows.length }
+const dataset: Dataset = { columns, rows }
 
 describe('PagedTable quality-reference navigation', () => {
   test('moves to the page containing a referenced row and focuses it', async () => {
