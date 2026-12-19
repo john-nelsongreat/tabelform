@@ -4,7 +4,7 @@
 **Product:** Tabelform
 **Repository:** https://github.com/john-nelsongreat/tabelform
 **Audience:** General users, from beginners to experienced data practitioners.
-**Last product decision update:** 2026-12-10
+**Last product decision update:** 2026-12-19
 
 > **Product purpose:** Make data cleaning, preparation, analysis and communication easier. Tabelform is not intended to be another general-purpose spreadsheet editor or an Excel clone. It is a guided data-preparation and analysis workspace.
 
@@ -746,6 +746,24 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 Build project/dataset quality overview, column-level findings, filters, issue details and before/after comparisons. Make technical explanations understandable to beginners while exposing the underlying rule for advanced users.
 
 **Required verification:** Component and Playwright tests for empty/populated states, filtering, navigation, accessibility and correct project/dataset scoping.
+
+### B7.7 — Unify CSV and Excel import entry in the Cleaning workspace
+[ ] **NOT STARTED — OWNER-REQUESTED PRODUCT CHANGE RECORDED 2026-12-19**
+
+**Owner observation:** During the product walkthrough, the app presented separate sidebar destinations for Import CSV and Import Excel alongside Home, Cleaning, Recipes and Projects. The owner considers the two standalone import destinations redundant and wants one clear import entry point.
+
+**Approved direction:** Remove the separate Import CSV and Import Excel items from primary navigation. Add one clearly labelled **Import** button/action in the upper-right area of the Cleaning workspace. The single file picker must accept the supported CSV and Excel workbook formats only. Detect the selected file format and dispatch it to the corresponding independent import engine:
+- CSV selection opens the existing CSV import/cleaning flow and lands in the CSV Cleaning workspace.
+- Excel workbook selection opens the existing Excel import/cleaning flow and lands in the Excel Cleaning workspace.
+- Do not route Excel files through the CSV parser or force both engines into one data model.
+- Preserve the existing import configuration, validation, error reporting, project association, source-file immutability and lineage behavior for each engine.
+- Home, Cleaning, Recipes and Projects remain primary navigation destinations. Project detail and recipe replay routes remain available as contextual flows; this change does not remove them.
+
+**UX recommendation:** Treat this as one entry point, not one merged importer. Keep format-specific options and validation in their existing engine-specific flows. The button should expose an accessible file-picker label, support keyboard use, reject unsupported file types with a clear message, and avoid changing the active dataset until the selected file has passed the relevant import checks. If the user is already in a project, preserve that project context for either file type.
+
+**Required verification:** Playwright coverage for CSV and each supported Excel file type; correct engine dispatch and landing workspace; unsupported extension and malformed-file errors; cancel/no-file behavior; project-context preservation; keyboard and screen-reader naming; responsive placement of the upper-right action; no regression to direct/deep links or existing CSV/Excel import behavior. Verify that the primary navigation no longer exposes the two separate import destinations and that no import capability is lost.
+
+**Walkthrough gate:** Implement only after the owner reviews this recorded scope. The owner will perform a separate OpenCode walkthrough of the updated navigation and both import journeys before accepting B7.7. Do not mark owner-verified based on automated tests alone.
 
 **Batch exit criteria:** Both CSV and Excel datasets receive consistent, explainable quality assessments and safe recommendations.
 
