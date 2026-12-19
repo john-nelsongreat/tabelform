@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { StrictMode } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { IDBFactory } from 'fake-indexeddb'
@@ -128,18 +129,24 @@ function fakeEngine(): FakeEngine {
   return engine
 }
 
-function setup(engine: ExcelEngine, repository?: ProjectRepository, initialEntry = '/excel') {
-  return render(
+function setup(
+  engine: ExcelEngine,
+  repository?: ProjectRepository,
+  initialEntry = '/excel',
+  strictMode = false,
+) {
+  const app = (
     <MemoryRouter initialEntries={[initialEntry]}>
       <ProjectStoreProvider {...(repository === undefined ? {} : { repository })}>
-      <ExcelEngineProvider engine={engine}>
-        <ExcelSessionProvider>
-          <ExcelImportPage />
-        </ExcelSessionProvider>
-      </ExcelEngineProvider>
+        <ExcelEngineProvider engine={engine}>
+          <ExcelSessionProvider>
+            <ExcelImportPage />
+          </ExcelSessionProvider>
+        </ExcelEngineProvider>
       </ProjectStoreProvider>
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+  return render(strictMode ? <StrictMode>{app}</StrictMode> : app)
 }
 
 async function upload(fileName = FILE_NAME): Promise<void> {
@@ -259,6 +266,7 @@ describe('Excel import screen', () => {
         reopenedEngine,
         repository,
         `/excel?projectId=${encodeURIComponent(project.id)}&workbookId=${encodeURIComponent(saved[0]!.id)}`,
+        true,
       )
       await waitFor(() => expect(reopenedEngine.inspectInputs).toHaveLength(1))
       expect(Array.from(reopenedEngine.inspectInputs[0]!.bytes)).toEqual([0x50, 0x4b, 3, 4])
