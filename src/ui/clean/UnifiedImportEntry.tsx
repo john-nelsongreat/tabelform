@@ -35,6 +35,7 @@ export function UnifiedImportEntry() {
   const inputRef = useRef<HTMLInputElement>(null)
   const requestRef = useRef(0)
   const [busy, setBusy] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [pendingCsv, setPendingCsv] = useState<PendingCsv | null>(null)
   const [encoding, setEncoding] = useState<Encoding>(DEFAULT_CSV_SETTINGS.encoding)
@@ -147,9 +148,26 @@ export function UnifiedImportEntry() {
           if (file) void selectFile(file)
         }}
       />
-      <button type="button" className={BTN_PRIMARY} disabled={busy} onClick={() => inputRef.current?.click()}>
+      <button
+        type="button"
+        className={`${BTN_PRIMARY} ${dragging ? 'outline outline-2 outline-offset-2 outline-focus' : ''}`}
+        disabled={busy}
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(event) => {
+          event.preventDefault()
+          if (!busy) setDragging(true)
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDragging(false)
+          const file = event.dataTransfer.files[0]
+          if (!busy && file !== undefined) void selectFile(file)
+        }}
+      >
         {busy ? 'Importing…' : 'Import'}
       </button>
+      <p className="max-w-md text-right text-xs text-ink-muted">Drop a CSV, text file or Excel workbook here, or choose Import.</p>
       {message !== null && <p role="alert" className="max-w-md text-right text-sm text-danger">{message}</p>}
       {pendingCsv !== null && (
         <section aria-label="CSV import settings" className="w-full max-w-md rounded-lg border border-line bg-surface p-3 text-left">
