@@ -68,6 +68,18 @@ function ref(input: SharedDatasetView, rowIndex: number, columnIndex: number | n
   }
 }
 
+function isValidForKind(value: string, kind: string): boolean {
+  switch (kind) {
+    case 'numeric': return isNumeric(value)
+    case 'date': return isIsoDate(value)
+    case 'boolean': return /^(true|false)$/i.test(value)
+    case 'text':
+    case 'identifier':
+    case 'categorical': return true
+    default: return false
+  }
+}
+
 function isNumeric(value: string): boolean {
   return /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value))
 }
