@@ -262,7 +262,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await seedRecipe(page)
       await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
-      await page.setInputFiles('#csv-file', fixture('customers-messy-renamed-column.csv'))
+      await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy-renamed-column.csv'))
       await expect(
         page.getByRole('region', { name: 'This recipe cannot be applied to this file.' }),
       ).toBeVisible()
@@ -275,7 +275,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await seedRecipe(page)
       await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
-      await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+      await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
       await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
       await failOnSeriousViolations(page, `replay ready at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `replay ready at ${width}`)
