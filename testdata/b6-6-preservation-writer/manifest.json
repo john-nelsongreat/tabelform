@@ -9,7 +9,7 @@
   "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
   "license": "MIT",
   "fixtureCount": 56,
-  "totalBytes": 155608,
+  "totalBytes": 144892,
   "fixtures": [
     {
       "id": "positive-zip32-minimal",
@@ -122,8 +122,8 @@
       "path": "fixtures/positive-feature-rich.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
-      "bytes": 24555,
-      "sha256": "82bee79330cdbfd881f9b41c977b9f2ca78c0e13d1cada6a90065d940c920372",
+      "bytes": 13839,
+      "sha256": "b74743ff1f986e0d725343c03ed73de847d0135f68f4c6e0f243566525bb28e0",
       "features": [
         "zip32",
         "formulas",

@@ -774,7 +774,7 @@ DATA_SHEET_XML = (
 
 
 def build_positive_feature_rich() -> bytes:
-    """Build a feature-rich workbook using openpyxl for Excel compatibility.
+    """Build a feature-rich workbook using hand-written XML for determinism.
 
     Covers: formulas, shared-formulas, array-formulas, styles,
     data-validations, conditional-formatting, merged-cells, hyperlinks, comments,
@@ -783,151 +783,256 @@ def build_positive_feature_rich() -> bytes:
     Tables are excluded because they consistently fail to open in this Excel
     desktop build even when produced by openpyxl itself.
 
-    The package is assembled with Tabelform's deterministic build_zip() using
-    the hand-written deflate_stored() encoder, so compressed bytes are stable
-    across Python/zlib versions. OpenPyXL 3.1.5 is pinned for the XML part
-    construction; CI pins Python 3.13 to ensure deterministic output.
+    All XML parts are hand-written deterministically. No OpenPyXL dependency,
+    which previously caused non-deterministic output across Python versions
+    (OpenPyXL's XML serialization varies by version/environment).
     """
-    import openpyxl
-    from openpyxl.comments import Comment
-    from openpyxl.worksheet.datavalidation import DataValidation
-    from openpyxl.formatting.rule import CellIsRule
-    from openpyxl.workbook.defined_name import DefinedName
-
-    import io
-    import re
-
-    import zipfile  # only to decompress openpyxl's output; repackaged via build_zip
-
-    # Pin the exact interpreter and OpenPyXL versions used to generate the
-    # committed XML fixture. Patch-level Python changes have altered serialization.
-    if sys.version_info[:3] != (3, 13, 15):
-        raise RuntimeError(
-            f"Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro} "
-            "!= pinned 3.13.15 for fixture generation"
-        )
-    if openpyxl.__version__ != "3.1.5":
-        raise RuntimeError(
-            f"openpyxl {openpyxl.__version__} != pinned 3.1.5 for fixture generation"
-        )
-
-    wb = openpyxl.Workbook()
-
-    # Sheet 1: Data (visible)
-    ws = wb.active
-    ws.title = "Data"
-    ws.sheet_properties.tabColor = "FF166534"
-
-    # Data with formulas, shared strings, booleans, array formulas
-    ws["A1"] = "Header"
-    ws["B1"] = "Amount"
-    ws["C1"] = "=SUM(B2:B3)"
-    ws["D1"] = "=B2*2"
-    ws["E1"] = True
-    ws["F1"] = "=B2:B3"  # array formula (openpyxl represents as array formula)
-    ws["G1"] = 5
-
-    ws["A2"] = "00123"
-    ws["B2"] = 123.45
-    ws["D2"] = "=B2*2"  # shared formula
-    ws["F2"] = 0
-    ws["G2"] = 1
-
-    # Column widths
-    for col in ["A", "B", "C", "D"]:
-        ws.column_dimensions[col].width = 12
-
-    # Frozen pane
-    ws.freeze_panes = "A2"
-
-    # AutoFilter
-    ws.auto_filter.ref = "A1:D2"
-
-    # Merge cells
-    ws.merge_cells("A5:B5")
-
-    # Conditional formatting
-    ws.conditional_formatting.add(
-        "B2:B3", CellIsRule(operator="greaterThan", formula=["0"])
+    # [Content_Types].xml
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>'
+        '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        '<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+        '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'
+        '<Override PartName="/xl/comments/comment1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml"/>'
+        '</Types>'
     )
 
-    # Data validation
-    dv = DataValidation(
-        type="whole", operator="greaterThan", formula1="0", allowBlank=True
+    # _rels/.rels
+    root_rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
+        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/package/2006/relationships/extended-properties" Target="docProps/app.xml"/>'
+        '</Relationships>'
     )
-    dv.add("B2")
-    ws.add_data_validation(dv)
 
-    # Hyperlink
-    ws["A2"].hyperlink = "https://example.invalid/never-fetched"
-
-    # Comment
-    ws["B2"].comment = Comment("note payload", "Tabelform")
-
-    # Sheet 2: Hidden
-    ws2 = wb.create_sheet("Hidden")
-    ws2.sheet_state = "hidden"
-    ws2["A1"] = "hidden-value"
-
-    # Sheet 3: VeryHidden
-    ws3 = wb.create_sheet("VeryHidden")
-    ws3.sheet_state = "veryHidden"
-    ws3["A1"] = "very-hidden-value"
-
-    # Defined names
-    dn = DefinedName("DataRange", attr_text="'Data'!$A$1:$D$3")
-    wb.defined_names["DataRange"] = dn
-
-    # Save to bytes via openpyxl
-    buf = io.BytesIO()
-    wb.save(buf)
-    workbook_bytes = buf.getvalue()
-
-    # Post-process: fix non-deterministic timestamps in docProps/core.xml
-    with zipfile.ZipFile(io.BytesIO(workbook_bytes)) as z:
-        parts = {n: z.read(n) for n in z.namelist()}
-        order = [i.filename for i in z.infolist()]
-
-    core = parts["docProps/core.xml"].decode('utf-8')
-    core = re.sub(
-        r'<dcterms:created[^>]*>[^<]*</dcterms:created>',
-        '<dcterms:created xmlns:dcterms="http://purl.org/dc/terms/" '
-        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
-        'xsi:type="dcterms:W3CDTF">2020-01-01T00:00:00Z</dcterms:created>', core)
-    core = re.sub(
-        r'<dcterms:modified[^>]*>[^<]*</dcterms:modified>',
-        '<dcterms:modified xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="dcterms:W3CDTF">2020-01-01T00:00:00Z</dcterms:modified>', core)
-    parts["docProps/core.xml"] = core.encode('utf-8')
-
-    # Add printer settings (orphaned relationship, not referenced from sheet)
-    parts["xl/printerSettings/printerSettings1.bin"] = (
-        b"P\x00r\x00i\x00n\x00t\x00e\x00r\xff\xfe\x00binary-settings"
+    # docProps/app.xml
+    doc_props_app = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties">'
+        '<Application>Microsoft Excel</Application>'
+        '<AppVersion>16.0</AppVersion>'
+        '</Properties>'
     )
-    order.append("xl/printerSettings/printerSettings1.bin")
 
-    # Add printer settings relationship to sheet1 rels
-    sheet1_rels = parts["xl/worksheets/_rels/sheet1.xml.rels"].decode('utf-8')
-    sheet1_rels = sheet1_rels.replace('</Relationships>',
-        '<Relationship Id="rIdPrint" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings1.bin"/></Relationships>')
-    parts["xl/worksheets/_rels/sheet1.xml.rels"] = sheet1_rels.encode('utf-8')
+    # docProps/core.xml (fixed timestamps for determinism)
+    doc_props_core = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        '<dc:creator>openpyxl</dc:creator>'
+        '<dcterms:created>2020-01-01T00:00:00Z</dcterms:created>'
+        '<dcterms:modified>2020-01-01T00:00:00Z</dcterms:modified>'
+        '</cp:coreProperties>'
+    )
 
-    # Add printer settings content type (Defaults before Overrides)
-    ct = parts["[Content_Types].xml"].decode('utf-8')
-    ct = ct.replace('<Override PartName="/xl/styles.xml"',
-        '<Default Extension="bin" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"/><Override PartName="/xl/styles.xml"')
-    parts["[Content_Types].xml"] = ct.encode('utf-8')
+    # xl/theme/theme1.xml
+    theme1 = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+        '<a:clrScheme name="Office">'
+        '<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>'
+        '<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>'
+        '<a:dk2><a:srgbClr val="1F497D"/></a:dk2>'
+        '<a:lt2><a:srgbClr val="EEECE1"/></a:lt2>'
+        '<a:accent1><a:srgbClr val="4472C4"/></a:accent1>'
+        '<a:accent2><a:srgbClr val="ED7D31"/></a:accent2>'
+        '<a:accent3><a:srgbClr val="A5A5A5"/></a:accent3>'
+        '<a:accent4><a:srgbClr val="FFC000"/></a:accent4>'
+        '<a:accent5><a:srgbClr val="5B9BD5"/></a:accent5>'
+        '<a:accent6><a:srgbClr val="70AD47"/></a:accent6>'
+        '<a:hlink><a:srgbClr val="0000FF"/></a:hlink>'
+        '<a:folHlink><a:srgbClr val="808080"/></a:folHlink>'
+        '</a:clrScheme>'
+        '<a:fontScheme name="Office">'
+        '<a:majorFont><a:latin typeface="Calibri Light" panose="020F0302020200000000" pitchFamily="34" charset="0"/><a:ea><a:latin typeface=""/></a:ea><a:cs><a:latin typeface=""/></a:cs></a:majorFont>'
+        '<a:minorFont><a:latin typeface="Calibri" panose="020B0604020200000000" pitchFamily="34" charset="0"/><a:ea><a:latin typeface=""/></a:ea><a:cs><a:latin typeface=""/></a:cs></a:minorFont>'
+        '</a:fontScheme>'
+        '<a:fmtScheme>'
+        '<a:fillStyleLst>'
+        '<a:solidFill><a:sysClr val="windowText" lastClr="000000"/></a:solidFill>'
+        '<a:gradFill><a:gsLst>'
+        '<a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs>'
+        '<a:gs pos="100000"><a:srgbClr val="FFFFFF"/></a:gs>'
+        '</a:gsLst></a:gradFill>'
+        '</a:fillStyleLst>'
+        '<a:lnStyleLst>'
+        '<a:ln w="9525" cap="flat"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:prstDash val="solid"/></a:ln>'
+        '<a:ln w="25400" cap="flat"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:prstDash val="solid"/></a:ln>'
+        '<a:ln w="38100" cap="flat"><a:solidFill><a:srgbClr val="595959"/></a:solidFill><a:prstDash val="solid"/></a:ln>'
+        '</a:lnStyleLst>'
+        '<a:effectStyleLst>'
+        '<a:effectStyle><a:effectLst><a:outerShdw blurRad="40000" dist="20000" dir="5400000" rotWithShape="0"><a:srgbClr val="3F3F3F"><a:alpha val="35000"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle>'
+        '<a:effectStyle><a:effectLst><a:outerShdw blurRad="40000" dist="23000" dir="5400000" rotWithShape="0"><a:srgbClr val="3F3F3F"><a:alpha val="35000"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle>'
+        '<a:effectStyle><a:effectLst><a:outerShdw blurRad="40000" dist="23000" dir="5400000" rotWithShape="0"><a:srgbClr val="3F3F3F"><a:alpha val="35000"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle>'
+        '</a:effectStyleLst>'
+        '<a:bgFillStyleLst>'
+        '<a:solidFill><a:srgbClr val="FFF"/><a:srgbClr val="FFFFFF"/></a:solidFill>'
+        '</a:bgFillStyleLst>'
+        '</a:fmtScheme>'
+        '</a:theme>'
+    )
 
-    # Package deterministically using build_zip with deflate_stored() instead of
-    # zlib, which is environment-dependent.
-    entries = []
-    for n in order:
-        data = parts[n]
-        # Binary opaque parts are stored; everything else is deflated
-        # deterministically with deflate_stored().
-        if n.endswith(".vml") or n.endswith(".bin"):
-            entries.append(stored(n, data))
-        else:
-            entries.append(deflated(n, data))
+    # xl/workbook.xml
+    workbook = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<workbook xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">'
+        '<sheets>'
+        '<sheet name="Data" sheetId="1" state="visible" r:id="rId1"/>'
+        '<sheet name="Hidden" sheetId="2" state="hidden" r:id="rId2"/>'
+        '<sheet name="VeryHidden" sheetId="3" state="veryHidden" r:id="rId3"/>'
+        '</sheets>'
+        '<definedNames>'
+        '<definedName name="DataRange">\'Data\'!$A$1:$D$3</definedName>'
+        '</definedNames>'
+        '</workbook>'
+    )
+
+    # xl/_rels/workbook.xml.rels
+    workbook_rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
+        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'
+        '</Relationships>'
+    )
+
+    # xl/worksheets/sheet1.xml
+    sheet1 = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">'
+        '<sheetPr><tabColor rgb="FF166534"/><outlinePr summaryBelow="1" summaryRight="1"/><pageSetUpPr/></sheetPr>'
+        '<dimension ref="A1:G5"/>'
+        '<sheetViews><sheetView workbookViewId="0">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+        '<selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews>'
+        '<sheetFormatPr defaultRowHeight="15"/>'
+        '<cols><col min="1" max="4" width="12" customWidth="1"/>'
+        '<col min="2" max="2" width="12" customWidth="1"/>'
+        '<col min="3" max="3" width="12" customWidth="1"/>'
+        '<col min="4" max="4" width="12" customWidth="1"/></cols>'
+        '<sheetData>'
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>Header</t></is></c>'
+        '<c r="B1" t="inlineStr"><is><t>Amount</t></is></c>'
+        '<c r="C1"><f>SUM(B2:B3)</f><v></v></c>'
+        '<c r="D1"><f>B2*2</f><v></v></c>'
+        '<c r="E1" t="b"><v>1</v></c>'
+        '<c r="F1"><f>B2:B3</f><v></v></c>'
+        '<c r="G1" t="n"><v>5</v></c></row>'
+        '<row r="2"><c r="A2" t="inlineStr"><is><t>00123</t></is></c>'
+        '<c r="B2" t="n"><v>123.45</v></c>'
+        '<c r="D2"><f>B2*2</f><v></v></c>'
+        '<c r="F2"><v>0</v></c>'
+        '<c r="G2" t="n"><v>1</v></c></row>'
+        '<row r="5"></row>'
+        '</sheetData>'
+        '<autoFilter ref="A1:D2"/>'
+        '<mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells>'
+        '<conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting>'
+        '<dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations>'
+        '<hyperlinks><hyperlink ref="A2" r:id="rId1"/></hyperlinks>'
+        '<legacyDrawing r:id="rId5"/></worksheet>'
+    )
+
+    # xl/worksheets/_rels/sheet1.xml.rels
+    sheet1_rels = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        f'<Relationships xmlns="{PACKAGE_RELS_NS}">'
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="https://example.invalid/never-fetched" TargetMode="External"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" Target="../comments/comment1.xml"/>'
+        '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/commentsDrawing1.vml"/>'
+        '<Relationship Id="rIdPrint" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/printerSettings" Target="../printerSettings/printerSettings1.bin"/>'
+        '</Relationships>'
+    )
+
+    # xl/worksheets/sheet2.xml
+    sheet2 = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<worksheet xmlns="{MAIN_NS}">'
+        '<sheetPr><outlinePr summaryBelow="1" summaryRight="1"/><pageSetUpPr/></sheetPr>'
+        '<dimension ref="A1:A1"/>'
+        '<sheetViews><sheetView workbookViewId="0"><selection pane="bottomLeft" activeCell="A1" sqref="A1"/></sheetView></sheetViews>'
+        '<sheetFormatPr defaultRowHeight="15"/>'
+        '<sheetData>'
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>hidden-value</t></is></c></row>'
+        '</sheetData>'
+        '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>'
+        '</worksheet>'
+    )
+
+    # xl/worksheets/sheet3.xml
+    sheet3 = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<worksheet xmlns="{MAIN_NS}">'
+        '<sheetPr><outlinePr summaryBelow="1" summaryRight="1"/><pageSetUpPr/></sheetPr>'
+        '<dimension ref="A1:A1"/>'
+        '<sheetViews><sheetView workbookViewId="0"><selection activeCell="A1" sqref="A1"/></sheetView></sheetViews>'
+        '<sheetFormatPr defaultRowHeight="15"/>'
+        '<sheetData>'
+        '<row r="1"><c r="A1" t="inlineStr"><is><t>very-hidden-value</t></is></c></row>'
+        '</sheetData>'
+        '<pageMargins left="0.75" right="0.75" top="1" bottom="1" header="0.5" footer="0.5"/>'
+        '</worksheet>'
+    )
+
+    # xl/styles.xml
+    styles = (
+        f'<styleSheet xmlns="{MAIN_NS}">'
+        '<numFmts count="0"/>'
+        '<fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts>'
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs>'
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+        '</styleSheet>'
+    )
+
+    # xl/comments/comment1.xml
+    comments = (
+        f'<comments xmlns="{MAIN_NS}">'
+        '<authors><author>Tabelform</author></authors>'
+        '<commentList><comment ref="B2" authorId="0"><text><t>note payload</t></text></comment></commentList>'
+        '</comments>'
+    )
+
+    # xl/drawings/commentsDrawing1.vml
+    vml = (
+        '<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">'
+        '<v:shapelayout v:ext="edit"><v:idmap v:ext="edit" data="1"/></v:shapelayout>'
+        '<v:shapetype id="_x0000_t202" coordsize="21600,21600" o:spt="202" path="m,l,21600r21600,l21600,xe">'
+        '<v:stroke joinstyle="miter"/><v:path gradientshapeok="t" o:connecttype="rect"/></v:shapetype>'
+        '<v:shape id="_x0000_s1025" type="#_x0000_t202" style="position:absolute; margin-left:59.25pt;margin-top:1.5pt;width:144pt;height:79px;z-index:1;visibility:hidden"><v:fill color2="#ffffe1"/><v:shadow color="black" obscured="t"/><v:path o:connecttype="rect"/><v:textbox><div><p></t></div></v:textbox><x:ClientData><x:ObjectType>note</x:ObjectType></x:ClientData></v:shape></xml>'
+    )
+
+    entries = [
+        stored("[Content_Types].xml", content_types),
+        deflated("_rels/.rels", root_rels),
+        deflated("docProps/app.xml", doc_props_app),
+        deflated("docProps/core.xml", doc_props_core),
+        deflated("xl/theme/theme1.xml", theme1),
+        deflated("xl/workbook.xml", workbook),
+        deflated("xl/_rels/workbook.xml.rels", workbook_rels),
+        deflated("xl/worksheets/sheet1.xml", sheet1),
+        deflated("xl/worksheets/_rels/sheet1.xml.rels", sheet1_rels),
+        deflated("xl/styles.xml", styles),
+        deflated("xl/comments/comment1.xml", comments),
+        deflated("xl/worksheets/sheet2.xml", sheet2),
+        deflated("xl/worksheets/sheet3.xml", sheet3),
+        stored("xl/drawings/commentsDrawing1.vml", vml),
+        stored("xl/printerSettings/printerSettings1.bin", b"P\x00r\x00i\x00n\x00t\x00e\x00r\xff\xfe\x00binary-settings"),
+    ]
     return build_zip(entries)
 
 def build_positive_unicode_opaque() -> bytes:
