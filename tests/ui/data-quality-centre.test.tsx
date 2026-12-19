@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { DataQualityCentre } from '../../src/ui/clean/DataQualityCentre'
 import type { DatasetQualityDimensions } from '../../src/core/shared/quality-metrics'
@@ -75,8 +75,20 @@ describe('DataQualityCentre', () => {
     expect(screen.getByText('No suggestions are available from the current findings.')).toBeTruthy()
   })
 
-  test('shows selected finding details and source references', () => {
-    render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} />)
+  test('keeps Excel worksheet identity visible in the shared quality centre', () => {
+    const excelQuality = { ...quality, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    const excelProfile = { ...profile, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    const excelIssues = { ...issues, workspace: 'excel' as const, workbookId: 'workbook-1', worksheetId: 'sheet-2', worksheetName: 'Customers' }
+    render(<DataQualityCentre quality={excelQuality} profile={excelProfile} issues={excelIssues} recommendations={[]} />)
+    expect(screen.getByText('EXCEL dataset')).toBeTruthy()
+    expect(screen.getByText(/Customers/)).toBeTruthy()
+  })
+
+  test('shows selected finding details and navigates to the affected row and column', () => {
+    const onNavigateToReference = vi.fn()
+    render(<DataQualityCentre quality={quality} profile={profile} issues={issues} recommendations={[]} onNavigateToReference={onNavigateToReference} />)
     expect(screen.getByText(/Affected: row 4, Name/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Go to row 4 · Name' }))
+    expect(onNavigateToReference).toHaveBeenCalledWith(4, 'c1')
   })
 })
