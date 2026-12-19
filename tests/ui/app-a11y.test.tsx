@@ -50,8 +50,8 @@ describe('app accessibility shell', () => {
 
   it.each([
     ['/', 'Tabelform'],
-    ['/import', 'Import - Tabelform'],
-    ['/excel', 'Import Excel - Tabelform'],
+    ['/import', 'Cleaning - Tabelform'],
+    ['/excel', 'Cleaning - Tabelform'],
     ['/clean', 'Cleaning - Tabelform'],
     ['/recipes', 'Recipes - Tabelform'],
     ['/replay/missing', 'Replay - Tabelform'],
@@ -97,10 +97,10 @@ describe('app accessibility shell', () => {
     renderAt('/')
     expect(document.activeElement).toBe(document.body)
 
-    fireEvent.click(screen.getByRole('link', { name: 'Import a CSV' }))
-    const importHeading = await screen.findByRole('heading', { level: 1, name: 'Import a CSV' })
-    expect(importHeading).toHaveAttribute('tabindex', '-1')
-    expect(importHeading).toHaveFocus()
+    fireEvent.click(screen.getByRole('link', { name: 'Cleaning' }))
+    const cleaningHeading = await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' })
+    expect(cleaningHeading).toHaveAttribute('tabindex', '-1')
+    expect(cleaningHeading).toHaveFocus()
 
     fireEvent.click(screen.getByRole('link', { name: 'Recipes' }))
     const recipesHeading = await screen.findByRole('heading', { level: 1, name: 'Recipes' })
