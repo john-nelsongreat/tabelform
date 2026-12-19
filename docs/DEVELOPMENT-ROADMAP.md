@@ -752,7 +752,9 @@ Build project/dataset quality overview, column-level findings, filters, issue de
 **Required verification:** Component and Playwright tests for empty/populated states, filtering, navigation, accessibility and correct project/dataset scoping.
 
 ### B7.7 — Consolidate CSV and Excel import entry points
-[ ] **NOT STARTED — OWNER-REQUESTED WALKTHROUGH FOLLOW-UP**
+[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED UNTIL BATCH 7 CLOSES**
+
+**Implementation evidence (2026-12-19):** Branch batch7-7-unified-import-entry-implementation adds one upper-right Import action to the Cleaning workspace, routes .csv/.txt files to the existing CSV import flow and .xlsx files to the existing Excel inspection/worksheet workflow, and preserves project context. The four primary navigation destinations are Home, Cleaning, Recipes and Projects. Unsupported extensions receive an accessible error. Legacy import routes are hidden from navigation and redirect to Cleaning unless a file is handed off or a project-scoped reopen is requested. Tests cover route selection, .txt support, project context and unsupported formats; full exact-head CI and browser walkthrough remain pending.
 
 Remove the standalone **Import CSV** and **Import Excel** pages from the primary application navigation. Keep the existing CSV and Excel import capabilities and processing pipelines; this is a navigation and entry-point consolidation, not removal of either format.
 
