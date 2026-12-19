@@ -422,28 +422,25 @@ export function ExcelImportPage() {
             dropLabel="Drop an XLSX workbook here, or press Enter to choose a file"
             disabled={isBusy || readingFile}
           />
-          {fileReadError !== null && (
-            <div className="flex flex-col items-start gap-2">
-              <p role="alert" className="text-sm text-danger">{fileReadError}</p>
-              {pendingInspectionFile !== null && (
-                <button
-                  type="button"
-                  className={BTN_SECONDARY}
-                  disabled={readingFile}
-                  onClick={() => void retryPendingInspection()}
-                >
-                  Inspect this workbook again
-                </button>
-              )}
-            </div>
-          )}
-          {saveError !== null && (
-            <p role="alert" className="text-sm text-danger">
-              {saveError}
-            </p>
-          )}
         </section>
       )}
+
+      {fileReadError !== null && (
+        <div className="flex flex-col items-start gap-2">
+          <p role="alert" className="text-sm text-danger">{fileReadError}</p>
+          {pendingInspectionFile !== null && (
+            <button
+              type="button"
+              className={BTN_SECONDARY}
+              disabled={readingFile}
+              onClick={() => void retryPendingInspection()}
+            >
+              Inspect this workbook again
+            </button>
+          )}
+        </div>
+      )}
+      {saveError !== null && <p role="alert" className="text-sm text-danger">{saveError}</p>}
 
       <p
         role="status"
