@@ -1,16 +1,16 @@
 import type { ExcelValueSemantics } from '../../core/excel/extract'
 import type { ExcelWorksheetDatasetProjection } from '../../core/excel/model'
 import { sharedDatasetViewFromExcelProjection } from '../../core/shared/dataset-view'
-import { measureDatasetQualityDimensions } from '../../core/shared/quality-metrics'
-import { profileDatasetView } from '../../core/shared/profile'
-import { detectDatasetQualityIssues } from '../../core/shared/quality-issues'
-import { buildQualityRecommendations, type DismissedSuggestion } from '../../core/shared/recommendations'
+import { measureDatasetQualityDimensions, type DatasetQualityDimensions } from '../../core/shared/quality-metrics'
+import { profileDatasetView, type DatasetViewProfile } from '../../core/shared/profile'
+import { detectDatasetQualityIssues, type DatasetQualityIssueReport } from '../../core/shared/quality-issues'
+import { buildQualityRecommendations, type DismissedSuggestion, type QualityRecommendation } from '../../core/shared/recommendations'
 
 export interface ExcelWorksheetQualityBundle {
-  quality: NonNullable<ReturnType<typeof measureDatasetQualityDimensions> extends { ok: true; quality: infer T } ? T : never>
-  profile: NonNullable<ReturnType<typeof profileDatasetView> extends { ok: true; profile: infer T } ? T : never>
-  issues: NonNullable<ReturnType<typeof detectDatasetQualityIssues> extends { ok: true; report: infer T } ? T : never>
-  recommendations: ReturnType<typeof buildQualityRecommendations>['recommendations']
+  quality: DatasetQualityDimensions
+  profile: DatasetViewProfile
+  issues: DatasetQualityIssueReport
+  recommendations: readonly QualityRecommendation[]
 }
 
 /** Build the same quality report for one Excel worksheet, preserving its source lineage. */
