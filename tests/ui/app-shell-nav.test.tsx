@@ -50,7 +50,7 @@ describe('application shell navigation', () => {
     expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
   })
 
-  it.each(['/import', '/excel'])('redirects bare legacy route %s to the unified Cleaning entry', async (path) => {
+  it.each(['/import', '/excel', '/import?projectId=legacy', '/excel?projectId=legacy'])('redirects legacy route %s to the unified Cleaning entry', async (path) => {
     renderApp(path)
     expect(await screen.findByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
