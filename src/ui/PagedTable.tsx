@@ -85,11 +85,7 @@ export function PagedTable({
 
   useEffect(() => {
     if (focusRowIndex === null) return
-    let active = true
-    queueMicrotask(() => {
-      if (active) setRequestedPage(Math.floor((focusRowIndex - 1) / PAGE_SIZE))
-    })
-    return () => { active = false }
+    setRequestedPage(Math.floor((focusRowIndex - 1) / PAGE_SIZE))
   }, [focusRowIndex])
 
   useEffect(() => {
