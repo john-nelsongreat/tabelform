@@ -41,6 +41,7 @@ describe('Excel worksheet quality bundle', () => {
       worksheetName: 'Orders',
       rowCount: 3,
     })
+    expect(bundle?.recommendations.length).toBeGreaterThan(0)
     expect(bundle?.recommendations.every((recommendation) => recommendation.datasetRevision === 12)).toBe(true)
     expect(bundle?.issues.issues.some((issue) =>
       issue.rule === 'duplicate-record' && issue.references.some((reference) => reference.sourceRow === 6),
