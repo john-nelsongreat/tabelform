@@ -108,8 +108,7 @@ test.describe('Excel worksheet preview', () => {
     page,
   }) => {
     await openExcelScreen(page)
-    await page.setInputFiles(
-      page.getByLabel('Choose a CSV or Excel workbook'),
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
       fixturePath('multi.xlsx', buildMultiWorksheetFixture()),
     )
 
