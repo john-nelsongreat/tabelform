@@ -33,7 +33,7 @@ describe('Excel worksheet quality bundle', () => {
       errorValues: 'blank',
       emptyCells: 'preserved',
       trailingEmptyCells: 'omitted-by-reader',
-    })
+    }, 12)
     expect(bundle?.quality).toMatchObject({
       workspace: 'excel',
       workbookId: 'workbook-1',
@@ -41,6 +41,7 @@ describe('Excel worksheet quality bundle', () => {
       worksheetName: 'Orders',
       rowCount: 3,
     })
+    expect(bundle?.recommendations.every((recommendation) => recommendation.datasetRevision === 12)).toBe(true)
     expect(bundle?.issues.issues.some((issue) =>
       issue.rule === 'duplicate-record' && issue.references.some((reference) => reference.sourceRow === 6),
     )).toBe(true)
