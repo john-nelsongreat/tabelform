@@ -663,7 +663,6 @@ function buildFidelityRecords(input: {
   const formulas = worksheetXml.reduce((count, sheet) => count + sheet.formulaCount, 0)
   const cachedValues = worksheetXml.reduce((count, sheet) => count + sheet.cachedValueCount, 0)
   const booleanCells = worksheetXml.reduce((count, sheet) => count + sheet.booleanCellCount, 0)
-  const booleanCellParts = partsWhere((sheet) => sheet.booleanCellCount > 0)
   const validations = worksheetXml.reduce((count, sheet) => count + sheet.validationCount, 0)
   const hyperlinks = worksheetXml.reduce((count, sheet) => count + sheet.hyperlinkCount, 0)
   const partsWhere = (predicate: (sheet: WorksheetXmlInfo) => boolean) =>
@@ -671,6 +670,7 @@ function buildFidelityRecords(input: {
       const sheet = worksheetXml[index]
       return sheet !== undefined && predicate(sheet)
     })
+  const booleanCellParts = partsWhere((sheet) => sheet.booleanCellCount > 0)
   const formulaParts = partsWhere((sheet) => sheet.formulaCount > 0)
   const cachedValueParts = partsWhere((sheet) => sheet.cachedValueCount > 0)
   const mergedParts = partsWhere((sheet) => sheet.mergedReferences.length > 0)
