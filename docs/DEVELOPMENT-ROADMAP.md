@@ -738,7 +738,9 @@ Suggest likely dates, numbers, categories, identifiers, phone-like values and in
 **Required verification:** Diverse locale/format fixtures, ambiguous cases, confidence calibration checks and proof that detection is non-mutating.
 
 ### B7.5 — Implement recommendation and preview pipeline
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — CI PASSED**
+
+**Integration evidence (2026-12-19):** PR #96 merged to main as `4b96d7494ece6edc813b62a5548c21c3e8884766`; exact-head CI run `50467655544` passed. The read-only pipeline maps supported findings to risk-labelled before/after previews, marks every suggestion `awaiting-approval`, requires separate approval, never invents missing-value replacements, and scopes dismissals to dataset revision. Owner walkthrough deferred to Batch 7 exit.
 
 Convert findings into actionable suggestions. Every suggestion must state the issue, proposed operation, expected affected records, risks and preview. Require explicit approval before applying changes. Allow dismissing suggestions and avoid repeatedly presenting dismissed items without a meaningful data change.
 
