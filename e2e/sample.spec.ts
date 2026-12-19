@@ -79,7 +79,7 @@ test.describe('sample data at 1440 px', () => {
   test('offers the sample in the import empty state until a real upload replaces it', async ({
     page,
   }) => {
-    await page.goto(at('/import'))
+    await page.goto(at('/import?unified=1'))
     await expect(
       page.getByRole('heading', { level: 2, name: 'Sample data (fictional)' }),
     ).toBeVisible()
