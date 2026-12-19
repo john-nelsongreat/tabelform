@@ -1,0 +1,16 @@
+[package]
+name = "tabelform-xlsx-hybrid-prototype"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sheetpatch = { git = "https://github.com/Cameron-Lyons/sheetpatch", rev = "8a51f3d085a92726387f6bb9de0825d6e3f62ad3" }
+wasm-bindgen = "=0.2.100"
+
+[dev-dependencies]
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
