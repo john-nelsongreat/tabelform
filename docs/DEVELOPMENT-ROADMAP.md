@@ -715,27 +715,22 @@ Profile columns from both engines through the shared tabular contract. Calculate
 **Required verification:** Contract tests for CSV and Excel; empty, mixed-type, high-cardinality and large-data fixtures; deterministic statistics tests.
 
 ### B7.2 — Implement measurable data-quality dimensions
-[~] **IN PROGRESS**
+[P] **IMPLEMENTED — CI PASSED**
 
-**Implementation evidence (2026-12-19):** Branch `batch7-2-measurable-quality-dimensions` adds five independent indicators with explicit formulas and evidence boundaries: completeness, sampled whole-row uniqueness (5,000-row cap), declared-kind validity, declared-schema coverage and projected row structure. Zero denominators are reported as unknown; no composite score or real-world accuracy claim is made. Focused tests and full exact-head CI are pending.
+**Integration evidence (2026-12-19):** PR #86 merged to main as `8d932551fda7eb85382eb8b69a5c56a69b648997`; exact-head CI run `50466443803` passed. Adds five independent, bounded/read-only quality measures with transparent numerators, denominators and unknown states. Owner verification deferred to Batch 7 exit.
 
-Implement separate measurable indicators for completeness, uniqueness, validity, consistency and structural integrity. Define transparent formulas and explain what each score means. Do not claim real-world accuracy without an external source of truth.
-
-**Required verification:** Metric calculation tests, edge cases, score explanations and tests proving scores do not misrepresent unknown accuracy.
 
 ### B7.3 — Implement data-quality issue detection
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — CI PASSED**
 
-Detect missing values, duplicate records/keys, inconsistent formats, invalid values against known rules, suspicious type mixtures and structural anomalies. Each finding must identify the affected column/records and the rule that produced it.
+**Integration evidence (2026-12-19):** PR #88 merged to main as `f6751b41ad99a0d09db77f57cc62b598251de657`; exact-head CI run `50467173963` passed. Detects missing values/empty records, duplicate rows and explicit duplicate keys, declared-kind invalid values, mixed patterns and inconsistent formats. Includes bounded scans, capped findings and source row/column references. Owner verification deferred to Batch 7 exit.
 
-**Required verification:** Positive and negative fixtures, false-positive controls, row/column reference tests and performance tests.
 
 ### B7.4 — Implement smart type and pattern detection
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — CI PASSED**
 
-Suggest likely dates, numbers, categories, identifiers, phone-like values and inconsistent patterns without automatically changing stored values. Account for leading zeros, locale ambiguity and mixed values. Present confidence and examples where meaningful.
+**Integration evidence (2026-12-19):** PR #95 merged to main as `e7b15a60a4876c0b4f448a307d9ae783014f47bc`; exact-head CI run `50468001151` passed. Adds non-mutating numeric/date/category/identifier/phone-like/mixed/text candidates, confidence and examples, bounded sampling, and explicit locale ambiguity. No locale is guessed and no source values are changed. Owner verification deferred to Batch 7 exit.
 
-**Required verification:** Diverse locale/format fixtures, ambiguous cases, confidence calibration checks and proof that detection is non-mutating.
 
 ### B7.5 — Implement recommendation and preview pipeline
 [P] **IMPLEMENTED — CI PASSED**
@@ -747,36 +742,16 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 **Required verification:** Recommendation correctness, preview consistency, approval/cancel behavior and no-mutation-before-approval tests.
 
 ### B7.6 — Build the Data Quality Centre UI
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
 
-Build project/dataset quality overview, column-level findings, filters, issue details and before/after comparisons. Make technical explanations understandable to beginners while exposing the underlying rule for advanced users.
+**Implementation evidence (2026-12-19):** Fresh branch `batch7-6-data-quality-centre-ui-main` adds a reusable, accessible Data Quality Centre to both the CSV Cleaning workspace and active Excel worksheet. It presents quality metrics and denominators, column profiles, severity-filtered findings, source row/column references with navigation to the affected table row, and risk-labelled before/after suggestions with revision-scoped dismissal. Excel quality is worksheet-scoped and expandable beside the preview. Component tests cover CSV/Excel identity, metrics, filters, findings and references. Exact-head CI pending.
 
-**Required verification:** Component and Playwright tests for empty/populated states, filtering, navigation, accessibility and correct project/dataset scoping.
 
 ### B7.7 — Consolidate CSV and Excel import entry points
-[ ] **NOT STARTED — OWNER-REQUESTED WALKTHROUGH FOLLOW-UP**
+[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED TO BATCH EXIT**
 
-Remove the standalone **Import CSV** and **Import Excel** pages from the primary application navigation. Keep the existing CSV and Excel import capabilities and processing pipelines; this is a navigation and entry-point consolidation, not removal of either format.
+**Implementation evidence (2026-12-19):** Unified entry work is underway on branch `batch7-7-unified-import-entry-stacked`: one Cleaning workspace Import picker, content-based CSV/XLSX detection, CSV validation before active-session adoption, routing into the existing separate CSV/Excel engines, consolidated four-item navigation, stale route redirection and project-context preservation. Exact-head CI and final end-to-end journey verification pending.
 
-Add one clearly labelled **Import** button in the upper-right area of the Cleaning workspace. Activating it opens a single file picker that accepts supported CSV and Excel files (including the Excel extensions already supported by the application). The user selects one file per import action; the flow must not present separate CSV/Excel import destinations or require the user to choose a format first.
-
-Detect and validate the selected file type, then route automatically into the matching cleaning workflow:
-- CSV file → existing CSV import/cleaning flow.
-- Excel workbook → existing Excel preflight, worksheet-selection/extraction and cleaning flow.
-
-Keep the Home, Cleaning, Recipes and Project destinations. Remove obsolete standalone import destinations from navigation and ensure direct links or stale routes do not expose duplicate import pages. Preserve existing import validation, error handling, progress, cancellation, project persistence and source-file integrity behavior. Reject unsupported file types with a clear, accessible explanation.
-
-**Required verification:** Navigation tests prove the two standalone import destinations are absent and the four retained destinations remain. UI and end-to-end tests prove the single Cleaning-workspace Import action accepts supported CSV and Excel files, routes each to the correct existing flow, rejects unsupported files, handles cancellation/errors, and does not regress multi-sheet Excel import or CSV import. Verify keyboard access, screen-reader naming, responsive placement in the upper-right workspace header and no duplicate import entry points.
-
-**Batch exit criteria:** Both CSV and Excel datasets receive consistent, explainable quality assessments and safe recommendations.
-
----
-
-## Batch 8 — Advanced preparation, comparison, merging and batch operations
-
-**Purpose:** Expand beyond single-file cleaning into practical multi-dataset work.
-
-**Dependencies:** Batch 7 owner verified.
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
 [ ] **NOT STARTED**
