@@ -213,13 +213,35 @@ def verify_fixture(
         except Exception as exc:  # noqa: BLE001
             errors.append(f"LibreOffice {label} output ZIP check failed: {exc}")
 
+    # Establish whether the independent LibreOffice baseline can also be
+    # consumed by OpenPyXL before attributing any parser failure to the edited
+    # workbook. LibreOffice may legally normalize OOXML in ways that expose an
+    # OpenPyXL limitation (for example, differential-style indices). If the
+    # unmodified source conversion is not OpenPyXL-readable, this secondary
+    # cross-parser comparison is inconclusive and must be reported as skipped,
+    # not as a writer regression. The ZIP/CRC and LibreOffice-open checks above
+    # still apply to both source and edited output.
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         try:
             source_book = openpyxl.load_workbook(reopened_source_path, data_only=False)
+        except Exception as exc:  # noqa: BLE001
+            record["status"] = "skipped"
+            record["skipReason"] = (
+                "LibreOffice successfully reopened the unmodified source, but "
+                "OpenPyXL could not parse LibreOffice's normalized baseline: "
+                f"{type(exc).__name__}: {exc}"
+            )
+            record["warnings"] = sorted({str(item.message) for item in caught})
+            return record
+        try:
             output_book = openpyxl.load_workbook(reopened_output_path, data_only=False)
         except Exception as exc:  # noqa: BLE001
-            errors.append(f"OpenPyXL could not reopen LibreOffice output: {exc}")
+            errors.append(
+                "OpenPyXL could not reopen LibreOffice output although the "
+                "unmodified LibreOffice baseline was OpenPyXL-readable: "
+                f"{type(exc).__name__}: {exc}"
+            )
             record["warnings"] = sorted({str(item.message) for item in caught})
             return record
     record["warnings"] = sorted({str(item.message) for item in caught})
