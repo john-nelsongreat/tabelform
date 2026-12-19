@@ -4,14 +4,14 @@ import { MemoryRouter } from 'react-router-dom'
 
 import { UnifiedImportEntry } from '../../src/ui/clean/UnifiedImportEntry'
 
-const { mockImport, mockAdopt, mockNavigate, mockDetectFormat, mockSearch } = vi.hoisted(() => ({ mockImport: vi.fn(), mockAdopt: vi.fn(), mockNavigate: vi.fn(), mockDetectFormat: vi.fn(), mockSearch: '' }))
+const { mockImport, mockAdopt, mockNavigate, mockDetectFormat, mockState } = vi.hoisted(() => ({ mockImport: vi.fn(), mockAdopt: vi.fn(), mockNavigate: vi.fn(), mockDetectFormat: vi.fn(), mockState: { search: '' } }))
 vi.mock('../../src/ui/compute/compute-engine-context', () => ({ useComputeEngine: () => ({ import: mockImport }) }))
 vi.mock('../../src/ui/import-session-context', () => ({ useImportSession: () => ({ adoptImport: mockAdopt }) }))
 vi.mock('../../src/core/import/read-file', () => ({ readFileBytes: vi.fn(async () => new Uint8Array([65, 44, 66, 10, 49, 44, 50])) }))
 vi.mock('../../src/core/import/detect-format', () => ({ detectFormat: mockDetectFormat }))
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router-dom')>()
-  return { ...actual, useNavigate: () => mockNavigate, useLocation: () => ({ search: mockSearch }) }
+  return { ...actual, useNavigate: () => mockNavigate, useLocation: () => ({ search: mockState.search }) }
 })
 
 describe('UnifiedImportEntry', () => {
@@ -20,7 +20,7 @@ describe('UnifiedImportEntry', () => {
     mockAdopt.mockReset()
     mockNavigate.mockReset()
     mockDetectFormat.mockReset()
-    mockSearch = ''
+    mockState.search = ''
     mockDetectFormat.mockReturnValue({ format: 'unknown', reason: 'test', hints: { extension: null, mimeType: null } })
     mockImport.mockResolvedValue({
       ok: true,
@@ -69,7 +69,7 @@ describe('UnifiedImportEntry', () => {
   })
 
   test('preserves project context when routing an XLSX workbook', async () => {
-    mockSearch = '?projectId=project-7'
+    mockState.search = '?projectId=project-7'
     mockDetectFormat.mockReturnValue({ format: 'xlsx', reason: 'xlsx package', hints: { extension: '.xlsx', mimeType: null } })
     render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
     const file = new File(['workbook'], 'project.xlsx')
