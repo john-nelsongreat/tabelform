@@ -108,7 +108,7 @@ export function buildQualityRecommendations(
     recommendations.push({
       id, datasetId: report.datasetId, datasetRevision, rule, operation, title,
       issue: issues[0]?.explanation ?? 'A data-quality rule produced findings.',
-      expectedAffectedRecords: affectedRows.length,
+      expectedAffectedRecords: duplicateRemoval ? issues.length : affectedRows.length,
       risks,
       preview: {
         affectedRows, affectedColumns,
