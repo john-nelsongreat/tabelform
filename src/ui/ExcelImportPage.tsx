@@ -1,6 +1,6 @@
 import { FileSpreadsheet } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ExcelExtractionWarning, ExcelExtractionWarningCode } from '../core/excel/extract'
 import type { ExcelWorksheet } from '../core/excel/model'
 import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
@@ -124,10 +124,13 @@ export function ExcelImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
+  const routedFileHandled = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
   const headerRowInput = useRef<HTMLInputElement>(null)
   const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const navigate = useNavigate()
   const queryProjectId = searchParams.get('projectId')
   const queryWorkbookId = searchParams.get('workbookId')
   const { projects, refresh: refreshProjects } = useProjectStore()
@@ -262,6 +265,16 @@ export function ExcelImportPage() {
       if (request === fileReadRequest.current) setReadingFile(false)
     }
   }
+
+  const routedFile = typeof location.state === 'object' && location.state !== null &&
+    'importFile' in location.state ? location.state.importFile : null
+
+  useEffect(() => {
+    if (!(typeof File !== 'undefined' && routedFile instanceof File) || routedFileHandled.current === routedFile) return
+    routedFileHandled.current = routedFile
+    void readAndOpen(routedFile)
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location.pathname, location.search, navigate, routedFile])
 
   function applyHeaderRow(): void {
     if (activeWorksheet === null) return
