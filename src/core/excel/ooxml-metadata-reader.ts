@@ -58,6 +58,7 @@ interface WorksheetXmlInfo {
   drawingRelationshipIds: string[]
   formulaCount: number
   cachedValueCount: number
+  booleanCellCount: number
   validationCount: number
   hyperlinkCount: number
   maxRow: number
@@ -488,6 +489,7 @@ function parseWorksheetXml(
     drawingRelationshipIds: [],
     formulaCount: 0,
     cachedValueCount: 0,
+    booleanCellCount: 0,
     validationCount: 0,
     hyperlinkCount: 0,
     maxRow: 0,
@@ -540,6 +542,7 @@ function parseWorksheetXml(
           readingValue: false,
           readingInlineText: false,
         }
+        if (attributes.t === 'b') info.booleanCellCount += 1
         if (attributes.r) {
           const cell = parseCellReference(attributes.r)
           info.maxRow = Math.max(info.maxRow, cell.row)
@@ -659,6 +662,8 @@ function buildFidelityRecords(input: {
   const worksheetXml = input.worksheetInfo
   const formulas = worksheetXml.reduce((count, sheet) => count + sheet.formulaCount, 0)
   const cachedValues = worksheetXml.reduce((count, sheet) => count + sheet.cachedValueCount, 0)
+  const booleanCells = worksheetXml.reduce((count, sheet) => count + sheet.booleanCellCount, 0)
+  const booleanCellParts = partsWhere((sheet) => sheet.booleanCellCount > 0)
   const validations = worksheetXml.reduce((count, sheet) => count + sheet.validationCount, 0)
   const hyperlinks = worksheetXml.reduce((count, sheet) => count + sheet.hyperlinkCount, 0)
   const partsWhere = (predicate: (sheet: WorksheetXmlInfo) => boolean) =>
@@ -719,6 +724,7 @@ function buildFidelityRecords(input: {
     fidelityRecord('images', imageParts, imageParts.length + ' image parts detected.'),
     fidelityRecord('macros', macroParts, macroParts.length ? 'Macro project parts are present but macro-enabled workbooks are not accepted.' : 'No VBA project part detected.', macroParts.length ? 'unsupported' : 'not-inspected'),
     fidelityRecord('external-links', externalParts.length || input.externalTargets.length ? [...externalParts, 'xl/workbook.xml'] : [], (externalParts.length + input.externalTargets.length) + ' external-link package parts or relationships detected; no target was fetched.'),
+    fidelityRecord('boolean-cells', booleanCellParts, booleanCells + ' Boolean-typed worksheet cells detected from OOXML cell type attributes.'),
     fidelityRecord('unknown-package-parts', unknownParts, unknownParts.length + ' unclassified package parts remain in the immutable source file.'),
   ]
 }
