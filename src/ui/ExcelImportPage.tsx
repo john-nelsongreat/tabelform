@@ -375,17 +375,15 @@ export function ExcelImportPage() {
             </p>
           )}
         </section>
-  
-        <p
-          role="status"
-          aria-label="Excel preview progress status"
-          className={isBusy || readingFile ? 'text-sm font-medium text-ink' : 'sr-only'}
-        >
-          {readingFile ? `Reading ${fileName}…` : status}
-        </p>
-  
-  
       )}
+
+      <p
+        role="status"
+        aria-label="Excel preview progress status"
+        className={isBusy || readingFile ? 'text-sm font-medium text-ink' : 'sr-only'}
+      >
+        {readingFile ? `Reading ${fileName}…` : status}
+      </p>
 
       {error !== null && (
         <section role="alert" aria-labelledby="excel-error-heading" className={ALERT_CARD}>
