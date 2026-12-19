@@ -19,8 +19,8 @@ async function createProject(page: Page, name: string): Promise<string> {
 }
 
 async function importIntoProject(page: Page) {
-  await page.getByRole('link', { name: 'Import CSV to project' }).click()
-  await page.getByLabel('Choose a CSV file').setInputFiles({
+  await page.getByRole('link', { name: 'Import file to project' }).click()
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
     name: 'a11y-dataset.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from('name,age\nAda,36\nGrace,45\n'),
