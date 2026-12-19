@@ -163,7 +163,8 @@ test('measures a 100,000-row export through the real UI (no timing assertions)',
   const fileBytes = ensureLargeFixture()
 
   await page.addInitScript(observeLongTasks)
-  await page.goto(at('/import'))
+  await page.goto(at('/clean'))
+  await page.getByRole('button', { name: 'Import' }).click()
   await page.setInputFiles('#csv-file', LARGE_FIXTURE)
   await expect(page.getByRole('table')).toBeVisible()
 
