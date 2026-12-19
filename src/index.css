@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+/* Typeface decision D2: one system stack, declared once, no webfont and no network.
+   `static` because Tailwind prunes theme variables it does not see used, and the density
+   tokens are read by `getComputedStyle` as design values, not only through utilities. */
+@theme static {
+  --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Breakpoints named by role so the shell does not disturb the default sm/md/lg steps
+     used by the screens. */
+  --breakpoint-nav: 900px;
+  --breakpoint-wide: 1200px;
+
+  /* D7: density is a token, and it is theme-independent, so it lives here rather than in the
+     inline block. `-normal` is the 44 px coarse-pointer floor the media query below enforces;
+     `-compact` is what the same controls measure at `pointer: fine` today (34 px buttons, a
+     32.5 px rendered row), so adopting a token changes no measured size. */
+  --cs-row-height-compact: 32px;
+  --cs-row-height-normal: 44px;
+  --cs-cell-pad-x: 12px;
+  --cs-cell-pad-y: 6px;
+  --cs-control-h-compact: 34px;
+  --cs-control-h-normal: 44px;
+  --cs-gap-panel: 24px;
+}
+
+/* Semantic colour tokens. Every value below is defined for the light theme and overridden
+   for the dark theme on the same custom properties, so utilities built from them follow
+   `data-theme` on <html> without a re-render. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --cs-background: #f8fafc;
+  --cs-surface: #ffffff;
+  --cs-surface-muted: #f1f5f9;
+  --cs-text-primary: #0f172a;
+  --cs-text-secondary: #475569;
+  --cs-border: #e2e8f0;
+  --cs-border-strong: #cbd5e1;
+  --cs-control-border: #64748b;
+
+  --cs-brand: #047857;
+  --cs-brand-hover: #065f46;
+  --cs-brand-soft: #ecfdf5;
+  --cs-on-brand: #ffffff;
+
+  --cs-success: #166534;
+  --cs-success-soft: #f0fdf4;
+  --cs-success-border: #86efac;
+  --cs-warning: #92400e;
+  --cs-warning-soft: #fffbeb;
+  --cs-warning-border: #fcd34d;
+  --cs-danger: #b91c1c;
+  --cs-danger-soft: #fef2f2;
+  --cs-danger-border: #fca5a5;
+  --cs-info: #1e40af;
+  --cs-info-soft: #eff6ff;
+  --cs-info-border: #93c5fd;
+
+  --cs-disabled-text: #475569;
+  --cs-disabled-surface: #e2e8f0;
+  --cs-focus: #047857;
+  --cs-selected: #ecfdf5;
+  --cs-selected-text: #065f46;
+  --cs-destructive: #b91c1c;
+
+  /* P16 T8: the shade hierarchies the compat block carried, kept as three visible border steps
+     rather than one flattened border colour. Dark is byte-exact; light follows the hex convention
+     already used above (`--cs-warning-border`, `--cs-danger-border`), so a migrated border can move
+     by up to 36/255 on one channel against the oklch utility it replaces — a 1px border, not text. */
+  --cs-warning-border-soft: #fde68a;
+  --cs-warning-border-mid: #fcd34d;
+  --cs-warning-border-strong: #fbbf24;
+  --cs-danger-bg: #fee2e2;
+  --cs-danger-border-soft: #fecaca;
+  --cs-danger-border-strong: #fca5a5;
+  --cs-brand-border: #6ee7b7;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --cs-background: #0b1220;
+  --cs-surface: #111c2e;
+  --cs-surface-muted: #172338;
+  --cs-text-primary: #e2e8f0;
+  --cs-text-secondary: #94a3b8;
+  --cs-border: #263449;
+  --cs-border-strong: #334155;
+  --cs-control-border: #94a3b8;
+
+  --cs-brand: #34d399;
+  --cs-brand-hover: #6ee7b7;
+  --cs-brand-soft: #123a31;
+  --cs-on-brand: #0b1220;
+
+  --cs-success: #4ade80;
+  --cs-success-soft: #052e16;
+  --cs-success-border: #166534;
+  --cs-warning: #fbbf24;
+  --cs-warning-soft: #3a2a05;
+  --cs-warning-border: #d97706;
+  --cs-danger: #f87171;
+  --cs-danger-soft: #3b0d0d;
+  --cs-danger-border: #b91c1c;
+  --cs-info: #60a5fa;
+  --cs-info-soft: #0c2447;
+  --cs-info-border: #1d4ed8;
+
+  --cs-disabled-text: #94a3b8;
+  --cs-disabled-surface: #1e293b;
+  --cs-focus: #34d399;
+  --cs-selected: #123a31;
+  --cs-selected-text: #6ee7b7;
+  --cs-destructive: #f87171;
+
+  /* P16 T8: byte-exact copies of the seven compat-block shades that existed in no token. */
+  --cs-warning-border-soft: #5c4a10;
+  --cs-warning-border-mid: #6b5511;
+  --cs-warning-border-strong: #8a6a15;
+  --cs-danger-bg: #451010;
+  --cs-danger-border-soft: #7f1d1d;
+  --cs-danger-border-strong: #991b1b;
+  --cs-brand-border: #1f5f4c;
+}
+
+/* Theme utilities: `bg-background`, `bg-surface`, `text-ink`, `border-line`, `bg-brand`, ...
+   `inline` keeps the emitted utilities pointing straight at the --cs-* variables, which is
+   what makes the data-theme switch work without rebuilding classes. */
+@theme inline {
+  --color-background: var(--cs-background);
+  --color-surface: var(--cs-surface);
+  --color-surface-muted: var(--cs-surface-muted);
+  --color-ink: var(--cs-text-primary);
+  --color-ink-muted: var(--cs-text-secondary);
+  --color-line: var(--cs-border);
+  --color-line-strong: var(--cs-border-strong);
+  --color-control-border: var(--cs-control-border);
+
+  --color-brand: var(--cs-brand);
+  --color-brand-hover: var(--cs-brand-hover);
+  --color-brand-soft: var(--cs-brand-soft);
+  --color-brand-border: var(--cs-brand-border);
+  --color-on-brand: var(--cs-on-brand);
+
+  --color-success: var(--cs-success);
+  --color-success-soft: var(--cs-success-soft);
+  --color-success-border: var(--cs-success-border);
+  --color-warning: var(--cs-warning);
+  --color-warning-soft: var(--cs-warning-soft);
+  --color-warning-border: var(--cs-warning-border);
+  --color-warning-border-soft: var(--cs-warning-border-soft);
+  --color-warning-border-mid: var(--cs-warning-border-mid);
+  --color-warning-border-strong: var(--cs-warning-border-strong);
+  --color-danger: var(--cs-danger);
+  --color-danger-soft: var(--cs-danger-soft);
+  --color-danger-bg: var(--cs-danger-bg);
+  --color-danger-border: var(--cs-danger-border);
+  --color-danger-border-soft: var(--cs-danger-border-soft);
+  --color-danger-border-strong: var(--cs-danger-border-strong);
+  --color-info: var(--cs-info);
+  --color-info-soft: var(--cs-info-soft);
+  --color-info-border: var(--cs-info-border);
+
+  --color-disabled: var(--cs-disabled-text);
+  --color-disabled-surface: var(--cs-disabled-surface);
+  --color-focus: var(--cs-focus);
+  --color-selected: var(--cs-selected);
+  --color-selected-text: var(--cs-selected-text);
+  --color-destructive: var(--cs-destructive);
+}
+
+body {
+  background-color: var(--cs-background);
+  color: var(--cs-text-primary);
+  font-family: var(--font-sans);
+}
+
+/* Programmatic focus targets (main, route headings) must not show a focus ring. */
+main:focus,
+main h1:focus {
+  outline: none;
+}
+
+/* D3: compact pointer targets on desktop, accessible 44 px targets on touch devices.
+   Achieved with padding and min sizes only; text size never shrinks. */
+@media (pointer: coarse) {
+  nav a,
+  main a,
+  .tap-target,
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]),
+  [role="button"] {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+
+  nav a,
+  main a,
+  .tap-target,
+  button,
+  [role="button"] {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* The 13 px box is exempt above, but the label is what a thumb actually hits: it carries
+     the floor instead, so the pair stays tappable without stretching the control. */
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]),
+  input[type="checkbox"] + label,
+  input[type="radio"] + label {
+    min-block-size: 44px;
+    align-items: center;
+  }
+}

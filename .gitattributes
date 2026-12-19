@@ -1,0 +1,4 @@
+# Normalize line endings for all text files; fixtures keep their exact bytes
+# (CRLF/LF variants, Windows-1252, BOM) because tests assert those bytes.
+* text=auto eol=lf
+fixtures/** -text

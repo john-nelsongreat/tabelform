@@ -1,0 +1,11 @@
+id,name,email,note
+001,," Ada ",
+002,Ada,,
+003,Grace,grace@example.com,"   "
+004," ",,
+005,,,
+006,Ada,ada@example.com,note
+007,Ada,,note
+008,Ada," ",note
+009,Ada,,"   "
+010,,ada@example.com,

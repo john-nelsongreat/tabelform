@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tabelform XLSX Worker Probe</title>
+  </head>
+  <body>
+    <main>
+      <h1>XLSX export Worker probe</h1>
+      <button id="generate" type="button">Generate small XLSX in compute Worker</button>
+      <p id="status" role="status">Ready</p>
+      <a id="download-link" hidden download="tabelform-worker-export.xlsx">Download verified small workbook</a>
+      <hr />
+      <button id="generate-large" type="button">Generate 500,000-row XLSX in compute Worker</button>
+      <p id="large-status" role="status">Large export not started</p>
+      <a id="large-download-link" hidden download="tabelform-worker-export-500k.xlsx">Download 500,000-row workbook</a>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

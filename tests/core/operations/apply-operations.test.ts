@@ -1,0 +1,332 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest'
+import { applyOperations, previewStep } from '../../../src/core/operations/applyOperations'
+import type { ApplyOperationsResult, OperationErrorCode } from '../../../src/core/operations/types'
+import type { Operation } from '../../../src/core/schemas/operations'
+import type { Dataset } from '../../../src/core/types'
+import {
+  column,
+  freezeDataset,
+  importFixtureDataset,
+  makeDataset,
+  reportAt,
+  successfulResult,
+} from './helpers'
+
+const trimAll: Operation = { type: 'trim', scope: { kind: 'all' } }
+const removeEmptyRows: Operation = { type: 'removeEmptyRows' }
+
+function trimColumns(name: string, occurrence: number): Operation {
+  return { type: 'trim', scope: { kind: 'columns', columns: [{ name, occurrence }] } }
+}
+
+function failureOf(
+  result: ApplyOperationsResult,
+): Extract<ApplyOperationsResult, { ok: false }> {
+  if (result.ok) throw new Error('expected applyOperations to fail')
+  return result
+}
+
+describe('applyOperations', () => {
+  it('returns the imported dataset unchanged when there are no steps', () => {
+    const imported = freezeDataset(importFixtureDataset('customers-clean.csv'))
+
+    const result = successfulResult(applyOperations(imported, []))
+
+    expect(result.dataset).toEqual(imported)
+    expect(result.rowSources).toEqual([1, 2, 3])
+    expect(result.steps).toEqual([])
+    expect(result.cumulative).toEqual({ rowsRemoved: 0, valuesChanged: 0, columnsAffected: [] })
+  })
+
+  it('completes a chained recipe and compares cumulative figures with the imported dataset', () => {
+    const imported = freezeDataset(importFixtureDataset('empty-rows-variants.csv'))
+
+    const result = successfulResult(applyOperations(imported, [trimAll, removeEmptyRows]))
+
+    expect(result.steps).toHaveLength(2)
+    expect(result.steps[0]?.type).toBe('trim')
+    expect(result.steps[0]?.valuesChanged).toBe(3)
+    expect(result.steps[1]).toMatchObject({
+      type: 'removeEmptyRows',
+      rowsIn: 7,
+      rowsOut: 3,
+      rowsRemoved: 4,
+      valuesChanged: 0,
+    })
+    expect(result.cumulative).toEqual({ rowsRemoved: 4, valuesChanged: 0, columnsAffected: [] })
+    expect(result.rowSources).toEqual([5, 6, 7])
+  })
+
+  it('counts cumulative changes for surviving rows rather than summing steps', () => {
+    const imported = freezeDataset(importFixtureDataset('whitespace-variants.csv'))
+
+    const result = successfulResult(applyOperations(imported, [trimAll, removeEmptyRows]))
+
+    expect(result.steps[0]?.valuesChanged).toBe(9)
+    expect(result.steps[1]?.valuesChanged).toBe(0)
+    expect(result.cumulative).toEqual({
+      rowsRemoved: 0,
+      valuesChanged: 9,
+      columnsAffected: ['col1', 'col2', 'col3'],
+    })
+  })
+
+  it('keeps rowSources aligned with the imported record indexes after removals', () => {
+    const imported = freezeDataset(
+      makeDataset(
+        [column('col1', 'value')],
+        [['keep 1'], [''], ['keep 2'], ['  '], ['keep 3']],
+      ),
+    )
+
+    const result = successfulResult(applyOperations(imported, [removeEmptyRows]))
+
+    expect(result.rowSources).toEqual([1, 3, 5])
+    expect(result.dataset.rows).toEqual([['keep 1'], ['keep 2'], ['keep 3']])
+    expect(reportAt(result, 0).examples.removedRows).toEqual([
+      { rowSource: 2, cells: [''] },
+      { rowSource: 4, cells: ['  '] },
+    ])
+  })
+
+  it('recomputes the remaining recipe from the imported dataset, matching a fresh run', () => {
+    const imported = freezeDataset(
+      makeDataset(
+        [column('col1', 'a'), column('col2', 'b')],
+        [
+          [' x ', ' y '],
+          ['  ', '\t'],
+          [' a ', ' b '],
+        ],
+      ),
+    )
+    const both = successfulResult(applyOperations(imported, [trimAll, removeEmptyRows]))
+    const trimOnly = successfulResult(applyOperations(imported, [trimAll]))
+    const removeOnly = successfulResult(applyOperations(imported, [removeEmptyRows]))
+
+    const afterRemovingTrim = successfulResult(applyOperations(imported, [removeEmptyRows]))
+    const afterRemovingRemove = successfulResult(applyOperations(imported, [trimAll]))
+
+    expect(afterRemovingTrim).toEqual(removeOnly)
+    expect(afterRemovingRemove).toEqual(trimOnly)
+    // Recomputation starts from the imported data: rowsIn is 3, not the 2 rows left after removal.
+    expect(reportAt(afterRemovingTrim, 0).rowsIn).toBe(3)
+    expect(reportAt(afterRemovingRemove, 0).rowsIn).toBe(3)
+    expect(both).not.toEqual(trimOnly)
+    expect(both).not.toEqual(removeOnly)
+  })
+
+  it('is deterministic and never mutates a frozen dataset', () => {
+    const imported = freezeDataset(importFixtureDataset('whitespace-variants.csv'))
+    const snapshot = structuredClone(imported)
+
+    const first = successfulResult(applyOperations(imported, [trimAll, removeEmptyRows]))
+    const second = successfulResult(applyOperations(imported, [trimAll, removeEmptyRows]))
+
+    expect(second).toEqual(first)
+    expect(imported).toEqual(snapshot)
+  })
+
+  describe('validation', () => {
+    const regular = freezeDataset(
+      makeDataset(
+        [column('col1', 'id'), column('col2', 'name')],
+        [[' 1 ', ' Ada ']],
+      ),
+    )
+    const unnamed = freezeDataset(
+      makeDataset(
+        [column('col1', ''), column('col2', 'id')],
+        [[' Ada ', '1']],
+      ),
+    )
+    const synthetic = freezeDataset(
+      makeDataset(
+        [column('col1', 'id'), column('col2', 'extra', 1, true)],
+        [['1', 'x']],
+      ),
+    )
+
+    const invalidCases: Array<{
+      name: string
+      dataset: Dataset
+      operation: Operation
+      code: OperationErrorCode
+      messageIncludes: string
+    }> = [
+      {
+        name: 'unknown column',
+        dataset: regular,
+        operation: trimColumns('city', 1),
+        code: 'unknown-column',
+        messageIncludes: 'does not exist',
+      },
+      {
+        name: 'wrong occurrence',
+        dataset: regular,
+        operation: trimColumns('name', 2),
+        code: 'unknown-column',
+        messageIncludes: 'occurrence 2',
+      },
+      {
+        name: 'unnamed column',
+        dataset: unnamed,
+        operation: trimColumns('', 1),
+        code: 'unnamed-column',
+        messageIncludes: 'header name',
+      },
+      {
+        name: 'synthetic column',
+        dataset: synthetic,
+        operation: trimColumns('extra', 1),
+        code: 'synthetic-column',
+        messageIncludes: 'synthetic',
+      },
+      {
+        name: 'empty column list',
+        dataset: regular,
+        operation: { type: 'trim', scope: { kind: 'columns', columns: [] } },
+        code: 'invalid-operation',
+        messageIncludes: 'Step 1',
+      },
+      {
+        name: 'duplicate column references',
+        dataset: regular,
+        operation: {
+          type: 'trim',
+          scope: {
+            kind: 'columns',
+            columns: [
+              { name: 'id', occurrence: 1 },
+              { name: 'id', occurrence: 1 },
+            ],
+          },
+        },
+        code: 'invalid-operation',
+        messageIncludes: 'Step 1',
+      },
+      {
+        name: 'occurrence zero',
+        dataset: regular,
+        operation: trimColumns('id', 0),
+        code: 'invalid-operation',
+        messageIncludes: 'Step 1',
+      },
+      {
+        name: 'unknown operation type',
+        dataset: regular,
+        operation: { type: 'sort' } as unknown as Operation,
+        code: 'invalid-operation',
+        messageIncludes: 'Step 1',
+      },
+    ]
+
+    for (const invalid of invalidCases) {
+      it(`rejects ${invalid.name} without applying anything`, () => {
+        const result = applyOperations(invalid.dataset, [invalid.operation])
+
+        expect(result.ok).toBe(false)
+        const failure = failureOf(result)
+        expect(failure.errors).toHaveLength(1)
+        expect(failure.errors[0]?.stepIndex).toBe(0)
+        expect(failure.errors[0]?.code).toBe(invalid.code)
+        expect(failure.errors[0]?.message).toContain('Step 1')
+        expect(failure.errors[0]?.message).toContain(invalid.messageIncludes)
+        expect(failure).not.toHaveProperty('dataset')
+        expect(failure).not.toHaveProperty('rowSources')
+        expect(failure).not.toHaveProperty('steps')
+      })
+    }
+
+    it('rejects an invalid later step before applying an earlier valid step', () => {
+      const result = applyOperations(regular, [trimAll, trimColumns('city', 1)])
+
+      const failure = failureOf(result)
+      expect(failure.errors.map((error) => error.stepIndex)).toEqual([1])
+      expect(failure.errors[0]?.message).toContain('Step 2')
+      expect(failure).not.toHaveProperty('dataset')
+    })
+
+    it('reports every invalid step in order', () => {
+      const result = applyOperations(regular, [
+        trimColumns('city', 1),
+        trimAll,
+        trimColumns('country', 1),
+      ])
+
+      const failure = failureOf(result)
+      expect(failure.errors.map((error) => [error.stepIndex, error.code])).toEqual([
+        [0, 'unknown-column'],
+        [2, 'unknown-column'],
+      ])
+    })
+  })
+
+  describe('previewStep', () => {
+    const imported = freezeDataset(importFixtureDataset('empty-rows-variants.csv'))
+    const trimNameOnly = trimColumns('name', 1)
+
+    it('equals the last step of applying the appended recipe', () => {
+      const cases: Array<{ existing: Operation[]; candidate: Operation }> = [
+        { existing: [], candidate: trimAll },
+        { existing: [trimAll], candidate: removeEmptyRows },
+        { existing: [trimNameOnly], candidate: trimAll },
+        { existing: [trimAll, removeEmptyRows], candidate: trimNameOnly },
+      ]
+
+      for (const { existing, candidate } of cases) {
+        const preview = previewStep(imported, existing, candidate)
+
+        expect(preview.ok).toBe(true)
+        if (!preview.ok) continue
+        const applied = successfulResult(applyOperations(imported, [...existing, candidate]))
+        expect(preview.step).toEqual(applied.steps[applied.steps.length - 1])
+      }
+    })
+
+    it('never mutates the dataset and can be called repeatedly', () => {
+      const snapshot = structuredClone(imported)
+
+      const first = previewStep(imported, [trimAll], removeEmptyRows)
+      const second = previewStep(imported, [trimAll], removeEmptyRows)
+
+      expect(second).toEqual(first)
+      expect(imported).toEqual(snapshot)
+    })
+
+    it('reports invalid candidates against their appended step index', () => {
+      const preview = previewStep(imported, [trimAll], trimColumns('missing', 1))
+
+      expect(preview.ok).toBe(false)
+      if (!preview.ok) {
+        expect(preview.errors.map((error) => [error.stepIndex, error.code])).toEqual([
+          [1, 'unknown-column'],
+        ])
+      }
+      expect(preview).not.toHaveProperty('step')
+    })
+
+    it('reports an invalid existing recipe without pretending the preview succeeded', () => {
+      const preview = previewStep(imported, [trimColumns('missing', 1)], trimAll)
+
+      expect(preview.ok).toBe(false)
+      if (!preview.ok) {
+        expect(preview.errors.map((error) => [error.stepIndex, error.code])).toEqual([
+          [0, 'unknown-column'],
+        ])
+      }
+    })
+  })
+
+  it('returns structured-clone-safe plain data for success and failure', () => {
+    const imported = freezeDataset(importFixtureDataset('empty-rows-variants.csv'))
+    const success = applyOperations(imported, [trimAll, removeEmptyRows])
+    const failure = applyOperations(imported, [trimColumns('missing', 1)])
+
+    expect(structuredClone(success)).toEqual(success)
+    expect(JSON.parse(JSON.stringify(success))).toEqual(success)
+    expect(structuredClone(failure)).toEqual(failure)
+    expect(JSON.parse(JSON.stringify(failure))).toEqual(failure)
+  })
+})

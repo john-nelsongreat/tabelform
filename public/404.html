@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tabelform</title>
+    <script>
+      // GitHub Pages has no SPA rewrite: a deep link such as /tabelform/clean is answered
+      // with this file. Park the requested route, reload the mount point, and let the app's
+      // router take over there. Navigation only - nothing is fetched and no stored data is
+      // read beyond this tab's own session entry.
+      var MOUNT = '/tabelform/'
+      var path = window.location.pathname
+      var tail = path.indexOf(MOUNT) === 0 ? path.slice(MOUNT.length - 1) : '/'
+      if (tail.charAt(0) !== '/') {
+        tail = '/'
+      }
+      try {
+        if (tail !== '/') {
+          window.sessionStorage.setItem(
+            'tabelform:deep-link:v1',
+            tail + window.location.search + window.location.hash,
+          )
+        }
+      } catch (error) {
+        // A blocked storage area only costs the deep link; the app root still loads.
+      }
+      window.location.replace(MOUNT)
+    </script>
+  </head>
+  <body>
+    <p>
+      Moving you to <a href="/tabelform/">Tabelform</a>. This page is the fallback for a direct
+      link to an in-app route, which a static host cannot serve on its own.
+    </p>
+  </body>
+</html>

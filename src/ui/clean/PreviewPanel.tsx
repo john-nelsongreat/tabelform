@@ -1,0 +1,61 @@
+import type { OperationError } from '../../core/operations/types'
+import type { StepPreview } from '../cleaning-session-context'
+import { ALERT_CARD, PROSE_SMALL } from '../styles'
+import { describeOperation } from './descriptions'
+import { StepReportDetails } from './StepReportDetails'
+
+interface PreviewPanelProps {
+  preview: StepPreview | null
+  previewErrors: OperationError[] | null
+  displayById: ReadonlyMap<string, string>
+  isOutOfDate: boolean
+}
+
+export function PreviewPanel({
+  preview,
+  previewErrors,
+  displayById,
+  isOutOfDate,
+}: PreviewPanelProps) {
+  return (
+    <>
+      {previewErrors !== null && previewErrors.length > 0 && (
+        <section
+          role="alert"
+          aria-labelledby="preview-error-heading"
+          className={ALERT_CARD}
+        >
+          <h2 id="preview-error-heading" className="text-lg font-semibold text-danger">
+            This step cannot be previewed.
+          </h2>
+          <ul className="mt-1 flex flex-col gap-1 text-sm text-danger">
+            {previewErrors.map((error, index) => (
+              <li key={index}>{error.message}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {preview !== null && (
+        <section
+          aria-labelledby="preview-heading"
+          className="flex flex-col gap-3 rounded-lg border border-line p-4"
+        >
+          <h2 id="preview-heading" className="text-lg font-semibold text-ink">
+            Preview: {describeOperation(preview.operation)}
+          </h2>
+          {isOutOfDate && (
+            <p className="text-sm font-semibold text-warning">
+              Preview is out of date — preview again
+            </p>
+          )}
+          <StepReportDetails step={preview.step} displayById={displayById} />
+
+          <p className={PROSE_SMALL}>
+            This preview does not change the working data or the step list.
+          </p>
+        </section>
+      )}
+    </>
+  )
+}

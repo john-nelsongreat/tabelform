@@ -1,0 +1,648 @@
+{
+  "capturedAt": "2026-12-12T16:37:16.277Z",
+  "origin": "http://localhost:5173",
+  "database": "tabelform:projects",
+  "stores": {
+    "projects": [
+      {
+        "schemaVersion": 1,
+        "id": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "name": "B4 ACCEPTANCE 2026-12-12 EXPORT",
+        "description": "Temporary owner acceptance walkthrough for B4.5. Safe to delete after review.",
+        "createdAt": "2026-12-12T16:21:20.631Z",
+        "updatedAt": "2026-12-12T16:22:10.841Z",
+        "archivedAt": null,
+        "datasetIds": [
+          "6534d86f-b6b2-437f-8c5f-652d9a66717c"
+        ],
+        "sourceFileIds": [
+          "d351fead-768d-4440-95a8-eb146adf827a"
+        ]
+      },
+      {
+        "schemaVersion": 1,
+        "id": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "name": "B4 ACCEPTANCE 2026-12-12 PRIMARY",
+        "description": "Temporary owner acceptance walkthrough. Safe to delete after review.",
+        "createdAt": "2026-12-12T16:13:04.012Z",
+        "updatedAt": "2026-12-12T16:18:51.839Z",
+        "archivedAt": null,
+        "datasetIds": [
+          "3bab82db-2e34-4009-997c-4cbe60e546fd",
+          "622a14be-4280-401f-a2a8-e921af8a2d96"
+        ],
+        "sourceFileIds": [
+          "b48d91ff-7d0e-4a0d-88a8-d407922e0e29",
+          "04793097-0249-408f-9c04-8589df4bd2c5"
+        ]
+      },
+      {
+        "schemaVersion": 1,
+        "id": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "name": "Copy of B4 ACCEPTANCE 2026-12-12 PRIMARY",
+        "description": "Temporary owner acceptance walkthrough. Safe to delete after review.",
+        "createdAt": "2026-12-12T16:20:19.128Z",
+        "updatedAt": "2026-12-12T16:20:31.247Z",
+        "archivedAt": "2026-12-12T16:20:31.247Z",
+        "datasetIds": [
+          "7c23cb46-d318-4dfe-ac66-88b40c4e60a0",
+          "0af77004-8bba-4401-9d85-ad6089d6ef41"
+        ],
+        "sourceFileIds": [
+          "435de14b-9d05-408a-82d9-0e012b73218f",
+          "bda80f9b-f1e0-4cf9-96b2-a2673344610c"
+        ]
+      }
+    ],
+    "datasets": [
+      {
+        "id": "0af77004-8bba-4401-9d85-ad6089d6ef41",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "name": "b4-owner-acceptance-replay-target.csv",
+        "sourceFileId": "bda80f9b-f1e0-4cf9-96b2-a2673344610c",
+        "parentDatasetId": null,
+        "version": 2,
+        "currentVersionId": "1e6ae3d5-804b-471d-8cf0-2d74810ef1c3",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "updatedAt": "2026-12-12T16:20:19.128Z"
+      },
+      {
+        "id": "3bab82db-2e34-4009-997c-4cbe60e546fd",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "name": "b4-owner-acceptance-replay.csv",
+        "sourceFileId": "b48d91ff-7d0e-4a0d-88a8-d407922e0e29",
+        "parentDatasetId": null,
+        "version": 2,
+        "currentVersionId": "82401c4a-4dee-4ecc-a46c-0785a672ae1d",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "updatedAt": "2026-12-12T16:17:06.723Z"
+      },
+      {
+        "id": "622a14be-4280-401f-a2a8-e921af8a2d96",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "name": "b4-owner-acceptance-replay-target.csv",
+        "sourceFileId": "04793097-0249-408f-9c04-8589df4bd2c5",
+        "parentDatasetId": null,
+        "version": 2,
+        "currentVersionId": "272bdd2e-d376-437c-84d4-f3cb4faaeac4",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "updatedAt": "2026-12-12T16:19:04.414Z"
+      },
+      {
+        "id": "6534d86f-b6b2-437f-8c5f-652d9a66717c",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "name": "b4-owner-acceptance-b45.csv",
+        "sourceFileId": "d351fead-768d-4440-95a8-eb146adf827a",
+        "parentDatasetId": null,
+        "version": 1,
+        "currentVersionId": "9407086d-dc19-4819-a79c-e424394f8117",
+        "createdAt": "2026-12-12T16:22:10.841Z",
+        "updatedAt": "2026-12-12T16:22:10.841Z"
+      },
+      {
+        "id": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "name": "b4-owner-acceptance-replay.csv",
+        "sourceFileId": "435de14b-9d05-408a-82d9-0e012b73218f",
+        "parentDatasetId": null,
+        "version": 2,
+        "currentVersionId": "d106cb14-3a06-48f7-94d4-8965c2f383af",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "updatedAt": "2026-12-12T16:20:19.128Z"
+      }
+    ],
+    "datasetVersions": [
+      {
+        "id": "1e6ae3d5-804b-471d-8cf0-2d74810ef1c3",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "datasetId": "0af77004-8bba-4401-9d85-ad6089d6ef41",
+        "version": 2,
+        "parentVersionId": "b5ee1d36-547b-4752-9211-2cf3d717651e",
+        "sourceFileId": "bda80f9b-f1e0-4cf9-96b2-a2673344610c",
+        "engine": "csv",
+        "storageKind": "snapshot",
+        "contentHash": "sha256:0565e5bc9bcc51b0d6ab5050d723cd385b0bf4a73403f6b23d7688c65de525a2",
+        "payload": {},
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [
+          {
+            "type": "trim",
+            "parametersJson": "{\"scope\":{\"kind\":\"all\"}}",
+            "softwareVersion": "0.0.0",
+            "schemaVersion": 1
+          }
+        ],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:19:04.414Z"
+      },
+      {
+        "id": "272bdd2e-d376-437c-84d4-f3cb4faaeac4",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "datasetId": "622a14be-4280-401f-a2a8-e921af8a2d96",
+        "version": 2,
+        "parentVersionId": "907be8b5-7780-4816-950d-206b4fff6bab",
+        "sourceFileId": "04793097-0249-408f-9c04-8589df4bd2c5",
+        "engine": "csv",
+        "storageKind": "snapshot",
+        "contentHash": "sha256:0565e5bc9bcc51b0d6ab5050d723cd385b0bf4a73403f6b23d7688c65de525a2",
+        "payload": {},
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [
+          {
+            "type": "trim",
+            "parametersJson": "{\"scope\":{\"kind\":\"all\"}}",
+            "softwareVersion": "0.0.0",
+            "schemaVersion": 1
+          }
+        ],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:19:04.414Z"
+      },
+      {
+        "id": "82401c4a-4dee-4ecc-a46c-0785a672ae1d",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "datasetId": "3bab82db-2e34-4009-997c-4cbe60e546fd",
+        "version": 2,
+        "parentVersionId": "a312acde-0ea4-4b09-92a6-a0fa37534fa4",
+        "sourceFileId": "b48d91ff-7d0e-4a0d-88a8-d407922e0e29",
+        "engine": "csv",
+        "storageKind": "snapshot",
+        "contentHash": "sha256:fe54051fabb502b12a1f70f2985dc32b4a878272eaa7f4836dc80fa63e72443a",
+        "payload": {},
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [
+          {
+            "type": "trim",
+            "parametersJson": "{\"scope\":{\"kind\":\"all\"}}",
+            "softwareVersion": "0.0.0",
+            "schemaVersion": 1
+          }
+        ],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:17:06.723Z"
+      },
+      {
+        "id": "907be8b5-7780-4816-950d-206b4fff6bab",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "datasetId": "622a14be-4280-401f-a2a8-e921af8a2d96",
+        "version": 1,
+        "parentVersionId": null,
+        "sourceFileId": "04793097-0249-408f-9c04-8589df4bd2c5",
+        "engine": "csv",
+        "storageKind": "source-reference",
+        "contentHash": "sha256:4981db55c1a718f9f16855b9a1439961cf7d0cbee5d3470b326d1cfea2d2c182",
+        "payload": null,
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:18:51.839Z"
+      },
+      {
+        "id": "9407086d-dc19-4819-a79c-e424394f8117",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "datasetId": "6534d86f-b6b2-437f-8c5f-652d9a66717c",
+        "version": 1,
+        "parentVersionId": null,
+        "sourceFileId": "d351fead-768d-4440-95a8-eb146adf827a",
+        "engine": "csv",
+        "storageKind": "source-reference",
+        "contentHash": "sha256:df983abea4e535e0f0bb2b777cb2b83a1d4daab53fca00073e510c92e5b58895",
+        "payload": null,
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:22:10.841Z"
+      },
+      {
+        "id": "a312acde-0ea4-4b09-92a6-a0fa37534fa4",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "datasetId": "3bab82db-2e34-4009-997c-4cbe60e546fd",
+        "version": 1,
+        "parentVersionId": null,
+        "sourceFileId": "b48d91ff-7d0e-4a0d-88a8-d407922e0e29",
+        "engine": "csv",
+        "storageKind": "source-reference",
+        "contentHash": "sha256:ea4c389797c401a66d655966429e53195a2cefe72e74576d3b1c9ba52238276c",
+        "payload": null,
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:14:30.966Z"
+      },
+      {
+        "id": "b5ee1d36-547b-4752-9211-2cf3d717651e",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "datasetId": "0af77004-8bba-4401-9d85-ad6089d6ef41",
+        "version": 1,
+        "parentVersionId": null,
+        "sourceFileId": "bda80f9b-f1e0-4cf9-96b2-a2673344610c",
+        "engine": "csv",
+        "storageKind": "source-reference",
+        "contentHash": "sha256:4981db55c1a718f9f16855b9a1439961cf7d0cbee5d3470b326d1cfea2d2c182",
+        "payload": null,
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:18:51.839Z"
+      },
+      {
+        "id": "d106cb14-3a06-48f7-94d4-8965c2f383af",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "datasetId": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0",
+        "version": 2,
+        "parentVersionId": "f9fe043a-fb45-4671-96d1-8ee3de08a620",
+        "sourceFileId": "435de14b-9d05-408a-82d9-0e012b73218f",
+        "engine": "csv",
+        "storageKind": "snapshot",
+        "contentHash": "sha256:fe54051fabb502b12a1f70f2985dc32b4a878272eaa7f4836dc80fa63e72443a",
+        "payload": {},
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [
+          {
+            "type": "trim",
+            "parametersJson": "{\"scope\":{\"kind\":\"all\"}}",
+            "softwareVersion": "0.0.0",
+            "schemaVersion": 1
+          }
+        ],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:17:06.723Z"
+      },
+      {
+        "id": "f9fe043a-fb45-4671-96d1-8ee3de08a620",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "datasetId": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0",
+        "version": 1,
+        "parentVersionId": null,
+        "sourceFileId": "435de14b-9d05-408a-82d9-0e012b73218f",
+        "engine": "csv",
+        "storageKind": "source-reference",
+        "contentHash": "sha256:ea4c389797c401a66d655966429e53195a2cefe72e74576d3b1c9ba52238276c",
+        "payload": null,
+        "importSettings": {
+          "delimiter": ",",
+          "encoding": "utf-8",
+          "headerRecordIndex": 1
+        },
+        "rowCount": 2,
+        "columnCount": 2,
+        "operationLog": [],
+        "restoredFromVersionId": null,
+        "createdAt": "2026-12-12T16:14:30.966Z"
+      }
+    ],
+    "sourceFiles": [
+      {
+        "id": "04793097-0249-408f-9c04-8589df4bd2c5",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "fileName": "b4-owner-acceptance-replay-target.csv",
+        "mediaType": "text/csv",
+        "sizeBytes": 37,
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "detectedFormat": "csv",
+        "hashAlgorithm": "SHA-256",
+        "contentHash": "sha256:4981db55c1a718f9f16855b9a1439961cf7d0cbee5d3470b326d1cfea2d2c182",
+        "bytes": {}
+      },
+      {
+        "id": "435de14b-9d05-408a-82d9-0e012b73218f",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "fileName": "b4-owner-acceptance-replay.csv",
+        "mediaType": "text/csv",
+        "sizeBytes": 32,
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "detectedFormat": "csv",
+        "hashAlgorithm": "SHA-256",
+        "contentHash": "sha256:ea4c389797c401a66d655966429e53195a2cefe72e74576d3b1c9ba52238276c",
+        "bytes": {}
+      },
+      {
+        "id": "b48d91ff-7d0e-4a0d-88a8-d407922e0e29",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "fileName": "b4-owner-acceptance-replay.csv",
+        "mediaType": "text/csv",
+        "sizeBytes": 32,
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "detectedFormat": "csv",
+        "hashAlgorithm": "SHA-256",
+        "contentHash": "sha256:ea4c389797c401a66d655966429e53195a2cefe72e74576d3b1c9ba52238276c",
+        "bytes": {}
+      },
+      {
+        "id": "bda80f9b-f1e0-4cf9-96b2-a2673344610c",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "fileName": "b4-owner-acceptance-replay-target.csv",
+        "mediaType": "text/csv",
+        "sizeBytes": 37,
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "detectedFormat": "csv",
+        "hashAlgorithm": "SHA-256",
+        "contentHash": "sha256:4981db55c1a718f9f16855b9a1439961cf7d0cbee5d3470b326d1cfea2d2c182",
+        "bytes": {}
+      },
+      {
+        "id": "d351fead-768d-4440-95a8-eb146adf827a",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "fileName": "b4-owner-acceptance-b45.csv",
+        "mediaType": "text/csv",
+        "sizeBytes": 23,
+        "createdAt": "2026-12-12T16:22:10.841Z",
+        "detectedFormat": "csv",
+        "hashAlgorithm": "SHA-256",
+        "contentHash": "sha256:df983abea4e535e0f0bb2b777cb2b83a1d4daab53fca00073e510c92e5b58895",
+        "bytes": {}
+      }
+    ],
+    "projectRecipes": [
+      {
+        "id": "0fbee8ab-34de-4341-a920-743186654165",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "recipe": {
+          "schemaVersion": 1,
+          "id": "0fbee8ab-34de-4341-a920-743186654165",
+          "name": "B4 ACCEPTANCE 2026-12-12 TRIM RECIPE",
+          "importSettings": {
+            "delimiter": ",",
+            "encoding": "utf-8",
+            "headerRecordIndex": 1
+          },
+          "operations": [
+            {
+              "type": "trim",
+              "scope": {
+                "kind": "all"
+              }
+            }
+          ],
+          "sourceColumns": [
+            {
+              "name": "id",
+              "occurrence": 1
+            },
+            {
+              "name": "name",
+              "occurrence": 1
+            }
+          ],
+          "createdAt": "2026-12-12T16:16:45.604Z",
+          "updatedAt": "2026-12-12T16:16:45.604Z"
+        }
+      },
+      {
+        "id": "38ccf302-8c1c-4ed8-9171-5545733faa4c",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "recipe": {
+          "schemaVersion": 1,
+          "id": "38ccf302-8c1c-4ed8-9171-5545733faa4c",
+          "name": "B4 ACCEPTANCE 2026-12-12 TRIM RECIPE",
+          "importSettings": {
+            "delimiter": ",",
+            "encoding": "utf-8",
+            "headerRecordIndex": 1
+          },
+          "operations": [
+            {
+              "type": "trim",
+              "scope": {
+                "kind": "all"
+              }
+            }
+          ],
+          "sourceColumns": [
+            {
+              "name": "id",
+              "occurrence": 1
+            },
+            {
+              "name": "name",
+              "occurrence": 1
+            }
+          ],
+          "createdAt": "2026-12-12T16:16:45.604Z",
+          "updatedAt": "2026-12-12T16:16:45.604Z"
+        }
+      }
+    ],
+    "activity": [
+      {
+        "id": "3d1c655d-5d84-48cd-bcfc-86dfc56d9c7d",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "dataset-version-created",
+        "summary": "Dataset version saved",
+        "createdAt": "2026-12-12T16:19:04.414Z",
+        "sequence": 7,
+        "datasetId": "0af77004-8bba-4401-9d85-ad6089d6ef41"
+      },
+      {
+        "id": "4abc41e8-4d16-4b37-81a7-0553dc1e6fc1",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "source-imported",
+        "summary": "Source file added to project",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "sequence": 5,
+        "datasetId": "622a14be-4280-401f-a2a8-e921af8a2d96"
+      },
+      {
+        "id": "4ac37806-da11-4bb1-8c6f-7560791f87ff",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "project-archived",
+        "summary": "Project archived",
+        "createdAt": "2026-12-12T16:20:31.247Z",
+        "sequence": 9,
+        "datasetId": null
+      },
+      {
+        "id": "6217a45a-12e9-4674-b190-371a51e3918a",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "source-imported",
+        "summary": "Source file added to project",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "sequence": 2,
+        "datasetId": "3bab82db-2e34-4009-997c-4cbe60e546fd"
+      },
+      {
+        "id": "6b1c2ac4-f84e-41a2-b019-f4d3f8fa5384",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "dataset-version-created",
+        "summary": "Dataset version saved",
+        "createdAt": "2026-12-12T16:17:06.723Z",
+        "sequence": 4,
+        "datasetId": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0"
+      },
+      {
+        "id": "80ecba0a-0311-4c09-bc24-491fd76757b4",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "project-restored-from-backup",
+        "summary": "Project restored from backup",
+        "createdAt": "2026-12-12T16:20:19.128Z",
+        "sequence": 8,
+        "datasetId": null
+      },
+      {
+        "id": "82ae23ad-a888-4131-805c-4b1d159ede18",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "dataset-version-created",
+        "summary": "Dataset version saved",
+        "createdAt": "2026-12-12T16:19:04.414Z",
+        "sequence": 7,
+        "datasetId": "622a14be-4280-401f-a2a8-e921af8a2d96"
+      },
+      {
+        "id": "8a74b51f-ae82-468d-81ff-f708cc11a3b0",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "source-imported",
+        "summary": "Source file added to project",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "sequence": 5,
+        "datasetId": "0af77004-8bba-4401-9d85-ad6089d6ef41"
+      },
+      {
+        "id": "975fe1f1-59f8-4fc8-a38a-398d0fcde356",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "project-created",
+        "summary": "Project created",
+        "createdAt": "2026-12-12T16:13:04.012Z",
+        "sequence": 1,
+        "datasetId": null
+      },
+      {
+        "id": "9c6b6318-a309-4405-8460-6b2d7d755451",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "kind": "project-created",
+        "summary": "Project created",
+        "createdAt": "2026-12-12T16:21:20.631Z",
+        "sequence": 1,
+        "datasetId": null
+      },
+      {
+        "id": "9dfecf61-14df-47d7-b1d0-a92d2ec17766",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "source-imported",
+        "summary": "Source file added to project",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "sequence": 2,
+        "datasetId": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0"
+      },
+      {
+        "id": "a47dc747-9de9-494c-baa9-c8a564a506f8",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "dataset-created",
+        "summary": "Dataset added to project",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "sequence": 6,
+        "datasetId": "0af77004-8bba-4401-9d85-ad6089d6ef41"
+      },
+      {
+        "id": "a9d87c1c-a982-4fb2-92ef-b014f0a086a8",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "dataset-version-created",
+        "summary": "Dataset version saved",
+        "createdAt": "2026-12-12T16:17:06.723Z",
+        "sequence": 4,
+        "datasetId": "3bab82db-2e34-4009-997c-4cbe60e546fd"
+      },
+      {
+        "id": "aa1306a3-e666-4e74-af32-dcd961b469a5",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "dataset-created",
+        "summary": "Dataset added to project",
+        "createdAt": "2026-12-12T16:18:51.839Z",
+        "sequence": 6,
+        "datasetId": "622a14be-4280-401f-a2a8-e921af8a2d96"
+      },
+      {
+        "id": "bf4a5b29-9efd-490f-89d0-41a553a1377a",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "project-created",
+        "summary": "Project created",
+        "createdAt": "2026-12-12T16:13:04.012Z",
+        "sequence": 1,
+        "datasetId": null
+      },
+      {
+        "id": "c8447e78-7906-43eb-a7bf-c5d1afe2089d",
+        "projectId": "b14eb783-95d3-4f2c-972d-f31972a4338e",
+        "kind": "dataset-created",
+        "summary": "Dataset added to project",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "sequence": 3,
+        "datasetId": "7c23cb46-d318-4dfe-ac66-88b40c4e60a0"
+      },
+      {
+        "id": "d6cfef6a-6332-4e30-b407-b7eaf7b6879c",
+        "projectId": "abc5f45e-1e07-4e23-9ced-37bd632845c5",
+        "kind": "dataset-created",
+        "summary": "Dataset added to project",
+        "createdAt": "2026-12-12T16:14:30.966Z",
+        "sequence": 3,
+        "datasetId": "3bab82db-2e34-4009-997c-4cbe60e546fd"
+      },
+      {
+        "id": "e65a9c44-fec0-4430-9360-4e36c202fda7",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "kind": "dataset-created",
+        "summary": "Dataset added to project",
+        "createdAt": "2026-12-12T16:22:10.841Z",
+        "sequence": 3,
+        "datasetId": "6534d86f-b6b2-437f-8c5f-652d9a66717c"
+      },
+      {
+        "id": "f64f5b36-34d0-46a5-99c9-9f2ffafca054",
+        "projectId": "7b400f76-f300-4d62-9056-f8237f2e05aa",
+        "kind": "source-imported",
+        "summary": "Source file added to project",
+        "createdAt": "2026-12-12T16:22:10.841Z",
+        "sequence": 2,
+        "datasetId": "6534d86f-b6b2-437f-8c5f-652d9a66717c"
+      }
+    ]
+  }
+}

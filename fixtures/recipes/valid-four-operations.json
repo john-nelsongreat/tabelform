@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "recipe-four-ops-01",
+  "name": "Clean messy customers",
+  "importSettings": {
+    "delimiter": ";",
+    "encoding": "windows-1252",
+    "headerRecordIndex": 2
+  },
+  "operations": [
+    { "type": "trim", "scope": { "kind": "all" } },
+    { "type": "removeEmptyRows" },
+    {
+      "type": "removeDuplicates",
+      "keys": { "kind": "all" },
+      "keep": "first",
+      "caseSensitive": false,
+      "compareAfterTrim": true
+    },
+    {
+      "type": "handleMissingValues",
+      "action": {
+        "kind": "dropRows",
+        "columns": [
+          { "name": "name", "occurrence": 1 },
+          { "name": "email", "occurrence": 1 }
+        ],
+        "match": "any"
+      }
+    }
+  ],
+  "sourceColumns": [
+    { "name": "id", "occurrence": 1 },
+    { "name": "name", "occurrence": 1 },
+    { "name": "email", "occurrence": 1 },
+    { "name": "city", "occurrence": 1 }
+  ],
+  "createdAt": "2026-10-02T09:00:00.000Z",
+  "updatedAt": "2026-10-03T11:30:00.000Z"
+}

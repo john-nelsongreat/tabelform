@@ -1,0 +1,1161 @@
+{
+  "startedAt": "2026-12-16T23:10:18.2497313+01:00",
+  "environment": {
+    "capturedAt": "2026-12-16T23:10:18.2637161+01:00",
+    "windowsCaption": "Microsoft Windows 11 Pro",
+    "windowsVersion": "10.0.26300",
+    "windowsBuildNumber": "26300",
+    "windowsDisplayVersion": "26H2",
+    "windowsUBR": 10253,
+    "windowsEditionId": "Professional",
+    "windowsProductNameRegistry": "Windows 10 Pro",
+    "windowsArchitecture": "AMD64",
+    "osArchitecture": "X64",
+    "systemLocaleName": "en-US",
+    "cultureName": "en-US",
+    "currentCultureName": "en-US",
+    "regionalLocaleName": "en-US",
+    "shortDate": "M/d/yyyy",
+    "longDate": "dddd, MMMM d, yyyy",
+    "timeFormat": "H:mm:ss",
+    "timeZoneId": "W. Central Africa Standard Time",
+    "timeZoneDisplayName": "(UTC+01:00) West Central Africa",
+    "excelExePath": "C:\\Program Files\\Microsoft Office\\Root\\Office16\\EXCEL.EXE",
+    "excelFileVersion": "16.0.20625.20206",
+    "excelProductVersion": "16.0.20625.20206",
+    "excelFileDescription": "Microsoft Excel",
+    "excelProductName": "Microsoft Office",
+    "excelExePEMachine": "0x8664",
+    "excelExePEMachineMeaning": "x64 (AMD64)",
+    "officeClickToRunPlatform": "x64",
+    "officeVersionToReport": "16.0.20625.20206",
+    "officeClientCulture": "en-us",
+    "officeProductReleaseIds": "O365ProPlusRetail",
+    "officeAudienceData": "Production::CC",
+    "officeAudienceId": "492350f6-3a01-4f97-b9c0-c7c6ddf67d60",
+    "officeUpdateChannel": "http://officecdn.microsoft.com/pr/492350f6-3a01-4f97-b9c0-c7c6ddf67d60",
+    "officeCdnBaseUrl": "http://officecdn.microsoft.com/pr/492350f6-3a01-4f97-b9c0-c7c6ddf67d60",
+    "officeInstallationPath": "C:\\Program Files\\Microsoft Office",
+    "powerShellVersion": "5.1.26100.10248",
+    "pythonVersion": "Python 3.13.15",
+    "openpyxlVersion": "3.1.5",
+    "nodeVersion": "v24.21.0"
+  },
+  "originals": {
+    "small": {
+      "path": "downloaded-artifact/tabelform-worker-export.xlsx",
+      "fileName": "tabelform-worker-export.xlsx",
+      "bytes": 2663,
+      "sha256Before": "43e2d1e34883214c18aeb62b2a922bc33baf904a741b0fdaf35d5981ac5e33a1",
+      "sha256After": "43e2d1e34883214c18aeb62b2a922bc33baf904a741b0fdaf35d5981ac5e33a1"
+    },
+    "large": {
+      "path": "downloaded-artifact/tabelform-worker-export-500k.xlsx",
+      "fileName": "tabelform-worker-export-500k.xlsx",
+      "bytes": 16009954,
+      "sha256Before": "067779bad0336dc14c3caa73792bbef6cf2321c82709a62177c852c7dc3032be",
+      "sha256After": "067779bad0336dc14c3caa73792bbef6cf2321c82709a62177c852c7dc3032be"
+    },
+    "smallSavedCopy": {
+      "fileName": "tabelform-worker-export-saved-by-excel.xlsx",
+      "bytes": 8592,
+      "saveSeconds": 0.302,
+      "sha256": "79c2e61d78ab818f081e43a4b5ceb889d202aa64601f6fa432cc77f98600a45e",
+      "sha256AfterReopenChecks": "79c2e61d78ab818f081e43a4b5ceb889d202aa64601f6fa432cc77f98600a45e"
+    },
+    "largeSavedCopy": {
+      "fileName": "tabelform-worker-export-500k-saved-by-excel.xlsx",
+      "bytes": 20400723,
+      "sha256": "d014ae1e71134204fb598f72035b968828ffb2f27431a778b1ac829d6cc32e53",
+      "sha256AfterReopenChecks": "d014ae1e71134204fb598f72035b968828ffb2f27431a778b1ac829d6cc32e53"
+    }
+  },
+  "sessions": {
+    "smallOriginal": {
+      "stage": "original",
+      "path": "downloaded-artifact/tabelform-worker-export.xlsx",
+      "fileName": "tabelform-worker-export.xlsx",
+      "readOnly": true,
+      "openSeconds": 0.952,
+      "excelVersion": "16.0",
+      "excelBuild": "20625",
+      "excelOperatingSystem": "Windows (64-bit) NT 10.00",
+      "excelProductCode": "{90160000-000F-0000-1000-0000000FF1CE}",
+      "excelUiLanguageId": 1033,
+      "processBitness": "64-bit process on 64-bit Windows",
+      "memory": {
+        "baseline": {
+          "stage": "baseline-before-open",
+          "timestamp": "2026-12-16T23:10:29.0540591+01:00",
+          "workingSetMiB": 154.55,
+          "privateMemoryMiB": 71.5,
+          "peakWorkingSetMiB": 155.74,
+          "pagedMemoryMiB": 71.5,
+          "peakPagedMemoryMiB": 73.02,
+          "virtualMemoryMiB": 2102202.14,
+          "peakVirtualMemoryMiB": 2102202.45
+        },
+        "afterOpen": {
+          "stage": "after-open",
+          "timestamp": "2026-12-16T23:10:30.0927943+01:00",
+          "workingSetMiB": 184.61,
+          "privateMemoryMiB": 87.15,
+          "peakWorkingSetMiB": 187.59,
+          "pagedMemoryMiB": 87.15,
+          "peakPagedMemoryMiB": 88.32,
+          "virtualMemoryMiB": 2102228.69,
+          "peakVirtualMemoryMiB": 2102231.88
+        }
+      },
+      "visibleWindows": "hwnd=1246502 class=XLMAIN title=tabelform-worker-export  -  Read-Only - Excel",
+      "warningWindows": {},
+      "repairOrCorruptionWarningDetected": false,
+      "workbook": {
+        "name": "tabelform-worker-export.xlsx",
+        "worksheetsCount": 1,
+        "worksheetNames": [
+          "Data"
+        ],
+        "activeSheet": "Data"
+      },
+      "sheet": {
+        "name": "Data",
+        "usedRangeAddressRelative": "A1:B3",
+        "usedRangeAddressAbsolute": "$A$1:$B$3",
+        "usedRangeRowCount": 3,
+        "usedRangeColumnCount": 2,
+        "cells": {
+          "A1": {
+            "address": "A1",
+            "value2": "ID",
+            "text": "ID",
+            "formula": "ID",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 2,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B1": {
+            "address": "B1",
+            "value2": "Formula-like text",
+            "text": "Formula-like text",
+            "formula": "Formula-like text",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 17,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "A2": {
+            "address": "A2",
+            "value2": "00123",
+            "text": "00123",
+            "formula": "00123",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 5,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B2": {
+            "address": "B2",
+            "value2": "=1+1",
+            "text": "=1+1",
+            "formula": "=1+1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "A3": {
+            "address": "A3",
+            "value2": "00007",
+            "text": "00007",
+            "formula": "00007",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 5,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B3": {
+            "address": "B3",
+            "value2": " leading and trailing ",
+            "text": " leading and trailing ",
+            "formula": " leading and trailing ",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 22,
+            "leadingSpace": true,
+            "trailingSpace": true
+          }
+        },
+        "freezePanes": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "activeCellAfterChecks": "B2"
+      },
+      "checks": {
+        "sheetNamedData": true,
+        "usedRangeThreeRowsTwoColumns": true,
+        "a2LeadingZeroes": true,
+        "a3LeadingZeroes": true,
+        "b2FormulaLikeTextLiteral": true,
+        "b3WhitespacePreserved": true,
+        "freezePanesFirstRow": true,
+        "noRepairOrCorruptionWarning": true
+      },
+      "allChecksPassed": true,
+      "screenshots": [
+        {
+          "file": "01-small-original-open.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/01-small-original-open.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 58722,
+          "sha256": "06c32fe8b8603b70734be1f4a84dabf73fc1e09043c9ccb8c7a0685a68f5e79a"
+        }
+      ]
+    },
+    "smallReopenedSavedCopy": {
+      "stage": "reopened-saved-copy",
+      "path": "local-saved-copy/tabelform-worker-export-saved-by-excel.xlsx",
+      "fileName": "tabelform-worker-export-saved-by-excel.xlsx",
+      "readOnly": false,
+      "openSeconds": 0.722,
+      "excelVersion": "16.0",
+      "excelBuild": "20625",
+      "excelOperatingSystem": "Windows (64-bit) NT 10.00",
+      "excelProductCode": "{90160000-000F-0000-1000-0000000FF1CE}",
+      "excelUiLanguageId": 1033,
+      "processBitness": "64-bit process on 64-bit Windows",
+      "memory": {
+        "baseline": {
+          "stage": "baseline-before-open",
+          "timestamp": "2026-12-16T23:10:50.6827162+01:00",
+          "workingSetMiB": 153.96,
+          "privateMemoryMiB": 73.61,
+          "peakWorkingSetMiB": 155.68,
+          "pagedMemoryMiB": 73.61,
+          "peakPagedMemoryMiB": 73.81,
+          "virtualMemoryMiB": 2102201.36,
+          "peakVirtualMemoryMiB": 2102203.3
+        },
+        "afterOpen": {
+          "stage": "after-open",
+          "timestamp": "2026-12-16T23:10:51.4174212+01:00",
+          "workingSetMiB": 182.27,
+          "privateMemoryMiB": 87.58,
+          "peakWorkingSetMiB": 182.27,
+          "pagedMemoryMiB": 87.58,
+          "peakPagedMemoryMiB": 87.59,
+          "virtualMemoryMiB": 2102228.07,
+          "peakVirtualMemoryMiB": 2102228.08
+        }
+      },
+      "visibleWindows": "hwnd=1246524 class=XLMAIN title=tabelform-worker-export-saved-by-excel - Excel",
+      "warningWindows": {},
+      "repairOrCorruptionWarningDetected": false,
+      "workbook": {
+        "name": "tabelform-worker-export-saved-by-excel.xlsx",
+        "worksheetsCount": 1,
+        "worksheetNames": [
+          "Data"
+        ],
+        "activeSheet": "Data"
+      },
+      "sheet": {
+        "name": "Data",
+        "usedRangeAddressRelative": "A1:B3",
+        "usedRangeAddressAbsolute": "$A$1:$B$3",
+        "usedRangeRowCount": 3,
+        "usedRangeColumnCount": 2,
+        "cells": {
+          "A1": {
+            "address": "A1",
+            "value2": "ID",
+            "text": "ID",
+            "formula": "ID",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 2,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B1": {
+            "address": "B1",
+            "value2": "Formula-like text",
+            "text": "Formula-like text",
+            "formula": "Formula-like text",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 17,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "A2": {
+            "address": "A2",
+            "value2": "00123",
+            "text": "00123",
+            "formula": "00123",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 5,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B2": {
+            "address": "B2",
+            "value2": "=1+1",
+            "text": "=1+1",
+            "formula": "=1+1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "A3": {
+            "address": "A3",
+            "value2": "00007",
+            "text": "00007",
+            "formula": "00007",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 5,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          "B3": {
+            "address": "B3",
+            "value2": " leading and trailing ",
+            "text": " leading and trailing ",
+            "formula": " leading and trailing ",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 22,
+            "leadingSpace": true,
+            "trailingSpace": true
+          }
+        },
+        "freezePanes": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "activeCellAfterChecks": "B2"
+      },
+      "checks": {
+        "sheetNamedData": true,
+        "usedRangeThreeRowsTwoColumns": true,
+        "a2LeadingZeroes": true,
+        "a3LeadingZeroes": true,
+        "b2FormulaLikeTextLiteral": true,
+        "b3WhitespacePreserved": true,
+        "freezePanesFirstRow": true,
+        "noRepairOrCorruptionWarning": true
+      },
+      "allChecksPassed": true,
+      "screenshots": [
+        {
+          "file": "02-small-reopened-saved-copy.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/02-small-reopened-saved-copy.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 58141,
+          "sha256": "43cd183364a3cd2d2e25b12ab54096c2028f651b7c880e1a7f13b80f11b1d12a"
+        }
+      ]
+    },
+    "largeOriginal": {
+      "stage": "original",
+      "path": "downloaded-artifact/tabelform-worker-export-500k.xlsx",
+      "fileName": "tabelform-worker-export-500k.xlsx",
+      "readOnly": true,
+      "openSeconds": 26.233,
+      "excelVersion": "16.0",
+      "excelBuild": "20625",
+      "excelOperatingSystem": "Windows (64-bit) NT 10.00",
+      "excelProductCode": "{90160000-000F-0000-1000-0000000FF1CE}",
+      "processBitness": "64-bit process on 64-bit Windows",
+      "memory": {
+        "baseline": {
+          "stage": "baseline-before-open",
+          "timestamp": "2026-12-16T23:11:00.5432249+01:00",
+          "workingSetMiB": 160.57,
+          "privateMemoryMiB": 74.75,
+          "peakWorkingSetMiB": 160.57,
+          "pagedMemoryMiB": 74.75,
+          "peakPagedMemoryMiB": 74.75,
+          "virtualMemoryMiB": 2102209.49,
+          "peakVirtualMemoryMiB": 2102209.49
+        },
+        "afterOpen": {
+          "stage": "after-open",
+          "timestamp": "2026-12-16T23:11:26.7791103+01:00",
+          "workingSetMiB": 290.72,
+          "privateMemoryMiB": 189.36,
+          "peakWorkingSetMiB": 294.28,
+          "pagedMemoryMiB": 189.36,
+          "peakPagedMemoryMiB": 191.75,
+          "virtualMemoryMiB": 2102369.78,
+          "peakVirtualMemoryMiB": 2102373.41
+        },
+        "afterChecks": {
+          "stage": "after-checks",
+          "timestamp": "2026-12-16T23:11:31.8063879+01:00",
+          "workingSetMiB": 305.93,
+          "privateMemoryMiB": 198.5,
+          "peakWorkingSetMiB": 324.52,
+          "pagedMemoryMiB": 198.5,
+          "peakPagedMemoryMiB": 208.42,
+          "virtualMemoryMiB": 2102362.16,
+          "peakVirtualMemoryMiB": 2102380.09
+        }
+      },
+      "visibleWindows": "hwnd=1377572 class=XLMAIN title=tabelform-worker-export-500k  -  Read-Only - Excel",
+      "warningWindows": {},
+      "repairOrCorruptionWarningDetected": false,
+      "workbook": {
+        "name": "tabelform-worker-export-500k.xlsx",
+        "worksheetsCount": 1,
+        "worksheetNames": [
+          "Data"
+        ],
+        "activeSheet": "Data"
+      },
+      "sheet": {
+        "name": "Data",
+        "usedRangeAddressRelative": "A1:F500000",
+        "usedRangeAddressAbsolute": "$A$1:$F$500000",
+        "usedRangeRowCount": 500000,
+        "usedRangeColumnCount": 6,
+        "usedRangeLastRow": 500000,
+        "usedRangeLastColumn": 6,
+        "specialCellsLastCellAddressRelative": "F500000",
+        "specialCellsLastCellAddressAbsolute": "$F$500000",
+        "specialCellsLastCellRow": 500000,
+        "specialCellsLastCellColumn": 6,
+        "lastUsedRowByEndUp": 500000,
+        "lastUsedColumnByEndRight": 6,
+        "headerCells": [
+          {
+            "address": "A1",
+            "value2": "ID",
+            "text": "ID",
+            "formula": "ID",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 2,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B1",
+            "value2": "Name",
+            "text": "Name",
+            "formula": "Name",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C1",
+            "value2": "Amount",
+            "text": "Amount",
+            "formula": "Amount",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D1",
+            "value2": "Date",
+            "text": "Date",
+            "formula": "Date",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E1",
+            "value2": "Region",
+            "text": "Region",
+            "formula": "Region",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F1",
+            "value2": "Formula-like text",
+            "text": "Formula-like text",
+            "formula": "Formula-like text",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 17,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "firstDataCells": [
+          {
+            "address": "A2",
+            "value2": "ID0000001",
+            "text": "ID0000001",
+            "formula": "ID0000001",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 9,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B2",
+            "value2": "Person-1",
+            "text": "Person-1",
+            "formula": "Person-1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C2",
+            "value2": "0.01",
+            "text": "0.01",
+            "formula": "0.01",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D2",
+            "value2": "2026-12-02",
+            "text": "2026-12-02",
+            "formula": "2026-12-02",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 10,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E2",
+            "value2": "Region-2",
+            "text": "Region-2",
+            "formula": "Region-2",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F2",
+            "value2": "note-1",
+            "text": "note-1",
+            "formula": "note-1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "lastDataCells": [
+          {
+            "address": "A500000",
+            "value2": "ID0499999",
+            "text": "ID0499999",
+            "formula": "ID0499999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 9,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B500000",
+            "value2": "Person-499999",
+            "text": "Person-499999",
+            "formula": "Person-499999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 13,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C500000",
+            "value2": "999.99",
+            "text": "999.99",
+            "formula": "999.99",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D500000",
+            "value2": "2026-12-04",
+            "text": "2026-12-04",
+            "formula": "2026-12-04",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 10,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E500000",
+            "value2": "Region-8",
+            "text": "Region-8",
+            "formula": "Region-8",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F500000",
+            "value2": "note-999",
+            "text": "note-999",
+            "formula": "note-999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "f10001FormulaLikeText": {
+          "address": "F10001",
+          "value2": "=1+1",
+          "text": "=1+1",
+          "formula": "=1+1",
+          "hasFormula": false,
+          "numberFormat": "General",
+          "valueLength": 4,
+          "leadingSpace": false,
+          "trailingSpace": false
+        },
+        "f500000TextCell": {
+          "address": "F500000",
+          "value2": "note-999",
+          "text": "note-999",
+          "formula": "note-999",
+          "hasFormula": false,
+          "numberFormat": "General",
+          "valueLength": 8,
+          "leadingSpace": false,
+          "trailingSpace": false
+        },
+        "freezePanesBeforeNavigation": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "freezePanesAfterNavigation": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "activeCellAtF10001": "F10001",
+        "activeCellAtF500000": "F500000",
+        "scrollRowAtBottom": 499988,
+        "visibleRangeAtBottom": "A499988:U500013"
+      },
+      "checks": {
+        "sheetNamedData": true,
+        "headerRowExpected": true,
+        "usedRange500000Rows": true,
+        "usedRangeSixColumns": true,
+        "usedRangeAddressThroughF500000": true,
+        "excelLastCellIsF500000": true,
+        "endUpRowIs500000": true,
+        "endLeftColumnIs6": true,
+        "firstIdIsID0000001": true,
+        "lastIdIsID0499999": true,
+        "f10001FormulaLikeTextLiteral": true,
+        "freezePanesFirstRow": true,
+        "navigationReachedFinalRow": true,
+        "noRepairOrCorruptionWarning": true
+      },
+      "allChecksPassed": true,
+      "screenshots": [
+        {
+          "file": "03-large-original-first-rows.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/03-large-original-first-rows.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 87257,
+          "sha256": "e71be86d50a729e83eb727173089aa3d5c73ded24f610ec5646e7dac1aa5df72"
+        },
+        {
+          "file": "04-large-original-F10001-literal-text.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/04-large-original-F10001-literal-text.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 108336,
+          "sha256": "7d22fff6b8377effbc52378b5d7d1fb75cc977ad8d8eebf7d60ea018c0cb074c"
+        },
+        {
+          "file": "05-large-original-used-range-F500000.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/05-large-original-used-range-F500000.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 79402,
+          "sha256": "bc061c149d3aa8371cf8db94dbcfb9b1571133085dba90d95b4df92e49c11160"
+        }
+      ],
+      "savedCopy": {
+        "path": "local-saved-copy/tabelform-worker-export-500k-saved-by-excel.xlsx",
+        "fileName": "tabelform-worker-export-500k-saved-by-excel.xlsx",
+        "saveSeconds": 6.83,
+        "bytes": 20400723,
+        "sha256": "d014ae1e71134204fb598f72035b968828ffb2f27431a778b1ac829d6cc32e53",
+        "memoryAfterSave": {
+          "stage": "after-save-copy",
+          "timestamp": "2026-12-16T23:11:38.8265201+01:00",
+          "workingSetMiB": 303.21,
+          "privateMemoryMiB": 194.44,
+          "peakWorkingSetMiB": 324.52,
+          "pagedMemoryMiB": 194.44,
+          "peakPagedMemoryMiB": 211.04,
+          "virtualMemoryMiB": 2102391.23,
+          "peakVirtualMemoryMiB": 2102393.23
+        }
+      }
+    },
+    "largeReopenedSavedCopy": {
+      "stage": "reopened-saved-copy",
+      "path": "local-saved-copy/tabelform-worker-export-500k-saved-by-excel.xlsx",
+      "fileName": "tabelform-worker-export-500k-saved-by-excel.xlsx",
+      "readOnly": false,
+      "openSeconds": 16.33,
+      "excelVersion": "16.0",
+      "excelBuild": "20625",
+      "excelOperatingSystem": "Windows (64-bit) NT 10.00",
+      "excelProductCode": "{90160000-000F-0000-1000-0000000FF1CE}",
+      "processBitness": "64-bit process on 64-bit Windows",
+      "memory": {
+        "baseline": {
+          "stage": "baseline-before-open",
+          "timestamp": "2026-12-16T23:11:46.0121137+01:00",
+          "workingSetMiB": 156.02,
+          "privateMemoryMiB": 73.48,
+          "peakWorkingSetMiB": 156.35,
+          "pagedMemoryMiB": 73.48,
+          "peakPagedMemoryMiB": 73.9,
+          "virtualMemoryMiB": 2102205.08,
+          "peakVirtualMemoryMiB": 2102205.38
+        },
+        "afterOpen": {
+          "stage": "after-open",
+          "timestamp": "2026-12-16T23:12:02.3455122+01:00",
+          "workingSetMiB": 296.13,
+          "privateMemoryMiB": 191.24,
+          "peakWorkingSetMiB": 299.36,
+          "pagedMemoryMiB": 191.24,
+          "peakPagedMemoryMiB": 192.77,
+          "virtualMemoryMiB": 2102374.51,
+          "peakVirtualMemoryMiB": 2102377.82
+        },
+        "afterChecks": {
+          "stage": "after-checks",
+          "timestamp": "2026-12-16T23:12:07.0421632+01:00",
+          "workingSetMiB": 315.66,
+          "privateMemoryMiB": 208.58,
+          "peakWorkingSetMiB": 332.59,
+          "pagedMemoryMiB": 208.58,
+          "peakPagedMemoryMiB": 217.61,
+          "virtualMemoryMiB": 2102369.12,
+          "peakVirtualMemoryMiB": 2102387.01
+        }
+      },
+      "visibleWindows": "hwnd=853486 class=XLMAIN title=tabelform-worker-export-500k-saved-by-excel - Excel",
+      "warningWindows": {},
+      "repairOrCorruptionWarningDetected": false,
+      "workbook": {
+        "name": "tabelform-worker-export-500k-saved-by-excel.xlsx",
+        "worksheetsCount": 1,
+        "worksheetNames": [
+          "Data"
+        ],
+        "activeSheet": "Data"
+      },
+      "sheet": {
+        "name": "Data",
+        "usedRangeAddressRelative": "A1:F500000",
+        "usedRangeAddressAbsolute": "$A$1:$F$500000",
+        "usedRangeRowCount": 500000,
+        "usedRangeColumnCount": 6,
+        "usedRangeLastRow": 500000,
+        "usedRangeLastColumn": 6,
+        "specialCellsLastCellAddressRelative": "F500000",
+        "specialCellsLastCellAddressAbsolute": "$F$500000",
+        "specialCellsLastCellRow": 500000,
+        "specialCellsLastCellColumn": 6,
+        "lastUsedRowByEndUp": 500000,
+        "lastUsedColumnByEndRight": 6,
+        "headerCells": [
+          {
+            "address": "A1",
+            "value2": "ID",
+            "text": "ID",
+            "formula": "ID",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 2,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B1",
+            "value2": "Name",
+            "text": "Name",
+            "formula": "Name",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C1",
+            "value2": "Amount",
+            "text": "Amount",
+            "formula": "Amount",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D1",
+            "value2": "Date",
+            "text": "Date",
+            "formula": "Date",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E1",
+            "value2": "Region",
+            "text": "Region",
+            "formula": "Region",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F1",
+            "value2": "Formula-like text",
+            "text": "Formula-like text",
+            "formula": "Formula-like text",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 17,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "firstDataCells": [
+          {
+            "address": "A2",
+            "value2": "ID0000001",
+            "text": "ID0000001",
+            "formula": "ID0000001",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 9,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B2",
+            "value2": "Person-1",
+            "text": "Person-1",
+            "formula": "Person-1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C2",
+            "value2": "0.01",
+            "text": "0.01",
+            "formula": "0.01",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 4,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D2",
+            "value2": "2026-12-02",
+            "text": "2026-12-02",
+            "formula": "2026-12-02",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 10,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E2",
+            "value2": "Region-2",
+            "text": "Region-2",
+            "formula": "Region-2",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F2",
+            "value2": "note-1",
+            "text": "note-1",
+            "formula": "note-1",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "lastDataCells": [
+          {
+            "address": "A500000",
+            "value2": "ID0499999",
+            "text": "ID0499999",
+            "formula": "ID0499999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 9,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "B500000",
+            "value2": "Person-499999",
+            "text": "Person-499999",
+            "formula": "Person-499999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 13,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "C500000",
+            "value2": "999.99",
+            "text": "999.99",
+            "formula": "999.99",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 6,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "D500000",
+            "value2": "2026-12-04",
+            "text": "2026-12-04",
+            "formula": "2026-12-04",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 10,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "E500000",
+            "value2": "Region-8",
+            "text": "Region-8",
+            "formula": "Region-8",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          },
+          {
+            "address": "F500000",
+            "value2": "note-999",
+            "text": "note-999",
+            "formula": "note-999",
+            "hasFormula": false,
+            "numberFormat": "General",
+            "valueLength": 8,
+            "leadingSpace": false,
+            "trailingSpace": false
+          }
+        ],
+        "f10001FormulaLikeText": {
+          "address": "F10001",
+          "value2": "=1+1",
+          "text": "=1+1",
+          "formula": "=1+1",
+          "hasFormula": false,
+          "numberFormat": "General",
+          "valueLength": 4,
+          "leadingSpace": false,
+          "trailingSpace": false
+        },
+        "f500000TextCell": {
+          "address": "F500000",
+          "value2": "note-999",
+          "text": "note-999",
+          "formula": "note-999",
+          "hasFormula": false,
+          "numberFormat": "General",
+          "valueLength": 8,
+          "leadingSpace": false,
+          "trailingSpace": false
+        },
+        "freezePanesBeforeNavigation": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "freezePanesAfterNavigation": {
+          "freezePanes": true,
+          "splitRow": 1,
+          "splitColumn": 0,
+          "windowState": -4137,
+          "zoom": 100
+        },
+        "activeCellAtF10001": "F10001",
+        "activeCellAtF500000": "F500000",
+        "scrollRowAtBottom": 499988,
+        "visibleRangeAtBottom": "A499988:U500013"
+      },
+      "checks": {
+        "sheetNamedData": true,
+        "headerRowExpected": true,
+        "usedRange500000Rows": true,
+        "usedRangeSixColumns": true,
+        "usedRangeAddressThroughF500000": true,
+        "excelLastCellIsF500000": true,
+        "endUpRowIs500000": true,
+        "endLeftColumnIs6": true,
+        "firstIdIsID0000001": true,
+        "lastIdIsID0499999": true,
+        "f10001FormulaLikeTextLiteral": true,
+        "freezePanesFirstRow": true,
+        "navigationReachedFinalRow": true,
+        "noRepairOrCorruptionWarning": true
+      },
+      "allChecksPassed": true,
+      "screenshots": [
+        {
+          "file": "06-large-reopened-first-rows.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/06-large-reopened-first-rows.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 87254,
+          "sha256": "32c0e04a3c35dd6b19f0f6acda2454dc02eac161761782fb7513ee6031f1dd46"
+        },
+        {
+          "file": "07-large-reopened-F10001-literal-text.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/07-large-reopened-F10001-literal-text.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 104681,
+          "sha256": "1b1422bf4143046b5e78c5f8c24def63ea5cf09b7d7db19f093baf90dfe424c3"
+        },
+        {
+          "file": "08-large-reopened-used-range-F500000.png",
+          "path": "docs/verification/b6-6-excel-desktop/screenshots/08-large-reopened-used-range-F500000.png",
+          "widthPx": 1382,
+          "heightPx": 736,
+          "printWindowOk": true,
+          "bytes": 79455,
+          "sha256": "0a532325eef8780ae829655e6d56b1677ccce0cb0e9fd8b0d9c088b9add108ef"
+        }
+      ]
+    }
+  },
+  "processCleanup": {
+    "afterSmallOriginal": {
+      "exited": true,
+      "elapsedSeconds": 3.521,
+      "remainingPids": []
+    },
+    "afterSmallSave": {
+      "exited": true,
+      "elapsedSeconds": 3.119,
+      "remainingPids": []
+    },
+    "afterSmallReopened": {
+      "exited": true,
+      "elapsedSeconds": 3.098,
+      "remainingPids": []
+    },
+    "afterLargeOriginal": {
+      "exited": true,
+      "elapsedSeconds": 2.66,
+      "remainingPids": []
+    },
+    "afterLargeReopened": {
+      "exited": true,
+      "elapsedSeconds": 2.651,
+      "remainingPids": []
+    }
+  },
+  "originalIntegrity": {
+    "smallUnchanged": true,
+    "largeUnchanged": true,
+    "smallSavedCopyUnchangedByReopen": true,
+    "largeSavedCopyUnchangedByReopen": true
+  },
+  "packageComparison": {},
+  "finishedAt": "2026-12-16T23:12:10.8051912+01:00",
+  "evidenceNote": "The Excel-saved copies were created with SaveCopyAs on the local Windows host, closed, reopened and verified. Their hashes and metadata are recorded here; the binary copies are not committed because the 500k copy is about 20 MB and Excel adds local profile metadata to docProps/core.xml."
+}
