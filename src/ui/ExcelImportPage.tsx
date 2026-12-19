@@ -16,6 +16,8 @@ import {
 } from './excel/excel-session-context'
 import { PagedTable } from './PagedTable'
 import { ExcelWorksheetOperationsPanel } from './excel/ExcelWorksheetOperationsPanel'
+import { DataQualityCentre } from './clean/DataQualityCentre'
+import { buildExcelWorksheetQualityBundle } from './excel/quality-bundle'
 import {
   ALERT_CARD,
   BTN_DANGER,
@@ -233,6 +235,12 @@ export function ExcelImportPage() {
     (selection) => selection.status === 'extracting',
   )
   const preview = activeWorksheet?.extraction ?? null
+  const qualityBundle = useMemo(
+    () => preview === null
+      ? null
+      : buildExcelWorksheetQualityBundle(preview.projection, preview.valueSemantics),
+    [preview],
+  )
   const previewDataset = useMemo(
     () => (activeWorksheet?.dataset == null ? null : datasetFromView(activeWorksheet.dataset)),
     [activeWorksheet],
@@ -784,6 +792,15 @@ export function ExcelImportPage() {
             showHidden={false}
           />
         </section>
+      )}
+
+      {qualityBundle !== null && (
+        <DataQualityCentre
+          quality={qualityBundle.quality}
+          profile={qualityBundle.profile}
+          issues={qualityBundle.issues}
+          recommendations={qualityBundle.recommendations}
+        />
       )}
 
       {preview !== null && previewDataset !== null && activeWorksheet !== null && (
