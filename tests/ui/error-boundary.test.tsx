@@ -46,7 +46,7 @@ describe('top-level error boundary', () => {
 
   it('catches a route crash, keeps the app shell and shows the friendly error screen', () => {
     crashFlags.importPage.active = true
-    renderAt('/import')
+    renderAt('/import?unified=1')
 
     expect(errorHeading()).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
@@ -87,7 +87,7 @@ describe('top-level error boundary', () => {
 
   it('resets when the route changes away from the crashed page', async () => {
     crashFlags.importPage.active = true
-    renderAt('/import')
+    renderAt('/import?unified=1')
     expect(errorHeading()).toBeInTheDocument()
 
     await act(async () => {
@@ -101,7 +101,7 @@ describe('top-level error boundary', () => {
 
   it('links back to Home from the error screen', async () => {
     crashFlags.importPage.active = true
-    renderAt('/import')
+    renderAt('/import?unified=1')
 
     await act(async () => {
       fireEvent.click(screen.getByRole('link', { name: 'Go to Home' }))
