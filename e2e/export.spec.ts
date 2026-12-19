@@ -278,7 +278,8 @@ test.describe('export screen at 1440 px', () => {
     await expect(page.getByText('The export will contain 4 rows × 2 columns.')).toBeVisible()
     const download = await downloadFrom(page, 'Download CSV')
 
-    await page.goto(at('/import'))
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
     await page.setInputFiles('#csv-file', {
       name: 'formula-like-cleaned.csv',
       mimeType: 'text/csv;charset=utf-8',
