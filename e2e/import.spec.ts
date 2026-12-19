@@ -181,8 +181,7 @@ test.describe('import screen at 1440 px', () => {
 
     const alert = page.getByRole('alert')
     await expect(alert).toBeVisible()
-    await expect(alert).toContainText('The file could not be read as CSV.')
-    await expect(alert).toContainText('MissingQuotes')
+    await expect(alert).toContainText('CSV parse error (MissingQuotes)')
     await expect(alert).toContainText('Quoted field unterminated')
     await expect(page.getByRole('table')).toHaveCount(0)
 
