@@ -706,14 +706,18 @@ Create a legally usable, sanitized workbook fixture corpus covering simple/multi
 **Dependencies:** B4 and B6 owner verified.
 
 ### B7.1 — Implement shared column profiling
-[ ] **NOT STARTED**
+[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+
+**Implementation evidence (2026-12-19):** PR #85 merged to main as `c96b77719ffa95af1522688c6b51be42c610fc47`; exact-head CI run `50465806595` passed all 49 job steps, including typecheck, lint, unit tests, build, Chromium E2E and independent workbook verification. Added bounded parser-neutral profiling for CSV and Excel through `SharedDatasetView`; focused tests cover empty/mixed values, identifiers, dates, booleans, deterministic sampling and worksheet identity. Awaiting owner verification.
 
 Profile columns from both engines through the shared tabular contract. Calculate counts, missingness, distinct values, inferred logical types and suitable descriptive statistics. Use bounded sampling or streaming where required; label sampled estimates as estimates.
 
 **Required verification:** Contract tests for CSV and Excel; empty, mixed-type, high-cardinality and large-data fixtures; deterministic statistics tests.
 
 ### B7.2 — Implement measurable data-quality dimensions
-[ ] **NOT STARTED**
+[~] **IN PROGRESS**
+
+**Implementation evidence (2026-12-19):** Branch `batch7-2-measurable-quality-dimensions` adds five independent indicators with explicit formulas and evidence boundaries: completeness, sampled whole-row uniqueness (5,000-row cap), declared-kind validity, declared-schema coverage and projected row structure. Zero denominators are reported as unknown; no composite score or real-world accuracy claim is made. Focused tests and full exact-head CI are pending.
 
 Implement separate measurable indicators for completeness, uniqueness, validity, consistency and structural integrity. Define transparent formulas and explain what each score means. Do not claim real-world accuracy without an external source of truth.
 
