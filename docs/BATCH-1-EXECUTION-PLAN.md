@@ -2,7 +2,7 @@
 
 **Purpose:** Establish a verified architecture and technology direction before project persistence, Excel integration or other feature implementation. This plan is subordinate to the Batch 1 tasks and acceptance criteria in `docs/DEVELOPMENT-ROADMAP.md`; it does not replace or renumber them.
 
-**Current position (2026-12-10):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. Tasks remain `[~]` IN PROGRESS or `[P]` IMPLEMENTED — AWAITING OWNER VERIFICATION; none are `[x]` because only the owner may verify them. Batch 2 audit replacement PR #9 passed CI run `48605011280` (68 files / 918 unit tests, 148 Playwright tests, npm audit 0 vulnerabilities); merge is pending. PR #8 is superseded. No production Excel parser, ZIP reader, Excel engine, deployment or release has been started. Post-merge Batch 0/1 CI `48574572699` passed on `main` merge commit `305f4d1`.
+**Historical snapshot (2026-12-10; superseded):** Batch 0 (B0.1–B0.5) and Batch 1 (B1.1–B1.7, plus E0.2 integration) are documented as evidence deliverables. This paragraph records the position at the time and is not the current status register. Consult `docs/DEVELOPMENT-ROADMAP.md` and the current Batch 5/6 reconciliation for present dispositions. Batch 2 audit replacement PR #9 passed CI run `48605011280` (68 files / 918 unit tests, 148 Playwright tests, npm audit 0 vulnerabilities); merge is pending. PR #8 is superseded. No production Excel parser, ZIP reader, Excel engine, deployment or release has been started. Post-merge Batch 0/1 CI `48574572699` passed on `main` merge commit `305f4d1`.
 
 ## Research to reuse
 
@@ -74,7 +74,7 @@ Follow the task definitions and acceptance criteria in `docs/DEVELOPMENT-ROADMAP
 4. **B1.4 — Excel library/workbook-fidelity decision**, incorporating E0.1 and E0.2 evidence; no production dependency without approval. — `[~]` IN PROGRESS; evidence in `docs/B1.4-EXCEL-LIBRARIES-WORKBOOK-FIDELITY.md`; full data-workbook reassessment delivered; `console.log` findings unresolved; valid-workbook security probes not run.
 5. **B1.5 — Persistence/local database options.** — `[~]` IN PROGRESS; evidence in `docs/B1.5-PERSISTENCE-LOCAL-STORAGES.md`; IndexedDB prototype delivered for approved Batch 2 project/source-Blob scope; large-file benchmarks and broader storage decisions remain open.
 6. **B1.6 — Analytics and visualization technology research.** — `[~]` IN PROGRESS; evidence in `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md`; benchmark numbers reproduced; chart accessibility not evaluated.
-7. **B1.7 — Architecture decision records and implementation boundaries.** — `[~]` IN PROGRESS; evidence in `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md`; ADRs reconciled; none are adopted production technology.
+7. **B1.7 — Architecture decision records and implementation boundaries.** — `[x]` OWNER VERIFIED (2026-12-15); see `docs/B1.7-ARCHITECTURE-DECISION-RECORDS.md` and `docs/verification/B1.7-TECHNICAL-VERIFICATION.md`.
 
 Tasks may be reordered only where the roadmap dependencies allow it and the reason is recorded. Complete each task's focused evidence and verification before moving to the next. Do not treat E0.2 as a replacement for B1.1–B1.7 or as permission to skip architecture decisions.
 
@@ -136,3 +136,8 @@ This addendum records the dependency state used for the current Batch 5.1–5.3 
 **Batch 5.1–5.3 disposition:** All three are technically implemented. B5.1 supplies the workbook domain model and projection; B5.2 supplies structural and full actual-expansion XLSX preflight; B5.3 supplies the concrete bounded OOXML metadata reader and real-workbook integration tests. Exact PR head `0ce6ebc0b337e5af84202f3aadb537523a3154b2`, main CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345) passed audit (0 vulnerabilities), typecheck, lint, build, scope/dist guards, dev smoke, 1,019 unit tests passed (20 skipped) and Chromium E2E 185/185. The same exact head passed candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299), including 20/20 real-workbook security/metadata tests, under-declared 51 MiB and 225 MiB expansion rejection before reader invocation, DTD-in-shared-strings rejection, dedicated Chromium Worker and unchanged distribution guard.
 
 **Remaining boundaries:** B5.4 still needs to wire read-only worksheet-value extraction and sheet selection into the user-facing import flow. The original XLSX remains immutable; no lossless writer or overwrite path is enabled. Microsoft Excel desktop compatibility is a local-only check and is not a GitHub-hosted CI gate. B1.6 (analytics/chart accessibility) and B1.7 (conditional architecture decisions) remain separate roadmap work and are not prerequisites for B5.1–B5.3.
+
+
+## Current-status pointer
+
+This execution plan is a historical Batch 1 planning artifact. Its dated interim statuses and original sequencing are superseded by `docs/DEVELOPMENT-ROADMAP.md`, the B1.7 owner-verification records and the current Batch 5/6 reconciliation. Do not use this plan's 2026-12-10 snapshot to infer that later batches, Excel integration or the B6.6 writer research remain unstarted.

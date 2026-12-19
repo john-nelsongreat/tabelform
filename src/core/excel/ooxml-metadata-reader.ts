@@ -58,6 +58,8 @@ interface WorksheetXmlInfo {
   drawingRelationshipIds: string[]
   formulaCount: number
   cachedValueCount: number
+  booleanCellCount: number
+  headerFooterCount: number
   validationCount: number
   hyperlinkCount: number
   maxRow: number
@@ -488,6 +490,8 @@ function parseWorksheetXml(
     drawingRelationshipIds: [],
     formulaCount: 0,
     cachedValueCount: 0,
+    booleanCellCount: 0,
+    headerFooterCount: 0,
     validationCount: 0,
     hyperlinkCount: 0,
     maxRow: 0,
@@ -520,6 +524,8 @@ function parseWorksheetXml(
       } else if (name === 'drawing') {
         const id = attribute(attributes, 'r:id')
         if (id) info.drawingRelationshipIds.push(id)
+      } else if (name === 'headerFooter') {
+        info.headerFooterCount += 1
       } else if (name === 'dataValidation') {
         info.validationCount += 1
       } else if (name === 'hyperlink') {
@@ -540,6 +546,7 @@ function parseWorksheetXml(
           readingValue: false,
           readingInlineText: false,
         }
+        if (attributes.t === 'b') info.booleanCellCount += 1
         if (attributes.r) {
           const cell = parseCellReference(attributes.r)
           info.maxRow = Math.max(info.maxRow, cell.row)
@@ -631,6 +638,21 @@ function contentTypeFor(path: string, contentTypes: ContentTypeInfo): string | n
   return contentTypes.defaults.get(extension) ?? null
 }
 
+function findXmlElementPaths(parts: Map<string, ExtractedPart>, elementName: string): string[] {
+  const paths: string[] = []
+  for (const [path, part] of parts) {
+    if (!path.endsWith('.xml')) continue
+    let found = false
+    parseXml(part.bytes, {
+      open(name) {
+        if (name === elementName) found = true
+      },
+    })
+    if (found) paths.push(path)
+  }
+  return paths
+}
+
 function fidelityRecord(
   feature: ExcelFidelityRecord['feature'],
   paths: string[],
@@ -654,11 +676,14 @@ function buildFidelityRecords(input: {
   numberFormatCount: number
   externalTargets: string[]
   hasHiddenSheets: boolean
+  extensionListPaths: string[]
+  headerFooterPaths: string[]
 }): ExcelFidelityRecord[] {
   const all = input.packagePaths
   const worksheetXml = input.worksheetInfo
   const formulas = worksheetXml.reduce((count, sheet) => count + sheet.formulaCount, 0)
   const cachedValues = worksheetXml.reduce((count, sheet) => count + sheet.cachedValueCount, 0)
+  const booleanCells = worksheetXml.reduce((count, sheet) => count + sheet.booleanCellCount, 0)
   const validations = worksheetXml.reduce((count, sheet) => count + sheet.validationCount, 0)
   const hyperlinks = worksheetXml.reduce((count, sheet) => count + sheet.hyperlinkCount, 0)
   const partsWhere = (predicate: (sheet: WorksheetXmlInfo) => boolean) =>
@@ -666,6 +691,7 @@ function buildFidelityRecords(input: {
       const sheet = worksheetXml[index]
       return sheet !== undefined && predicate(sheet)
     })
+  const booleanCellParts = partsWhere((sheet) => sheet.booleanCellCount > 0)
   const formulaParts = partsWhere((sheet) => sheet.formulaCount > 0)
   const cachedValueParts = partsWhere((sheet) => sheet.cachedValueCount > 0)
   const mergedParts = partsWhere((sheet) => sheet.mergedReferences.length > 0)
@@ -680,6 +706,7 @@ function buildFidelityRecords(input: {
   const imageParts = pathsMatching((path) => path.startsWith('xl/media/'))
   const macroParts = pathsMatching((path) => /(^|\/)vbaProject\.bin$/i.test(path))
   const externalParts = pathsMatching((path) => path.startsWith('xl/externalLinks/'))
+  const pivotTableParts = pathsMatching((path) => path.startsWith('xl/pivotTables/'))
   const knownPath = (path: string) =>
     path === '[Content_Types].xml' ||
     path.startsWith('_rels/') ||
@@ -719,6 +746,10 @@ function buildFidelityRecords(input: {
     fidelityRecord('images', imageParts, imageParts.length + ' image parts detected.'),
     fidelityRecord('macros', macroParts, macroParts.length ? 'Macro project parts are present but macro-enabled workbooks are not accepted.' : 'No VBA project part detected.', macroParts.length ? 'unsupported' : 'not-inspected'),
     fidelityRecord('external-links', externalParts.length || input.externalTargets.length ? [...externalParts, 'xl/workbook.xml'] : [], (externalParts.length + input.externalTargets.length) + ' external-link package parts or relationships detected; no target was fetched.'),
+    fidelityRecord('boolean-cells', booleanCellParts, booleanCells + ' Boolean-typed worksheet cells detected from OOXML cell type attributes.'),
+    fidelityRecord('pivot-tables', pivotTableParts, pivotTableParts.length + ' pivot-table definition parts detected; pivot caches and source relationships remain read-only.'),
+    fidelityRecord('extension-lists', input.extensionListPaths, input.extensionListPaths.length + ' OOXML extension-list elements detected in workbook or worksheet XML.'),
+    fidelityRecord('headers-footers', input.headerFooterPaths, input.headerFooterPaths.length + ' worksheet header/footer declarations detected.'),
     fidelityRecord('unknown-package-parts', unknownParts, unknownParts.length + ' unclassified package parts remain in the immutable source file.'),
   ]
 }
@@ -867,6 +898,8 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
       numberFormatCount,
       externalTargets: relationships.externalTargets,
       hasHiddenSheets: worksheetDescriptors.some((sheet) => sheet.state !== 'visible'),
+      extensionListPaths: findXmlElementPaths(parts, 'extLst'),
+      headerFooterPaths: worksheetDescriptors.flatMap((sheet, index) => worksheetInfo[index]?.headerFooterCount ? [sheet.partPath] : []),
     })
 
     return {
