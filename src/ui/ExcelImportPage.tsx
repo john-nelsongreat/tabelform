@@ -354,7 +354,37 @@ export function ExcelImportPage() {
             Files are comfortable up to {WARN_FILE_BYTES / MiB} MiB, and a file is refused above{' '}
             {MAX_FILE_BYTES / MiB} MiB before anything is parsed.
           </p>
-    
+          <FileChooser
+            fileName={bytes !== null ? fileName : null}
+            onFile={(file) => void readAndOpen(file)}
+            inputRef={fileInput}
+            inputId="excel-file"
+            label="Choose an XLSX workbook"
+            accept={XLSX_ACCEPT}
+            dropLabel="Drop an XLSX workbook here, or press Enter to choose a file"
+            disabled={isBusy || readingFile}
+          />
+          {fileReadError !== null && (
+            <p role="alert" className="text-sm text-danger">
+              {fileReadError}
+            </p>
+          )}
+          {saveError !== null && (
+            <p role="alert" className="text-sm text-danger">
+              {saveError}
+            </p>
+          )}
+        </section>
+  
+        <p
+          role="status"
+          aria-label="Excel preview progress status"
+          className={isBusy || readingFile ? 'text-sm font-medium text-ink' : 'sr-only'}
+        >
+          {readingFile ? `Reading ${fileName}…` : status}
+        </p>
+  
+  
       )}
 
       {error !== null && (
