@@ -38,6 +38,7 @@ describe('UnifiedImportEntry', () => {
     render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
     expect(screen.getByRole('button', { name: 'Import' })).toBeTruthy()
     expect(screen.getByLabelText('Choose a CSV or Excel workbook').getAttribute('accept')).toContain('.csv')
+    expect(screen.getByLabelText('Choose a CSV or Excel workbook').getAttribute('accept')).toContain('.txt')
     expect(screen.getByLabelText('Choose a CSV or Excel workbook').getAttribute('accept')).toContain('.xlsx')
   })
 
@@ -57,6 +58,28 @@ describe('UnifiedImportEntry', () => {
     fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
     await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/excel?unified=1', { state: { unifiedImportFile: file } }))
     expect(mockAdopt).not.toHaveBeenCalled()
+  })
+
+  test('allows format-specific settings retry without adopting a failed CSV', async () => {
+    mockDetectFormat.mockReturnValue({ format: 'csv', reason: 'text', hints: { extension: '.csv', mimeType: 'text/csv' } })
+    mockImport.mockResolvedValueOnce({ ok: false, errors: [{ message: 'Could not parse with UTF-8.' }] })
+    render(<MemoryRouter><UnifiedImportEntry /></MemoryRouter>)
+    const file = new File(['A;B\\n1;2'], 'semicolon.csv', { type: 'text/csv' })
+    fireEvent.change(screen.getByLabelText('Choose a CSV or Excel workbook'), { target: { files: [file] } })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Could not parse with UTF-8'))
+    expect(mockAdopt).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Encoding'), { target: { value: 'windows-1252' } })
+    fireEvent.change(screen.getByLabelText('Delimiter'), { target: { value: ';' } })
+    fireEvent.change(screen.getByLabelText('Header record'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Retry CSV validation' }))
+    await waitFor(() => expect(mockAdopt).toHaveBeenCalledTimes(1))
+    expect(mockImport).toHaveBeenCalledTimes(2)
+    expect(mockImport.mock.calls[1]?.[0].settings).toMatchObject({
+      encoding: 'windows-1252',
+      delimiter: ';',
+      headerRecordIndex: 2,
+    })
+    expect(mockNavigate).toHaveBeenCalledWith('/import?unified=1')
   })
 
   test('preserves project context when routing a validated CSV file', async () => {
