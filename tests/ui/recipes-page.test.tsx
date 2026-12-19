@@ -298,7 +298,7 @@ describe('recipes page', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.getByText(/No recipes are saved yet/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open Cleaning to import a CSV or Excel file' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open Cleaning workspace' })).toHaveAttribute(
       'href',
       '/clean',
     )
