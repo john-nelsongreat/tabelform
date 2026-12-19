@@ -43,7 +43,7 @@ function trackWidths(tracks: string): number[] {
 }
 
 async function openSampleWorkspace(page: Page): Promise<void> {
-  await page.goto(at('/import?unified=1'))
+  await page.goto(at('/clean'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '30 records' }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
