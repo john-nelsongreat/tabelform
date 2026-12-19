@@ -1,14 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { columnDisplayNames } from '../../core/import/dataset'
 import type { ColumnRef, Operation } from '../../core/schemas/operations'
-import type { Column } from '../../core/types'
+import type { Column, DatasetView } from '../../core/types'
+import { sharedDatasetViewFromCsv } from '../../core/shared/dataset-view'
+import { measureDatasetQualityDimensions } from '../../core/shared/quality-metrics'
+import { profileDatasetView } from '../../core/shared/profile'
+import { detectDatasetQualityIssues } from '../../core/shared/quality-issues'
+import { buildQualityRecommendations } from '../../core/shared/recommendations'
 import { useCleaningSession } from '../cleaning-session-context'
 import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
 import { ALERT_CARD, LINK, PROSE, PROSE_SMALL, WARNING_CARD } from '../styles'
 import { DataPanel, type TableView } from './DataPanel'
+import { DataQualityCentre } from './DataQualityCentre'
 import {
   describeOperation,
   plural,
@@ -40,7 +46,7 @@ function selectable(columns: readonly Column[], ids: readonly string[]): Column[
 }
 
 export function CleaningWorkspace() {
-  const { fileName, result: importResult, isReading } = useImportSession()
+  const { fileName, result: importResult, isReading, importRevision } = useImportSession()
   const {
     operations,
     result,
@@ -76,6 +82,32 @@ export function CleaningWorkspace() {
 
   const imported = importResult !== null && importResult.ok ? importResult.dataset : null
   const warnings = importResult !== null && importResult.ok ? importResult.warnings : []
+
+  const qualityBundle = useMemo(() => {
+    if (imported === null) return null
+    const columns = columnDisplayNames(imported.columns)
+    const view: DatasetView = {
+      id: `csv-dataset-${importRevision}`,
+      columns,
+      rows: imported.rows,
+      kinds: imported.columns.map((column) => ({
+        columnId: column.id,
+        kind: 'text' as const,
+        source: 'unspecified' as const,
+        unparsedCount: 0,
+        sampleUnparsed: [],
+      })),
+      rowCount: imported.rows.length,
+      provenance: { workspace: 'csv', fileName: fileName || 'dataset.csv', revision: Math.max(1, importRevision) },
+    }
+    const shared = sharedDatasetViewFromCsv(view)
+    const quality = measureDatasetQualityDimensions(shared)
+    const profile = profileDatasetView(shared)
+    const issues = detectDatasetQualityIssues(shared)
+    if (!quality.ok || !profile.ok || !issues.ok) return null
+    const recommendations = buildQualityRecommendations(issues.report, Math.max(1, importRevision))
+    return { quality: quality.quality, profile: profile.profile, issues: issues.report, recommendations: recommendations.recommendations }
+  }, [fileName, importRevision, imported])
 
   const displayNames = imported === null ? [] : columnDisplayNames(imported.columns)
   const displayById = new Map(
@@ -301,6 +333,15 @@ export function CleaningWorkspace() {
             </h2>
             <p className="mt-1 text-sm text-danger">{engineError}</p>
           </section>
+        )}
+
+        {qualityBundle !== null && (
+          <DataQualityCentre
+            quality={qualityBundle.quality}
+            profile={qualityBundle.profile}
+            issues={qualityBundle.issues}
+            recommendations={qualityBundle.recommendations}
+          />
         )}
 
         {warnings.length > 0 && (
