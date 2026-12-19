@@ -58,7 +58,7 @@ const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'excel-produced-image-drawing': ['images'],
   'external-workbook-relationship': ['external-links'],
   'activex-quarantine': ['unknown-package-parts'],
-  'boolean-cells': ['unknown-package-parts'],
+  'boolean-cells': ['boolean-cells'],
   'chart-sheet': ['charts'],
   'comma-sheet-names': ['unknown-package-parts'],
   'complex-ooxml': ['unknown-package-parts'],
@@ -148,7 +148,7 @@ describe('B6.7 workbook integrity and regression corpus', () => {
       )
       expect(new Set(worksheets.map((sheet) => sheet.name.toLocaleLowerCase('en-US'))).size, entry.id)
         .toBe(worksheets.length)
-      expect(workbook.fidelity.length, entry.id).toBe(16)
+      expect(workbook.fidelity.length, entry.id).toBe(17)
       expect(workbook.fidelity.every((record) => record.status !== 'lost'), entry.id).toBe(true)
 
       for (const feature of entry.features) {
