@@ -41,8 +41,8 @@ describe('sample data entry points', () => {
     expect(screen.getByRole('button', { name: 'Try the sample file' })).toBeInTheDocument()
   })
 
-  it('shows the sample button in the import empty state and hides it once a file is open', async () => {
-    renderAt('/import?unified=1')
+  it('shows the sample button in the Cleaning empty state and hides it once a file is open', async () => {
+    renderAt('/clean')
 
     expect(screen.getByRole('heading', { level: 2, name: 'Sample data (fictional)' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try the sample file' })).toBeInTheDocument()
@@ -54,7 +54,7 @@ describe('sample data entry points', () => {
   })
 
   it('names the helper activities the sample supports', () => {
-    renderAt('/import?unified=1')
+    renderAt('/clean')
 
     expect(screen.getByText(/fictional customer list/)).toBeInTheDocument()
     expect(screen.getByText(/removing empty rows and duplicates/)).toBeInTheDocument()
@@ -95,7 +95,7 @@ describe('sample data original download', () => {
   })
 
   it('downloads the original file with exactly the bundled bytes', async () => {
-    renderAt('/import?unified=1')
+    renderAt('/clean')
 
     await clickSample()
     fireEvent.click(screen.getByRole('button', { name: 'Download original file' }))
