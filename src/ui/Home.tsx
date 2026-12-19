@@ -66,7 +66,7 @@ export function Home() {
           Saved recipes
         </Link>
       </p>
-      <SampleDataBlock onOpened={() => navigate('/import?unified=1')} />
+      <SampleDataBlock onOpened={() => navigate('/clean')} />
     </section>
   )
 }
