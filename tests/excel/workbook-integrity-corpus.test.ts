@@ -61,22 +61,22 @@ const featureRecords: Record<string, ExcelFidelityRecord['feature'][]> = {
   'activex-quarantine': ['unknown-package-parts'],
   'boolean-cells': ['boolean-cells'],
   'chart-sheet': ['charts'],
-  'comma-sheet-names': ['unknown-package-parts'],
+  'comma-sheet-names': [],
   'complex-ooxml': ['unknown-package-parts'],
   'conditional-formatting': ['styles'],
   'custom-xml-mappings': ['unknown-package-parts'],
   'dialog-sheet': ['hidden-sheets'],
   'extension-list': ['extension-lists'],
-  'headers-footers': ['unknown-package-parts'],
+  'headers-footers': ['headers-footers'],
   'hostile-xml-quarantine': ['unknown-package-parts'],
   'large-workbook': ['unknown-package-parts'],
   'legacy-comment-form-control': ['comments', 'unknown-package-parts'],
-  'multi-sheet-business-data': ['defined-names'],
+  'multi-sheet-business-data': [],
   'pivot-table': ['pivot-tables'],
   'pivot-table-table-source': ['tables', 'pivot-tables'],
-  'shared-string-xml-escaping': ['unknown-package-parts'],
-  'unicode-sheet-name': ['unknown-package-parts'],
-  'wide-worksheet': ['unknown-package-parts'],
+  'shared-string-xml-escaping': [],
+  'unicode-sheet-name': [],
+  'wide-worksheet': [],
 }
 
 describe('B6.7 workbook integrity and regression corpus', () => {
@@ -149,7 +149,7 @@ describe('B6.7 workbook integrity and regression corpus', () => {
       )
       expect(new Set(worksheets.map((sheet) => sheet.name.toLocaleLowerCase('en-US'))).size, entry.id)
         .toBe(worksheets.length)
-      expect(workbook.fidelity.length, entry.id).toBe(19)
+      expect(workbook.fidelity.length, entry.id).toBe(20)
       expect(workbook.fidelity.every((record) => record.status !== 'lost'), entry.id).toBe(true)
 
       for (const feature of entry.features) {
@@ -162,6 +162,21 @@ describe('B6.7 workbook integrity and regression corpus', () => {
         }
       }
 
+      if (entry.features.includes('comma-sheet-names')) {
+        expect(worksheets.some((sheet) => sheet.name.includes(',')), entry.id).toBe(true)
+      }
+      if (entry.features.includes('unicode-sheet-name')) {
+        expect(worksheets.some((sheet) => /[^\\x00-\\x7f]/.test(sheet.name)), entry.id).toBe(true)
+      }
+      if (entry.features.includes('wide-worksheet')) {
+        expect(worksheets.some((sheet) => sheet.columnCount > 100), entry.id).toBe(true)
+      }
+      if (entry.features.includes('multi-sheet-business-data')) {
+        expect(worksheets.length, entry.id).toBeGreaterThan(1)
+      }
+      if (entry.features.includes('shared-string-xml-escaping')) {
+        expect(partPaths, entry.id).toContain('xl/sharedStrings.xml')
+      }
       if (entry.features.includes('1904-date-system')) {
         expect(workbook.dateSystem, entry.id).toBe('1904')
       }
