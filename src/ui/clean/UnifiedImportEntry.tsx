@@ -91,8 +91,8 @@ export function UnifiedImportEntry() {
       const detected = detectFormat(bytes, extension, file.type || null)
       if (detected.format === 'csv') {
         const pending = { fileName: file.name, bytes, sizeBytes: bytes.byteLength }
-        const valid = await validateCsv(pending, DEFAULT_CSV_SETTINGS, request)
-        if (!valid && request === requestRef.current) setPendingCsv(pending)
+        setPendingCsv(pending)
+        await validateCsv(pending, DEFAULT_CSV_SETTINGS, request)
         return
       }
       if (detected.format === 'xlsx') {
