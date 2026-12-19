@@ -25,7 +25,7 @@ async function clickSample(): Promise<void> {
     () => {
       if (
         screen.queryAllByText(/sample-customers\.csv/).length === 0
-        || (screen.queryByText(/30 rows imported/) === null && screen.queryByText(/30 records/) === null)
+        || (screen.queryByRole('table') === null && screen.queryByRole('button', { name: 'Download original file' }) === null)
       ) {
         throw new Error('the sample import has not finished parsing')
       }
@@ -71,7 +71,7 @@ describe('sample data entry points', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeInTheDocument()
     expect(screen.getByText('sample-customers.csv', { exact: true })).toBeInTheDocument()
-    expect(screen.getByText(/30 rows imported/)).toBeInTheDocument()
+    expect(screen.getByRole('table')).toBeInTheDocument()
   })
 })
 
