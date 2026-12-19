@@ -102,7 +102,7 @@ function ExcelImportRoute() {
   const pendingFile = typeof File !== 'undefined' && typeof state === 'object' && state !== null
     && 'unifiedImportFile' in state && state.unifiedImportFile instanceof File
   const projectRestore = params.has('projectId') && params.has('workbookId')
-  return pendingFile || projectRestore || params.has('projectId')
+  return pendingFile || params.get('unified') === '1' || projectRestore || params.has('projectId')
     ? (
       <ExcelEngineProvider>
         <ExcelSessionProvider>
