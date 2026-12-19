@@ -17,7 +17,8 @@ const FALLBACK_NOTICE =
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
+  await page.goto(at('/clean'))
+  await page.getByRole('button', { name: 'Import' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
 }
 
