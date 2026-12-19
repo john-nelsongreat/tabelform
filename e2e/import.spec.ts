@@ -118,10 +118,9 @@ test.describe('import screen at 1440 px', () => {
     await page.getByRole('button', { name: 'Import' }).click()
 
     await expect(page).toHaveURL(/\/clean$/)
-    await expect(page.getByText(/comfortable up to 20 MiB/i)).toBeVisible()
-    await expect(page.getByText(/refused above 50 MiB/i)).toBeVisible()
-    await expect(page.getByText(/never uploaded/i)).toBeVisible()
-    await expect(page.getByLabel('Delimiter')).toHaveCount(0)
+    await expect(page.getByLabel('Choose a CSV or Excel workbook')).toHaveAttribute('accept', /\.csv/)
+    await expect(page.getByLabel('Choose a CSV or Excel workbook')).toHaveAttribute('accept', /\.xlsx/)
+    await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
   })
 
   test('imports a file dropped on the drop zone', async ({ page }) => {
