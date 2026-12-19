@@ -26,7 +26,7 @@ describe('PagedTable quality-reference navigation', () => {
     await waitFor(() => expect(screen.getByText('Page 2 of 3')).toBeTruthy())
     const row = document.getElementById('dataset-row-150')
     expect(row).toBeTruthy()
-    expect(row).toHaveFocus()
+    await waitFor(() => expect(row).toHaveFocus())
     expect(document.getElementById('dataset-column-amount')).toBeTruthy()
   })
 })
