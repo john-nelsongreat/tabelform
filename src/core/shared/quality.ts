@@ -68,16 +68,17 @@ function locationFields(
   input: SharedDatasetView,
   indexes: readonly number[],
   totalCount: number,
+  boundedLocations = false,
 ): Pick<DatasetViewQualityIssue, 'rowIndexes' | 'rowSources' | 'locationsTruncated'> {
-  const bounded = indexes.slice(0, MAX_QUALITY_ISSUE_LOCATIONS)
-  const rowIndexes = bounded.map((index) => index + 1)
+  const selected = boundedLocations ? indexes.slice(0, MAX_QUALITY_ISSUE_LOCATIONS) : indexes
+  const selectedSet = new Set(selected)
+  const rowIndexes = selected.map((index) => index + 1)
   const rowSources = input.lineage?.rowOrigins
-    .filter((_, index) => bounded.includes(index))
-    .map((origin) => origin.row)
+    .flatMap((origin, index) => selectedSet.has(index) ? [origin.row] : [])
   return {
     rowIndexes,
     ...(rowSources === undefined ? {} : { rowSources }),
-    locationsTruncated: totalCount > bounded.length,
+    locationsTruncated: totalCount > selected.length,
   }
 }
 
@@ -118,7 +119,7 @@ function duplicateRowsIssue(input: SharedDatasetView): DatasetViewQualityIssue |
     severity: 'warning',
     message: `${duplicateCount} non-empty row(s) repeat an earlier complete row. This is an exact whole-row match, not a claim that any column is a unique key.`,
     count: duplicateCount,
-    ...locationFields(input, duplicateIndexes, duplicateCount),
+    ...locationFields(input, duplicateIndexes, duplicateCount, true),
     columnIds: view.kinds.map((kind) => kind.columnId),
     rule: 'exact-row-equality: every cell string in a non-empty row matches a preceding row in the same dataset view.',
   }
@@ -159,7 +160,7 @@ function detectColumnAnomalies(input: SharedDatasetView): DatasetViewQualityIssu
         severity: 'warning',
         message: `Column "${view.columns[columnIndex]}" contains date-like values in more than one written format. Date interpretation is not assumed.`,
         count: affected.length,
-        ...locationFields(input, affected, affected.length),
+        ...locationFields(input, affected, affected.length, true),
         columnIds: [columnId],
         rule: 'date-format-consistency: all non-empty values are date-shaped, but ISO and slash-separated date lexemes are mixed.',
       })
