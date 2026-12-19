@@ -92,7 +92,7 @@ export function UnifiedImportEntry() {
         {busy ? 'Importing…' : 'Import'}
       </button>
       {message !== null && <p role="alert" className="max-w-md text-right text-sm text-danger">{message}</p>}
-      <p role="status" aria-live="polite" className="sr-only">{busy ? 'Validating selected file before replacing the active dataset.' : ''}</p>
+      <p role="status" aria-label="Import validation status" aria-live="polite" className="sr-only">{busy ? 'Validating selected file before replacing the active dataset.' : ''}</p>
     </div>
   )
 }
