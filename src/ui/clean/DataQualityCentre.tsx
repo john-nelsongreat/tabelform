@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import type { DatasetQualityDimensions } from '../../core/shared/quality-metrics'
 import type { DatasetViewProfile } from '../../core/shared/profile'
 import type { DatasetQualityIssueReport, QualityIssue, QualityIssueRule } from '../../core/shared/quality-issues'
-import type { QualityRecommendation } from '../../core/shared/recommendations'
+import type { DismissedSuggestion, QualityRecommendation } from '../../core/shared/recommendations'
 
 type IssueFilter = 'all' | 'warning' | 'error' | 'info'
 
@@ -41,6 +41,13 @@ function referenceLabel(issue: QualityIssue): string {
 export function DataQualityCentre({ quality, profile, issues, recommendations }: DataQualityCentreProps) {
   const [filter, setFilter] = useState<IssueFilter>('all')
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null)
+  const [dismissed, setDismissed] = useState<DismissedSuggestion[]>([])
+  const visibleRecommendations = useMemo(
+    () => recommendations.filter((item) => !dismissed.some(
+      (entry) => entry.id === item.id && entry.datasetRevision === item.datasetRevision,
+    )),
+    [dismissed, recommendations],
+  )
   const filteredIssues = useMemo(
     () => issues.issues.filter((issue) => filter === 'all' || issue.severity === filter),
     [filter, issues.issues],
@@ -134,18 +141,43 @@ export function DataQualityCentre({ quality, profile, issues, recommendations }:
       </div>
 
       <section aria-labelledby="quality-recommendations-heading">
-        <h3 id="quality-recommendations-heading" className="mb-2 text-base font-semibold text-ink">Suggestions ({recommendations.length})</h3>
-        {recommendations.length === 0 ? (
+        <h3 id="quality-recommendations-heading" className="mb-2 text-base font-semibold text-ink">Suggestions ({visibleRecommendations.length})</h3>
+        {visibleRecommendations.length === 0 ? (
           <p className="text-sm text-ink-muted">No suggestions are available from the current findings.</p>
         ) : (
           <ul className="grid gap-2 md:grid-cols-2">
-            {recommendations.map((recommendation) => (
+            {visibleRecommendations.map((recommendation) => (
               <li key={recommendation.id} className="rounded-lg border border-line bg-background p-3">
                 <h4 className="text-sm font-semibold text-ink">{recommendation.title}</h4>
                 <p className="mt-1 text-sm text-ink-muted">{recommendation.issue}</p>
-                <p className="mt-2 text-xs text-ink-muted">{recommendation.expectedAffectedRecords.toLocaleString()} affected records · approval required</p>
-                <p className="mt-2 text-xs text-ink-muted">Preview: {recommendation.preview.explanation}</p>
-                <p className="mt-1 text-xs text-warning">Risk: {recommendation.risks[0]}</p>
+                <p className="mt-2 text-xs text-ink-muted">{recommendation.expectedAffectedRecords.toLocaleString()} affected records · explicit approval required</p>
+                <p className="mt-2 text-xs text-ink-muted">Before: {recommendation.preview.before.rowCount.toLocaleString()} rows · {recommendation.preview.before.issueCount.toLocaleString()} findings</p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  After: {recommendation.preview.after.expectedRowCount === null
+                    ? 'requires a user decision'
+                    : `${recommendation.preview.after.expectedRowCount.toLocaleString()} rows estimated`}
+                </p>
+                <p className="mt-1 text-xs text-ink-muted">{recommendation.preview.explanation}</p>
+                {recommendation.preview.sampleReferences.length > 0 && (
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Examples: {recommendation.preview.sampleReferences.slice(0, 5).map((reference) =>
+                      `row ${reference.rowIndex}${reference.columnName === null ? '' : `, ${reference.columnName}`}`,
+                    ).join('; ')}
+                  </p>
+                )}
+                <ul className="mt-2 list-disc pl-4 text-xs text-warning">
+                  {recommendation.risks.map((risk) => <li key={risk}>{risk}</li>)}
+                </ul>
+                <button
+                  type="button"
+                  className="mt-3 min-h-9 rounded-md border border-line-strong px-3 text-sm font-medium text-ink hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                  onClick={() => setDismissed((current) => [
+                    ...current.filter((entry) => entry.id !== recommendation.id || entry.datasetRevision !== recommendation.datasetRevision),
+                    { id: recommendation.id, datasetRevision: recommendation.datasetRevision },
+                  ])}
+                >
+                  Dismiss suggestion
+                </button>
               </li>
             ))}
           </ul>
