@@ -293,6 +293,18 @@ describe('Excel import screen', () => {
     }
   })
 
+  it('shows the shared Data Quality Centre for the active Excel worksheet', async () => {
+    const engine = fakeEngine()
+    engine.onInspect = async (input) => inspection([DATA], input.workbookId)
+    engine.onExtract = extractFromRows
+    setup(engine)
+    await upload()
+    const summary = await screen.findByText('Data Quality Centre · Data')
+    fireEvent.click(summary)
+    expect(screen.getByRole('heading', { name: 'Data Quality Centre' })).toBeInTheDocument()
+    expect(screen.getByText(/Workbook:.*excel-workbook-/)).toBeInTheDocument()
+  })
+
   it('keeps the project selected in the unified import route as the XLSX save destination', async () => {
     const factory = new IDBFactory()
     vi.stubGlobal('indexedDB', factory)
