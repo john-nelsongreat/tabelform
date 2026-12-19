@@ -97,6 +97,7 @@ export const excelFidelityRecordSchema = z.object({
     'images',
     'macros',
     'external-links',
+    'boolean-cells',
     'unknown-package-parts',
   ]),
   status: z.enum(['preserved', 'normalized', 'unsupported', 'not-inspected', 'lost']),
