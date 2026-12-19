@@ -277,16 +277,20 @@ export function ExcelImportPage() {
     params.set('unified', '1')
     navigate(`/excel?${params.toString()}`, { replace: true, state: null })
     const request = ++fileReadRequest.current
-    setFileReadError(null)
-    setReadingFile(true)
-    void readFileBytes(pendingUnifiedFile).then((fileBytes) => {
-      if (request === fileReadRequest.current) openFile(pendingUnifiedFile.name, fileBytes)
+    void Promise.resolve().then(() => {
+      if (request === fileReadRequest.current) setReadingFile(true)
+      return readFileBytes(pendingUnifiedFile)
+    }).then((fileBytes) => {
+      if (request === fileReadRequest.current) {
+        setFileReadError(null)
+        openFile(pendingUnifiedFile.name, fileBytes)
+      }
     }).catch((cause: unknown) => {
       if (request === fileReadRequest.current) setFileReadError(cause instanceof Error ? cause.message : 'The selected workbook could not be read.')
     }).finally(() => {
       if (request === fileReadRequest.current) setReadingFile(false)
     })
-  }, [location.key, navigate, openFile, pendingUnifiedFile])
+  }, [location.key, location.search, navigate, openFile, pendingUnifiedFile])
 
   function applyHeaderRow(): void {
     if (activeWorksheet === null) return
