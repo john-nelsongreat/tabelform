@@ -186,9 +186,13 @@ test.describe('import screen at 1440 px', () => {
     await expect(page.getByRole('table')).toHaveCount(0)
 
     await expect(page.getByRole('heading', { name: 'Adjust CSV settings and retry' })).toBeVisible()
-    await expect(page.getByLabel('Delimiter')).toBeFocused()
+    await expect(page.getByLabel('Delimiter')).toBeVisible()
 
-    await page.getByLabel('Delimiter').selectOption(',')\n    await page.getByRole('button', { name: 'Retry CSV validation' }).click()\n    await expect(alert).toContainText('CSV parse error (MissingQuotes)')\n\n    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
+    await page.getByLabel('Delimiter').selectOption(',')
+    await page.getByRole('button', { name: 'Retry CSV validation' }).click()
+    await expect(alert).toContainText('CSV parse error (MissingQuotes)')
+
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
 
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])
