@@ -71,6 +71,15 @@ type Action =
       revision: number
     }
   | {
+      type: 'open-validated-file'
+      fileName: string
+      bytes: Uint8Array
+      sizeBytes: number
+      revision: number
+      extractionRevision: number
+      outcome: Inspection
+    }
+  | {
       type: 'inspect-complete'
       revision: number
       outcome: Inspection
@@ -210,6 +219,47 @@ function reducer(state: State, action: Action): State {
         workbookRevision: action.revision,
         workbookId: `excel-workbook-${action.revision}`,
         sourceFileId: `excel-source-${action.revision}`,
+      }
+    }
+
+    case 'open-validated-file': {
+      const firstSelected =
+        action.outcome.worksheets.find((worksheet) => worksheet.visibility === 'visible') ??
+        action.outcome.worksheets[0]
+      if (firstSelected === undefined) {
+        return {
+          ...INITIAL_STATE,
+          phase: 'failed',
+          fileName: action.fileName,
+          bytes: action.bytes,
+          sizeBytes: action.sizeBytes,
+          workbookRevision: action.revision,
+          workbookId: `excel-workbook-${action.revision}`,
+          sourceFileId: `excel-source-${action.revision}`,
+          workbook: action.outcome.workbook,
+          inspectionWarnings: action.outcome.warnings,
+          error: {
+            kind: 'inspection',
+            message: 'The workbook contains no worksheets that can be previewed.',
+            details: [],
+          },
+        }
+      }
+      return {
+        ...INITIAL_STATE,
+        phase: 'ready',
+        fileName: action.fileName,
+        bytes: action.bytes,
+        sizeBytes: action.sizeBytes,
+        workbookRevision: action.revision,
+        workbookId: `excel-workbook-${action.revision}`,
+        sourceFileId: `excel-source-${action.revision}`,
+        workbook: action.outcome.workbook,
+        worksheets: action.outcome.worksheets,
+        inspectionWarnings: action.outcome.warnings,
+        selections: [newSelection(firstSelected.id, 1, action.extractionRevision)],
+        activeWorksheetId: firstSelected.id,
+        error: null,
       }
     }
 
@@ -697,6 +747,25 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     [engine],
   )
 
+  const openValidatedFile = useCallback((
+    nextFileName: string,
+    fileBytes: Uint8Array,
+    revision: number,
+    outcome: Inspection,
+  ) => {
+    engine.cancelPending()
+    startedExtractions.current.clear()
+    dispatch({
+      type: 'open-validated-file',
+      fileName: nextFileName,
+      bytes: fileBytes,
+      sizeBytes: fileBytes.byteLength,
+      revision,
+      extractionRevision: nextRevision(),
+      outcome,
+    })
+  }, [engine])
+
   const retryInspection = useCallback(() => {
     if (state.bytes === null) return
     engine.cancelPending()
@@ -825,6 +894,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
         state.phase === 'inspecting' ||
         selectedWorksheets.some((selection) => selection.status === 'extracting'),
       openFile,
+      openValidatedFile,
       selectWorksheet,
       previewWorksheet,
       setHeaderRowIndex,
@@ -841,6 +911,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     [
       activeWorksheet,
       openFile,
+      openValidatedFile,
       previewWorksheet,
       retryInspection,
       retryWorksheet,
