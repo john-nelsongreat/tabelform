@@ -79,7 +79,7 @@ export function DataQualityCentre({ quality, profile, issues, recommendations }:
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-labelledby="quality-columns-heading" className="min-w-0">
           <h3 id="quality-columns-heading" className="mb-2 text-base font-semibold text-ink">Column profile</h3>
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <div role="region" aria-label="Column quality profile table" tabIndex={0} className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full text-left text-sm">
               <thead className="bg-surface-muted text-ink-muted">
                 <tr><th scope="col" className="p-2">Column</th><th scope="col" className="p-2">Detected</th><th scope="col" className="p-2">Confidence</th><th scope="col" className="p-2">Empty</th></tr>
@@ -111,7 +111,7 @@ export function DataQualityCentre({ quality, profile, issues, recommendations }:
           {filteredIssues.length === 0 ? (
             <p className="rounded-lg border border-line p-3 text-sm text-ink-muted">No findings match this filter.</p>
           ) : (
-            <ul className="max-h-64 overflow-y-auto rounded-lg border border-line">
+            <ul aria-label="Quality findings" tabIndex={0} className="max-h-64 overflow-y-auto rounded-lg border border-line">
               {filteredIssues.map((issue) => (
                 <li key={issue.id} className="border-b border-line last:border-b-0">
                   <button type="button" aria-pressed={selectedIssue?.id === issue.id} onClick={() => setSelectedIssueId(issue.id)} className="flex min-h-11 w-full items-start justify-between gap-2 p-2 text-left hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
