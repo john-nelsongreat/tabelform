@@ -738,9 +738,7 @@ Suggest likely dates, numbers, categories, identifiers, phone-like values and in
 **Required verification:** Diverse locale/format fixtures, ambiguous cases, confidence calibration checks and proof that detection is non-mutating.
 
 ### B7.5 — Implement recommendation and preview pipeline
-[P] **IMPLEMENTED — CI PASSED**
-
-**Integration evidence (2026-12-19):** PR #96 merged to main as `4b96d7494ece6edc813b62a5548c21c3e8884766`; exact-head CI run `50467655544` passed. The read-only pipeline maps supported findings to risk-labelled before/after previews, marks every suggestion `awaiting-approval`, requires separate approval, never invents missing-value replacements, and scopes dismissals to dataset revision. Owner walkthrough deferred to Batch 7 exit.
+[ ] **NOT STARTED**
 
 Convert findings into actionable suggestions. Every suggestion must state the issue, proposed operation, expected affected records, risks and preview. Require explicit approval before applying changes. Allow dismissing suggestions and avoid repeatedly presenting dismissed items without a meaningful data change.
 
@@ -749,14 +747,16 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 ### B7.6 — Build the Data Quality Centre UI
 [~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED UNTIL BATCH 7 CLOSES**
 
-**Implementation evidence (2026-12-19):** The reusable Data Quality Centre is wired to both the CSV Cleaning workspace and active Excel worksheet using the shared parser-neutral report contract. It includes five metric cards, column profiling, severity filters, selectable issue details, source row/column references and direct navigation to affected table rows/columns. Recommendation cards show before/after estimates, sample references and risks; dismissals are scoped to suggestion ID and dataset revision. Component tests cover overview, filtering, detail, preview, dismissal, keyboard navigation and Excel lineage. Exact-head CI and browser accessibility checks pending.
+**Implementation evidence (2026-12-19):** The reusable Data Quality Centre is wired to the CSV Cleaning workspace with five independent metric cards, column profile, severity filters, selectable finding details and row/column/source-row references. Recommendation cards show before/after estimates, sample references and risks; dismissal is scoped to suggestion ID and dataset revision. B7.7 connects the same report component to the active Excel worksheet using its workbook/worksheet and source-row lineage. Component tests cover overview, filtering, detail, preview, dismissal and Excel lineage. Exact-head CI and browser accessibility checks pending.
 
 Build project/dataset quality overview, column-level findings, filters, issue details and before/after comparisons. Make technical explanations understandable to beginners while exposing the underlying rule for advanced users.
 
 **Required verification:** Component and Playwright tests for empty/populated states, filtering, navigation, accessibility and correct project/dataset scoping.
 
 ### B7.7 — Consolidate CSV and Excel import entry points
-[ ] **NOT STARTED — OWNER-REQUESTED WALKTHROUGH FOLLOW-UP**
+[~] **IN PROGRESS — OWNER WALKTHROUGH DEFERRED TO BATCH EXIT**
+
+**Implementation evidence (2026-12-19):** Branch `batch7-7-unified-import-entry-stacked` adds one accessible Import picker to the Cleaning workspace, content-based CSV/XLSX detection, CSV pre-validation before adopting the new active import, and routing into the existing CSV preview/cleaning or Excel inspection/worksheet flow. Main navigation removes standalone Import CSV and Import Excel entries; stale bare routes redirect to Cleaning, while internal unified/project flows remain supported. Unified destinations suppress their old duplicate pickers. Unsupported/empty/encrypted/corrupt/ZIP64 inputs receive explicit feedback. Project query context is preserved. Focused tests cover the unified picker, unsupported files, CSV pre-validation/no-active-dataset-replacement, project context, Excel worksheet quality lineage and retained four-item navigation. Exact-head CI and full browser journey verification pending; owner walkthrough occurs after the whole Batch 7 exit criteria.
 
 Remove the standalone **Import CSV** and **Import Excel** pages from the primary application navigation. Keep the existing CSV and Excel import capabilities and processing pipelines; this is a navigation and entry-point consolidation, not removal of either format.
 
