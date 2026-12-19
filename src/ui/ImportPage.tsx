@@ -1,6 +1,6 @@
 import { ArrowRight, FileUp } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { MAX_FILE_BYTES, MAX_RECORD_COUNT, WARN_FILE_BYTES, WARN_RECORD_COUNT } from '../core/import/limits'
 import { readFileBytes } from '../core/import/read-file'
@@ -139,11 +139,13 @@ export function ImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
+  const routedFileHandled = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [readingFile, setReadingFile] = useState(false)
   const delimiterSelect = useRef<HTMLSelectElement>(null)
   const encodingSelect = useRef<HTMLSelectElement>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const [searchParams] = useSearchParams()
   const projectId = searchParams.get('projectId')
   const projectStore = useOptionalProjectStore()
@@ -154,6 +156,16 @@ export function ImportPage() {
   const [projectSaveError, setProjectSaveError] = useState<string | null>(null)
 
   useEffect(() => releaseDownload, [])
+
+  const routedFile = typeof location.state === 'object' && location.state !== null &&
+    'importFile' in location.state ? location.state.importFile : null
+
+  useEffect(() => {
+    if (!(typeof File !== 'undefined' && routedFile instanceof File) || routedFileHandled.current === routedFile) return
+    routedFileHandled.current = routedFile
+    void readAndOpen(routedFile)
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+  }, [location.pathname, location.search, navigate, routedFile])
 
   async function readAndOpen(file: File): Promise<void> {
     const request = ++fileReadRequest.current
