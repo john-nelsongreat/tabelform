@@ -123,22 +123,19 @@ test.describe('import screen at 1440 px', () => {
     await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
   })
 
-  test('imports a file selected through the unified picker', async ({ page }) => {
+  test('imports a file dropped on the unified Import action', async ({ page }) => {
     await openImportScreen(page)
 
-    // Input method for this upload: a DragEvent dispatched inside the page, carrying a
-    // DataTransfer with a File — the shape a browser builds for a real mouse drop.
-    await page
-      .getByRole('button', { name: /Drop a CSV file here/i })
-      .evaluate((element) => {
-        const dataTransfer = new DataTransfer()
-        dataTransfer.items.add(new File(['id,city\n1,Oslo\n'], 'dropped.csv', { type: 'text/csv' }))
-        element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
-      })
+    // Exercise the same drop event a browser dispatches when a user drops a file on Import.
+    await page.getByRole('button', { name: 'Import' }).evaluate((element) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['id,city\\n1,Oslo\\n'], 'dropped.csv', { type: 'text/csv' }))
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+    })
 
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('dropped.csv')
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'city'])
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('dropped.csv')
     await expect(page.getByRole('button', { name: 'Download original file' })).toBeEnabled()
   })
 
