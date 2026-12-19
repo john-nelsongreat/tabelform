@@ -643,7 +643,6 @@ describe('Excel import screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
 
     await waitFor(() => expect(worksheetTables()).toHaveLength(2))
-    let tables = worksheetTables()
     expect(candidateTable()).toHaveTextContent('Code renamed')
     expect(previewTable()).toHaveTextContent('Code')
     expect(previewTable()).not.toHaveTextContent('Code renamed')
@@ -652,7 +651,6 @@ describe('Excel import screen', () => {
     await waitFor(() => expect(worksheetTables()).toHaveLength(1))
     fireEvent.click(screen.getByRole('button', { name: 'Preview operation' }))
     await waitFor(() => expect(worksheetTables()).toHaveLength(2))
-    tables = worksheetTables()
     expect(candidateTable()).toHaveTextContent('Code revised')
     expect(previewTable()).not.toHaveTextContent('Code revised')
 
