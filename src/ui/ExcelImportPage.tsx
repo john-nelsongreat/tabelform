@@ -6,6 +6,7 @@ import type { ExcelWorksheet } from '../core/excel/model'
 import { createProjectExcelPersistence } from '../core/projects/excel-workbook-store'
 import { MAX_FILE_BYTES, WARN_FILE_BYTES } from '../core/import/limits'
 import { readFileBytes } from '../core/import/read-file'
+import { nextRevision } from '../compute/revisions'
 import type { Column, Dataset, DatasetView } from '../core/types'
 import { downloadBytes, releaseDownload } from './download'
 import { useProjectStore } from './projects/project-store-context'
@@ -14,6 +15,7 @@ import {
   useExcelSession,
   type ExcelWorksheetExtractionStatus,
 } from './excel/excel-session-context'
+import { useExcelEngine } from './excel/excel-engine-context'
 import { PagedTable } from './PagedTable'
 import { ExcelWorksheetOperationsPanel } from './excel/ExcelWorksheetOperationsPanel'
 import { DataQualityCentre } from './clean/DataQualityCentre'
@@ -110,6 +112,7 @@ export function ExcelImportPage() {
     error,
     isBusy,
     openFile,
+    openValidatedFile,
     selectWorksheet,
     previewWorksheet,
     setHeaderRowIndex,
@@ -123,6 +126,7 @@ export function ExcelImportPage() {
     redoOperation,
     resetOperations,
   } = useExcelSession()
+  const excelEngine = useExcelEngine()
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
@@ -270,7 +274,20 @@ export function ExcelImportPage() {
     try {
       const fileBytes = await readFileBytes(file)
       if (request !== fileReadRequest.current) return
-      openFile(file.name, fileBytes)
+      const revision = nextRevision()
+      const inspection = await excelEngine.inspect({
+        revision,
+        workbookId: `excel-workbook-${revision}`,
+        sourceFileId: `excel-source-${revision}`,
+        fileName: file.name,
+        bytes: fileBytes,
+      })
+      if (request !== fileReadRequest.current) return
+      if (!inspection.ok) {
+        setFileReadError(inspection.errors.map((error) => error.message).join(' ') || 'The selected workbook could not be validated.')
+        return
+      }
+      openValidatedFile(file.name, fileBytes, revision, inspection)
     } catch (cause) {
       if (request !== fileReadRequest.current) return
       setFileReadError(
