@@ -76,17 +76,6 @@ function isIsoDate(value: string): boolean {
   const date = new Date(value)
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value.slice(0, 10)
 }
-function isValidForKind(value: string, kind: string): boolean {
-  switch (kind) {
-    case 'numeric': return isNumeric(value)
-    case 'date': return isIsoDate(value)
-    case 'boolean': return /^(true|false)$/i.test(value)
-    case 'identifier':
-    case 'categorical':
-    case 'text': return true
-    default: return true
-  }
-}
 function formatSignature(value: string): string {
   return value
     .replace(/[A-Z]/g, 'A')
