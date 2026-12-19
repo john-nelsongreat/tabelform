@@ -51,7 +51,9 @@ export function UnifiedImportEntry() {
         return
       }
       if (detected.format === 'xlsx') {
-        navigate('/excel?unified=1', { state: { unifiedImportFile: file } })
+        const params = new URLSearchParams(location.search)
+        params.set('unified', '1')
+        navigate(`/excel?${params.toString()}`, { state: { unifiedImportFile: file } })
         return
       }
       setMessage(
