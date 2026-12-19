@@ -72,10 +72,11 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByText('sample-customers.csv')).toBeVisible()
   })
 
-  test('offers the sample in the import empty state until a real upload replaces it', async ({
+  test('offers the sample in the empty Cleaning workspace until a real upload replaces it', async ({
     page,
   }) => {
-    await page.goto(at('/import?unified=1'))
+    await page.goto(at('/clean'))
+    await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
     await expect(
       page.getByRole('heading', { level: 2, name: 'Sample data (fictional)' }),
     ).toBeVisible()
