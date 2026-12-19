@@ -7,7 +7,7 @@ test('home loads and shows the Tabelform heading', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tabelform')
   await expect(
     page.getByText(
-      'CSV import, cleaning, recipes and export all work. Everything runs in your browser — your files are never uploaded.',
+      'CSV and Excel import, cleaning, recipes and export all work. Everything runs in your browser — your files are never uploaded.',
       { exact: true },
     ),
   ).toBeVisible()
