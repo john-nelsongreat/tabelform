@@ -41,7 +41,6 @@ interface SheetDescriptor {
 
 interface WorkbookXmlInfo {
   sheets: SheetDescriptor[]
-  extensionListCount: number
   definedNames: Array<{
     name: string
     formulaText: string
@@ -60,7 +59,6 @@ interface WorksheetXmlInfo {
   formulaCount: number
   cachedValueCount: number
   booleanCellCount: number
-  extensionListCount: number
   headerFooterCount: number
   validationCount: number
   hyperlinkCount: number
@@ -275,14 +273,11 @@ function parseWorkbookXml(bytes: Uint8Array): WorkbookXmlInfo {
   const definedNames: WorkbookXmlInfo['definedNames'] = []
   let dateSystem: '1900' | '1904' = '1900'
   let calculationMode: WorkbookXmlInfo['calculationMode'] = null
-  let extensionListCount = 0
   let currentDefinedName: WorkbookXmlInfo['definedNames'][number] | null = null
 
   parseXml(bytes, {
     open(name, attributes) {
-      if (name === 'extLst') {
-        extensionListCount += 1
-      } else if (name === 'workbookPr') {
+      if (name === 'workbookPr') {
         const date1904 = attributes.date1904?.toLowerCase()
         if (date1904 === '1' || date1904 === 'true') dateSystem = '1904'
       } else if (name === 'calcPr') {
@@ -327,7 +322,7 @@ function parseWorkbookXml(bytes: Uint8Array): WorkbookXmlInfo {
   })
 
   if (sheets.length === 0) throw new Error('The workbook contains no worksheet declarations.')
-  return { sheets, definedNames, dateSystem, calculationMode, extensionListCount }
+  return { sheets, definedNames, dateSystem, calculationMode }
 }
 
 function parseRelationships(bytes: Uint8Array): Array<Omit<Relationship, 'resolvedTarget'>> {
@@ -496,7 +491,6 @@ function parseWorksheetXml(
     formulaCount: 0,
     cachedValueCount: 0,
     booleanCellCount: 0,
-    extensionListCount: 0,
     headerFooterCount: 0,
     validationCount: 0,
     hyperlinkCount: 0,
@@ -530,8 +524,6 @@ function parseWorksheetXml(
       } else if (name === 'drawing') {
         const id = attribute(attributes, 'r:id')
         if (id) info.drawingRelationshipIds.push(id)
-      } else if (name === 'extLst') {
-        info.extensionListCount += 1
       } else if (name === 'headerFooter') {
         info.headerFooterCount += 1
       } else if (name === 'dataValidation') {
@@ -644,6 +636,21 @@ function contentTypeFor(path: string, contentTypes: ContentTypeInfo): string | n
   const dot = path.lastIndexOf('.')
   const extension = dot < 0 ? '' : path.slice(dot + 1).toLowerCase()
   return contentTypes.defaults.get(extension) ?? null
+}
+
+function findXmlElementPaths(parts: Map<string, ExtractedPart>, elementName: string): string[] {
+  const paths: string[] = []
+  for (const [path, part] of parts) {
+    if (!path.endsWith('.xml')) continue
+    let found = false
+    parseXml(part.bytes, {
+      open(name) {
+        if (name === elementName) found = true
+      },
+    })
+    if (found) paths.push(path)
+  }
+  return paths
 }
 
 function fidelityRecord(
@@ -891,10 +898,7 @@ export class OoxmlExcelWorkbookMetadataReader implements ExcelWorkbookMetadataRe
       numberFormatCount,
       externalTargets: relationships.externalTargets,
       hasHiddenSheets: worksheetDescriptors.some((sheet) => sheet.state !== 'visible'),
-      extensionListPaths: [
-        ...(workbookInfo.extensionListCount > 0 ? ['xl/workbook.xml'] : []),
-        ...worksheetDescriptors.flatMap((sheet, index) => worksheetInfo[index]?.extensionListCount ? [sheet.partPath] : []),
-      ],
+      extensionListPaths: findXmlElementPaths(parts, 'extLst'),
       headerFooterPaths: worksheetDescriptors.flatMap((sheet, index) => worksheetInfo[index]?.headerFooterCount ? [sheet.partPath] : []),
     })
 
