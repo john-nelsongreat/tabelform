@@ -142,7 +142,9 @@ export function detectDatasetQualityIssues(
   const duplicateStride = view.rows.length > MAX_DUPLICATE_SCAN_ROWS
     ? Math.ceil(view.rows.length / MAX_DUPLICATE_SCAN_ROWS) : 1
   if (view.rows.length > MAX_DUPLICATE_SCAN_ROWS) sampledRules.add('duplicate-record')
-  for (let rowIndex = 0; rowIndex < view.rows.length && duplicateRows.size < duplicateScanCount; rowIndex += duplicateStride) {
+  let duplicateRowsScanned = 0
+  for (let rowIndex = 0; rowIndex < view.rows.length && duplicateRowsScanned < duplicateScanCount; rowIndex += duplicateStride) {
+    duplicateRowsScanned += 1
     const row = view.rows[rowIndex]!
     if (row.every((value) => value === '')) continue
     const key = JSON.stringify(row)
