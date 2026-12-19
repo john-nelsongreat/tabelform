@@ -1,5 +1,5 @@
 import { FileSpreadsheet } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import type { ExcelExtractionWarning, ExcelExtractionWarningCode } from '../core/excel/extract'
 import type { ExcelWorksheet } from '../core/excel/model'
@@ -156,13 +156,10 @@ export function ExcelImportPage() {
     [projects],
   )
 
-  const effectiveTargetProjectId = targetProjectId || availableProjects[0]?.id || ''
-
-  useEffect(() => {
-    if (queryProjectId !== null && availableProjects.some((project) => project.id === queryProjectId)) {
-      setTargetProjectId(queryProjectId)
-    }
-  }, [availableProjects, queryProjectId])
+  const projectContextId = queryProjectId !== null && availableProjects.some((project) => project.id === queryProjectId)
+    ? queryProjectId
+    : ''
+  const effectiveTargetProjectId = targetProjectId || projectContextId || availableProjects[0]?.id || ''
 
   useEffect(() => releaseDownload, [])
 
@@ -263,7 +260,7 @@ export function ExcelImportPage() {
     [operationPreview],
   )
 
-  async function readAndOpen(file: File): Promise<void> {
+  const readAndOpen = useCallback(async (file: File): Promise<void> => {
     const request = ++fileReadRequest.current
     restoreRequest.current = null
     pendingRestore.current = null
@@ -296,7 +293,7 @@ export function ExcelImportPage() {
     } finally {
       if (request === fileReadRequest.current) setReadingFile(false)
     }
-  }
+  }, [excelEngine, openValidatedFile])
 
   const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
     && location.state !== null && 'unifiedImportFile' in location.state
