@@ -99,10 +99,8 @@ function CsvImportRoute() {
 function ExcelImportRoute() {
   const [params] = useSearchParams()
   const { state } = useLocation()
-  const pendingFile = typeof File !== 'undefined' && typeof state === 'object' && state !== null
-    && 'unifiedImportFile' in state && state.unifiedImportFile instanceof File
   const projectRestore = params.has('projectId') && params.has('workbookId')
-  return pendingFile || params.get('unified') === '1' || projectRestore
+  return params.get('unified') === '1' || projectRestore
     ? (
       <ExcelEngineProvider>
         <ExcelSessionProvider>

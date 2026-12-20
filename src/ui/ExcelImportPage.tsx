@@ -34,6 +34,19 @@ import {
   WARNING_CARD,
 } from './styles'
 
+interface PendingUnifiedImportFile {
+  fileName: string
+  bytes: Uint8Array
+}
+
+function pendingUnifiedImportFileOf(state: unknown): PendingUnifiedImportFile | null {
+  if (typeof state !== 'object' || state === null || !('unifiedImportFile' in state)) return null
+  const candidate = state.unifiedImportFile
+  if (typeof candidate !== 'object' || candidate === null || !('fileName' in candidate) || !('bytes' in candidate)) return null
+  if (typeof candidate.fileName !== 'string' || !(candidate.bytes instanceof Uint8Array)) return null
+  return { fileName: candidate.fileName, bytes: candidate.bytes }
+}
+
 const MiB = 1024 * 1024
 
 const XLSX_ACCEPT = '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -130,7 +143,7 @@ export function ExcelImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
-  const routedUnifiedFile = useRef<File | null>(null)
+  const routedUnifiedFile = useRef<PendingUnifiedImportFile | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [pendingInspectionFile, setPendingInspectionFile] = useState<{ fileName: string; bytes: Uint8Array } | null>(null)
   const [readingFile, setReadingFile] = useState(false)
@@ -264,7 +277,7 @@ export function ExcelImportPage() {
     [operationPreview],
   )
 
-  const readAndOpen = useCallback(async (file: File): Promise<void> => {
+  const readAndOpen = useCallback(async (file: File | PendingUnifiedImportFile): Promise<void> => {
     const request = ++fileReadRequest.current
     restoreRequest.current = null
     pendingRestore.current = null
@@ -274,15 +287,16 @@ export function ExcelImportPage() {
     setSaveMessage(null)
     setReadingFile(true)
     try {
-      const fileBytes = await readFileBytes(file)
+      const fileName = 'fileName' in file ? file.fileName : file.name
+      const fileBytes = 'bytes' in file ? file.bytes : await readFileBytes(file)
       if (request !== fileReadRequest.current) return
-      setPendingInspectionFile({ fileName: file.name, bytes: fileBytes })
+      setPendingInspectionFile({ fileName, bytes: fileBytes })
       const revision = nextRevision()
       const inspection = await excelEngine.inspect({
         revision,
         workbookId: `excel-workbook-${revision}`,
         sourceFileId: `excel-source-${revision}`,
-        fileName: file.name,
+        fileName,
         bytes: fileBytes,
       })
       if (request !== fileReadRequest.current) return
@@ -290,7 +304,7 @@ export function ExcelImportPage() {
         setFileReadError(inspection.errors.map((error) => error.message).join(' ') || 'The selected workbook could not be validated.')
         return
       }
-      openValidatedFile(file.name, fileBytes, revision, inspection)
+      openValidatedFile(fileName, fileBytes, revision, inspection)
       setPendingInspectionFile(null)
     } catch (cause) {
       if (request !== fileReadRequest.current) return
@@ -331,11 +345,7 @@ export function ExcelImportPage() {
     }
   }, [excelEngine.inspect, openValidatedFile, pendingInspectionFile])
 
-  const pendingUnifiedFile = typeof File !== 'undefined' && typeof location.state === 'object'
-    && location.state !== null && 'unifiedImportFile' in location.state
-    && location.state.unifiedImportFile instanceof File
-    ? location.state.unifiedImportFile
-    : null
+  const pendingUnifiedFile = pendingUnifiedImportFileOf(location.state)
 
   useEffect(() => {
     if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
