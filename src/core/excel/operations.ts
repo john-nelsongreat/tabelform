@@ -1038,15 +1038,16 @@ export function applyExcelWorksheetOperation(
     }
 
     case 'sortRows': {
-      const indexes = parsed.data.keys.map((key) => currentColumnIds.indexOf(key.columnId))
+      const operation = parsed.data
+      const indexes = operation.keys.map((key) => currentColumnIds.indexOf(key.columnId))
       if (indexes.some((index) => index < 0)) return failure('unknown-column', 'One or more sort columns no longer belong to this worksheet projection.')
       const order = currentRows.map((_, index) => index).sort((left, right) => {
-        for (let keyIndex = 0; keyIndex < parsed.data.keys.length; keyIndex += 1) {
+        for (let keyIndex = 0; keyIndex < operation.keys.length; keyIndex += 1) {
           const key = parsed.data.keys[keyIndex]!
           const columnIndex = indexes[keyIndex]!
           const leftSemantics = cellSemanticsAt(left, columnIndex)
           const rightSemantics = cellSemanticsAt(right, columnIndex)
-          const leftValue = leftSemantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells' ? '' : projection.view.rows[left]![columnIndex] ?? ''
+          const leftValue = leftSemantics.formula && operation.formulaPolicy === 'exclude-formula-cells' ? '' : projection.view.rows[left]![columnIndex] ?? ''
           const rightValue = rightSemantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells' ? '' : projection.view.rows[right]![columnIndex] ?? ''
           const compared = compareAdvancedExcelValues(leftValue, rightValue, key)
           if (compared !== 0) {
