@@ -339,10 +339,14 @@ function impactWarnings(
   if (operation.type === 'handleMissingValues') {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   } else if (
-    operation.type === 'removeDuplicates'
+    operation.type === 'filterRows'
+    || operation.type === 'sortRows'
+    || operation.type === 'removeDuplicates'
     || operation.type === 'convertColumn'
     || operation.type === 'transformText'
     || operation.type === 'conditionalTransform'
+    || operation.type === 'filterRows'
+    || operation.type === 'sortRows'
   ) {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
