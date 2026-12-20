@@ -18,6 +18,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
   const [empty, setEmpty] = useState<'first' | 'last'>('last')
   const [replacement, setReplacement] = useState('')
+  const [sortColumnIds, setSortColumnIds] = useState<string[]>(columns.filter((item) => !item.synthetic && item.name !== '').slice(0, 2).map((item) => item.id))
   const selectableColumns = columns.filter((item) => !item.synthetic && item.name !== '')
   const selected = selectableColumns.find((column) => column.id === columnId) ?? selectableColumns[0]
   const displayName = selected ? displayNames[columns.indexOf(selected)] ?? selected.name : ''
@@ -26,7 +27,8 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   function submit(): void {
     if (column === null || selected?.synthetic || selected.name === '') return
     if (mode === 'sort') {
-      onPreview({ type: 'sortRows', keys: [{ column, direction, dataType, empty, caseSensitive: false }] })
+      const keys = sortColumnIds.map((id) => columns.find((item) => item.id === id)).filter((item): item is Column => item !== undefined && !item.synthetic && item.name !== '').map((item) => ({ column: { name: item.name, occurrence: item.occurrence }, direction, dataType, empty, caseSensitive: false }))
+      if (keys.length > 0) onPreview({ type: 'sortRows', keys })
       return
     }
     const filterCondition = {
@@ -65,6 +67,15 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
       </label>
       {mode === 'sort' ? (
         <>
+          <fieldset className="flex flex-col gap-2 text-sm">
+            <legend className="font-medium">Sort priority (top to bottom)</legend>
+            {selectableColumns.map((item) => (
+              <label key={item.id} className="flex items-center gap-2">
+                <input type="checkbox" checked={sortColumnIds.includes(item.id)} onChange={(event) => setSortColumnIds((current) => event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id))} />
+                {displayNames[columns.indexOf(item)] ?? item.name}
+              </label>
+            ))}
+          </fieldset>
           <label className="flex flex-col gap-1 text-sm">Value type
             <select className={FIELD} value={dataType} onChange={(event) => setDataType(event.target.value as typeof dataType)}>
               <option value="text">Text</option><option value="number">Number</option><option value="date">ISO date</option><option value="boolean">Boolean</option>
@@ -112,7 +123,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
         </>
       )}
       <p className={PROSE_SMALL}>Selected: {displayName || 'No selectable column'}. Invalid typed values do not match numeric, date or boolean comparisons.</p>
-      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={column === null || selected?.synthetic || selected?.name === '' || (mode !== 'sort' && !['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
+      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={(mode === 'sort' ? sortColumnIds.length === 0 : column === null || selected?.synthetic || selected?.name === '') || (mode !== 'sort' && !['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
         Preview advanced operation
       </button>
     </section>
