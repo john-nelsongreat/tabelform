@@ -334,10 +334,12 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(number) ? number : null
 }
 
-function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressionResult {
+function evaluateNode(node: TypedNode, row: readonly (string | null)[]): EvaluateExpressionResult {
   if (node.kind === 'literal') return { ok: true, value: node.value }
   if (node.kind === 'column') {
-    const raw = row[node.index] ?? ''
+    const cell = row[node.index]
+    if (cell === null || cell === undefined) return { ok: true, value: null }
+    const raw = cell
     if (raw === '') return { ok: true, value: node.dataType === 'string' ? '' : null }
     if (node.dataType === 'number') return { ok: true, value: parseNumber(raw) }
     if (node.dataType === 'boolean') {
@@ -540,7 +542,7 @@ export function compileExpression(source: string, columns: readonly ExpressionCo
   }
 }
 
-export function evaluateExpression(expression: CompiledExpression, row: readonly string[]): EvaluateExpressionResult {
+export function evaluateExpression(expression: CompiledExpression, row: readonly (string | null)[]): EvaluateExpressionResult {
   return evaluateNode(expression.ast, row)
 }
 
