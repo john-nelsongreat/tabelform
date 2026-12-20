@@ -1,5 +1,4 @@
 import { operationSchema } from '../schemas/operations.ts'
-import { operationSchema } from '../schemas/operations.ts'
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
 import { compileExpression, evaluateExpression, expressionValueToCell } from '../shared/expression.ts'
 import type { ExpressionDataType } from '../shared/expression.ts'
@@ -529,14 +528,14 @@ export function applyOperations(
               if (index >= 0) after = before.slice(0, index) + step.action.replace + before.slice(index + step.action.find.length)
             }
           }
-          if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: workingColumns[step.columnIndex]!.id, before, after })
+          if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: columns[step.columnIndex]!.id, before, after })
           if (after === before) return row
           const copy = [...row]; copy[step.columnIndex] = after; return copy
         })
         const valuesChanged = nextRows.reduce((count, row, index) => count + (row[step.columnIndex] !== rows[index]![step.columnIndex] ? 1 : 0), 0)
         applied = { rows: nextRows, rowSources: [...rowSources], report: {
           type: 'conditionalTransform', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
-          valuesChanged, columnsAffected: valuesChanged > 0 ? [workingColumns[step.columnIndex]!.id] : [],
+          valuesChanged, columnsAffected: valuesChanged > 0 ? [columns[step.columnIndex]!.id] : [],
           examples: { changedValues, removedRows: [] },
         } }
         break
@@ -551,7 +550,7 @@ export function applyOperations(
         })
         break
       case 'handleMissingValues':
-        applied = applyHandleMissingValues(workingColumns, rows, rowSources, {
+        applied = applyHandleMissingValues(columns, rows, rowSources, {
           columnIndexes: step.columnIndexes,
           action: step.action,
         })
@@ -565,7 +564,7 @@ export function applyOperations(
 
   return {
     ok: true,
-    dataset: { columns: workingColumns, rows },
+    dataset: { columns: columns, rows },
     rowSources,
     steps,
     cumulative: cumulativeReport(dataset, columns, rows, rowSources),
