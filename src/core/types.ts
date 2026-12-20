@@ -104,6 +104,10 @@ export type OperationType =
   | 'remove-empty-rows'
   | 'remove-duplicates'
   | 'handle-missing-values'
+  | 'filter-rows'
+  | 'sort-rows'
+  | 'conditional-transform'
+  | 'add-calculated-column'
 
 export interface Recipe {
   schemaVersion: number
