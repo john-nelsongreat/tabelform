@@ -1,4 +1,5 @@
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
+import { extractExpressionColumnReferences } from '../shared/expression.ts'
 import type { Recipe } from '../schemas/recipe.ts'
 import type { Column, Dataset, ImportResult, ImportWarning } from '../types.ts'
 
@@ -9,12 +10,18 @@ export interface MissingColumnBlocking {
   message: string
 }
 
+export interface InvalidExpressionBlocking {
+  code: 'invalid-expression'
+  stepIndex: number
+  message: string
+}
+
 export interface ImportFailedBlocking {
   code: 'import-failed'
   message: string
 }
 
-export type CompatibilityBlocking = MissingColumnBlocking | ImportFailedBlocking
+export type CompatibilityBlocking = MissingColumnBlocking | InvalidExpressionBlocking | ImportFailedBlocking
 
 export interface ColumnAllEmptyWarning {
   code: 'column-all-empty'
@@ -83,6 +90,8 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
       return operation.conditions.map((item) => item.column)
     case 'conditionalTransform':
       return [operation.column]
+    case 'addCalculatedColumn':
+      return []
     case 'sortRows':
       return operation.keys.map((key) => key.column)
     case 'removeEmptyRows':
@@ -100,10 +109,18 @@ function collectReferences(
   operations: readonly Operation[],
 ): Map<string, ReferenceEntry> {
   const references = new Map<string, ReferenceEntry>()
+  const derivedColumns = new Set<string>()
 
   for (const [stepIndex, operation] of operations.entries()) {
-    for (const ref of refsForOperation(operation)) {
+    const refs = operation.type === 'addCalculatedColumn'
+      ? (() => {
+          const parsed = extractExpressionColumnReferences(operation.expression)
+          return parsed.ok ? parsed.references : []
+        })()
+      : refsForOperation(operation)
+    for (const ref of refs) {
       const key = referenceKey(ref)
+      if (derivedColumns.has(key)) continue
       const existing = references.get(key)
       if (existing === undefined) {
         references.set(key, {
@@ -114,11 +131,13 @@ function collectReferences(
         existing.stepIndexes.push(stepIndex)
       }
     }
+    if (operation.type === 'addCalculatedColumn') {
+      derivedColumns.add(referenceKey({ name: operation.name, occurrence: 1 }))
+    }
   }
 
   return references
 }
-
 function stepList(stepIndexes: readonly number[]): string {
   return stepIndexes.length === 1
     ? `step ${(stepIndexes[0] ?? 0) + 1}`
