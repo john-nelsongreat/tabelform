@@ -40,10 +40,21 @@ interface PendingUnifiedImportFile {
 }
 
 function pendingUnifiedImportFileOf(state: unknown): PendingUnifiedImportFile | null {
-  if (typeof state !== 'object' || state === null || !('unifiedImportFile' in state)) return null
+  if (typeof state !== 'object' || state === null || !('unifiedImportFile' in state)) {
+    return null
+  }
   const candidate = state.unifiedImportFile
-  if (typeof candidate !== 'object' || candidate === null || !('fileName' in candidate) || !('bytes' in candidate)) return null
-  if (typeof candidate.fileName !== 'string' || !(candidate.bytes instanceof Uint8Array)) return null
+  if (
+    typeof candidate !== 'object' ||
+    candidate === null ||
+    !('fileName' in candidate) ||
+    !('bytes' in candidate)
+  ) {
+    return null
+  }
+  if (typeof candidate.fileName !== 'string' || !(candidate.bytes instanceof Uint8Array)) {
+    return null
+  }
   return { fileName: candidate.fileName, bytes: candidate.bytes }
 }
 
@@ -360,8 +371,9 @@ export function ExcelImportPage() {
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
     // Keep the byte payload in route state until Worker inspection has consumed it.
-    // React StrictMode replays effects: release the ref on cleanup so the replay can
-    // restart work cancelled by the provider's matching cleanup.
+    // React StrictMode replays effects: release the ref so the replay can start a
+    // fresh request. Request revisions make the first attempt stale; the provider
+    // defers Worker disposal so both attempts can safely share the same Worker.
     void readAndOpen(pendingUnifiedFile).finally(() => {
       if (active) navigate(`/excel?${params.toString()}`, { replace: true, state: null })
     })
