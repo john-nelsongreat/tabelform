@@ -74,7 +74,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
         <h2 id="advanced-operations-heading" className="font-semibold text-ink">Advanced operations</h2>
         <p className={PROSE_SMALL}>Filter rows, sort by a typed value, or conditionally transform matching cells. Every change is previewed before it is added.</p>
       </div>
-      <label className="flex flex-col gap-1 text-sm">Operation
+      <label className="flex flex-col gap-1 text-sm">Advanced operation
         <select className={FIELD} value={mode} onChange={(event) => update(setMode, event.target.value as typeof mode)}>
           <option value="filter">Filter rows</option>
           <option value="sort">Sort rows</option>
