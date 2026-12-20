@@ -127,6 +127,7 @@ function tokenize(source: string): Token[] {
 
 class Parser {
   private cursor = 0
+  private depth = 0
   constructor(private readonly tokens: readonly Token[]) {}
   private current(): Token { return this.tokens[this.cursor]! }
   private take(): Token { const token = this.current(); this.cursor += 1; return token }
@@ -146,6 +147,12 @@ class Parser {
     return node
   }
   private expression(minimum: number): RawNode {
+    this.depth += 1
+    if (this.depth > 64) {
+      this.depth -= 1
+      throw new ExpressionFailure('syntax', 'The expression is nested too deeply.', this.current().position)
+    }
+    try {
     let left = this.prefix()
     while (true) {
       const token = this.current()
@@ -157,6 +164,9 @@ class Parser {
       left = { kind: 'binary', operator, left, right, position: token.position }
     }
     return left
+    } finally {
+      this.depth -= 1
+    }
   }
   private prefix(): RawNode {
     const token = this.take()
@@ -307,6 +317,15 @@ function typecheck(
   return { kind: 'call', name, args, valueType }
 }
 
+
+function parseIsoDate(value: string): string | null {
+  if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return null
+  const timestamp = Date.parse(value)
+  if (!Number.isFinite(timestamp)) return null
+  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return null
+  return value
+}
+
 function parseNumber(value: string): number | null {
   const trimmed = value.trim()
   if (trimmed === '' || !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmed)) return null
@@ -324,6 +343,7 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
       const value = raw.trim().toLocaleLowerCase('en-US')
       return { ok: true, value: value === 'true' || value === '1' ? true : value === 'false' || value === '0' ? false : null }
     }
+    if (node.dataType === 'date') return { ok: true, value: parseIsoDate(raw) }
     return { ok: true, value: raw }
   }
   const evaluateArgs = (): ExpressionValue[] | ExpressionEvaluationError => {
