@@ -258,7 +258,7 @@ function matchesCondition(value: string, condition: ComparisonCondition): boolea
   const candidate = (condition.trimValues ?? false) ? value.trim() : value
   if (condition.kind === 'is-blank') return candidate === ''
   if (condition.kind === 'is-not-blank') return candidate !== ''
-  const target = condition.value ?? ''
+  const target = condition.trimValues ? (condition.value ?? '').trim() : (condition.value ?? '')
   if (['contains', 'starts-with', 'ends-with', 'equals', 'not-equals'].includes(condition.kind)) {
     const left = normalizedValue(candidate, false, condition.caseSensitive ?? true)
     const right = normalizedValue(target, false, condition.caseSensitive ?? true)
@@ -270,10 +270,19 @@ function matchesCondition(value: string, condition: ComparisonCondition): boolea
   const left = typedValue(candidate, condition.dataType ?? 'text')
   const right = typedValue(target, condition.dataType ?? 'text')
   if (left === null || right === null || typeof left !== typeof right) return false
-  if (condition.kind === 'greater-than') return left > right
-  if (condition.kind === 'greater-or-equal') return left >= right
-  if (condition.kind === 'less-than') return left < right
-  return left <= right
+  if (typeof left === 'number' && typeof right === 'number') {
+    if (condition.kind === 'greater-than') return left > right
+    if (condition.kind === 'greater-or-equal') return left >= right
+    if (condition.kind === 'less-than') return left < right
+    return left <= right
+  }
+  if (typeof left === 'boolean' && typeof right === 'boolean') {
+    if (condition.kind === 'greater-than') return Number(left) > Number(right)
+    if (condition.kind === 'greater-or-equal') return Number(left) >= Number(right)
+    if (condition.kind === 'less-than') return Number(left) < Number(right)
+    return Number(left) <= Number(right)
+  }
+  return false
 }
 function replaceInsensitiveAll(value: string, find: string, replacement: string): string {
   const source = value.toLocaleLowerCase('en-US')
@@ -300,7 +309,9 @@ function compareSortValues(left: string, right: string, key: Extract<ResolvedSte
     const bv = (key.caseSensitive ?? false) ? b : b.toLocaleLowerCase('en-US')
     return av < bv ? -1 : av > bv ? 1 : 0
   }
-  return a < b ? -1 : a > b ? 1 : 0
+  if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0
+  if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b)
+  return 0
 }
 
 /** Compares the final working dataset with the imported dataset, row by row. */
