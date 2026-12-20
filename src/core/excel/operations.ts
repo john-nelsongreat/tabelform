@@ -75,7 +75,7 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
       dataType: z.enum(['text', 'number', 'date', 'boolean']),
       caseSensitive: z.boolean(),
       empty: z.enum(['first', 'last']),
-    }).strict()).min(1).max(32),
+    }).strict()).min(1).max(32).refine((keys) => new Set(keys.map((key) => key.columnId)).size === keys.length),
   }).strict(),
 
   z.object({
@@ -818,11 +818,13 @@ function matchesAdvancedExcelCondition(value: string, semantics: ExcelProjectedC
   }
   const left = advancedTypedValue(candidate, condition.dataType ?? 'text')
   const right = advancedTypedValue(target, condition.dataType ?? 'text')
-  if (typeof left !== 'number' || typeof right !== 'number') return false
-  if (condition.kind === 'greater-than') return left > right
-  if (condition.kind === 'greater-or-equal') return left >= right
-  if (condition.kind === 'less-than') return left < right
-  return left <= right
+  if (typeof left !== typeof right || left === null || right === null) return false
+  const a = typeof left === 'boolean' ? Number(left) : left
+  const b = typeof right === 'boolean' ? Number(right) : right
+  if (condition.kind === 'greater-than') return a > b
+  if (condition.kind === 'greater-or-equal') return a >= b
+  if (condition.kind === 'less-than') return a < b
+  return a <= b
 }
 function compareAdvancedExcelValues(left: string, right: string, key: Extract<ExcelWorksheetOperation, { type: 'sortRows' }>['keys'][number]): number {
   const a = advancedTypedValue(left, key.dataType)
@@ -899,6 +901,8 @@ export function applyExcelWorksheetOperation(
       || parsed.data.type === 'convertColumn'
       || parsed.data.type === 'transformText'
       || parsed.data.type === 'conditionalTransform'
+      || parsed.data.type === 'filterRows'
+      || parsed.data.type === 'sortRows'
       || parsed.data.type === 'splitColumn'
       || parsed.data.type === 'combineColumns')
     && !projection.cellSemanticsComplete
@@ -1021,6 +1025,7 @@ export function applyExcelWorksheetOperation(
         if (matches === parsed.data.keepMatches) keepIndexes.push(rowIndex)
         else rowsAffected += 1
       }
+      if (keepIndexes.length === 0) return failure('empty-result', 'Filtering must leave at least one data row. Change the condition or keep the non-matching rows.')
       next = withRows(projection, keepIndexes)
       break
     }
