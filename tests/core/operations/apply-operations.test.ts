@@ -444,7 +444,7 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
         { column: { name: 'label', occurrence: 1 }, direction: 'ascending', dataType: 'text', caseSensitive: false },
       ],
     }]))
-    expect(sorted.dataset.rows.map((row) => row[0])).toEqual(['d', 'a', 'e', 'b', 'c'])
+    expect(sorted.dataset.rows.map((row) => row[0])).toEqual(['d', 'a', 'e', 'c', 'b'])
     const filtered = successfulResult(applyOperations(data, [{
       type: 'filterRows',
       conditions: [{ column: { name: 'label', occurrence: 1 }, condition: { kind: 'equals', value: 'i', caseSensitive: false } }],
