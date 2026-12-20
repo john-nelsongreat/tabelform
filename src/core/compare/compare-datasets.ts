@@ -57,8 +57,12 @@ export interface AmbiguousRecordSummary {
 
 export interface DuplicateKeyGroupSummary {
   keyValues: string[]
+  leftCount: number
+  rightCount: number
   leftRowSources: number[]
   rightRowSources: number[]
+  leftRowSourcesTruncated: boolean
+  rightRowSourcesTruncated: boolean
 }
 
 export interface ChangedCellSummary {
@@ -282,8 +286,12 @@ export function compareDatasets(
       : rawKeyValues(right, rightRows[0]!, rightIndexes)
     if (duplicateKeyGroups.length < sampleLimit) duplicateKeyGroups.push({
       keyValues,
-      leftRowSources: leftRows.map((index) => index + 1),
-      rightRowSources: rightRows.map((index) => index + 1),
+      leftCount: leftRows.length,
+      rightCount: rightRows.length,
+      leftRowSources: leftRows.slice(0, sampleLimit).map((index) => index + 1),
+      rightRowSources: rightRows.slice(0, sampleLimit).map((index) => index + 1),
+      leftRowSourcesTruncated: leftRows.length > sampleLimit,
+      rightRowSourcesTruncated: rightRows.length > sampleLimit,
     })
     for (const rowIndex of leftRows) {
       if (ambiguousRecords.length < sampleLimit) ambiguousRecords.push({
@@ -349,13 +357,11 @@ export function compareDatasets(
     const leftRow = left.rows[leftRowIndex] ?? []
     const rightRow = right.rows[rightRowIndex] ?? []
     const changedInRecord = new Set<string>()
-    const changedKeys: string[] = []
     for (const common of commonColumns) {
       const leftValue = leftRow[common.leftIndex] ?? ''
       const rightValue = rightRow[common.rightIndex] ?? ''
       if (leftValue === rightValue) continue
       const keyForColumn = columnKey(common.left)
-      changedKeys.push(keyForColumn)
       const existing = changedColumnCounts.get(keyForColumn)
       if (existing === undefined) changedColumnCounts.set(keyForColumn, { column: common.left, count: 1 })
       else existing.count += 1
