@@ -61,9 +61,11 @@ function columnRefsOf(operation: unknown): unknown[] {
     return action.columns
   }
 
-  if (operation.type === 'filterRows' || operation.type === 'conditionalTransform') {
-    return [operation.column]
+  if (operation.type === 'filterRows' && Array.isArray(operation.conditions)) {
+    return operation.conditions.flatMap((condition) => isRecord(condition) ? [condition.column] : [])
   }
+
+  if (operation.type === 'conditionalTransform') return [operation.column]
 
   if (operation.type === 'sortRows' && Array.isArray(operation.keys)) {
     return operation.keys.flatMap((key) => isRecord(key) ? [key.column] : [])
@@ -203,8 +205,13 @@ function resolveOperations(
     }
 
     if (parsed.data.type === 'filterRows') {
-      const indexes = resolveColumnRefs(dataset.columns, [parsed.data.column], stepIndex, errors)
-      if (indexes !== null) steps.push({ type: 'filterRows', columnIndex: indexes[0]!, condition: parsed.data.condition, keepMatches: parsed.data.keepMatches })
+      const conditions = parsed.data.conditions.map((item) => {
+        const indexes = resolveColumnRefs(dataset.columns, [item.column], stepIndex, errors)
+        return indexes === null ? null : { columnIndex: indexes[0]!, condition: item.condition }
+      })
+      if (conditions.every((item) => item !== null)) {
+        steps.push({ type: 'filterRows', conditions: conditions as NonNullable<(typeof conditions)[number]>[], match: parsed.data.match ?? 'all', keepMatches: parsed.data.keepMatches })
+      }
       continue
     }
 
@@ -241,7 +248,7 @@ function resolveOperations(
 }
 
 
-type ComparisonCondition = import('../schemas/operations.ts').FilterRowsOperation['condition']
+type ComparisonCondition = import('../schemas/operations.ts').FilterRowsOperation['conditions'][number]['condition']
 function normalizedValue(value: string, trimValues: boolean, caseSensitive: boolean): string {
   const trimmed = trimValues ? value.trim() : value
   return caseSensitive ? trimmed : trimmed.toLocaleLowerCase('en-US')
