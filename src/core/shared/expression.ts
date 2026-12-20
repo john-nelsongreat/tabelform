@@ -461,6 +461,49 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
   }
 }
 
+
+export interface ExpressionColumnReference {
+  name: string
+  occurrence: number
+}
+
+export type ExpressionColumnReferencesResult =
+  | { ok: true; references: readonly ExpressionColumnReference[] }
+  | { ok: false; errors: readonly ExpressionCompileError[] }
+
+export function extractExpressionColumnReferences(source: string): ExpressionColumnReferencesResult {
+  try {
+    const root = new Parser(tokenize(source)).parse()
+    const references = new Map<string, ExpressionColumnReference>()
+    const visit = (node: RawNode): void => {
+      if (node.kind === 'call') {
+        if (node.name === 'COL') {
+          const name = node.args[0]
+          const occurrence = node.args[1]
+          if (name?.kind !== 'literal' || typeof name.value !== 'string' || node.args.length > 2) {
+            throw new ExpressionFailure('invalid-arguments', 'COL expects a quoted column name and an optional occurrence number.', node.position)
+          }
+          const occurrenceValue = occurrence === undefined ? 1 : occurrence.kind === 'literal' && typeof occurrence.value === 'number' ? occurrence.value : NaN
+          if (!Number.isInteger(occurrenceValue) || occurrenceValue < 1) {
+            throw new ExpressionFailure('invalid-arguments', 'COL occurrence must be a positive integer literal.', node.position)
+          }
+          const reference = { name: name.value, occurrence: occurrenceValue }
+          references.set(reference.name + '\\u0000' + reference.occurrence, reference)
+        }
+        node.args.forEach(visit)
+      } else if (node.kind === 'unary') visit(node.operand)
+      else if (node.kind === 'binary') { visit(node.left); visit(node.right) }
+    }
+    visit(root)
+    return { ok: true, references: [...references.values()] }
+  } catch (error) {
+    if (error instanceof ExpressionFailure) {
+      return { ok: false, errors: [{ code: error.code, message: error.message, position: error.position }] }
+    }
+    return { ok: false, errors: [{ code: 'syntax', message: 'The expression could not be parsed.', position: 0 }] }
+  }
+}
+
 export function compileExpression(source: string, columns: readonly ExpressionColumn[]): CompileExpressionResult {
   try {
     if (source.trim() === '') throw new ExpressionFailure('syntax', 'Enter an expression.', 0)
