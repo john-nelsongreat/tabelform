@@ -750,3 +750,51 @@ describe('B8.1 advanced operation recipe compatibility', () => {
     ])
   })
 })
+
+describe('B8.2 calculated expression recipe preflight', () => {
+  it('blocks missing source columns referenced by a calculated expression', () => {
+    const recipe = makeRecipe({
+      operations: [{
+        type: 'addCalculatedColumn',
+        name: 'Computed',
+        expression: 'NUMBER(COL("missing amount")) * 2',
+      }],
+    })
+    const result = checkCompatibility(recipe, datasetOf('customers-clean.csv'), [])
+    expect(result.blocking.filter((item) => item.code === 'missing-column')).toMatchObject([
+      { column: { name: 'missing amount', occurrence: 1 }, stepIndexes: [0] },
+    ])
+  })
+
+  it('does not mistake a prior calculated column for a missing source column', () => {
+    const recipe = makeRecipe({
+      operations: [
+        { type: 'addCalculatedColumn', name: 'ID Copy', expression: 'TEXT(COL("id"))' },
+        { type: 'addCalculatedColumn', name: 'ID Label', expression: 'CONCAT(COL("ID Copy"), "!")' },
+      ],
+    })
+    expect(checkCompatibility(recipe, datasetOf('customers-clean.csv'), []).status).toBe('compatible')
+  })
+
+  it('blocks malformed calculated expressions during recipe preflight', () => {
+    const recipe = makeRecipe({
+      operations: [{ type: 'addCalculatedColumn', name: 'Computed', expression: 'NUMBER(COL("id")' }],
+    })
+    expect(checkCompatibility(recipe, datasetOf('customers-clean.csv'), []).blocking).toMatchObject([
+      { code: 'invalid-expression', stepIndex: 0 },
+    ])
+  })
+
+  it('blocks duplicate calculated output names during recipe preflight', () => {
+    const recipe = makeRecipe({
+      operations: [
+        { type: 'addCalculatedColumn', name: 'id', expression: 'TEXT(COL("name"))' },
+        { type: 'addCalculatedColumn', name: 'ID', expression: 'TEXT(COL("name"))' },
+      ],
+    })
+    expect(checkCompatibility(recipe, datasetOf('customers-clean.csv'), []).blocking).toMatchObject([
+      { code: 'duplicate-column-name', stepIndex: 0 },
+      { code: 'duplicate-column-name', stepIndex: 1 },
+    ])
+  })
+})
