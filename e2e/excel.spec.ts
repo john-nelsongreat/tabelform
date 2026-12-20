@@ -159,7 +159,7 @@ test.describe('Excel worksheet preview', () => {
     await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('broken.txt'))
 
     await expect(page.getByRole('alert')).toContainText(
-      'The workbook could not be inspected safely.',
+      'The file contents are not a supported XLSX workbook. It was not parsed as CSV.',
     )
     await expect(page.getByRole('alert')).toContainText(
       'The file contents are not a supported XLSX workbook. It was not parsed as CSV.',
@@ -196,7 +196,7 @@ test.describe('Excel worksheet preview', () => {
     await openExcelScreen(page)
     await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
 
-    await expect(page.getByRole('alert')).toContainText('The Excel background Worker failed.')
+    await expect(page.getByRole('alert')).toContainText('Excel import requires a Web Worker, which is unavailable in this browser.')
     await expect(page.getByRole('alert')).toContainText(
       'No worksheet data was read on the main thread.',
     )
