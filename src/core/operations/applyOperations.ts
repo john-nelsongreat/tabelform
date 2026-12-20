@@ -225,8 +225,8 @@ function resolveOperations(
     }
 
     if (parsed.data.type === 'addCalculatedColumn') {
-      const normalizedName = normalizeName(parsed.data.name)
-      if (workingColumns.some((column) => normalizeName(column.name) === normalizedName)) {
+      const normalizedName = parsed.data.name.toLocaleLowerCase('en-US')
+      if (workingColumns.some((column) => column.name.toLocaleLowerCase('en-US') === normalizedName)) {
         errors.push({ stepIndex, code: 'duplicate-column-name', message: 'A column named "' + parsed.data.name + '" already exists.' })
         continue
       }
@@ -242,7 +242,11 @@ function resolveOperations(
         errors.push({ stepIndex, code: 'invalid-expression', message: (error?.message ?? 'The expression is invalid.') + ' (character ' + ((error?.position ?? 0) + 1) + ').' })
         continue
       }
-      const columnId = createDerivedColumnId(parsed.data.name, workingColumns)
+      const slug = parsed.data.name.toLocaleLowerCase('en-US').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'column'
+      const usedIds = new Set(workingColumns.map((item) => item.id))
+      let columnId = 'derived-' + slug
+      let suffix = 2
+      while (usedIds.has(columnId)) { columnId = 'derived-' + slug + '-' + suffix; suffix += 1 }
       const column: Column = { id: columnId, name: parsed.data.name, occurrence: 1, rawHeader: parsed.data.name, synthetic: false }
       steps.push({ type: 'addCalculatedColumn', column, expression: compiled.expression })
       workingColumns.push(column)
