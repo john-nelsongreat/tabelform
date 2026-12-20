@@ -489,6 +489,7 @@ export type ExpressionColumnReferencesResult =
 
 export function extractExpressionColumnReferences(source: string): ExpressionColumnReferencesResult {
   try {
+    if (source.length > 1000) throw new ExpressionFailure('syntax', 'Expressions are limited to 1,000 characters.', 1000)
     const root = new Parser(tokenize(source)).parse()
     const references = new Map<string, ExpressionColumnReference>()
     const visit = (node: RawNode): void => {
@@ -522,6 +523,7 @@ export function extractExpressionColumnReferences(source: string): ExpressionCol
 
 export function compileExpression(source: string, columns: readonly ExpressionColumn[]): CompileExpressionResult {
   try {
+    if (source.length > 1000) throw new ExpressionFailure('syntax', 'Expressions are limited to 1,000 characters.', 1000)
     if (source.trim() === '') throw new ExpressionFailure('syntax', 'Enter an expression.', 0)
     const raw = new Parser(tokenize(source)).parse()
     const dependencies = new Map<string, { columnId: string; name: string; occurrence: number }>()
