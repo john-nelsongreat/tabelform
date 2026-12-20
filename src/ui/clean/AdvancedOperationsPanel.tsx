@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Column } from '../../core/types'
 import type { Operation } from '../../core/schemas/operations'
-import { BTN_PRIMARY, BTN_SECONDARY, FIELD, PROSE_SMALL } from '../styles'
+import { BTN_PRIMARY, FIELD, PROSE_SMALL } from '../styles'
 
 interface AdvancedOperationsPanelProps {
   columns: readonly Column[]
