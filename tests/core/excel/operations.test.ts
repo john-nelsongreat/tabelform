@@ -963,3 +963,17 @@ describe('B8.2 Excel calculated columns', () => {
     }, makeWorkbook(), makeWorksheet())).toMatchObject({ ok: false, errors: [{ code: 'invalid-expression' }] })
   })
 })
+
+
+  test('treats formula-excluded dependencies as null for COALESCE', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true, formulaCellAddresses: ['B2'] })
+    const result = applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Fallback Amount',
+      expression: 'COALESCE(COL("Amount"), 99)',
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected null-aware formula exclusion to succeed.')
+    expect(result.projection.view.rows.map((row) => row[3])).toEqual(['99', '20', '30'])
+  })
