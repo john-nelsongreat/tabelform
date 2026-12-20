@@ -88,6 +88,44 @@ describe('ExcelWorkerEngine', () => {
     await expect(promise).resolves.toEqual(INSPECTION)
   })
 
+  test('reuses the inspection Worker for worksheet extraction', async () => {
+    const { engine, workers, worker } = setup()
+    const inspection = engine.inspect({
+      revision: 1,
+      workbookId: 'workbook-1',
+      sourceFileId: 'source-1',
+      fileName: 'workbook.xlsx',
+      bytes: new Uint8Array([1, 2, 3]),
+    })
+    const inspectionRequest = worker().sent[0]!
+    worker().respond({
+      id: inspectionRequest.message.id,
+      type: 'excelInspectResult',
+      revision: 1,
+      result: INSPECTION,
+    })
+    await inspection
+
+    const extraction = engine.extract({
+      workbookRevision: 1,
+      revision: 2,
+      workbookId: 'workbook-1',
+      datasetId: 'dataset-2',
+      worksheetId: 'sheet-1',
+      headerRowIndex: 1,
+    })
+    expect(workers).toHaveLength(1)
+    expect(worker().sent).toHaveLength(2)
+    const extractionRequest = worker().sent[1]!
+    worker().respond({
+      id: extractionRequest.message.id,
+      type: 'excelExtractResult',
+      revision: 2,
+      result: { ok: false, errors: [{ code: 'empty-worksheet', message: 'empty' }] },
+    })
+    await expect(extraction).resolves.toMatchObject({ ok: false })
+  })
+
   test('sends extraction selection and resolves the extraction outcome', async () => {
     const { engine, worker } = setup()
     const promise = engine.extract({
