@@ -790,7 +790,7 @@ function createDerivedKind(columnId: string) {
 }
 
 
-type AdvancedExcelCondition = Extract<ExcelWorksheetOperation, { type: 'filterRows' }>['condition']
+type AdvancedExcelCondition = Extract<ExcelWorksheetOperation, { type: 'filterRows' }>['conditions'][number]['condition']
 function advancedTypedValue(value: string, dataType: 'text' | 'number' | 'date' | 'boolean'): string | number | boolean | null {
   if (value === '') return null
   if (dataType === 'text') return value
@@ -1020,7 +1020,8 @@ export function applyExcelWorksheetOperation(
     }
 
     case 'filterRows': {
-      const conditions = parsed.data.conditions.map((item) => ({
+      const operation = parsed.data
+      const conditions = operation.conditions.map((item) => ({
         columnIndex: currentColumnIds.indexOf(item.columnId),
         condition: item.condition,
       }))
@@ -1029,15 +1030,15 @@ export function applyExcelWorksheetOperation(
       for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
         const conditionResults = conditions.map((item) => {
           const semantics = cellSemanticsAt(rowIndex, item.columnIndex)
-          const formulaExcluded = semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells'
+          const formulaExcluded = semantics.formula && operation.formulaPolicy === 'exclude-formula-cells'
           return !formulaExcluded && matchesAdvancedExcelCondition(
             projection.view.rows[rowIndex]![item.columnIndex] ?? '', semantics, item.condition,
           )
         })
-        const matches = (parsed.data.match ?? 'all') === 'all'
+        const matches = (operation.match ?? 'all') === 'all'
           ? conditionResults.every(Boolean)
           : conditionResults.some(Boolean)
-        if (matches === parsed.data.keepMatches) keepIndexes.push(rowIndex)
+        if (matches === operation.keepMatches) keepIndexes.push(rowIndex)
         else rowsAffected += 1
       }
       if (keepIndexes.length === 0) return failure('empty-result', 'Filtering must leave at least one data row. Change the condition or keep the non-matching rows.')
