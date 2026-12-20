@@ -79,6 +79,12 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
       return operation.keys.kind === 'columns' ? operation.keys.columns : []
     case 'handleMissingValues':
       return operation.action.columns
+    case 'filterRows':
+      return operation.conditions.map((item) => item.column)
+    case 'conditionalTransform':
+      return [operation.column]
+    case 'sortRows':
+      return operation.keys.map((key) => key.column)
     case 'removeEmptyRows':
       return []
   }

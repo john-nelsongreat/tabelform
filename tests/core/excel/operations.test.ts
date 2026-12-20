@@ -272,7 +272,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
   })
 
   test('does not mutate the source projection', () => {
-    const projection = makeProjection()
+    const projection = { ...makeProjection(), cellSemanticsComplete: true }
     const before = JSON.stringify(projection)
     const result = apply({ type: 'removeRows', sourceRows: [3] }, projection)
     expect(result.ok).toBe(true)
@@ -846,4 +846,129 @@ describe('B6.4 text and conditional transformations', () => {
     expect(split.preview.requiresConfirmation).toBe(true)
     expect(split.preview.candidateProjection.view.rows).toEqual([['a', 'b']])
   })
+})
+
+
+describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
+  test('filters worksheet rows with explicit numeric comparison and preserves source coordinates', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const result = apply({
+      type: 'filterRows',
+      conditions: [{ columnId: 'amount', condition: { kind: 'greater-than', value: '12.50', dataType: 'number' } }],
+      match: 'all',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected worksheet filtering to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['00456', '00789'])
+    expect(result.projection.rowOrigins.map((origin) => origin.row)).toEqual([3, 4])
+    expect(result.report.rowsRemoved).toBe(1)
+  })
+
+  test('sorts by multiple keys stably and leaves the original projection unchanged', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const before = JSON.stringify(projection)
+    const preview = previewExcelWorksheetOperation(projection, {
+      type: 'sortRows',
+      formulaPolicy: 'exclude-formula-cells',
+      keys: [
+        { columnId: 'amount', direction: 'descending', dataType: 'number', caseSensitive: false, empty: 'last' },
+        { columnId: 'account-id', direction: 'ascending', dataType: 'text', caseSensitive: true, empty: 'last' },
+      ],
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected worksheet sort preview to succeed.')
+    expect(preview.preview.candidateProjection.view.rows.map((row) => row[0])).toEqual(['00789', '00456', '00123'])
+    expect(preview.preview.candidateProjection.rowOrigins.map((origin) => origin.row)).toEqual([4, 3, 2])
+    expect(JSON.stringify(projection)).toBe(before)
+  })
+
+  test('fails closed when filtering would remove every worksheet row', () => {
+    expect(apply({
+      type: 'filterRows',
+      conditions: [{ columnId: 'amount', condition: { kind: 'equals', value: 'missing', dataType: 'text' } }],
+      match: 'all',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, makeProjection({ cellSemanticsComplete: true }))).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] })
+  })
+})
+
+describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
+  test('filters worksheet rows with explicit numeric comparison and preserves source coordinates', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const result = apply({
+      type: 'filterRows',
+      conditions: [{ columnId: 'amount', condition: { kind: 'greater-than', value: '12.50', dataType: 'number' } }],
+      match: 'all',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected worksheet filtering to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['00456', '00789'])
+    expect(result.projection.rowOrigins.map((origin) => origin.row)).toEqual([3, 4])
+    expect(result.report.rowsRemoved).toBe(1)
+  })
+
+  test('sorts by multiple keys stably and leaves the original projection unchanged', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const before = JSON.stringify(projection)
+    const preview = previewExcelWorksheetOperation(projection, {
+      type: 'sortRows',
+      formulaPolicy: 'exclude-formula-cells',
+      keys: [
+        { columnId: 'amount', direction: 'descending', dataType: 'number', caseSensitive: false, empty: 'last' },
+        { columnId: 'account-id', direction: 'ascending', dataType: 'text', caseSensitive: true, empty: 'last' },
+      ],
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected worksheet sort preview to succeed.')
+    expect(preview.preview.candidateProjection.view.rows.map((row) => row[0])).toEqual(['00789', '00456', '00123'])
+    expect(preview.preview.candidateProjection.rowOrigins.map((origin) => origin.row)).toEqual([4, 3, 2])
+    expect(JSON.stringify(projection)).toBe(before)
+  })
+
+  test('fails closed when filtering would remove every worksheet row', () => {
+    expect(apply({
+      type: 'filterRows',
+      conditions: [{ columnId: 'amount', condition: { kind: 'equals', value: 'missing', dataType: 'text' } }],
+      match: 'all',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, makeProjection({ cellSemanticsComplete: true }))).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] })
+  })
+
+  test('combines worksheet predicates with AND and OR while preserving source row coordinates', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const all = apply({
+      type: 'filterRows',
+      conditions: [
+        { columnId: 'amount', condition: { kind: 'greater-than', value: '12.5', dataType: 'number' } },
+        { columnId: 'region', condition: { kind: 'equals', value: 'West', dataType: 'text' } },
+      ],
+      match: 'all',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, projection)
+    expect(all.ok).toBe(true)
+    if (!all.ok) throw new Error('Expected AND filter to succeed.')
+    expect(all.projection.view.rows.map((row) => row[0])).toEqual(['00789'])
+
+    const any = apply({
+      type: 'filterRows',
+      conditions: [
+        { columnId: 'amount', condition: { kind: 'greater-than', value: '25', dataType: 'number' } },
+        { columnId: 'region', condition: { kind: 'equals', value: 'South', dataType: 'text' } },
+      ],
+      match: 'any',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+    }, projection)
+    expect(any.ok).toBe(true)
+    if (!any.ok) throw new Error('Expected OR filter to succeed.')
+    expect(any.projection.view.rows.map((row) => row[0])).toEqual(['00456', '00789'])
+  })
+
 })

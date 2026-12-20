@@ -768,7 +768,7 @@ test.describe('persistent projects', () => {
 
     // Building steps and previewing them stays session-local.
     await page.getByRole('button', { name: 'Add step' }).click()
-    await page.getByLabel('Operation').selectOption('removeEmptyRows')
+    await page.getByLabel('Operation', { exact: true }).selectOption('removeEmptyRows')
     await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByRole('button', { name: 'Preview effect' }).click()
     await expect(page.getByRole('heading', { name: 'Preview: Remove empty rows' })).toBeVisible()
@@ -836,7 +836,7 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('button', { name: 'Save cleaned result as version' })).toBeDisabled()
 
     // A reopened snapshot is the base for the next child; its provenance is a singular delta.
-    await page.getByLabel('Operation').selectOption('removeDuplicates')
+    await page.getByLabel('Operation', { exact: true }).selectOption('removeDuplicates')
     await page.getByRole('button', { name: 'Add step' }).click()
     await page.getByRole('button', { name: 'Save cleaned result as version' }).click()
     await expect(page.getByRole('status', { name: 'Version save status' }))

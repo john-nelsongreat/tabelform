@@ -685,9 +685,9 @@ Connect B6.1–B6.4 operations to the worksheet workspace. Users can configure a
 
 The writer research, architecture, new-workbook adapter and isolated existing-workbook preservation writer are merged to `main` through PR #80 as `58976584ea81d0c70b34c1e040529cca8385554c`. Dedicated verification run `50606606211` passed all four jobs; ordinary CI run `50606606212` passed. The writer remains isolated and is not imported, bundled, routed or connected to production import/edit/export/persistence flows.
 
-The product owner has directed that B6.6 production-readiness work be actively resumed alongside Batch 8. This is not approval to turn on write-back immediately. The next B6.6 workstream must audit and implement the production integration boundary, broaden real-workbook compatibility evidence, and establish physical-device Worker memory/cancellation/recovery evidence. Unsupported workbook structures must continue to fail closed; source workbooks remain immutable until an explicitly approved write-back/export workflow is ready.
+The owner has directed that B6.6 production-readiness work resume only after B8.1–B8.7 are complete and the combined Batch 8 owner walkthrough is accepted. B6.6 must then be completed before Batch 9 begins. This is not approval to turn on write-back immediately. The B6.6 workstream must audit and implement the production integration boundary, broaden real-workbook compatibility evidence, and establish physical-device Worker memory/cancellation/recovery evidence. Unsupported workbook structures must continue to fail closed; source workbooks remain immutable until an explicitly approved write-back/export workflow is ready.
 
-**Current scope:** B6.6 is the only outstanding Batch 6 workstream. It is tracked independently from Batch 6 closure and will proceed in parallel with Batch 8 under a separate branch/PR and exact-head verification.
+**Current scope:** B6.6 is the only outstanding Batch 6 workstream. It is tracked independently from Batch 6 closure and is deliberately deferred until Batch 8 is closed; it must be resumed and accepted before Batch 9.
 ### B6.7 — Implement workbook integrity and regression corpus
 [x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
@@ -695,7 +695,7 @@ Create a legally usable, sanitized workbook fixture corpus covering simple/multi
 
 **Required verification:** Full workbook regression suite, fixture manifest and evidence of supported/unsupported feature behavior. No test may assert preservation for a feature the chosen library cannot actually preserve. The existing 38-file pinned public corpus is reused without duplicating third-party binaries. New B6.7 assertions are in `tests/excel/workbook-integrity-corpus.test.ts`; the specification and current evidence are in `docs/B6.7-WORKBOOK-INTEGRITY-REGRESSION-CORPUS.md`. Exact-head CI passed on commit `2a9f28c1fed30b9e59484f5dd4b44825a77f49b8`, [run 50429135614](https://github.com/john-nelsongreat/tabelform/actions/runs/50429135614): dependency audit (0 vulnerabilities), typecheck, lint, pinned corpus download/provenance/inspection, 96 test files passed / 2 skipped, 1,227 tests passed / 21 skipped, production build, scope/dist guards, dev-server smoke, Chromium E2E 198/198, Chromium Worker XLSX generation and independent OpenPyXL verification of a 500,000-row XLSX. B6.7 is technically implemented; owner acceptance remains pending.
 
-**Batch exit criteria:** B6.1–B6.5 and B6.7 are owner-verified and Batch 6's cleaning/integrity scope is **CLOSED — OWNER ACCEPTED (2026-12-19)**. B6.6's isolated writer implementation is merged and verified, but its production-readiness/integration work remains the sole separately tracked Batch 6 exception and proceeds in parallel with Batch 8. Closure does not claim that production existing-workbook write-back is enabled.
+**Batch exit criteria:** B6.1–B6.5 and B6.7 are owner-verified and Batch 6's cleaning/integrity scope is **CLOSED — OWNER ACCEPTED (2026-12-19)**. B6.6's isolated writer implementation is merged and verified, but its production-readiness/integration work remains the sole separately tracked Batch 6 exception. It is deferred until Batch 8 closes and must be completed before Batch 9. Closure does not claim that production existing-workbook write-back is enabled.
 ---
 
 ## Batch 7 — Shared data quality, profiling and smart detection
@@ -755,7 +755,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — CORE/ENGINE BOUNDARY REVIEW**
+
+**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional-v2` created from current accepted `main`. Initial source inspection confirms CSV cleaning uses the canonical Zod `Operation` union and `applyOperations` preview/apply pipeline, while Excel uses the independent `ExcelWorksheetOperation` schema and worksheet projection engine. Excel already has a basic single-column conditional value transform, but not the composable row-filter and stable-sort contract required by B8.1. Implementation must preserve both engine boundaries, keep worksheet scope explicit, use type-aware comparisons with deterministic null/locale behavior, guarantee stable multi-key sorting, and preview immutable derived results before explicit application. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. Implementation is underway on the B8.1 branch: CSV and Excel now have typed filter/sort engines with explicit AND/OR filter groups, stable multi-key sorting, conditional transformations, formula-aware Excel previews, and focused tests. Exact-head CI and correction remain required before merge; no completion claim is made by this start record.
 
 Provide composable filter conditions with explicit AND/OR grouping, type-aware comparisons, null behavior and stable sorting. Define safe handling for large datasets and Excel sheet scope. Do not evaluate arbitrary user code.
 
@@ -805,7 +807,7 @@ Allow a saved, compatible workflow to run across multiple selected files. Valida
 
 **Batch 7 closure (2026-12-21):** Owner accepted Batch 7 after the actual Chromium walkthrough. B7.1–B7.7 and integrated scenarios A–D passed. Report and 55 evidence files are published at `docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md` and `docs/verification/batch-7-owner-walkthrough/`; manifest verification: 54 entries, zero mismatches. Acceptance evidence commit: `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`. The monolithic Vitest/jsdom navigation issue remains documented as an environment limitation; targeted Batch 7 tests passed 81/81. **Batch 7: CLOSED — OWNER ACCEPTED.**
 
-**Batch 8 start (2026-12-21):** Batch 8 is now the active implementation workstream. B8.1 is the first execution task. B6.6 production-readiness work will run as a parallel, separately gated workstream; it must not silently alter Batch 8 scope or activate write-back.
+**Batch 8 start (2026-12-21):** Batch 8 is the active implementation workstream. Complete B8.1 through B8.7 and the combined owner walkthrough before resuming B6.6. B6.6 remains separately gated and must not silently alter Batch 8 scope or activate production write-back.
 
 **Batch exit criteria:** Users can compare, append, join and batch-process datasets with transparent previews and provenance.
 

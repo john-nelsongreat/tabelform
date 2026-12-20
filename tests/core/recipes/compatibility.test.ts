@@ -730,3 +730,23 @@ describe('preflightImport', () => {
     expect(result).toEqual(checkCompatibility(recipe, imported.dataset, imported.warnings))
   })
 })
+
+
+describe('B8.1 advanced operation recipe compatibility', () => {
+  it('preflights filter, sort and conditional transformation column references', () => {
+    const recipe = makeRecipe({
+      operations: [
+        { type: 'filterRows', conditions: [{ column: { name: 'missing-filter', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } }], match: 'all', keepMatches: true },
+        { type: 'sortRows', keys: [{ column: { name: 'missing-sort', occurrence: 1 }, direction: 'ascending' }] },
+        { type: 'conditionalTransform', column: { name: 'missing-transform', occurrence: 1 }, condition: { kind: 'is-blank' }, action: { kind: 'set-value', value: 'x' } },
+      ],
+    })
+    const result = checkCompatibility(recipe, datasetOf('customers-clean.csv'), [])
+    expect(result.status).toBe('blocked')
+    expect(result.blocking.filter((item) => item.code === 'missing-column').map((item) => [item.column.name, item.stepIndexes])).toEqual([
+      ['missing-filter', [0]],
+      ['missing-sort', [1]],
+      ['missing-transform', [2]],
+    ])
+  })
+})

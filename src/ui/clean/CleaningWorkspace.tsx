@@ -28,6 +28,7 @@ import {
   type TrimScopeChoice,
 } from './descriptions'
 import { OperationBuilder } from './OperationBuilder'
+import { AdvancedOperationsPanel } from './AdvancedOperationsPanel'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
 import { VersionSavePanel } from './VersionSavePanel'
@@ -452,6 +453,17 @@ export function CleaningWorkspace() {
           onCancel={() => {
             cancelPreview()
             setPreviewedAtRevision(null)
+            setStatusMessage(null)
+          }}
+        />
+
+        <AdvancedOperationsPanel
+          columns={imported.columns}
+          displayNames={displayNames}
+          onFormChange={markFormChanged}
+          onPreview={(operation) => {
+            showPreview(operation)
+            setPreviewedAtRevision(formRevision)
             setStatusMessage(null)
           }}
         />

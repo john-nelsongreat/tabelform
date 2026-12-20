@@ -330,3 +330,167 @@ describe('applyOperations', () => {
     expect(JSON.parse(JSON.stringify(failure))).toEqual(failure)
   })
 })
+
+
+describe('B8.1 advanced filtering, stable sorting and conditional transformations', () => {
+  const dataset = freezeDataset(makeDataset(
+    [column('id', 'id'), column('amount', 'amount'), column('name', 'name')],
+    [['a', '10', 'Ada'], ['b', '', 'Grace'], ['c', '2', 'ada'], ['d', '10', 'Alan']],
+  ))
+
+  it('filters with explicit numeric comparisons and preserves source row lineage', () => {
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [{ column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '2', dataType: 'number' } }],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(result.dataset.rows.map((row) => row[0])).toEqual(['a', 'd'])
+    expect(result.rowSources).toEqual([1, 4])
+    expect(result.steps[0]).toMatchObject({ type: 'filterRows', rowsRemoved: 2, rowsOut: 2 })
+  })
+
+  it('sorts by multiple typed keys stably and applies explicit empty placement', () => {
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'ascending', dataType: 'number', empty: 'last' },
+        { column: { name: 'id', occurrence: 1 }, direction: 'descending', dataType: 'text' },
+      ],
+    }]))
+    expect(result.dataset.rows.map((row) => row[0])).toEqual(['c', 'd', 'a', 'b'])
+    expect(result.rowSources).toEqual([3, 4, 1, 2])
+    expect(result.steps[0]).toMatchObject({ type: 'sortRows', rowsIn: 4, rowsOut: 4 })
+  })
+
+  it('conditionally transforms matching cells without mutating imported data', () => {
+    const before = structuredClone(dataset)
+    const preview = previewStep(dataset, [], {
+      type: 'conditionalTransform',
+      column: { name: 'name', occurrence: 1 },
+      condition: { kind: 'equals', value: 'ada', caseSensitive: false },
+      action: { kind: 'set-value', value: 'Ada Lovelace' },
+    })
+    expect(preview.ok).toBe(true)
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'conditionalTransform',
+      column: { name: 'name', occurrence: 1 },
+      condition: { kind: 'equals', value: 'ada', caseSensitive: false },
+      action: { kind: 'set-value', value: 'Ada Lovelace' },
+    }]))
+    expect(result.dataset.rows.map((row) => row[2])).toEqual(['Ada Lovelace', 'Grace', 'Ada Lovelace', 'Alan'])
+    expect(result.steps[0]).toMatchObject({ type: 'conditionalTransform', valuesChanged: 2 })
+    expect(dataset).toEqual(before)
+  })
+
+  it('rejects unknown columns and malformed typed comparisons before any step applies', () => {
+    const result = applyOperations(dataset, [
+      { type: 'trim', scope: { kind: 'all' } },
+      { type: 'filterRows', conditions: [{ column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } }], match: 'all', keepMatches: true },
+    ])
+    expect(result).toMatchObject({ ok: false, errors: [{ stepIndex: 1, code: 'unknown-column' }] })
+    const malformed = applyOperations(dataset, [{
+      type: 'sortRows',
+      keys: [{ column: { name: 'id', occurrence: 1 }, direction: 'sideways' }],
+    } as unknown as Operation])
+    expect(malformed).toMatchObject({ ok: false, errors: [{ code: 'invalid-operation' }] })
+  })
+
+  it('combines multiple filter predicates with explicit AND and OR semantics, including repeated columns', () => {
+    const all = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '5', dataType: 'number' } },
+        { column: { name: 'name', occurrence: 1 }, condition: { kind: 'equals', value: 'ada', caseSensitive: false } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(all.dataset.rows.map((row) => row[0])).toEqual(['a'])
+
+    const any = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '5', dataType: 'number' } },
+        { column: { name: 'name', occurrence: 1 }, condition: { kind: 'equals', value: 'ada', caseSensitive: false } },
+      ],
+      match: 'any',
+      keepMatches: true,
+    }]))
+    expect(any.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd'])
+
+    const sameColumn = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-or-equal', value: '2', dataType: 'number' } },
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'less-or-equal', value: '10', dataType: 'number' } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(sameColumn.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd'])
+  })
+
+
+  it('handles invalid numeric values, empty cells and deterministic en-US text comparisons', () => {
+    const data = freezeDataset(makeDataset(
+      [column('id', 'id'), column('amount', 'amount'), column('label', 'label')],
+      [['a', '2', 'I'], ['b', 'bad', 'İ'], ['c', '', 'i'], ['d', '10', 'i'], ['e', '2', 'I']],
+    ))
+    const sorted = successfulResult(applyOperations(data, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'descending', dataType: 'number', empty: 'last' },
+        { column: { name: 'label', occurrence: 1 }, direction: 'ascending', dataType: 'text', caseSensitive: false },
+      ],
+    }]))
+    expect(sorted.dataset.rows.map((row) => row[0])).toEqual(['d', 'a', 'e', 'c', 'b'])
+    const filtered = successfulResult(applyOperations(data, [{
+      type: 'filterRows',
+      conditions: [{ column: { name: 'label', occurrence: 1 }, condition: { kind: 'equals', value: 'i', caseSensitive: false } }],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(filtered.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd', 'e'])
+  })
+
+  it('uses strict typed date and boolean comparisons without locale-dependent coercion', () => {
+    const data = freezeDataset(makeDataset(
+      [column('id', 'id'), column('date', 'date'), column('active', 'active')],
+      [['a', '2026-01-02', 'true'], ['b', '2026-02-31', 'true'], ['c', '2025-12-31', 'false']],
+    ))
+    const filtered = successfulResult(applyOperations(data, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'date', occurrence: 1 }, condition: { kind: 'greater-or-equal', value: '2026-01-01', dataType: 'date' } },
+        { column: { name: 'active', occurrence: 1 }, condition: { kind: 'equals', value: 'true', dataType: 'boolean' } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(filtered.dataset.rows.map((row) => row[0])).toEqual(['a'])
+  })
+
+  it('sorts a 20,000-row dataset deterministically without losing or duplicating row lineage', () => {
+    const rows = Array.from({ length: 20_000 }, (_, index) => [
+      'row-' + index,
+      index % 13 === 0 ? '' : index % 17 === 0 ? 'invalid' : String(index % 97),
+      index % 2 === 0 ? 'alpha' : 'Beta',
+    ])
+    const large = freezeDataset(makeDataset(
+      [column('id', 'id'), column('amount', 'amount'), column('group', 'group')],
+      rows,
+    ))
+    const result = successfulResult(applyOperations(large, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'ascending', dataType: 'number', empty: 'last' },
+        { column: { name: 'group', occurrence: 1 }, direction: 'ascending', dataType: 'text', caseSensitive: false },
+      ],
+    }]))
+    expect(result.dataset.rows).toHaveLength(20_000)
+    expect(new Set(result.rowSources).size).toBe(20_000)
+    expect([...result.rowSources].sort((left, right) => left - right)).toEqual(Array.from({ length: 20_000 }, (_, index) => index + 1))
+  })
+
+})
