@@ -755,7 +755,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — CORE/ENGINE BOUNDARY REVIEW**
+
+**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional-v2` created from current accepted `main`. Initial source inspection confirms CSV cleaning uses the canonical Zod `Operation` union and `applyOperations` preview/apply pipeline, while Excel uses the independent `ExcelWorksheetOperation` schema and worksheet projection engine. Excel already has a basic single-column conditional value transform, but not the composable row-filter and stable-sort contract required by B8.1. Implementation must preserve both engine boundaries, keep worksheet scope explicit, use type-aware comparisons with deterministic null/locale behavior, guarantee stable multi-key sorting, and preview immutable derived results before explicit application. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. No implementation or CI claim is made by this start record.
 
 Provide composable filter conditions with explicit AND/OR grouping, type-aware comparisons, null behavior and stable sorting. Define safe handling for large datasets and Excel sheet scope. Do not evaluate arbitrary user code.
 
