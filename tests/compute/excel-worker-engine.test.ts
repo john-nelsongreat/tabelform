@@ -335,6 +335,28 @@ describe('ExcelWorkerEngine', () => {
     expect(worker().terminated).toBe(true)
   })
 
+  test('dispose terminates an idle Worker after completed inspection', async () => {
+    const { engine, worker } = setup()
+    const inspection = engine.inspect({
+      revision: 1,
+      workbookId: 'workbook-1',
+      sourceFileId: 'source-1',
+      fileName: 'workbook.xlsx',
+      bytes: new Uint8Array([1]),
+    })
+    const sent = worker().sent[0]!
+    worker().respond({
+      id: sent.message.id,
+      type: 'excelInspectResult',
+      revision: 1,
+      result: INSPECTION,
+    })
+    await inspection
+
+    engine.dispose()
+    expect(worker().terminated).toBe(true)
+  })
+
   test('a response for an unknown request ID is ignored', async () => {
     const { engine, worker } = setup()
     const promise = engine.inspect({
