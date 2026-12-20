@@ -371,10 +371,11 @@ function compareSortValues(left: string, right: string, key: Extract<ResolvedSte
 /** Compares the final working dataset with the imported dataset, row by row. */
 function cumulativeReport(
   imported: Dataset,
+  columns: readonly Column[],
   rows: readonly Cell[][],
   rowSources: readonly number[],
 ): CumulativeReport {
-  const affected = new Set<number>()
+  const affected = new Set<string>()
   let valuesChanged = 0
 
   for (const [rowIndex, row] of rows.entries()) {
@@ -383,23 +384,26 @@ function cumulativeReport(
     const importedRow = imported.rows[source - 1]
     if (importedRow === undefined) continue
 
-    for (const [columnIndex, cell] of row.entries()) {
+    for (let columnIndex = 0; columnIndex < imported.columns.length; columnIndex += 1) {
+      const cell = row[columnIndex] ?? ''
       if (cell === (importedRow[columnIndex] ?? '')) continue
       valuesChanged += 1
-      affected.add(columnIndex)
+      const column = columns[columnIndex]
+      if (column !== undefined) affected.add(column.id)
     }
-  }
-
-  const columnsAffected: string[] = []
-  for (const columnIndex of [...affected].sort((left, right) => left - right)) {
-    const column = imported.columns[columnIndex]
-    if (column !== undefined) columnsAffected.push(column.id)
+    for (let columnIndex = imported.columns.length; columnIndex < columns.length; columnIndex += 1) {
+      const cell = row[columnIndex] ?? ''
+      if (cell !== '') valuesChanged += 1
+      const column = columns[columnIndex]
+      if (column !== undefined) affected.add(column.id)
+    }
   }
 
   return {
     rowsRemoved: imported.rows.length - rows.length,
     valuesChanged,
-    columnsAffected,
+    columnsAffected: columns.filter((column) => affected.has(column.id)).map((column) => column.id),
+    ...(columns.length > imported.columns.length ? { columnsAdded: columns.length - imported.columns.length } : {}),
   }
 }
 
