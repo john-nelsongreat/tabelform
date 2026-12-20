@@ -68,7 +68,7 @@ test.describe('sample data at 1440 px', () => {
 
     await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
     await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Table preview rows' }).getByRole('table')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Imported data rows' }).getByRole('table')).toBeVisible()
     await expect(page.getByText('sample-customers.csv')).toBeVisible()
   })
 
