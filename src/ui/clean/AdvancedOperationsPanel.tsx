@@ -26,7 +26,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   const column = selected ? { name: selected.name, occurrence: selected.occurrence } : null
 
   function submit(): void {
-    if (column === null || selected?.synthetic || selected.name === '') return
+    if (column === null || selected === undefined || selected.synthetic || selected.name === '') return
     if (mode === 'sort') {
       const keys = activeSortColumnIds.map((id) => columns.find((item) => item.id === id)).filter((item): item is Column => item !== undefined && !item.synthetic && item.name !== '').map((item) => ({ column: { name: item.name, occurrence: item.occurrence }, direction, dataType, empty, caseSensitive: false }))
       if (keys.length > 0) onPreview({ type: 'sortRows', keys })
