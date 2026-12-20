@@ -88,11 +88,48 @@ export const handleMissingValuesOperationSchema = z.object({
  * The operation union is discriminated on `type`. New operations are added as new members
  * without changing the existing shapes.
  */
+
+const comparisonSchema = z.object({
+  kind: z.enum(['equals', 'not-equals', 'contains', 'starts-with', 'ends-with', 'greater-than', 'greater-or-equal', 'less-than', 'less-or-equal', 'is-blank', 'is-not-blank']),
+  value: z.string().max(1000).optional(),
+  dataType: z.enum(['text', 'number', 'date', 'boolean']).default('text'),
+  caseSensitive: z.boolean().default(true),
+  trimValues: z.boolean().default(false),
+})
+export const filterRowsOperationSchema = z.object({
+  type: z.literal('filterRows'),
+  column: columnRefSchema,
+  condition: comparisonSchema,
+  keepMatches: z.boolean().default(true),
+})
+export const sortRowsOperationSchema = z.object({
+  type: z.literal('sortRows'),
+  keys: z.array(z.object({
+    column: columnRefSchema,
+    direction: z.enum(['ascending', 'descending']),
+    dataType: z.enum(['text', 'number', 'date', 'boolean']).default('text'),
+    caseSensitive: z.boolean().default(false),
+    empty: z.enum(['first', 'last']).default('last'),
+  })).min(1).max(32),
+})
+export const conditionalTransformOperationSchema = z.object({
+  type: z.literal('conditionalTransform'),
+  column: columnRefSchema,
+  condition: comparisonSchema,
+  action: z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('set-value'), value: z.string().max(1000) }),
+    z.object({ kind: z.literal('replace'), find: z.string().min(1).max(1000), replace: z.string().max(1000), replaceAll: z.boolean().default(true), caseSensitive: z.boolean().default(true) }),
+  ]),
+})
+
 export const operationSchema = z.discriminatedUnion('type', [
   trimOperationSchema,
   removeEmptyRowsOperationSchema,
   removeDuplicatesOperationSchema,
   handleMissingValuesOperationSchema,
+  filterRowsOperationSchema,
+  sortRowsOperationSchema,
+  conditionalTransformOperationSchema,
 ])
 
 export type ColumnRef = z.infer<typeof columnRefSchema>
@@ -103,4 +140,7 @@ export type DuplicatesKeys = z.infer<typeof duplicatesKeysSchema>
 export type RemoveDuplicatesOperation = z.infer<typeof removeDuplicatesOperationSchema>
 export type MissingValuesAction = z.infer<typeof missingValuesActionSchema>
 export type HandleMissingValuesOperation = z.infer<typeof handleMissingValuesOperationSchema>
+export type FilterRowsOperation = z.infer<typeof filterRowsOperationSchema>
+export type SortRowsOperation = z.infer<typeof sortRowsOperationSchema>
+export type ConditionalTransformOperation = z.infer<typeof conditionalTransformOperationSchema>
 export type Operation = z.infer<typeof operationSchema>
