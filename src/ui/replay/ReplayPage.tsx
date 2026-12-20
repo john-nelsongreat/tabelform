@@ -506,8 +506,7 @@ function ReplayScreen({ recipe, projectId }: { recipe: Recipe; projectId: string
             This recipe cannot be applied to this file.
           </h2>
           <p className="text-sm text-warning">
-            The file does not have every column this recipe uses, so nothing can be applied.
-            Choose a different file, or use a different recipe.
+            The recipe contains a missing source column, invalid expression, or duplicate calculated-column name, so nothing has been applied. Review the listed issue and choose a compatible file or correct the recipe.
           </p>
           <ul className="flex flex-col gap-2 text-sm text-warning">
             {compatibility.blocking.map((entry, index) => (
