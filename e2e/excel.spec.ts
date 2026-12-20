@@ -152,18 +152,16 @@ test.describe('Excel worksheet preview', () => {
     )
   })
 
-  test('rejects a non-XLSX file in the Worker and never falls back to the main thread', async ({
-    page,
-  }) => {
+  test('rejects a corrupt workbook before starting the Excel Worker', async ({ page }) => {
     await openExcelScreen(page)
-    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('broken.txt'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixturePath('broken.txt'))
 
+    // Content detection rejects the damaged package in the unified entry. It must not
+    // navigate into the Excel screen or attempt a CSV/main-thread fallback.
     await expect(page.getByRole('alert')).toContainText(
-      'The file contents are not a supported XLSX workbook. It was not parsed as CSV.',
+      'The selected workbook package is damaged or incomplete.',
     )
-    await expect(page.getByRole('alert')).toContainText(
-      'The file contents are not a supported XLSX workbook. It was not parsed as CSV.',
-    )
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
     await expect(page.getByRole('table')).toHaveCount(0)
   })
 
