@@ -20,6 +20,7 @@ interface BuilderState {
   orderRows: string
   orderColumns: string
   name: string
+  expression: string
   value: string
   delimiter: string
   formulaPolicy: FormulaPolicy
@@ -105,6 +106,7 @@ function initialBuilder(projection: ExcelWorksheetDatasetProjection): BuilderSta
     orderRows: '',
     orderColumns: ids.map((_, index) => index + 1).join(', '),
     name: '',
+    expression: '',
     value: '',
     delimiter: ',',
     formulaPolicy: 'exclude-formula-cells',
@@ -194,6 +196,8 @@ export function ExcelWorksheetOperationsPanel({
       .map((index) => projection.view.kinds[index - 1]?.columnId ?? '')
     const groupSeparator = form.groupSeparator === 'none' ? null : form.groupSeparator
     switch (form.type) {
+      case 'addCalculatedColumn':
+        return { type: 'addCalculatedColumn', outputColumnName: form.name, expression: form.expression, formulaPolicy: form.formulaPolicy }
       case 'selectRows':
       case 'removeRows':
         return { type: form.type, sourceRows }
@@ -366,6 +370,7 @@ export function ExcelWorksheetOperationsPanel({
               <option value="selectRows">Keep selected rows</option>
               <option value="removeRows">Remove selected rows</option>
               <option value="reorderRows">Reorder rows</option>\n              <option value="filterRows">Filter rows by a condition</option>\n              <option value="sortRows">Sort rows by one or more columns</option>
+              <option value="addCalculatedColumn">Add calculated column</option>
               <option value="selectColumns">Keep selected columns</option>
               <option value="removeColumns">Remove selected columns</option>
               <option value="renameColumn">Rename a column</option>
@@ -468,6 +473,18 @@ export function ExcelWorksheetOperationsPanel({
                 <option value="last">Last</option><option value="first">First</option>
               </select>
             </label>
+          </>
+        )}
+
+        {form.type === 'addCalculatedColumn' && (
+          <>
+            <label className="flex flex-col gap-1 text-sm">New column name
+              <input className={FIELD} value={form.name} onChange={(event) => update('name', event.target.value)} maxLength={255} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Expression
+              <textarea className={FIELD} rows={3} value={form.expression} onChange={(event) => update('expression', event.target.value)} maxLength={1000} placeholder="NUMBER(COL(&quot;Amount&quot;)) * 1.2" />
+            </label>
+            <p className={PROSE}>Use COL("Header", occurrence) for duplicate headers. Functions include NUMBER, BOOLEAN, DATE, TEXT, CONCAT, UPPER, LOWER, TRIM, LEN, ABS, ROUND, MIN, MAX, IF, COALESCE, ISBLANK, YEAR, MONTH, DAY and DAYS_BETWEEN.</p>
           </>
         )}
 
@@ -619,7 +636,7 @@ export function ExcelWorksheetOperationsPanel({
         )}
       </div>
 
-      {['handleMissingValues', 'removeDuplicates', 'convertColumn', 'transformText', 'conditionalTransform', 'splitColumn', 'combineColumns', 'filterRows', 'sortRows'].includes(form.type) && (
+      {['handleMissingValues', 'removeDuplicates', 'convertColumn', 'transformText', 'conditionalTransform', 'splitColumn', 'combineColumns', 'filterRows', 'sortRows', 'addCalculatedColumn'].includes(form.type) && (
         <label className="mt-3 flex max-w-md flex-col gap-1 text-sm">Formula handling
           <select className={FIELD} value={form.formulaPolicy} onChange={(event) => update('formulaPolicy', event.target.value as FormulaPolicy)}>
             <option value="exclude-formula-cells">Exclude formula cells (safe default)</option>
@@ -676,6 +693,14 @@ export function ExcelWorksheetOperationsPanel({
             {pendingPreview.report.columnsBefore.toLocaleString('en-US')} → {pendingPreview.report.columnsAfter.toLocaleString('en-US')} columns;{' '}
             {pendingPreview.report.cellsAffected.toLocaleString('en-US')} affected cells.
           </p>
+          {pendingPreview.report.calculationErrorCount !== undefined && pendingPreview.report.calculationErrorCount > 0 && (
+            <section role="status" className="mt-2 text-sm text-warning">
+              <p>{pendingPreview.report.calculationErrorCount.toLocaleString('en-US')} calculated cell error(s); affected cells are left blank.</p>
+              <ul className="mt-1 list-disc pl-5">
+                {pendingPreview.report.calculationErrors?.map((error, index) => <li key={index}>Worksheet row {error.rowSource} · {error.columnName}: {error.message}</li>)}
+              </ul>
+            </section>
+          )}
           {pendingPreview.requiresConfirmation && <p className="mt-1 text-sm text-warning">This operation requires explicit confirmation before the derived dataset changes.</p>}
           {pendingPreview.report.warnings.length > 0 && (
             <ul className="mt-2 list-disc pl-5 text-sm text-warning">
