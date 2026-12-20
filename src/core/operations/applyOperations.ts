@@ -377,8 +377,14 @@ export function applyOperations(
       case 'sortRows': {
         const indexes = rows.map((_, index) => index).sort((a, b) => {
           for (const key of step.keys) {
-            const compared = compareSortValues(rows[a]![key.columnIndex] ?? '', rows[b]![key.columnIndex] ?? '', key)
-            if (compared !== 0) return key.direction === 'ascending' ? compared : -compared
+            const left = rows[a]![key.columnIndex] ?? ''
+            const right = rows[b]![key.columnIndex] ?? ''
+            const compared = compareSortValues(left, right, key)
+            if (compared !== 0) {
+              const leftMissing = typedValue(left, key.dataType ?? 'text') === null
+              const rightMissing = typedValue(right, key.dataType ?? 'text') === null
+              return leftMissing || rightMissing || key.direction === 'ascending' ? compared : -compared
+            }
           }
           return a - b
         })
