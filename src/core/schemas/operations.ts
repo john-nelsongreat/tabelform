@@ -130,7 +130,7 @@ export const addCalculatedColumnOperationSchema = z.object({
   type: z.literal('addCalculatedColumn'),
   name: z.string().trim().min(1).max(80),
   expression: z.string().trim().min(1).max(1000),
-})
+}).strict()
 
 export const operationSchema = z.discriminatedUnion('type', [
   trimOperationSchema,
