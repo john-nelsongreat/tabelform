@@ -49,7 +49,7 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
             {step.examples.changedValues.map((example, index) => (
               <li key={index}>
                 {`Imported record ${example.rowSource} · ${
-                  displayById.get(example.columnId) ?? example.columnId
+                  (step.addedColumnName !== undefined && step.columnsAffected.includes(example.columnId)) ? step.addedColumnName : (displayById.get(example.columnId) ?? example.columnId)
                 }: `}
                 <span className="rounded bg-surface-muted px-1">
                   {`"${revealHiddenCharacters(example.before)}"`}
