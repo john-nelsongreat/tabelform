@@ -263,6 +263,16 @@ function typecheck(
   switch (name) {
     case 'NUMBER':
       requireCount(1); requireType(0, ['string', 'date', 'number', 'null']); valueType = 'number'; break
+    case 'BOOLEAN':
+      requireCount(1); requireType(0, ['string', 'boolean', 'null']); valueType = 'boolean'; break
+    case 'DATE':
+      requireCount(1); requireType(0, ['string', 'date', 'null']); valueType = 'date'; break
+    case 'YEAR':
+    case 'MONTH':
+    case 'DAY':
+      requireCount(1); requireType(0, ['date', 'null']); valueType = 'number'; break
+    case 'DAYS_BETWEEN':
+      requireCount(2); requireType(0, ['date', 'null']); requireType(1, ['date', 'null']); valueType = 'number'; break
     case 'TEXT':
       requireCount(1); valueType = 'string'; break
     case 'CONCAT':
@@ -387,7 +397,35 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
   switch (node.name) {
     case 'NUMBER':
       if (typeof first === 'number' || first === null) return { ok: true, value: first }
-      return { ok: true, value: parseNumber(String(first)) }
+      return { ok: true, value: parseNumber(String(first))
+    case 'BOOLEAN':
+      if (typeof first === 'boolean' || first === null) return { ok: true, value: first }
+      const booleanValue = String(first).trim().toLocaleLowerCase('en-US')
+      return { ok: true, value: booleanValue === 'true' || booleanValue === '1' ? true : booleanValue === 'false' || booleanValue === '0' ? false : null }
+    case 'DATE': {
+      if (first === null) return { ok: true, value: null }
+      const value = String(first)
+      if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return { ok: true, value: null }
+      const timestamp = Date.parse(value)
+      if (!Number.isFinite(timestamp)) return { ok: true, value: null }
+      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return { ok: true, value: null }
+      return { ok: true, value }
+    }
+    case 'YEAR':
+    case 'MONTH':
+    case 'DAY': {
+      if (first === null) return { ok: true, value: null }
+      const date = new Date(String(first) + (String(first).length === 10 ? 'T00:00:00.000Z' : ''))
+      if (!Number.isFinite(date.getTime())) return { ok: true, value: null }
+      return { ok: true, value: node.name === 'YEAR' ? date.getUTCFullYear() : node.name === 'MONTH' ? date.getUTCMonth() + 1 : date.getUTCDate() }
+    }
+    case 'DAYS_BETWEEN': {
+      const second = values[1]
+      if (first === null || second === null || second === undefined) return { ok: true, value: null }
+      const leftDate = Date.parse(String(first))
+      const rightDate = Date.parse(String(second))
+      if (!Number.isFinite(leftDate) || !Number.isFinite(rightDate)) return { ok: true, value: null }
+      return { ok: true, value: Math.trunc((rightDate - leftDate) / 86_400_000) } }
     case 'TEXT':
       return { ok: true, value: first === null ? '' : String(first) }
     case 'CONCAT':
