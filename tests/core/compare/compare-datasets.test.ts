@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Column, Dataset } from '../../core/types.ts'
-import { compareDatasets } from '../../core/compare/compare-datasets.ts'
+import type { Column, Dataset } from '../../../src/core/types.ts'
+import { compareDatasets } from '../../../src/core/compare/compare-datasets.ts'
 
 function column(id: string, name: string, occurrence = 1, synthetic = false): Column {
   return { id, name, occurrence, rawHeader: name, synthetic }
