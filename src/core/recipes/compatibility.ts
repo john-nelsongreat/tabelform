@@ -84,6 +84,8 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
       return [operation.column]
     case 'sortRows':
       return operation.keys.map((key) => key.column)
+    case 'addCalculatedColumn':
+      return []
     case 'removeEmptyRows':
       return []
   }
