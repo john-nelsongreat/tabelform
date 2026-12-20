@@ -332,6 +332,7 @@ function impactWarnings(
     || operation.type === 'reorderColumns'
     || operation.type === 'removeDuplicates'
     || operation.type === 'filterRows'
+    || operation.type === 'sortRows'
     || operation.type === 'splitColumn'
     || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
@@ -345,8 +346,6 @@ function impactWarnings(
     || operation.type === 'convertColumn'
     || operation.type === 'transformText'
     || operation.type === 'conditionalTransform'
-    || operation.type === 'filterRows'
-    || operation.type === 'sortRows'
   ) {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
