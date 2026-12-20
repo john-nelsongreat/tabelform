@@ -851,7 +851,7 @@ describe('B6.4 text and conditional transformations', () => {
 
 describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
   test('filters worksheet rows with explicit numeric comparison and preserves source coordinates', () => {
-    const projection = makeProjection()
+    const projection = makeProjection({ cellSemanticsComplete: true })
     const result = apply({
       type: 'filterRows',
       columnId: 'amount',
@@ -867,7 +867,7 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
   })
 
   test('sorts by multiple keys stably and leaves the original projection unchanged', () => {
-    const projection = makeProjection()
+    const projection = makeProjection({ cellSemanticsComplete: true })
     const before = JSON.stringify(projection)
     const preview = previewExcelWorksheetOperation(projection, {
       type: 'sortRows',
