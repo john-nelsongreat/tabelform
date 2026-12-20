@@ -1,5 +1,8 @@
 import { operationSchema } from '../schemas/operations.ts'
+import { operationSchema } from '../schemas/operations.ts'
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
+import { compileExpression, evaluateExpression, expressionValueToCell } from '../shared/expression.ts'
+import type { ExpressionDataType } from '../shared/expression.ts'
 import type { Cell, Column, Dataset } from '../types.ts'
 import { applyHandleMissingValues } from './handleMissingValues.ts'
 import { applyRemoveEmptyRows } from './removeEmptyRows.ts'
@@ -20,6 +23,7 @@ type ResolvedStep =
   | { type: 'filterRows'; conditions: Array<{ columnIndex: number; condition: import('../schemas/operations.ts').FilterRowsOperation['conditions'][number]['condition'] }>; match: 'all' | 'any'; keepMatches: boolean }
   | { type: 'sortRows'; keys: Array<{ columnIndex: number; direction: 'ascending' | 'descending'; dataType: 'text' | 'number' | 'date' | 'boolean'; caseSensitive: boolean; empty: 'first' | 'last' }> }
   | { type: 'conditionalTransform'; columnIndex: number; condition: import('../schemas/operations.ts').ConditionalTransformOperation['condition']; action: import('../schemas/operations.ts').ConditionalTransformOperation['action'] }
+  | { type: 'addCalculatedColumn'; column: Column; expression: import('../shared/expression.ts').CompiledExpression }
   | {
       type: 'removeDuplicates'
       keyColumnIndexes: number[]
@@ -147,6 +151,8 @@ function resolveOperations(
 ): Resolution {
   const errors: OperationError[] = []
   const steps: ResolvedStep[] = []
+  const workingColumns = [...dataset.columns]
+  const workingColumnTypes = new Map<string, ExpressionDataType>(dataset.columns.map((column): [string, ExpressionDataType] => [column.id, 'string']))
 
   for (const [stepIndex, operation] of operations.entries()) {
     const unnamed = emptyNameRefIndexes(operation)
@@ -424,7 +430,7 @@ export function applyOperations(
 
     switch (step.type) {
       case 'trim':
-        applied = applyTrim(workingColumns, rows, rowSources, step.columnIndexes)
+        applied = applyTrim(columns, rows, rowSources, step.columnIndexes)
         break
       case 'removeEmptyRows':
         applied = applyRemoveEmptyRows(rows, rowSources)
