@@ -154,7 +154,9 @@ test.describe('Excel worksheet preview', () => {
 
   test('rejects a corrupt workbook before starting the Excel Worker', async ({ page }) => {
     await openExcelScreen(page)
-    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixturePath('broken.txt'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
+      fixturePath('broken.xlsx', new Uint8Array([0x50, 0x4b, 0x03, 0x04])),
+    )
 
     // Content detection rejects the damaged package in the unified entry. It must not
     // navigate into the Excel screen or attempt a CSV/main-thread fallback.
