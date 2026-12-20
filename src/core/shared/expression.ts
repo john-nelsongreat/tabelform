@@ -405,10 +405,10 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
     case 'DATE': {
       if (first === null) return { ok: true, value: null }
       const value = String(first)
-      if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return { ok: true, value: null }
+      if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return { ok: true, value: null }
       const timestamp = Date.parse(value)
       if (!Number.isFinite(timestamp)) return { ok: true, value: null }
-      if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return { ok: true, value: null }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return { ok: true, value: null }
       return { ok: true, value }
     }
     case 'YEAR':
