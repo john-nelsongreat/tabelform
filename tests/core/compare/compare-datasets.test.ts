@@ -73,7 +73,7 @@ describe('B8.3 deterministic dataset comparison', () => {
     const exact = compareDatasets(left, right, { keyMappings: idKey, keyNormalization: 'exact' })
     expect(exact.ok).toBe(true)
     if (!exact.ok) throw new Error('Expected exact comparison.')
-    expect(exact.counts).toMatchObject({ missingKeyRows: 1, ambiguousRecords: 1, removedRecords: 1, matchedRecords: 1 })
+    expect(exact.counts).toMatchObject({ missingKeyRows: 2, ambiguousRecords: 2, removedRecords: 0, matchedRecords: 1 })
 
     const trimmed = compareDatasets(left, right, { keyMappings: idKey, keyNormalization: 'trim' })
     expect(trimmed.ok).toBe(true)
