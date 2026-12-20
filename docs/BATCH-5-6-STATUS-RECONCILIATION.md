@@ -81,3 +81,42 @@ Batch 6 can be closed for the cleaning/integrity milestone after B6.1–B6.5 own
 - No writer feature is claimed for unsupported workbook content.
 - Original XLSX source bytes remain immutable.
 - No deployment, release or tag is authorized by this report.
+
+---
+
+## Current owner-acceptance and closure addendum — 2026-12-21
+
+This addendum supersedes the historical pending-owner-verification labels in the original audit tables above. The tables are retained as the audit snapshot from their original baseline; they are not the current status register.
+
+### Batch 5 — CLOSED / OWNER ACCEPTED
+
+The owner confirms the combined Batch 5–6 walkthrough was accepted. B5.1–B5.6 are closed. The B5.6 reopen-workbook defect discovered during the walkthrough was fixed in PR #83, merged as `2ecd005b2b8a02978cac655cef0e6e45d160b4f7`; the follow-up verification recorded 9/9 reopen checks passing. The original source-workbook immutability guarantee remains unchanged.
+
+### Batch 6 — CLOSED / OWNER ACCEPTED, WITH B6.6 PRODUCTION EXCEPTION
+
+B6.1–B6.5 and B6.7 are accepted and closed. B6.6's isolated preservation writer is implemented, verified and merged through PR #80 as `58976584ea81d0c70b34c1e040529cca8385554c`. Dedicated verification run `50606606211` passed all four jobs and ordinary CI run `50606606212` passed.
+
+**B6.6 is not abandoned or permanently deferred.** Its production-readiness/integration work is reopened as a separate active workstream to run alongside Batch 8. Production write-back remains disabled until the production UI/export/persistence integration, expanded workbook compatibility and physical-device Worker reliability gates are satisfied and the owner explicitly approves activation. Unsupported structures remain fail-closed.
+
+### Batch 7 — CLOSED / OWNER ACCEPTED
+
+The owner accepted Batch 7 following the actual Chromium walkthrough on `main` at `5a9215e06d97b6f6a3e8ec16342f2bfd6f24839f`. All seven areas and integrated scenarios A–D passed. The 38 Chromium screenshots, logs and 54-entry SHA-256 manifest were published in commit `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`; the manifest had zero mismatches. Targeted Batch 7 tests passed 81/81. The full monolithic Vitest/jsdom navigation limitation remains documented and does not erase the actual browser walkthrough.
+
+### Why the execution sequence was Batch 5 → Batch 6 → Batch 7
+
+This follows the approved roadmap's dependency order:
+1. Batch 5 built the independent Excel workbook model, safe inspection/preflight, worksheet extraction and project persistence.
+2. Batch 6 built worksheet-scoped cleaning/transformation operations and workbook-integrity verification on top of that engine.
+3. Batch 7 added shared profiling, measurable quality, issue detection, smart type/pattern detection, recommendations and the unified import/quality experience across CSV and Excel.
+
+Batches 0–4 established the earlier architecture, persistence, CSV/project, lineage and cleaning foundations. The move into Batches 5–7 was the planned Excel-and-quality expansion sequence, not evidence that the earlier batches were skipped or left unfinished.
+
+### B1.6 and Batch 8
+
+B1.6 remains **IN PROGRESS**, not closed and not reopened. Its analytics/visualization research exists, but chart accessibility evaluation and repository-local reproducibility of the original research remain outstanding. It does not block Batch 8; it is a dependency to resolve before Batch 9's analytics engine.
+
+Batch 8 is now the active workstream, beginning with B8.1. B6.6 production-readiness work runs in parallel as a separately scoped branch/PR and must not activate write-back prematurely.
+
+### Superseded draft
+
+Draft PR #84 is an outdated acceptance-record attempt based on the pre-B6.6-merge state. This addendum and the new consolidated closure record supersede its stale statements (including that PR #80 was unmerged).
