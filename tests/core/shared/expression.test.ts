@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   compileExpression,
+  extractExpressionColumnReferences,
   evaluateExpression,
   expressionValueToCell,
   type ExpressionColumn,
@@ -102,4 +103,20 @@ describe('safe calculated expression language', () => {
     expect(evaluateExpression(compile('NUMBER(COL("Name"))'), ['10', '20', 'not-a-number', 'TRUE'])).toEqual({ ok: true, value: null })
     expect(evaluateExpression(compile('BOOLEAN(COL("Name"))'), ['10', '20', 'maybe', 'TRUE'])).toEqual({ ok: true, value: null })
     expect(evaluateExpression(compile('DATE("2026-02-31")'), [])).toEqual({ ok: true, value: null })
+  })
+
+
+  it('extracts duplicate-header references for recipe preflight without evaluating expressions', () => {
+    expect(extractExpressionColumnReferences('CONCAT(COL("Amount"), COL("Amount", 2))')).toEqual({
+      ok: true,
+      references: [
+        { name: 'Amount', occurrence: 1 },
+        { name: 'Amount', occurrence: 2 },
+      ],
+    })
+  })
+
+  it('rejects excessive nesting before evaluation', () => {
+    const nested = '('.repeat(70) + '1' + ')'.repeat(70)
+    expect(compileExpression(nested, columns)).toMatchObject({ ok: false, errors: [{ code: 'syntax' }] })
   })
