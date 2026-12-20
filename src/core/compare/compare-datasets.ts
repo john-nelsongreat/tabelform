@@ -154,8 +154,8 @@ function normalizeKeyPart(value: string, mode: KeyNormalization): string {
   return mode === 'trim-case-insensitive' ? trimmed.toLocaleLowerCase('en-US') : trimmed
 }
 
-function isMissingKeyPart(value: string, mode: KeyNormalization): boolean {
-  return mode === 'exact' ? value.length === 0 : value.trim().length === 0
+function isMissingKeyPart(value: string): boolean {
+  return value.trim().length === 0
 }
 
 function rawKeyValues(dataset: Dataset, rowIndex: number, keyIndexes: readonly number[]): string[] {
@@ -172,7 +172,7 @@ function buildKeyIndex(
   const missing: number[] = []
   for (let rowIndex = 0; rowIndex < dataset.rows.length; rowIndex += 1) {
     const values = rawKeyValues(dataset, rowIndex, keyIndexes)
-    if (values.some((value) => isMissingKeyPart(value, mode))) {
+    if (values.some((value) => isMissingKeyPart(value))) {
       missing.push(rowIndex)
       continue
     }
