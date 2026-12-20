@@ -290,6 +290,12 @@ function matchesCondition(value: string, condition: ComparisonCondition): boolea
     if (condition.kind === 'less-than') return Number(left) < Number(right)
     return Number(left) <= Number(right)
   }
+  if (typeof left === 'string' && typeof right === 'string') {
+    if (condition.kind === 'greater-than') return left > right
+    if (condition.kind === 'greater-or-equal') return left >= right
+    if (condition.kind === 'less-than') return left < right
+    return left <= right
+  }
   return false
 }
 function replaceInsensitiveAll(value: string, find: string, replacement: string): string {
