@@ -126,6 +126,12 @@ export const conditionalTransformOperationSchema = z.object({
   ]),
 })
 
+export const addCalculatedColumnOperationSchema = z.object({
+  type: z.literal('addCalculatedColumn'),
+  name: z.string().trim().min(1).max(80),
+  expression: z.string().trim().min(1).max(1000),
+}).strict()
+
 export const operationSchema = z.discriminatedUnion('type', [
   trimOperationSchema,
   removeEmptyRowsOperationSchema,
@@ -134,6 +140,7 @@ export const operationSchema = z.discriminatedUnion('type', [
   filterRowsOperationSchema,
   sortRowsOperationSchema,
   conditionalTransformOperationSchema,
+  addCalculatedColumnOperationSchema,
 ])
 
 export type ColumnRef = z.infer<typeof columnRefSchema>
@@ -147,4 +154,5 @@ export type HandleMissingValuesOperation = z.infer<typeof handleMissingValuesOpe
 export type FilterRowsOperation = z.infer<typeof filterRowsOperationSchema>
 export type SortRowsOperation = z.infer<typeof sortRowsOperationSchema>
 export type ConditionalTransformOperation = z.infer<typeof conditionalTransformOperationSchema>
+export type AddCalculatedColumnOperation = z.infer<typeof addCalculatedColumnOperationSchema>
 export type Operation = z.infer<typeof operationSchema>
