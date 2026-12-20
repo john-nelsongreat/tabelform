@@ -61,6 +61,14 @@ function columnRefsOf(operation: unknown): unknown[] {
     return action.columns
   }
 
+  if (operation.type === 'filterRows' || operation.type === 'conditionalTransform') {
+    return [operation.column]
+  }
+
+  if (operation.type === 'sortRows' && Array.isArray(operation.keys)) {
+    return operation.keys.flatMap((key) => isRecord(key) ? [key.column] : [])
+  }
+
   return []
 }
 
@@ -203,7 +211,7 @@ function resolveOperations(
     if (parsed.data.type === 'sortRows') {
       const resolved = parsed.data.keys.map((key) => {
         const indexes = resolveColumnRefs(dataset.columns, [key.column], stepIndex, errors)
-        return indexes === null ? null : { columnIndex: indexes[0]!, direction: key.direction, dataType: key.dataType, caseSensitive: key.caseSensitive, empty: key.empty }
+        return indexes === null ? null : { columnIndex: indexes[0]!, direction: key.direction, dataType: key.dataType ?? 'text', caseSensitive: key.caseSensitive ?? false, empty: key.empty ?? 'last' }
       })
       if (resolved.every((key) => key !== null)) steps.push({ type: 'sortRows', keys: resolved as NonNullable<(typeof resolved)[number]>[] })
       continue
