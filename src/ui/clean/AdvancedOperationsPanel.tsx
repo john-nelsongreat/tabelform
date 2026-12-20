@@ -14,7 +14,7 @@ interface AdvancedOperationsPanelProps {
 }
 
 export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFormChange }: AdvancedOperationsPanelProps) {
-  const [mode, setMode] = useState<'filter' | 'sort' | 'transform'>('filter')
+  const [mode, setMode] = useState<'filter' | 'sort' | 'transform' | 'calculated'>('filter')
   const [columnId, setColumnId] = useState(columns[0]?.id ?? '')
   const [dataType, setDataType] = useState<'text' | 'number' | 'date' | 'boolean'>('text')
   const [condition, setCondition] = useState('equals')
@@ -22,6 +22,8 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
   const [empty, setEmpty] = useState<'first' | 'last'>('last')
   const [replacement, setReplacement] = useState('')
+  const [calculatedName, setCalculatedName] = useState('')
+  const [expression, setExpression] = useState('')
   const [filterConditions, setFilterConditions] = useState<FilterCondition[]>([{ columnId: columns[0]?.id ?? '', kind: 'equals', value: '', dataType: 'text' }])
   const [filterMatch, setFilterMatch] = useState<'all' | 'any'>('all')
   const [sortColumnIds, setSortColumnIds] = useState<string[]>(columns.filter((item) => !item.synthetic && item.name !== '').slice(0, 2).map((item) => item.id))
@@ -37,6 +39,10 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
   }
 
   function submit(): void {
+    if (mode === 'calculated') {
+      if (calculatedName.trim() !== '' && expression.trim() !== '') onPreview({ type: 'addCalculatedColumn', name: calculatedName, expression })
+      return
+    }
     if (mode === 'filter') {
       const conditions = filterConditions.flatMap((item) => {
         const selectedColumn = selectableColumns.find((candidate) => candidate.id === item.columnId) ?? selectableColumns[0]
@@ -79,6 +85,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
           <option value="filter">Filter rows</option>
           <option value="sort">Sort rows</option>
           <option value="transform">Conditional transform</option>
+          <option value="calculated">Calculated column</option>
         </select>
       </label>
       {mode === 'transform' && <label className="flex flex-col gap-1 text-sm">Column
@@ -88,7 +95,17 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
           ))}
         </select>
       </label>}
-      {mode === 'filter' ? (
+      {mode === 'calculated' ? (
+        <>
+          <label className="flex flex-col gap-1 text-sm">New column name
+            <input className={FIELD} value={calculatedName} onChange={(event) => update(setCalculatedName, event.target.value)} maxLength={80} />
+          </label>
+          <label className="flex flex-col gap-1 text-sm">Expression
+            <textarea className={FIELD} rows={3} value={expression} onChange={(event) => update(setExpression, event.target.value)} maxLength={1000} placeholder="NUMBER(COL(&quot;Amount&quot;)) * 1.2" />
+          </label>
+          <p className={PROSE_SMALL}>Use COL("Header", occurrence) to reference a column. Functions include NUMBER, BOOLEAN, DATE, TEXT, CONCAT, UPPER, LOWER, TRIM, LEN, ABS, ROUND, MIN, MAX, IF, COALESCE, ISBLANK, YEAR, MONTH, DAY and DAYS_BETWEEN.</p>
+        </>
+      ) : mode === 'filter' ? (
         <>
           <label className="flex flex-col gap-1 text-sm">Match conditions
             <select className={FIELD} value={filterMatch} onChange={(event) => update(setFilterMatch, event.target.value as typeof filterMatch)}>
@@ -184,7 +201,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
         </>
       )}
       {mode === 'transform' && <p className={PROSE_SMALL}>Selected: {displayName || 'No selectable column'}. Invalid typed values do not match numeric, date or boolean comparisons.</p>}
-      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={mode === 'sort' ? activeSortColumnIds.length === 0 : mode === 'filter' ? filterConditions.length === 0 || filterConditions.some((item) => !['is-blank', 'is-not-blank'].includes(item.kind) && item.value.length === 0) : column === null || selected === undefined || selected.synthetic || selected.name === '' || (!['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
+      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={mode === 'calculated' ? calculatedName.trim().length === 0 || expression.trim().length === 0 : mode === 'sort' ? activeSortColumnIds.length === 0 : mode === 'filter' ? filterConditions.length === 0 || filterConditions.some((item) => !['is-blank', 'is-not-blank'].includes(item.kind) && item.value.length === 0) : column === null || selected === undefined || selected.synthetic || selected.name === '' || (!['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
         Preview advanced operation
       </button>
     </section>
