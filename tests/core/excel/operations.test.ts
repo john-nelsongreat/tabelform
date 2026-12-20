@@ -938,7 +938,7 @@ describe('B8.2 Excel calculated columns', () => {
     expect(included.ok).toBe(true)
     if (!included.ok) throw new Error('Expected cached-value calculation to succeed.')
     expect(included.projection.view.rows.map((row) => row[3])).toEqual(['25', '40', '60'])
-    expect(included.report.warnings).toContain('Cached formula values were included by explicit choice.')
+    expect(included.report.warnings).toContain('Formula cached values were included in this derived operation. Formula expressions remain unchanged in the original workbook.')
   })
 
   test('reports per-row division errors and fails closed on unknown columns', () => {
