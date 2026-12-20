@@ -92,6 +92,7 @@ function tokenize(source: string): Token[] {
     if (/[0-9]/.test(character) || (character === '.' && /[0-9]/.test(source[index + 1] ?? ''))) {
       const match = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(source.slice(index))
       if (!match) throw new ExpressionFailure('syntax', 'Invalid numeric literal.', position)
+      if (!Number.isFinite(Number(match[0]))) throw new ExpressionFailure('syntax', 'Numeric literals must be finite.', position)
       tokens.push({ kind: 'number', value: match[0], position })
       index += match[0].length
       continue
@@ -197,7 +198,6 @@ class Parser {
 }
 
 function isNumeric(type: ValueType): boolean { return type === 'number' || type === 'null' }
-function isString(type: ValueType): boolean { return type === 'string' || type === 'date' || type === 'null' }
 function compatible(left: ValueType, right: ValueType): boolean { return left === right || left === 'null' || right === 'null' }
 
 function typecheck(
@@ -340,9 +340,17 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
     if (node.operator === 'OR' && left.value === true) return { ok: true, value: true }
     const right = evaluateNode(node.right, row)
     if (!right.ok) return right
+    if (node.operator === 'AND') {
+      if (right.value === false) return { ok: true, value: false }
+      if (left.value === null || right.value === null) return { ok: true, value: null }
+      return { ok: true, value: Boolean(left.value && right.value) }
+    }
+    if (node.operator === 'OR') {
+      if (right.value === true) return { ok: true, value: true }
+      if (left.value === null || right.value === null) return { ok: true, value: null }
+      return { ok: true, value: Boolean(left.value || right.value) }
+    }
     if (left.value === null || right.value === null) return { ok: true, value: null }
-    if (node.operator === 'AND') return { ok: true, value: Boolean(left.value && right.value) }
-    if (node.operator === 'OR') return { ok: true, value: Boolean(left.value || right.value) }
     if (['+', '-', '*', '/', '%'].includes(node.operator)) {
       if (typeof left.value !== 'number' || typeof right.value !== 'number') return { ok: false, error: { code: 'invalid-value', message: 'A numeric value was expected.' } }
       if ((node.operator === '/' || node.operator === '%') && right.value === 0) return { ok: false, error: { code: 'divide-by-zero', message: 'Division by zero is not allowed; the calculated cell is left blank.' } }
@@ -359,6 +367,19 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
       return { ok: true, value: node.operator === '>' ? left.value > right.value : node.operator === '>=' ? left.value >= right.value : node.operator === '<' ? left.value < right.value : left.value <= right.value }
     }
     return { ok: false, error: { code: 'invalid-value', message: 'The values cannot be compared.' } }
+  }
+  if (node.name === 'IF') {
+    const condition = evaluateNode(node.args[0]!, row)
+    if (!condition.ok) return condition
+    return evaluateNode(node.args[condition.value === true ? 1 : 2]!, row)
+  }
+  if (node.name === 'COALESCE') {
+    for (const argument of node.args) {
+      const result = evaluateNode(argument, row)
+      if (!result.ok) return result
+      if (result.value !== null) return result
+    }
+    return { ok: true, value: null }
   }
   const values = evaluateArgs()
   if (!Array.isArray(values)) return { ok: false, error: values }
@@ -394,12 +415,6 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
       const numbers = values.filter((value): value is number => typeof value === 'number')
       if (numbers.length === 0) return { ok: true, value: null }
       return { ok: true, value: node.name === 'MIN' ? Math.min(...numbers) : Math.max(...numbers) }
-    }
-    case 'IF':
-      return evaluateNode(node.args[values[0] === true ? 1 : 2]!, row)
-    case 'COALESCE': {
-      const index = values.findIndex((value) => value !== null)
-      return index < 0 ? { ok: true, value: null } : evaluateNode(node.args[index]!, row)
     }
     case 'ISBLANK':
       return { ok: true, value: first === null || first === '' }
