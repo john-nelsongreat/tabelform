@@ -460,6 +460,7 @@ export function CleaningWorkspace() {
         <AdvancedOperationsPanel
           columns={imported.columns}
           displayNames={displayNames}
+          onFormChange={markFormChanged}
           onPreview={(operation) => {
             showPreview(operation)
             setPreviewedAtRevision(formRevision)
