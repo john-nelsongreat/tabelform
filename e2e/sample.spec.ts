@@ -124,10 +124,8 @@ test.describe('sample data at 1440 px', () => {
     await card.getByRole('link', { name: 'Replay' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sample cleanup')
 
-    // Upload method: Playwright's setInputFiles with the same bundled file, read from the repo.
-    await page.goto(at('/clean'))
-    await page.getByRole('button', { name: 'Import' }).click()
-    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(SAMPLE_CSV)
+    // Replay stays on its own route and uses its CSV-specific file chooser.
+    await page.getByLabel('Choose a CSV file').setInputFiles(SAMPLE_CSV)
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     const result = page.getByRole('region', { name: 'Replay result' })

@@ -342,8 +342,12 @@ export function ExcelImportPage() {
     routedUnifiedFile.current = pendingUnifiedFile
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
-    navigate(`/excel?${params.toString()}`, { replace: true, state: null })
-    void readAndOpen(pendingUnifiedFile)
+    // Keep the File in route state until the Worker inspection has consumed it.
+    // Clearing state before the async read/inspect completes makes the handoff fragile
+    // across router updates and gives a reload no recoverable pending selection.
+    void readAndOpen(pendingUnifiedFile).finally(() => {
+      navigate(`/excel?${params.toString()}`, { replace: true, state: null })
+    })
   }, [location.key, location.search, navigate, pendingUnifiedFile, readAndOpen])
 
   function applyHeaderRow(): void {

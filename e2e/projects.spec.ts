@@ -146,7 +146,7 @@ test.describe('persistent projects', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\nAda,36\n'),
     })
-    await expect(page.getByRole('region', { name: 'Data table' }).getByText('Ada', { exact: true })).toBeVisible()
+    await expect(page.getByRole('table').getByText('Ada', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
@@ -636,9 +636,9 @@ test.describe('persistent projects', () => {
     await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'versioned.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
-    await expect(page.getByRole('region', { name: 'Data table' }).getByText('Ada', { exact: true })).toBeVisible()
+    await expect(page.getByRole('table').getByText('Ada', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
