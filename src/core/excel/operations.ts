@@ -55,10 +55,7 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
 
   z.object({
     type: z.literal('filterRows'),
-    columnId: z.string().min(1).max(128),
-    formulaPolicy: formulaPolicySchema,
-    keepMatches: z.boolean(),
-    condition: z.object({
+    conditions: z.array(z.object({ columnId: z.string().min(1).max(128), condition: z.object({
       kind: z.enum(['equals', 'not-equals', 'contains', 'starts-with', 'ends-with', 'greater-than', 'greater-or-equal', 'less-than', 'less-or-equal', 'is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace']),
       value: z.string().max(1000).optional(),
       dataType: z.enum(['text', 'number', 'date', 'boolean']).optional(),
@@ -68,7 +65,10 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
       if (!['is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace'].includes(condition.kind) && condition.value === undefined) {
         context.addIssue({ code: 'custom', path: ['value'], message: 'A comparison value is required for this condition.' })
       }
-    }),
+    }) })).min(1).max(16),
+    match: z.enum(['all', 'any']).optional(),
+    formulaPolicy: formulaPolicySchema,
+    keepMatches: z.boolean(),
   }).strict(),
   z.object({
     type: z.literal('sortRows'),
@@ -1020,15 +1020,23 @@ export function applyExcelWorksheetOperation(
     }
 
     case 'filterRows': {
-      const columnIndex = currentColumnIds.indexOf(parsed.data.columnId)
-      if (columnIndex < 0) return failure('unknown-column', 'The filter column no longer belongs to this worksheet projection.')
+      const conditions = parsed.data.conditions.map((item) => ({
+        columnIndex: currentColumnIds.indexOf(item.columnId),
+        condition: item.condition,
+      }))
+      if (conditions.some((item) => item.columnIndex < 0)) return failure('unknown-column', 'One or more filter columns no longer belong to this worksheet projection.')
       const keepIndexes: number[] = []
       for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
-        const semantics = cellSemanticsAt(rowIndex, columnIndex)
-        const formulaExcluded = semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells'
-        const matches = !formulaExcluded && matchesAdvancedExcelCondition(
-          projection.view.rows[rowIndex]![columnIndex] ?? '', semantics, parsed.data.condition,
-        )
+        const conditionResults = conditions.map((item) => {
+          const semantics = cellSemanticsAt(rowIndex, item.columnIndex)
+          const formulaExcluded = semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells'
+          return !formulaExcluded && matchesAdvancedExcelCondition(
+            projection.view.rows[rowIndex]![item.columnIndex] ?? '', semantics, item.condition,
+          )
+        })
+        const matches = (parsed.data.match ?? 'all') === 'all'
+          ? conditionResults.every(Boolean)
+          : conditionResults.some(Boolean)
         if (matches === parsed.data.keepMatches) keepIndexes.push(rowIndex)
         else rowsAffected += 1
       }
