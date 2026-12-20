@@ -288,7 +288,7 @@ export function ExcelImportPage() {
     setReadingFile(true)
     try {
       const fileName = 'fileName' in file ? file.fileName : file.name
-      const fileBytes = 'bytes' in file ? file.bytes : await readFileBytes(file)
+      const fileBytes = 'fileName' in file ? file.bytes : await readFileBytes(file)
       if (request !== fileReadRequest.current) return
       setPendingInspectionFile({ fileName, bytes: fileBytes })
       const revision = nextRevision()

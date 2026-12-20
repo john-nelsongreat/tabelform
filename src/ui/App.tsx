@@ -98,7 +98,6 @@ function CsvImportRoute() {
 
 function ExcelImportRoute() {
   const [params] = useSearchParams()
-  const { state } = useLocation()
   const projectRestore = params.has('projectId') && params.has('workbookId')
   return params.get('unified') === '1' || projectRestore
     ? (
