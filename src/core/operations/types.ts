@@ -45,6 +45,7 @@ export interface StepNote {
 export interface CalculationCellError {
   rowSource: number
   columnId: string
+  columnName: string
   code: 'divide-by-zero' | 'numeric-overflow' | 'invalid-value'
   message: string
 }
@@ -64,6 +65,7 @@ export interface StepReport {
   /** Only present when the step observed whitespace-only cells in its selected columns. */
   notes?: StepNote[]
   columnsAdded?: number
+  addedColumnName?: string
   calculationErrors?: CalculationCellError[]
   calculationErrorCount?: number
 }
