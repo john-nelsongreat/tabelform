@@ -729,8 +729,9 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     workbookRevision,
   ])
 
-  // Leaving the screen abandons in-flight Worker work. No main-thread parse exists.
-  useEffect(() => () => engine.cancelPending(), [engine])
+  // Leaving the screen releases the dedicated Worker, including when it is idle.
+  // cancelPending preserves an idle Worker so inspection and extraction can share it.
+  useEffect(() => () => engine.dispose(), [engine])
 
   const openFile = useCallback(
     (nextFileName: string, fileBytes: Uint8Array) => {
