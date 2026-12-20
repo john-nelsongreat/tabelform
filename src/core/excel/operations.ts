@@ -1465,10 +1465,10 @@ export function applyExcelWorksheetOperation(
             : compiled.expression.resultType === 'boolean' ? 'boolean' as const : 'text' as const,
       }
       const rows = projection.view.rows.map((row, rowIndex) => {
-        const evaluationRow = [...row]
+        const evaluationRow: (string | null)[] = [...row]
         if (operation.formulaPolicy === 'exclude-formula-cells') {
           for (const columnIndex of dependencyIndexes) {
-            if (cellSemanticsAt(rowIndex, columnIndex).formula) evaluationRow[columnIndex] = ''
+            if (cellSemanticsAt(rowIndex, columnIndex).formula) evaluationRow[columnIndex] = null
           }
         }
         const result = evaluateExpression(compiled.expression, evaluationRow)
