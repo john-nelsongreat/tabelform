@@ -736,7 +736,7 @@ describe('B8.1 advanced operation recipe compatibility', () => {
   it('preflights filter, sort and conditional transformation column references', () => {
     const recipe = makeRecipe({
       operations: [
-        { type: 'filterRows', column: { name: 'missing-filter', occurrence: 1 }, condition: { kind: 'equals', value: 'x' }, keepMatches: true },
+        { type: 'filterRows', conditions: [{ column: { name: 'missing-filter', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } }], match: 'all', keepMatches: true },
         { type: 'sortRows', keys: [{ column: { name: 'missing-sort', occurrence: 1 }, direction: 'ascending' }] },
         { type: 'conditionalTransform', column: { name: 'missing-transform', occurrence: 1 }, condition: { kind: 'is-blank' }, action: { kind: 'set-value', value: 'x' } },
       ],
