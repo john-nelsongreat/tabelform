@@ -272,7 +272,7 @@ describe('B6.1 worksheet-scoped structural operations', () => {
   })
 
   test('does not mutate the source projection', () => {
-    const projection = makeProjection()
+    const projection = { ...makeProjection(), cellSemanticsComplete: true }
     const before = JSON.stringify(projection)
     const result = apply({ type: 'removeRows', sourceRows: [3] }, projection)
     expect(result.ok).toBe(true)
