@@ -324,7 +324,7 @@ function parseIsoDate(value: string): string | null {
   const timestamp = Date.parse(value)
   if (!Number.isFinite(timestamp)) return null
   if (/^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return null
-  return value
+  return new Date(timestamp).toISOString()
 }
 
 function parseNumber(value: string): number | null {
@@ -425,15 +425,8 @@ function evaluateNode(node: TypedNode, row: readonly (string | null)[]): Evaluat
       if (typeof first === 'boolean' || first === null) return { ok: true, value: first }
       const booleanValue = String(first).trim().toLocaleLowerCase('en-US')
       return { ok: true, value: booleanValue === 'true' || booleanValue === '1' ? true : booleanValue === 'false' || booleanValue === '0' ? false : null }
-    case 'DATE': {
-      if (first === null) return { ok: true, value: null }
-      const value = String(first)
-      if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return { ok: true, value: null }
-      const timestamp = Date.parse(value)
-      if (!Number.isFinite(timestamp)) return { ok: true, value: null }
-      if (/^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return { ok: true, value: null }
-      return { ok: true, value }
-    }
+    case 'DATE':
+      return { ok: true, value: first === null ? null : parseIsoDate(String(first)) }
     case 'YEAR':
     case 'MONTH':
     case 'DAY': {
