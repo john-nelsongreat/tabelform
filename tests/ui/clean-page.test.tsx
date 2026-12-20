@@ -696,7 +696,7 @@ describe('cleaning workspace navigation', () => {
 describe('B8.2 calculated column preview', () => {
   it('previews and explicitly adds a calculated column to the CSV cleaning result', async () => {
     const harness = setup()
-    await harness.openCsv('id,amount\\n1,10\\n2,5')
+    await harness.openCsv('id,amount\n1,10\n2,5')
 
     fireEvent.change(screen.getByLabelText('Advanced operation'), { target: { value: 'calculated' } })
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Double amount' } })
@@ -719,7 +719,7 @@ describe('B8.2 calculated column preview', () => {
 
   it('shows calculated-cell errors by imported record and output column in the preview', async () => {
     const harness = setup()
-    await harness.openCsv('id,amount\\n1,10\\n2,20')
+    await harness.openCsv('id,amount\n1,10\n2,20')
 
     fireEvent.change(screen.getByLabelText('Advanced operation'), { target: { value: 'calculated' } })
     fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Division' } })
