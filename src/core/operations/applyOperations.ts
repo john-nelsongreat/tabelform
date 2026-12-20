@@ -255,20 +255,20 @@ function typedValue(value: string, dataType: 'text' | 'number' | 'date' | 'boole
   return normalized === 'true' || normalized === '1' ? true : normalized === 'false' || normalized === '0' ? false : null
 }
 function matchesCondition(value: string, condition: ComparisonCondition): boolean {
-  const candidate = condition.trimValues ? value.trim() : value
+  const candidate = (condition.trimValues ?? false) ? value.trim() : value
   if (condition.kind === 'is-blank') return candidate === ''
   if (condition.kind === 'is-not-blank') return candidate !== ''
   const target = condition.value ?? ''
   if (['contains', 'starts-with', 'ends-with', 'equals', 'not-equals'].includes(condition.kind)) {
-    const left = normalizedValue(candidate, false, condition.caseSensitive)
-    const right = normalizedValue(target, false, condition.caseSensitive)
+    const left = normalizedValue(candidate, false, condition.caseSensitive ?? true)
+    const right = normalizedValue(target, false, condition.caseSensitive ?? true)
     if (condition.kind === 'contains') return left.includes(right)
     if (condition.kind === 'starts-with') return left.startsWith(right)
     if (condition.kind === 'ends-with') return left.endsWith(right)
     return condition.kind === 'equals' ? left === right : left !== right
   }
-  const left = typedValue(candidate, condition.dataType)
-  const right = typedValue(target, condition.dataType)
+  const left = typedValue(candidate, condition.dataType ?? 'text')
+  const right = typedValue(target, condition.dataType ?? 'text')
   if (left === null || right === null || typeof left !== typeof right) return false
   if (condition.kind === 'greater-than') return left > right
   if (condition.kind === 'greater-or-equal') return left >= right
@@ -289,15 +289,15 @@ function replaceInsensitiveAll(value: string, find: string, replacement: string)
   return output
 }
 function compareSortValues(left: string, right: string, key: Extract<ResolvedStep, { type: 'sortRows' }>['keys'][number]): number {
-  const a = typedValue(left, key.dataType)
-  const b = typedValue(right, key.dataType)
+  const a = typedValue(left, key.dataType ?? 'text')
+  const b = typedValue(right, key.dataType ?? 'text')
   if (a === null || b === null) {
     if (a === null && b === null) return 0
-    return a === null ? (key.empty === 'first' ? -1 : 1) : (key.empty === 'first' ? 1 : -1)
+    return a === null ? ((key.empty ?? 'last') === 'first' ? -1 : 1) : (key.empty === 'first' ? 1 : -1)
   }
   if (typeof a === 'string' && typeof b === 'string') {
-    const av = key.caseSensitive ? a : a.toLocaleLowerCase('en-US')
-    const bv = key.caseSensitive ? b : b.toLocaleLowerCase('en-US')
+    const av = (key.caseSensitive ?? false) ? a : a.toLocaleLowerCase('en-US')
+    const bv = (key.caseSensitive ?? false) ? b : b.toLocaleLowerCase('en-US')
     return av < bv ? -1 : av > bv ? 1 : 0
   }
   return a < b ? -1 : a > b ? 1 : 0
@@ -396,10 +396,10 @@ export function applyOperations(
           let after = before
           if (step.action.kind === 'set-value') after = step.action.value
           else {
-            const source = step.action.caseSensitive ? before : before.toLocaleLowerCase('en-US')
-            const find = step.action.caseSensitive ? step.action.find : step.action.find.toLocaleLowerCase('en-US')
-            if (step.action.replaceAll) {
-              if (step.action.caseSensitive) after = before.split(step.action.find).join(step.action.replace)
+            const source = (step.action.caseSensitive ?? true) ? before : before.toLocaleLowerCase('en-US')
+            const find = (step.action.caseSensitive ?? true) ? step.action.find : step.action.find.toLocaleLowerCase('en-US')
+            if (step.action.replaceAll ?? true) {
+              if (step.action.caseSensitive ?? true) after = before.split(step.action.find).join(step.action.replace)
               else {
                 after = replaceInsensitiveAll(before, step.action.find, step.action.replace)
               }
