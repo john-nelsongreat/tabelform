@@ -84,12 +84,12 @@ test.describe('interrupted-write recovery', () => {
       expect(projectId).not.toBe('')
 
       await page.getByRole('link', { name: 'Import file to project' }).click()
-      // A single quoted 30 MiB cell keeps parsing fast while exercising the real
-      // source-file write path. The init script also queues a 96 MiB blocker in
-      // the same transaction so the process kill is guaranteed to land before
-      // that transaction can commit.
+      // A single quoted 2 MiB cell crosses the sourceQueued observation threshold
+      // without making CSV parsing dominate this transaction-atomicity test. The
+      // init script queues a 96 MiB blocker in the same transaction so the process
+      // kill is still forced to occur before that transaction can commit.
       const csvPath = testInfo.outputPath('interrupted.csv')
-      const cell = 'x'.repeat(30 * 1024 * 1024)
+      const cell = 'x'.repeat(2 * 1024 * 1024)
       await writeFile(csvPath, `value\n"${cell}"\n`, 'utf8')
       await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(csvPath)
       await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible({ timeout: 60_000 })
