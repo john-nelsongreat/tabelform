@@ -18,7 +18,8 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   const [direction, setDirection] = useState<'ascending' | 'descending'>('ascending')
   const [empty, setEmpty] = useState<'first' | 'last'>('last')
   const [replacement, setReplacement] = useState('')
-  const selected = columns.find((column) => column.id === columnId)
+  const selectableColumns = columns.filter((item) => !item.synthetic && item.name !== '')
+  const selected = selectableColumns.find((column) => column.id === columnId) ?? selectableColumns[0]
   const displayName = selected ? displayNames[columns.indexOf(selected)] ?? selected.name : ''
   const column = selected ? { name: selected.name, occurrence: selected.occurrence } : null
 
@@ -56,8 +57,8 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
         </select>
       </label>
       <label className="flex flex-col gap-1 text-sm">Column
-        <select className={FIELD} value={columnId} onChange={(event) => setColumnId(event.target.value)}>
-          {columns.filter((item) => !item.synthetic && item.name !== '').map((item) => (
+        <select className={FIELD} value={selected?.id ?? ''} onChange={(event) => setColumnId(event.target.value)}>
+          {selectableColumns.map((item) => (
             <option key={item.id} value={item.id}>{displayNames[columns.indexOf(item)] ?? item.name}</option>
           ))}
         </select>
