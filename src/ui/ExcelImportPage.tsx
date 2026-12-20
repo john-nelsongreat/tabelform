@@ -137,6 +137,8 @@ export function ExcelImportPage() {
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
   const routedUnifiedFile = useRef<File | null>(null)
+  const routedUnifiedTask = useRef<Promise<void> | null>(null)
+  const unifiedImportEffectLifecycle = useRef(0)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [pendingInspectionFile, setPendingInspectionFile] = useState<{ fileName: string; bytes: Uint8Array } | null>(null)
   const [readingFile, setReadingFile] = useState(false)
@@ -347,25 +349,37 @@ export function ExcelImportPage() {
   )
 
   useEffect(() => {
-    if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
-    routedUnifiedFile.current = pendingUnifiedFile
+    const lifecycle = ++unifiedImportEffectLifecycle.current
+    if (pendingUnifiedFile !== null && routedUnifiedFile.current !== pendingUnifiedFile) {
+      routedUnifiedFile.current = pendingUnifiedFile
+      routedUnifiedTask.current = readAndOpen(pendingUnifiedFile)
+    }
+
     let active = true
-    const params = new URLSearchParams(location.search)
-    params.set('unified', '1')
-    // Keep the File in route state until Worker inspection has consumed it.
-    // React StrictMode replays effects: release the ref so the replay can start a
-    // fresh request. Request revisions make the first attempt stale; the provider
-    // defers Worker disposal so both attempts can safely share the same Worker.
-    void readAndOpen(pendingUnifiedFile).finally(() => {
-      if (active) navigate(`/excel?${params.toString()}`, { replace: true, state: null })
-    })
+    const task = pendingUnifiedFile !== null && routedUnifiedFile.current === pendingUnifiedFile
+      ? routedUnifiedTask.current
+      : null
+    if (task !== null) {
+      const params = new URLSearchParams(location.search)
+      params.set('unified', '1')
+      // Keep the File in route state until Worker inspection has consumed it.
+      // StrictMode's effect replay attaches to the same task instead of inspecting twice.
+      void task.finally(() => {
+        if (active) navigate(`/excel?${params.toString()}`, { replace: true, state: null })
+      })
+    }
+
     return () => {
       active = false
-      if (routedUnifiedFile.current === pendingUnifiedFile) routedUnifiedFile.current = null
-      // Do not invalidate the request during StrictMode's immediate effect replay;
-      // a real unmount has no matching setup to restore the route payload.
+      // A real unmount has no matching setup; StrictMode immediately increments the
+      // lifecycle and keeps the in-flight task alive for the replayed effect.
       queueMicrotask(() => {
-        if (routedUnifiedFile.current !== pendingUnifiedFile) fileReadRequest.current += 1
+        if (unifiedImportEffectLifecycle.current !== lifecycle) return
+        if (pendingUnifiedFile !== null && routedUnifiedFile.current === pendingUnifiedFile) {
+          routedUnifiedFile.current = null
+          routedUnifiedTask.current = null
+          fileReadRequest.current += 1
+        }
       })
     }
   }, [location.key, location.search, navigate, pendingUnifiedFile, readAndOpen])
