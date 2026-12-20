@@ -775,11 +775,13 @@ Excel formula dependencies are excluded as null by default; cached values are us
 **Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests and deterministic calculation tests.
 
 ### B8.3 — Implement dataset comparison
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — DETERMINISTIC KEY-BASED COMPARISON**
 
-Compare two dataset versions or files using user-selected key columns or a clearly explained row identity strategy. Report added, removed and changed records, changed columns and structural differences. Handle duplicate keys and ambiguous matching explicitly; do not silently pair incorrect records.
+Implementation is underway on `batch8-3-dataset-comparison`. The comparison engine uses explicit one-column or composite key mappings and reports added, removed, changed and unchanged records, changed cells/columns, and added/removed schema columns. Matching is exact by default; trim and en-US case-insensitive normalization are explicit choices. Blank key components and duplicate keys are reported as ambiguous and are never silently paired. Row references are 1-based data-record positions. Output samples are bounded while aggregate counts remain exact.
 
-**Required verification:** Deterministic fixtures for every difference type, duplicate/missing key cases, large-data performance and correct source-row references.
+The first UI surface compares two CSV files. Excel/project-version comparison can be added through the same Dataset contract in a later integration step; this task does not alter source datasets.
+
+**Required verification:** Deterministic fixtures for every difference type, duplicate/missing key cases, composite keys, structural differences, large-data performance, bounded samples and correct source-row references.
 
 ### B8.4 — Implement dataset append/union
 [ ] **NOT STARTED**
