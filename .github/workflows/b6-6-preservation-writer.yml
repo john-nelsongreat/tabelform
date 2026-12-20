@@ -1,0 +1,505 @@
+name: B6.6 existing-workbook preservation writer
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "crates/xlsx-preservation-writer/**"
+      - "scripts/b6-6-preservation-writer/**"
+      - "testdata/b6-6-preservation-writer/**"
+      - "testdata/b6-6-corpus/**"
+      - "docs/B6.6-EXISTING-WORKBOOK-PRESERVATION-*.md"
+      - ".github/workflows/b6-6-preservation-writer.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b6-6-preservation-writer-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  rust-quality:
+    name: Rust fmt, clippy, tests, dependency authority
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      EVIDENCE: ${{ github.workspace }}/evidence/rust-quality
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Record tested revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          tested="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          {
+            echo "tested=$tested"
+            echo "expected=$expected"
+            echo "event=${{ github.event_name }}"
+            echo "pr=${{ github.event.pull_request.number }}"
+            echo "head_ref=${{ github.event.pull_request.head.ref }}"
+            echo "head_sha=${{ github.event.pull_request.head.sha }}"
+            echo "base_sha=${{ github.event.pull_request.base.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "sha=${{ github.sha }}"
+          } | tee "$EVIDENCE/tested-head.txt"
+          test "$tested" = "$expected"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format check
+        run: cargo fmt --manifest-path crates/xlsx-preservation-writer/Cargo.toml -- --check
+
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --manifest-path crates/xlsx-preservation-writer/Cargo.toml --all-targets -- -D warnings
+
+      - name: Rust unit and integration tests
+        run: cargo test --manifest-path crates/xlsx-preservation-writer/Cargo.toml
+
+      - name: Release build
+        run: cargo build --release --manifest-path crates/xlsx-preservation-writer/Cargo.toml
+
+      - name: Record dependency tree and metadata
+        run: |
+          set -euo pipefail
+          cargo tree --manifest-path crates/xlsx-preservation-writer/Cargo.toml \
+            > "$EVIDENCE/cargo-tree.txt"
+          cargo metadata --manifest-path crates/xlsx-preservation-writer/Cargo.toml --format-version 1 \
+            > "$EVIDENCE/cargo-metadata.json"
+          cp crates/xlsx-preservation-writer/Cargo.lock "$EVIDENCE/Cargo.lock"
+
+      - name: Enforce package authority (no zipcore/Rust zip package authority)
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          with open("crates/xlsx-preservation-writer/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          packages = sorted({package["name"] for package in lock["package"]})
+          forbidden = [
+              name
+              for name in packages
+              if name == "zip"
+              or name == "zipcore"
+              or name.startswith("zipcore")
+              or name in {"async_zip", "rc-zip", "zip-rs", "zip-extract"}
+          ]
+          if forbidden:
+              raise SystemExit(f"forbidden ZIP package authority in Cargo.lock: {forbidden}")
+          with open("crates/xlsx-preservation-writer/Cargo.toml", encoding="utf-8") as handle:
+              manifest = handle.read()
+          for token in ("zip =", "zipcore", "zip-rs"):
+              if token in manifest:
+                  raise SystemExit(f"forbidden dependency token in Cargo.toml: {token}")
+          print("Cargo.lock packages:", packages)
+          PY
+
+      - name: Verify crate is not integrated into production
+        run: |
+          set -euo pipefail
+          if git grep -n -E "preservation-writer|preservation_writer|preserveEditCell" -- \
+            src tests e2e package.json; then
+            echo "production application references the isolated preservation writer" >&2
+            exit 1
+          fi
+          echo "production application has no preservation-writer references"
+
+      - name: Upload Rust evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-preservation-rust-evidence
+          path: evidence/rust-quality/
+          if-no-files-found: error
+          retention-days: 30
+
+  fixtures-oracles:
+    name: Fixtures, raw records, OpenPyXL, LibreOffice, corpus
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      EVIDENCE: ${{ github.workspace }}/evidence/fixtures-oracles
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Record tested revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          tested="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          {
+            echo "tested=$tested"
+            echo "expected=$expected"
+            echo "event=${{ github.event_name }}"
+            echo "pr=${{ github.event.pull_request.number }}"
+            echo "head_ref=${{ github.event.pull_request.head.ref }}"
+            echo "head_sha=${{ github.event.pull_request.head.sha }}"
+            echo "base_sha=${{ github.event.pull_request.base.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "sha=${{ github.sha }}"
+          } | tee "$EVIDENCE/tested-head.txt"
+          test "$tested" = "$expected"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.15"
+
+      - name: Install independent workbook oracles
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+          python --version | tee "$EVIDENCE/python-version.txt"
+          node --version | tee "$EVIDENCE/node-version.txt"
+
+      - name: Install LibreOffice
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libreoffice-calc
+          soffice --version | tee "$EVIDENCE/libreoffice-version.txt"
+
+      - name: Build preservation writer CLI
+        run: |
+          set -euo pipefail
+          cargo build --release --manifest-path crates/xlsx-preservation-writer/Cargo.toml
+          mkdir -p "$EVIDENCE/bin"
+          cp crates/xlsx-preservation-writer/target/release/tabelform-preservation-writer "$EVIDENCE/bin/"
+
+      - name: Verify deterministic fixture generation
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/build-fixtures.py --check \
+            | tee "$EVIDENCE/fixture-check.json"
+
+      - name: Capture regenerated fixture diagnostics on failure
+        if: failure()
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/build-fixtures.py \
+            --output-dir "$EVIDENCE/regenerated"
+          python - "$EVIDENCE/regenerated/fixtures/positive-feature-rich.xlsx" <<'PY'
+          import hashlib
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          committed = Path("testdata/b6-6-preservation-writer/fixtures/positive-feature-rich.xlsx")
+          regenerated = Path(sys.argv[1])
+
+          def parts(path):
+              with zipfile.ZipFile(path) as archive:
+                  return {name: archive.read(name) for name in archive.namelist()}
+
+          left, right = parts(committed), parts(regenerated)
+          changes = []
+          for name in sorted(set(left) | set(right)):
+              a, b = left.get(name), right.get(name)
+              if a == b:
+                  continue
+              first_diff = None
+              if a is not None and b is not None:
+                  first_diff = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+              changes.append({
+                  "part": name,
+                  "committedBytes": None if a is None else len(a),
+                  "regeneratedBytes": None if b is None else len(b),
+                  "committedSha256": None if a is None else hashlib.sha256(a).hexdigest(),
+                  "regeneratedSha256": None if b is None else hashlib.sha256(b).hexdigest(),
+                  "firstDifferingByte": first_diff,
+              })
+          print(json.dumps({
+              "committedWorkbookBytes": committed.stat().st_size,
+              "regeneratedWorkbookBytes": regenerated.stat().st_size,
+              "changedParts": changes,
+          }, indent=2))
+          PY
+
+      - name: Verify CLI inspect/edit outcomes and raw records
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-fixtures.py \
+            --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
+            --output-dir "$EVIDENCE" \
+            --report "$EVIDENCE/verify-report.json" | tee "$EVIDENCE/verify-summary.json"
+          python scripts/b6-6-preservation-writer/verify-edited-outputs.py \
+            --edited-dir "$EVIDENCE/edited" \
+            --report "$EVIDENCE/edited-outputs-report.json"
+
+      - name: Independent OpenPyXL reopen verification
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-reopen-verify.py \
+            --edited-dir "$EVIDENCE/edited" \
+            --report "$EVIDENCE/openpyxl-report.json"
+
+      - name: Independent LibreOffice reopen verification
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/libreoffice-reopen-verify.py \
+            --edited-dir "$EVIDENCE/edited" \
+            --work-dir "$EVIDENCE/libreoffice-work" \
+            --report "$EVIDENCE/libreoffice-report.json"
+
+      - name: Download and verify pinned public corpus
+        run: |
+          set -euo pipefail
+          npm run corpus:download | tee "$EVIDENCE/corpus-download.log"
+          npm run corpus:verify | tee "$EVIDENCE/corpus-verify.json"
+
+      - name: Corpus preserve-or-refuse harness
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/corpus-preserve-or-refuse.py \
+            --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
+            --output-dir "$EVIDENCE/corpus" \
+            --report "$EVIDENCE/corpus-report.json" | tee "$EVIDENCE/corpus-summary.json"
+
+      - name: Confirm committed fixtures and corpus manifest were not mutated
+        run: |
+          set -euo pipefail
+          git diff --exit-code -- testdata/b6-6-preservation-writer testdata/b6-6-corpus
+          test -z "$(git status --porcelain -- testdata/b6-6-preservation-writer testdata/b6-6-corpus)"
+          python scripts/b6-6-preservation-writer/build-fixtures.py --check > "$EVIDENCE/fixture-check-after.json"
+
+      - name: Upload fixture/oracle evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-preservation-fixtures-evidence
+          path: evidence/fixtures-oracles/
+          if-no-files-found: error
+          retention-days: 30
+
+  browser-worker:
+    name: Chromium Worker WASM integration, cancellation, memory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      EVIDENCE: ${{ github.workspace }}/evidence/browser-worker
+      PLAYWRIGHT_MODULE: ${{ github.workspace }}/node_modules/playwright/index.mjs
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Record tested revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          tested="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          {
+            echo "tested=$tested"
+            echo "expected=$expected"
+            echo "event=${{ github.event_name }}"
+            echo "pr=${{ github.event.pull_request.number }}"
+            echo "head_ref=${{ github.event.pull_request.head.ref }}"
+            echo "head_sha=${{ github.event.pull_request.head.sha }}"
+            echo "base_sha=${{ github.event.pull_request.base.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "sha=${{ github.sha }}"
+          } | tee "$EVIDENCE/tested-head.txt"
+          test "$tested" = "$expected"
+
+      - name: Set up Rust toolchain and WASM target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13.15"
+
+      - name: Install Playwright and independent workbook verifier
+        run: |
+          set -euo pipefail
+          npm ci
+          npx playwright install --with-deps chromium
+          python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
+          node --version | tee "$EVIDENCE/node-version.txt"
+          python --version | tee "$EVIDENCE/python-version.txt"
+          npx playwright --version | tee "$EVIDENCE/playwright-version.txt"
+
+      - name: Build and bind preservation writer WASM
+        run: |
+          set -euo pipefail
+          manifest="crates/xlsx-preservation-writer/Cargo.toml"
+          cargo build --release --target wasm32-unknown-unknown --lib --manifest-path "$manifest"
+          wasm_path="crates/xlsx-preservation-writer/target/wasm32-unknown-unknown/release/tabelform_xlsx_preservation_writer.wasm"
+          stat -c '%n %s bytes' "$wasm_path" | tee "$EVIDENCE/wasm-size.txt"
+          wasm_bindgen_version=$(python - <<'PY'
+          import tomllib
+          with open("crates/xlsx-preservation-writer/Cargo.lock", "rb") as handle:
+              lock = tomllib.load(handle)
+          print(next(p["version"] for p in lock["package"] if p["name"] == "wasm-bindgen"))
+          PY
+          )
+          echo "wasm-bindgen $wasm_bindgen_version" | tee "$EVIDENCE/wasm-bindgen-version.txt"
+          cargo install wasm-bindgen-cli --version "$wasm_bindgen_version" --locked
+          mkdir -p "$EVIDENCE/pkg"
+          wasm-bindgen --target web --out-name preservation_writer \
+            --out-dir "$EVIDENCE/pkg" "$wasm_path"
+          ls -l "$EVIDENCE/pkg" | tee "$EVIDENCE/pkg-files.txt"
+
+      - name: Build deterministic load fixture
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/build-load-fixture.py \
+            --rows 15000 --output "$EVIDENCE/load-fixture.xlsx" \
+            | tee "$EVIDENCE/load-fixture.json"
+
+      - name: Run Chromium Worker inspect/edit/cancel/memory suite
+        env:
+          B6_6_LOAD_FIXTURE: ${{ github.workspace }}/evidence/browser-worker/load-fixture.xlsx
+        run: |
+          set -euo pipefail
+          node scripts/b6-6-preservation-writer/browser-smoke.mjs \
+            "$EVIDENCE/pkg" \
+            testdata/b6-6-preservation-writer/fixtures \
+            testdata/b6-6-preservation-writer/manifest.json \
+            "$EVIDENCE/edited" \
+            "$EVIDENCE/browser-report.json" \
+            | tee "$EVIDENCE/browser-summary.json"
+
+      - name: Independently verify browser-produced outputs
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-edited-outputs.py \
+            --edited-dir "$EVIDENCE/edited" \
+            --report "$EVIDENCE/browser-edited-outputs-report.json"
+          python scripts/b6-6-preservation-writer/openpyxl-reopen-verify.py \
+            --edited-dir "$EVIDENCE/edited" \
+            --report "$EVIDENCE/browser-openpyxl-report.json"
+          python scripts/b6-6-preservation-writer/raw_record_verify.py \
+            "$EVIDENCE/load-fixture.xlsx" \
+            "$EVIDENCE/edited/load-fixture-edited.xlsx" \
+            --cell B2 > "$EVIDENCE/load-fixture-raw-record.json"
+          python - <<'PY'
+          import openpyxl
+          source = openpyxl.load_workbook("evidence/browser-worker/load-fixture.xlsx", data_only=False)
+          edited = openpyxl.load_workbook("evidence/browser-worker/edited/load-fixture-edited.xlsx", data_only=False)
+          assert source.sheetnames == edited.sheetnames == ["Data"]
+          assert edited["Data"]["B2"].value == "Tabelform load fixture edit"
+          source_cells = sum(1 for row in source["Data"].iter_rows() for cell in row if cell.value is not None)
+          edited_cells = sum(1 for row in edited["Data"].iter_rows() for cell in row if cell.value is not None)
+          assert source_cells == edited_cells, (source_cells, edited_cells)
+          print({"loadFixtureCells": edited_cells, "editedCell": edited["Data"]["B2"].value})
+          PY
+
+      - name: Upload browser Worker evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-preservation-browser-evidence
+          path: evidence/browser-worker/
+          if-no-files-found: error
+          retention-days: 30
+
+  app-verification:
+    name: App typecheck, lint, tests, build, scope and dist guards
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      EVIDENCE: ${{ github.workspace }}/evidence/app
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Record tested revision
+        run: |
+          set -euo pipefail
+          mkdir -p "$EVIDENCE"
+          tested="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          {
+            echo "tested=$tested"
+            echo "expected=$expected"
+            echo "event=${{ github.event_name }}"
+            echo "pr=${{ github.event.pull_request.number }}"
+            echo "head_ref=${{ github.event.pull_request.head.ref }}"
+            echo "head_sha=${{ github.event.pull_request.head.sha }}"
+            echo "base_sha=${{ github.event.pull_request.base.sha }}"
+            echo "ref=${{ github.ref }}"
+            echo "sha=${{ github.sha }}"
+          } | tee "$EVIDENCE/tested-head.txt"
+          test "$tested" = "$expected"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify isolated writer is not imported by production code
+        run: |
+          set -euo pipefail
+          if git grep -n -E "preservation-writer|preservation_writer|preserveEditCell" -- \
+            src tests e2e package.json; then
+            echo "production application references the isolated preservation writer" >&2
+            exit 1
+          fi
+          echo "production application has no preservation-writer references" | tee "$EVIDENCE/production-isolation.txt"
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and integration tests
+        run: npm run test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Scope guard
+        run: npm run check:scope
+
+      - name: Dist guard
+        run: npm run check:dist
+
+      - name: Upload app verification evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-preservation-app-evidence
+          path: evidence/app/
+          if-no-files-found: error
+          retention-days: 30

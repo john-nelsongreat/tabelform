@@ -1,0 +1,1219 @@
+use std::borrow::Cow;
+use std::ops::Range;
+
+use crate::error::{ErrorCode, PreservationError, Result, err};
+use crate::limits::Limits;
+use crate::xml::{AttrIter, XmlEvent, escape_xml_text, scan_xml};
+
+pub const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum CellValue {
+    Blank,
+    Number(f64),
+    Boolean(bool),
+    Text(String),
+}
+
+impl CellValue {
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Blank => "blank",
+            Self::Number(_) => "number",
+            Self::Boolean(_) => "boolean",
+            Self::Text(_) => "text",
+        }
+    }
+
+    pub fn parse(kind: &str, raw: &str) -> Result<Self> {
+        match kind {
+            "blank" | "empty" => Ok(Self::Blank),
+            "text" | "string" | "inlineStr" => Ok(Self::Text(raw.to_owned())),
+            "number" | "numeric" => {
+                let number = raw.parse::<f64>().map_err(|_| {
+                    PreservationError::new(
+                        ErrorCode::InvalidArgument,
+                        format!("invalid numeric cell value {raw:?}"),
+                    )
+                })?;
+                if !number.is_finite() {
+                    return err(ErrorCode::InvalidArgument, "cell number must be finite");
+                }
+                Ok(Self::Number(number))
+            }
+            "boolean" | "bool" => match raw.to_ascii_lowercase().as_str() {
+                "true" | "1" => Ok(Self::Boolean(true)),
+                "false" | "0" => Ok(Self::Boolean(false)),
+                _ => err(
+                    ErrorCode::InvalidArgument,
+                    format!("invalid boolean cell value {raw:?}; expected true or false"),
+                ),
+            },
+            other => err(
+                ErrorCode::InvalidArgument,
+                format!("unsupported cell value type {other:?}"),
+            ),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CellRef {
+    row: u32,
+    col: u32,
+}
+
+impl CellRef {
+    fn canonical(self) -> String {
+        let mut col = self.col;
+        let mut letters = Vec::new();
+        while col > 0 {
+            let remainder = (col - 1) % 26;
+            letters.push((b'A' + remainder as u8) as char);
+            col = (col - 1) / 26;
+        }
+        letters.reverse();
+        let mut out: String = letters.into_iter().collect();
+        out.push_str(&self.row.to_string());
+        out
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CellRange {
+    start: CellRef,
+    end: CellRef,
+}
+
+impl CellRange {
+    fn contains(self, cell: CellRef) -> bool {
+        cell.row >= self.start.row
+            && cell.row <= self.end.row
+            && cell.col >= self.start.col
+            && cell.col <= self.end.col
+    }
+}
+
+fn parse_cell_ref(raw: &str) -> Result<CellRef> {
+    if raw.is_empty() || raw.contains('$') {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("invalid cell reference {raw:?}"),
+        );
+    }
+    let bytes = raw.as_bytes();
+    let mut pos = 0;
+    while pos < bytes.len() && bytes[pos].is_ascii_alphabetic() {
+        pos += 1;
+    }
+    if pos == 0 || pos > 3 || pos == bytes.len() {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("invalid cell reference {raw:?}"),
+        );
+    }
+    let mut col = 0_u32;
+    for &byte in &bytes[..pos] {
+        let upper = byte.to_ascii_uppercase();
+        if !upper.is_ascii_uppercase() {
+            return err(
+                ErrorCode::InvalidArgument,
+                format!("invalid cell reference {raw:?}"),
+            );
+        }
+        col = col
+            .checked_mul(26)
+            .and_then(|value| value.checked_add(u32::from(upper - b'A' + 1)))
+            .ok_or_else(|| {
+                PreservationError::new(ErrorCode::InvalidArgument, "cell column overflow")
+            })?;
+    }
+    if col == 0 || col > 16_384 {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("cell column out of range in {raw:?}"),
+        );
+    }
+    let row_text = &raw[pos..];
+    if !row_text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("invalid cell row in {raw:?}"),
+        );
+    }
+    let row = row_text.parse::<u32>().map_err(|_| {
+        PreservationError::new(
+            ErrorCode::InvalidArgument,
+            format!("invalid cell row in {raw:?}"),
+        )
+    })?;
+    if row == 0 || row > 1_048_576 {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("cell row out of range in {raw:?}"),
+        );
+    }
+    Ok(CellRef { row, col })
+}
+
+fn parse_range(raw: &str) -> Result<CellRange> {
+    let mut split = raw.split(':');
+    let start = split.next().ok_or_else(|| {
+        PreservationError::new(ErrorCode::InvalidArgument, "empty range reference")
+    })?;
+    let end = split.next().unwrap_or(start);
+    if split.next().is_some() {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("malformed range reference {raw:?}"),
+        );
+    }
+    let start = parse_cell_ref(start)?;
+    let end = parse_cell_ref(end)?;
+    if start.row > end.row || start.col > end.col {
+        return err(
+            ErrorCode::InvalidArgument,
+            format!("reversed range reference {raw:?}"),
+        );
+    }
+    Ok(CellRange { start, end })
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NodeKind {
+    Worksheet,
+    SheetData,
+    Row,
+    Cell,
+    Is,
+    T,
+    V,
+    F,
+    MergeCells,
+    MergeCell,
+    Other,
+}
+
+fn map_element(name: &str) -> Option<NodeKind> {
+    if name.contains(':') {
+        return None;
+    }
+    Some(match name {
+        "worksheet" => NodeKind::Worksheet,
+        "sheetData" => NodeKind::SheetData,
+        "row" => NodeKind::Row,
+        "c" => NodeKind::Cell,
+        "is" => NodeKind::Is,
+        "t" => NodeKind::T,
+        "v" => NodeKind::V,
+        "f" => NodeKind::F,
+        "mergeCells" => NodeKind::MergeCells,
+        "mergeCell" => NodeKind::MergeCell,
+        "sheetPr"
+        | "tabColor"
+        | "outlinePr"
+        | "pageSetUpPr"
+        | "dimension"
+        | "sheetViews"
+        | "sheetView"
+        | "pane"
+        | "selection"
+        | "pivotSelection"
+        | "sheetFormatPr"
+        | "cols"
+        | "col"
+        | "sheetCalcPr"
+        | "sheetProtection"
+        | "protectedRanges"
+        | "protectedRange"
+        | "scenarios"
+        | "scenario"
+        | "inputCells"
+        | "autoFilter"
+        | "filterColumn"
+        | "customFilters"
+        | "customFilter"
+        | "dynamicFilter"
+        | "top10"
+        | "colorFilter"
+        | "iconFilter"
+        | "sortState"
+        | "sortCondition"
+        | "dataConsolidate"
+        | "dataRefs"
+        | "dataRef"
+        | "customSheetViews"
+        | "customSheetView"
+        | "phoneticPr"
+        | "conditionalFormatting"
+        | "cfRule"
+        | "formula"
+        | "colorScale"
+        | "cfvo"
+        | "dataBar"
+        | "iconSet"
+        | "dataValidations"
+        | "dataValidation"
+        | "formula1"
+        | "formula2"
+        | "hyperlinks"
+        | "hyperlink"
+        | "printOptions"
+        | "pageMargins"
+        | "pageSetup"
+        | "headerFooter"
+        | "oddHeader"
+        | "oddFooter"
+        | "evenHeader"
+        | "evenFooter"
+        | "firstHeader"
+        | "firstFooter"
+        | "rowBreaks"
+        | "brk"
+        | "colBreaks"
+        | "customProperties"
+        | "customProperty"
+        | "cellWatches"
+        | "cellWatch"
+        | "ignoredErrors"
+        | "ignoredError"
+        | "smartTags"
+        | "smartTag"
+        | "smartTagPr"
+        | "smartTagType"
+        | "drawing"
+        | "legacyDrawing"
+        | "legacyDrawingHF"
+        | "picture"
+        | "oleObjects"
+        | "oleObject"
+        | "controls"
+        | "control"
+        | "webPublishItems"
+        | "webPublishItem"
+        | "tableParts"
+        | "tablePart" => NodeKind::Other,
+        _ => return None,
+    })
+}
+
+#[derive(Clone, Debug)]
+struct TargetInfo {
+    span: Range<usize>,
+    style: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TargetType {
+    NumericOrBlank,
+    Boolean,
+    InlineStr,
+}
+
+#[derive(Clone, Debug)]
+struct TargetState {
+    start: usize,
+    style: Option<String>,
+    existing_type: TargetType,
+    has_v: bool,
+    has_is: bool,
+}
+
+impl TargetState {
+    fn finish(self, end: usize) -> Result<TargetInfo> {
+        match self.existing_type {
+            TargetType::InlineStr => {
+                if self.has_v {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "inline-string cell also contains <v>",
+                    );
+                }
+            }
+            TargetType::NumericOrBlank | TargetType::Boolean => {
+                if self.has_is {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "non-inline-string cell contains <is>",
+                    );
+                }
+            }
+        }
+        Ok(TargetInfo {
+            span: self.start..end,
+            style: self.style,
+        })
+    }
+}
+
+struct Analyzer {
+    target: CellRef,
+    stack: Vec<NodeKind>,
+    sheet_data_seen: bool,
+    sheet_data_depth: usize,
+    current_row: Option<u32>,
+    current_cell: Option<CellRef>,
+    target_state: Option<TargetState>,
+    target_info: Option<TargetInfo>,
+    is_state: Option<u8>,
+    saw_worksheet: bool,
+}
+
+impl Analyzer {
+    fn new(target: CellRef) -> Self {
+        Self {
+            target,
+            stack: Vec::new(),
+            sheet_data_seen: false,
+            sheet_data_depth: 0,
+            current_row: None,
+            current_cell: None,
+            target_state: None,
+            target_info: None,
+            is_state: None,
+            saw_worksheet: false,
+        }
+    }
+
+    fn handle(&mut self, event: XmlEvent<'_>) -> Result<()> {
+        match event {
+            XmlEvent::XmlDecl | XmlEvent::Comment => Ok(()),
+            XmlEvent::Text { raw } => {
+                if !raw.trim().is_empty()
+                    && matches!(
+                        self.stack.last(),
+                        Some(NodeKind::Is | NodeKind::Cell | NodeKind::Row | NodeKind::SheetData)
+                    )
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "unexpected character data inside worksheet structural element",
+                    );
+                }
+                Ok(())
+            }
+            XmlEvent::CData { raw } => {
+                if !raw.trim().is_empty()
+                    && matches!(
+                        self.stack.last(),
+                        Some(NodeKind::Is | NodeKind::Cell | NodeKind::Row | NodeKind::SheetData)
+                    )
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "unexpected CDATA inside worksheet structural element",
+                    );
+                }
+                Ok(())
+            }
+            XmlEvent::StartTag {
+                name,
+                attrs_raw,
+                self_closing,
+                start,
+                end,
+            } => self.start_tag(name, attrs_raw, self_closing, start, end),
+            XmlEvent::EndTag { end } => self.end_tag(end),
+        }
+    }
+
+    fn start_tag(
+        &mut self,
+        name: &str,
+        attrs_raw: &str,
+        self_closing: bool,
+        start: usize,
+        end: usize,
+    ) -> Result<()> {
+        let parent = self.stack.last().copied();
+        if parent == Some(NodeKind::Is) && name != "t" {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("rich text or inline markup element <{name}> is not supported"),
+            );
+        }
+        if parent == Some(NodeKind::T) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "nested markup inside inline-string text",
+            );
+        }
+        if parent == Some(NodeKind::V) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "nested markup inside cell value",
+            );
+        }
+        if name == "extLst" {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "worksheet extension lists are not supported",
+            );
+        }
+        let Some(kind) = map_element(name) else {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("unsupported worksheet element <{name}>"),
+            );
+        };
+        if kind == NodeKind::Worksheet {
+            if parent.is_some() || self.saw_worksheet {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "multiple or nested worksheet roots",
+                );
+            }
+            validate_root_attrs(attrs_raw)?;
+            self.saw_worksheet = true;
+        } else {
+            validate_generic_attrs(attrs_raw)?;
+        }
+
+        match kind {
+            NodeKind::Worksheet => {}
+            NodeKind::SheetData => {
+                if parent != Some(NodeKind::Worksheet) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "sheetData is not a worksheet child",
+                    );
+                }
+                if self.sheet_data_seen {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "duplicate sheetData element",
+                    );
+                }
+                self.sheet_data_seen = true;
+                if !self_closing {
+                    self.sheet_data_depth += 1;
+                }
+            }
+            NodeKind::Row => {
+                if parent != Some(NodeKind::SheetData) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "row is not inside sheetData",
+                    );
+                }
+                let row_attr = find_attr_owned(attrs_raw, "r")?;
+                self.current_row = match row_attr.as_deref() {
+                    Some(value) => Some(parse_row_index(value)?),
+                    None => None,
+                };
+            }
+            NodeKind::Cell => {
+                if parent != Some(NodeKind::Row) {
+                    return err(ErrorCode::UnsupportedWorksheet, "cell is not inside a row");
+                }
+                let attrs = parse_cell_attrs(attrs_raw)?;
+                let raw_ref = attrs.r.as_deref().ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cell is missing r attribute",
+                    )
+                })?;
+                let cell_ref = parse_cell_ref(raw_ref)?;
+                if let Some(row) = self.current_row
+                    && row != cell_ref.row
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        format!("cell {raw_ref} is in row {row}"),
+                    );
+                }
+                let is_target = cell_ref == self.target;
+                if is_target {
+                    if attrs.has_cm_or_vm || attrs.has_ph {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cell metadata/spill/phonetic attributes are not supported on the edited cell",
+                        );
+                    }
+                    if attrs.has_unknown {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "unknown attribute on edited cell",
+                        );
+                    }
+                    if let Some(style) = attrs.s.as_deref()
+                        && (style.is_empty() || !style.bytes().all(|byte| byte.is_ascii_digit()))
+                    {
+                        return err(ErrorCode::UnsupportedWorksheet, "invalid cell style index");
+                    }
+                    let target_type = match attrs.t.as_deref() {
+                        None | Some("n") => TargetType::NumericOrBlank,
+                        Some("b") => TargetType::Boolean,
+                        Some("inlineStr") => TargetType::InlineStr,
+                        Some("s") => {
+                            return err(
+                                ErrorCode::SharedStringCell,
+                                "shared-string cell edits require a sharedStrings update path and are refused",
+                            );
+                        }
+                        Some("str") | Some("e") | Some("d") => {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                format!(
+                                    "cell type {:?} is not supported for the edited cell",
+                                    attrs.t
+                                ),
+                            );
+                        }
+                        Some(other) => {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                format!("unknown cell type {other:?}"),
+                            );
+                        }
+                    };
+                    if self.target_info.is_some() || self.target_state.is_some() {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "duplicate target cell reference",
+                        );
+                    }
+                    if self_closing {
+                        self.target_info = Some(
+                            TargetState {
+                                start,
+                                style: attrs.s.map(Cow::into_owned),
+                                existing_type: target_type,
+                                has_v: false,
+                                has_is: false,
+                            }
+                            .finish(end)?,
+                        );
+                    } else {
+                        self.current_cell = Some(cell_ref);
+                        self.target_state = Some(TargetState {
+                            start,
+                            style: attrs.s.map(Cow::into_owned),
+                            existing_type: target_type,
+                            has_v: false,
+                            has_is: false,
+                        });
+                    }
+                } else {
+                    if let Some(cell_type) = attrs.t.as_deref()
+                        && !matches!(cell_type, "n" | "b" | "s" | "inlineStr" | "str" | "e" | "d")
+                    {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            format!("unknown cell type {cell_type:?} on non-target cell"),
+                        );
+                    }
+                    if !self_closing {
+                        self.current_cell = Some(cell_ref);
+                    }
+                }
+            }
+            NodeKind::Is => {
+                if parent != Some(NodeKind::Cell) {
+                    return err(ErrorCode::UnsupportedWorksheet, "<is> is not inside a cell");
+                }
+                if !attrs_raw.trim().is_empty() {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "<is> must not have attributes",
+                    );
+                }
+                if let Some(cell_ref) = self.current_cell
+                    && cell_ref == self.target
+                {
+                    let state = self.target_state.as_mut().ok_or_else(|| {
+                        PreservationError::new(
+                            ErrorCode::UnsupportedWorksheet,
+                            "missing target cell state",
+                        )
+                    })?;
+                    if state.has_v || state.has_is {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cell contains multiple value representations",
+                        );
+                    }
+                    state.has_is = true;
+                }
+                if !self_closing {
+                    self.is_state = Some(0);
+                }
+            }
+            NodeKind::T => {
+                if parent != Some(NodeKind::Is) {
+                    return err(ErrorCode::UnsupportedWorksheet, "<t> is not inside <is>");
+                }
+                validate_t_attrs(attrs_raw)?;
+                let Some(count) = self.is_state.as_mut() else {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "inline-string text outside <is>",
+                    );
+                };
+                if *count >= 1 {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "multiple inline-string text runs",
+                    );
+                }
+                *count += 1;
+            }
+            NodeKind::V => {
+                if parent != Some(NodeKind::Cell) {
+                    return err(ErrorCode::UnsupportedWorksheet, "<v> is not inside a cell");
+                }
+                if !attrs_raw.trim().is_empty() {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "<v> must not have attributes",
+                    );
+                }
+                if let Some(cell_ref) = self.current_cell
+                    && cell_ref == self.target
+                {
+                    let state = self.target_state.as_mut().ok_or_else(|| {
+                        PreservationError::new(
+                            ErrorCode::UnsupportedWorksheet,
+                            "missing target cell state",
+                        )
+                    })?;
+                    if state.has_v || state.has_is {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cell contains multiple value representations",
+                        );
+                    }
+                    state.has_v = true;
+                }
+            }
+            NodeKind::F => {
+                if parent != Some(NodeKind::Cell) {
+                    return err(ErrorCode::UnsupportedWorksheet, "<f> is not inside a cell");
+                }
+                if let Some(cell_ref) = self.current_cell
+                    && cell_ref == self.target
+                {
+                    return err(
+                        ErrorCode::FormulaCell,
+                        "formula cells and shared/array/spill formula intersections are not supported",
+                    );
+                }
+                if let Some(cell_ref) = self.current_cell {
+                    self.validate_formula(attrs_raw, cell_ref)?;
+                }
+            }
+            NodeKind::MergeCells => {
+                if parent != Some(NodeKind::Worksheet) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "mergeCells is not a worksheet child",
+                    );
+                }
+            }
+            NodeKind::MergeCell => {
+                if parent != Some(NodeKind::MergeCells) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "mergeCell is not inside mergeCells",
+                    );
+                }
+                let reference = find_attr_owned(attrs_raw, "ref")?.ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "mergeCell is missing ref",
+                    )
+                })?;
+                let range = parse_range(&reference)?;
+                if range.contains(self.target) {
+                    return err(
+                        ErrorCode::MergedCell,
+                        format!(
+                            "target cell {} is inside merged range {reference}",
+                            self.target.canonical()
+                        ),
+                    );
+                }
+            }
+            NodeKind::Other => {}
+        }
+        if !self_closing {
+            self.stack.push(kind);
+        }
+        Ok(())
+    }
+
+    fn validate_formula(&self, attrs_raw: &str, cell_ref: CellRef) -> Result<()> {
+        let mut formula_type: Option<String> = None;
+        let mut reference: Option<String> = None;
+        for attr in AttrIter::new(attrs_raw) {
+            let attr = attr?;
+            if attr.name.contains(':') && attr.name != "xml:space" && !attr.name.starts_with("r:") {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "unsupported attribute on <f>",
+                );
+            }
+            match attr.name {
+                "t" => formula_type = Some(attr.value.into_owned()),
+                "ref" => reference = Some(attr.value.into_owned()),
+                "si" | "ca" | "aca" | "dt2D" | "dtr" | "del1" | "del2" | "r1" | "r2" => {}
+                _ if attr.name.starts_with("r:") => {}
+                other => {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        format!("unsupported attribute {other:?} on formula element"),
+                    );
+                }
+            }
+        }
+        match formula_type.as_deref() {
+            None | Some("normal") => Ok(()),
+            Some("shared") => {
+                if let Some(reference) = reference {
+                    let range = parse_range(&reference)?;
+                    if range.contains(self.target) {
+                        return err(
+                            ErrorCode::FormulaCell,
+                            format!("target cell is inside shared formula range {reference}"),
+                        );
+                    }
+                }
+                Ok(())
+            }
+            Some("array") => {
+                let reference = reference.ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "array formula is missing ref range",
+                    )
+                })?;
+                let range = parse_range(&reference)?;
+                if range.contains(self.target) {
+                    return err(
+                        ErrorCode::FormulaCell,
+                        format!("target cell is inside array/spill formula range {reference}"),
+                    );
+                }
+                Ok(())
+            }
+            Some("dataTable") => {
+                if cell_ref == self.target {
+                    return err(
+                        ErrorCode::FormulaCell,
+                        "data-table formula cell is not supported",
+                    );
+                }
+                Ok(())
+            }
+            Some(other) => err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("unsupported formula type {other:?}"),
+            ),
+        }
+    }
+
+    fn end_tag(&mut self, end: usize) -> Result<()> {
+        let Some(kind) = self.stack.pop() else {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "unexpected worksheet end tag",
+            );
+        };
+        match kind {
+            NodeKind::Cell => {
+                if let Some(cell_ref) = self.current_cell.take()
+                    && cell_ref == self.target
+                {
+                    let state = self.target_state.take().ok_or_else(|| {
+                        PreservationError::new(
+                            ErrorCode::UnsupportedWorksheet,
+                            "missing target cell state",
+                        )
+                    })?;
+                    self.target_info = Some(state.finish(end)?);
+                }
+            }
+            NodeKind::Is => {
+                self.is_state = None;
+            }
+            NodeKind::Row => {
+                self.current_row = None;
+            }
+            NodeKind::SheetData => {
+                self.sheet_data_depth = self.sheet_data_depth.saturating_sub(1);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<TargetInfo> {
+        if self.sheet_data_depth != 0 || !self.sheet_data_seen {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "worksheet has no recognized sheetData",
+            );
+        }
+        if self.current_cell.is_some() || self.target_state.is_some() {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "unterminated worksheet cell",
+            );
+        }
+        self.target_info.ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::UnsupportedWorksheet,
+                format!(
+                    "target cell {} was not found in the worksheet",
+                    self.target.canonical()
+                ),
+            )
+        })
+    }
+}
+
+fn find_attr_owned(attrs_raw: &str, wanted: &str) -> Result<Option<String>> {
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        if attr.name == wanted {
+            return Ok(Some(attr.value.into_owned()));
+        }
+    }
+    Ok(None)
+}
+
+fn parse_row_index(raw: &str) -> Result<u32> {
+    if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            "invalid worksheet row index",
+        );
+    }
+    let row = raw.parse::<u32>().map_err(|_| {
+        PreservationError::new(
+            ErrorCode::UnsupportedWorksheet,
+            "worksheet row index overflow",
+        )
+    })?;
+    if row == 0 || row > 1_048_576 {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            "worksheet row index out of range",
+        );
+    }
+    Ok(row)
+}
+
+fn check_attr_namespace(name: &str) -> Result<()> {
+    if name == "xmlns" || name == "xmlns:r" || name == "xml:space" || name.starts_with("r:") {
+        return Ok(());
+    }
+    if name.contains(':') {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("unsupported extension or namespace attribute {name:?}"),
+        );
+    }
+    Ok(())
+}
+
+fn validate_generic_attrs(attrs_raw: &str) -> Result<()> {
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        check_attr_namespace(attr.name)?;
+    }
+    Ok(())
+}
+
+fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
+    let mut saw_default = false;
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        check_attr_namespace(attr.name)?;
+        match attr.name {
+            "xmlns" => {
+                if attr.value.as_ref() != MAIN_NS {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "worksheet default namespace is not SpreadsheetML",
+                    );
+                }
+                saw_default = true;
+            }
+            "xmlns:r" => {
+                if attr.value.as_ref() != REL_NS {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "worksheet relationships namespace is not recognized",
+                    );
+                }
+            }
+            other => {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("unsupported attribute {other:?} on worksheet root"),
+                );
+            }
+        }
+    }
+    if !saw_default {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            "worksheet root is missing the SpreadsheetML namespace",
+        );
+    }
+    Ok(())
+}
+
+fn validate_t_attrs(attrs_raw: &str) -> Result<()> {
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        if attr.name != "xml:space" || !matches!(attr.value.as_ref(), "preserve" | "default") {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "unsupported attribute on inline-string <t>",
+            );
+        }
+    }
+    Ok(())
+}
+
+struct CellAttrSummary<'a> {
+    r: Option<Cow<'a, str>>,
+    s: Option<Cow<'a, str>>,
+    t: Option<Cow<'a, str>>,
+    has_cm_or_vm: bool,
+    has_ph: bool,
+    has_unknown: bool,
+}
+
+fn parse_cell_attrs<'a>(attrs_raw: &'a str) -> Result<CellAttrSummary<'a>> {
+    let mut summary = CellAttrSummary {
+        r: None,
+        s: None,
+        t: None,
+        has_cm_or_vm: false,
+        has_ph: false,
+        has_unknown: false,
+    };
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        check_attr_namespace(attr.name)?;
+        match attr.name {
+            "r" => summary.r = Some(attr.value),
+            "s" => summary.s = Some(attr.value),
+            "t" => summary.t = Some(attr.value),
+            "cm" | "vm" => summary.has_cm_or_vm = true,
+            "ph" => summary.has_ph = true,
+            _ => summary.has_unknown = true,
+        }
+    }
+    Ok(summary)
+}
+
+fn analyze_worksheet(xml: &[u8], target: CellRef) -> Result<TargetInfo> {
+    let mut analyzer = Analyzer::new(target);
+    scan_xml(xml, |event| analyzer.handle(event))?;
+    analyzer.finish()
+}
+
+#[derive(Debug)]
+pub(crate) struct WorksheetPatch {
+    pub new_xml: Vec<u8>,
+    pub old_span: Range<usize>,
+    pub replacement_len: usize,
+}
+
+pub(crate) fn patch_worksheet(
+    xml: &[u8],
+    cell_ref: &str,
+    value: &CellValue,
+    limits: &Limits,
+) -> Result<WorksheetPatch> {
+    let target = parse_cell_ref(cell_ref)?;
+    let info = analyze_worksheet(xml, target)?;
+    let replacement = build_cell(&target.canonical(), info.style.as_deref(), value, limits)?;
+    let old_span = info.span;
+    let mut new_xml =
+        Vec::with_capacity(xml.len() - (old_span.end - old_span.start) + replacement.len());
+    new_xml.extend_from_slice(&xml[..old_span.start]);
+    new_xml.extend_from_slice(&replacement);
+    new_xml.extend_from_slice(&xml[old_span.end..]);
+
+    let validated = analyze_worksheet(&new_xml, target)?;
+    if validated.span != (old_span.start..old_span.start + replacement.len())
+        || &new_xml[validated.span.clone()] != replacement.as_slice()
+    {
+        return err(
+            ErrorCode::ReopenValidation,
+            "patched worksheet cell span changed unexpectedly",
+        );
+    }
+    Ok(WorksheetPatch {
+        new_xml,
+        old_span,
+        replacement_len: replacement.len(),
+    })
+}
+
+fn build_cell(
+    canonical_ref: &str,
+    style: Option<&str>,
+    value: &CellValue,
+    limits: &Limits,
+) -> Result<Vec<u8>> {
+    let mut out = String::new();
+    out.push_str("<c r=\"");
+    out.push_str(canonical_ref);
+    out.push('"');
+    if let Some(style) = style {
+        out.push_str(" s=\"");
+        out.push_str(style);
+        out.push('"');
+    }
+    match value {
+        CellValue::Blank => {
+            out.push_str("/>");
+        }
+        CellValue::Number(number) => {
+            if !number.is_finite() {
+                return err(ErrorCode::InvalidArgument, "cell number must be finite");
+            }
+            out.push_str("><v>");
+            out.push_str(&format_number(*number));
+            out.push_str("</v></c>");
+        }
+        CellValue::Boolean(boolean) => {
+            out.push_str(" t=\"b\"><v>");
+            out.push_str(if *boolean { "1" } else { "0" });
+            out.push_str("</v></c>");
+        }
+        CellValue::Text(text) => {
+            if text.chars().count() > limits.max_cell_text_chars {
+                return err(
+                    ErrorCode::LimitExceeded,
+                    format!(
+                        "cell text exceeds {} characters",
+                        limits.max_cell_text_chars
+                    ),
+                );
+            }
+            let escaped = escape_xml_text(text)?;
+            out.push_str(" t=\"inlineStr\"><is><t xml:space=\"preserve\">");
+            out.push_str(&escaped);
+            out.push_str("</t></is></c>");
+        }
+    }
+    Ok(out.into_bytes())
+}
+
+fn format_number(number: f64) -> String {
+    if number == 0.0 {
+        return "0".to_owned();
+    }
+    number.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn minimal_sheet(sheet_data: &str) -> Vec<u8> {
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{MAIN_NS}\"><sheetData>{sheet_data}</sheetData></worksheet>"
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn replaces_numeric_cell_and_preserves_surrounding_bytes() {
+        let xml =
+            minimal_sheet(r#"<row r="2"><c r="A2" s="1"><v>1</v></c><c r="B2"><v>7</v></c></row>"#);
+        let patch =
+            patch_worksheet(&xml, "B2", &CellValue::Number(42.5), &Limits::default()).unwrap();
+        let old = r#"<c r="B2"><v>7</v></c>"#;
+        let start = String::from_utf8(xml.clone()).unwrap().find(old).unwrap();
+        assert_eq!(patch.old_span, start..start + old.len());
+        assert_eq!(
+            &xml[..patch.old_span.start],
+            &patch.new_xml[..patch.old_span.start]
+        );
+        let suffix_start = patch.old_span.start + patch.replacement_len;
+        assert_eq!(&xml[patch.old_span.end..], &patch.new_xml[suffix_start..]);
+        let text = String::from_utf8(patch.new_xml).unwrap();
+        assert!(text.contains(r#"<c r="B2"><v>42.5</v></c>"#));
+        assert!(text.contains(r#"<c r="A2" s="1"><v>1</v></c>"#));
+    }
+
+    #[test]
+    fn writes_plain_text_as_inline_string() {
+        let xml = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
+        let patch = patch_worksheet(
+            &xml,
+            "A1",
+            &CellValue::Text("a & <b>".to_owned()),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert!(String::from_utf8(patch.new_xml).unwrap().contains(
+            r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">a &amp; &lt;b&gt;</t></is></c>"#
+        ));
+    }
+
+    #[test]
+    fn refuses_formula_shared_string_and_merged_targets() {
+        let formula = minimal_sheet(r#"<row r="1"><c r="A1"><f>1+1</f><v>2</v></c></row>"#);
+        assert_eq!(
+            patch_worksheet(&formula, "A1", &CellValue::Number(3.0), &Limits::default())
+                .unwrap_err()
+                .code(),
+            ErrorCode::FormulaCell
+        );
+        let shared = minimal_sheet(r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#);
+        assert_eq!(
+            patch_worksheet(
+                &shared,
+                "A1",
+                &CellValue::Text("x".to_owned()),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::SharedStringCell
+        );
+        let merged = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        )
+        .into_bytes();
+        assert_eq!(
+            patch_worksheet(&merged, "A1", &CellValue::Number(3.0), &Limits::default())
+                .unwrap_err()
+                .code(),
+            ErrorCode::MergedCell
+        );
+    }
+
+    #[test]
+    fn refuses_alternate_content_and_extension_lists() {
+        let alt = minimal_sheet(
+            r#"<row r="1"><mc:AlternateContent><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
+        );
+        assert!(patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default()).is_err());
+        let ext = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
+        let ext = String::from_utf8(ext)
+            .unwrap()
+            .replace("</worksheet>", "<extLst/></worksheet>");
+        assert_eq!(
+            patch_worksheet(
+                ext.as_bytes(),
+                "A1",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+}

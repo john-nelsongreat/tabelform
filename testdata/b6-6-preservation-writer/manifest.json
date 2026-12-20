@@ -1,0 +1,1240 @@
+{
+  "schemaVersion": 1,
+  "description": "Tabelform-owned deterministic B6.6 existing-workbook preservation fixtures with provenance, license, SHA-256, feature coverage and expected inspect/edit outcomes.",
+  "generator": {
+    "script": "scripts/b6-6-preservation-writer/build-fixtures.py",
+    "version": 1,
+    "deterministic": "fixed DOS timestamps; hand-written STORED-block raw DEFLATE; embedded fixed bomb payload; no third-party workbook bytes"
+  },
+  "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+  "license": "MIT",
+  "fixtureCount": 56,
+  "totalBytes": 144892,
+  "fixtures": [
+    {
+      "id": "positive-zip32-minimal",
+      "path": "fixtures/positive-zip32-minimal.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2372,
+      "sha256": "959b34a38b3de0ec69657c5c551c417fc0224813e3452abb861a2bc39b8c3254",
+      "features": [
+        "zip32",
+        "stored-and-deflate",
+        "inline-string-cell",
+        "formula-preservation",
+        "basic-cell-edit"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      }
+    },
+    {
+      "id": "positive-zip32-deflated",
+      "path": "fixtures/positive-zip32-deflated.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "54a55207b2b4b26182518f044f8800ce9a43429fe477987f647c5c8b2b805588",
+      "features": [
+        "zip32",
+        "deflate-entries",
+        "inline-string-target",
+        "formula-preservation"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      }
+    },
+    {
+      "id": "positive-zip32-comments-extras-descriptors",
+      "path": "fixtures/positive-zip32-comments-extras-descriptors.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2982,
+      "sha256": "900bac6772385a49e41292e89b34b14e783f7af26001cc32b1ca1685ea1a90e9",
+      "features": [
+        "zip32",
+        "archive-comment",
+        "per-entry-comments",
+        "independent-local-central-extras",
+        "zip64-entry-extras"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      }
+    },
+    {
+      "id": "positive-zip64-features",
+      "path": "fixtures/positive-zip64-features.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 3108,
+      "sha256": "c1cc4bf5a2d2f02cb2fed350aea62060b01adeec9e039cbe0484635c87dd80c9",
+      "features": [
+        "zip64",
+        "zip64-eocd-sentinels",
+        "zip64-extensible-sector",
+        "zip64-entry-extras",
+        "archive-comment",
+        "per-entry-comments",
+        "independent-local-central-extras"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      },
+      "expectedZip64": true
+    },
+    {
+      "id": "positive-feature-rich",
+      "path": "fixtures/positive-feature-rich.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 13839,
+      "sha256": "b74743ff1f986e0d725343c03ed73de847d0135f68f4c6e0f243566525bb28e0",
+      "features": [
+        "zip32",
+        "formulas",
+        "shared-formulas",
+        "array-formulas",
+        "styles",
+        "data-validations",
+        "conditional-formatting",
+        "merged-cells",
+        "hyperlinks",
+        "comments",
+        "legacy-vml-drawing",
+        "opaque-binary-part",
+        "hidden-worksheet",
+        "very-hidden-worksheet",
+        "defined-names",
+        "opaque-part"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      }
+    },
+    {
+      "id": "positive-unicode-opaque",
+      "path": "fixtures/positive-unicode-opaque.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2873,
+      "sha256": "fc3492c1eee4cd5f5c5d78774cb6ab4c9c1891be4f16697238e5e3649387359d",
+      "features": [
+        "zip32",
+        "unicode-sheet-name",
+        "utf-8-entry-name",
+        "unicode-path-extra",
+        "opaque-parts",
+        "archive-comment",
+        "formula-preservation"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "accept",
+        "sheet": "Données",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
+      },
+      "expectedZip64": false
+    },
+    {
+      "id": "refuse-zip-truncated",
+      "path": "fixtures/refuse-zip-truncated.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2375,
+      "sha256": "d33473d1284c62e0b5614ea6c00aae871fc8a96de050fd39209f068ac7ff5fb1",
+      "features": [
+        "zip-syntax",
+        "truncated-archive"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip-syntax"
+      }
+    },
+    {
+      "id": "refuse-zip-crc-mismatch",
+      "path": "fixtures/refuse-zip-crc-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2507,
+      "sha256": "7fef6cca16bfce4e3f439425aee62a174233fd1b0a3c67cb98f6445f25e66846",
+      "features": [
+        "crc-corruption",
+        "stored-entry"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "crc-mismatch",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "crc-mismatch"
+      }
+    },
+    {
+      "id": "refuse-zip-size-mismatch",
+      "path": "fixtures/refuse-zip-size-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2507,
+      "sha256": "7cd4ad5450b438b579d06e5a370c2223581854f2c9ae157fd67990dae0dd1d60",
+      "features": [
+        "size-mismatch",
+        "stored-entry"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "size-mismatch",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "size-mismatch"
+      }
+    },
+    {
+      "id": "refuse-zip-local-central-mismatch",
+      "path": "fixtures/refuse-zip-local-central-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "024e12b12dfb1d1e3362317f2d5f10794f4f704ea1b36862695d31ae4b75521a",
+      "features": [
+        "local-central-mismatch"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "local-central-mismatch",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "local-central-mismatch"
+      }
+    },
+    {
+      "id": "refuse-zip-duplicate-entry",
+      "path": "fixtures/refuse-zip-duplicate-entry.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2632,
+      "sha256": "127cfeb37842a3874c163c79ebee062dceea40886ad7f50116737c59445e7c06",
+      "features": [
+        "duplicate-entry"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "duplicate-entry",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "duplicate-entry"
+      }
+    },
+    {
+      "id": "refuse-zip-normalized-duplicate",
+      "path": "fixtures/refuse-zip-normalized-duplicate.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2624,
+      "sha256": "ba90339d5311f453dca0ccf5a7831be159b6714f0d1f63a3b9f4bfc65c99b14c",
+      "features": [
+        "duplicate-normalized-name"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "duplicate-entry",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "duplicate-entry"
+      }
+    },
+    {
+      "id": "refuse-zip-traversal",
+      "path": "fixtures/refuse-zip-traversal.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2493,
+      "sha256": "46f9e2b2b2a30199a0adfb68868ec5d9ca8fd40918da8412c189b1db9d6ad8ac",
+      "features": [
+        "path-traversal"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "unsafe-path",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "unsafe-path"
+      }
+    },
+    {
+      "id": "refuse-zip-backslash",
+      "path": "fixtures/refuse-zip-backslash.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2513,
+      "sha256": "32c5b08085f5cab012d62f3036703b03997e5dfa7c3ae3c053ea39ee5d1fcf03",
+      "features": [
+        "unsafe-path-backslash"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "unsafe-path",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "unsafe-path"
+      }
+    },
+    {
+      "id": "refuse-zip-unsupported-compression",
+      "path": "fixtures/refuse-zip-unsupported-compression.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "c73880aa30c9e4187ff154724e01d31891eb5fcd4f56d247a322a4e9025fa0f2",
+      "features": [
+        "unsupported-compression-method"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "unsupported-compression",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "unsupported-compression"
+      }
+    },
+    {
+      "id": "refuse-zip-encrypted",
+      "path": "fixtures/refuse-zip-encrypted.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "24deb3ca84e49b90e994ace6f7d42d685cf880d72ae8658622347668a4e97e6d",
+      "features": [
+        "encrypted-flag"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "encryption",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "encryption"
+      }
+    },
+    {
+      "id": "refuse-zip-aes-extra",
+      "path": "fixtures/refuse-zip-aes-extra.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2401,
+      "sha256": "155238d67db6ea11573ed96790871f9deb0f130175a9c2b2d0378d491edc2bc7",
+      "features": [
+        "aes-extra-field"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "encryption",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "encryption"
+      }
+    },
+    {
+      "id": "refuse-zip-overlap",
+      "path": "fixtures/refuse-zip-overlap.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 195,
+      "sha256": "d8018320f524503062cff4347e4c13d9b6dd130fbaa1ac293a0b455d89bd0523",
+      "features": [
+        "overlapping-local-records"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "overlap",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "overlap"
+      }
+    },
+    {
+      "id": "refuse-zip-gap",
+      "path": "fixtures/refuse-zip-gap.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 110,
+      "sha256": "a8230efd6cd4362a47cba6a325c9ec1ede2f12b8825e3fc9898feb8b0990ab86",
+      "features": [
+        "gap-before-central-directory"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip-syntax"
+      }
+    },
+    {
+      "id": "refuse-zip-malformed-extra-central",
+      "path": "fixtures/refuse-zip-malformed-extra-central.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2518,
+      "sha256": "cc7929777fa6797b151a7049cb0c36ba3e1f243a147f56841c686718ce0355df",
+      "features": [
+        "malformed-central-extra"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "extra-field",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "extra-field"
+      }
+    },
+    {
+      "id": "refuse-zip-malformed-extra-local",
+      "path": "fixtures/refuse-zip-malformed-extra-local.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2527,
+      "sha256": "3f22fc4cd9e1f2d3b1ca18260485ea8a5367aea9dedc6e1a5687e5ae91e3297f",
+      "features": [
+        "malformed-local-extra"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "extra-field",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "extra-field"
+      }
+    },
+    {
+      "id": "refuse-zip-zip64-extra-length",
+      "path": "fixtures/refuse-zip-zip64-extra-length.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2525,
+      "sha256": "b64b5d22b4ad1a811f4c2dd5ce708ca5c9227f2d78aa2304d8ee66e5d8faee0b",
+      "features": [
+        "malformed-zip64-extra-length"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "extra-field",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "extra-field"
+      }
+    },
+    {
+      "id": "refuse-zip-zip64-sentinel-without-extra",
+      "path": "fixtures/refuse-zip-zip64-sentinel-without-extra.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "3317f46b303ddbf027594fff65a416c7bf30ad51cc5e4f113e2c73f44553f723",
+      "features": [
+        "zip64-sentinel-without-extra"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip64-bad-locator",
+      "path": "fixtures/refuse-zip64-bad-locator.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2462,
+      "sha256": "b72757562ffa1f82c282e337769ded648769cd69c2faf0d28bf8d73658904bf3",
+      "features": [
+        "malformed-zip64-locator"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip64-short-record",
+      "path": "fixtures/refuse-zip64-short-record.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2462,
+      "sha256": "6d9b56028e2576adc66a7b89957a24460be94613cd791094919b79b8b88d763b",
+      "features": [
+        "malformed-zip64-eocd-record"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip64-missing-locator",
+      "path": "fixtures/refuse-zip64-missing-locator.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2442,
+      "sha256": "2c967496feb45e9feb78738a59def05a257e294af985a6fcce2a383e7c79730c",
+      "features": [
+        "zip64-missing-locator"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip64-multidisk-locator",
+      "path": "fixtures/refuse-zip64-multidisk-locator.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2462,
+      "sha256": "d04bb94b73e2b2d500bc834d8e8dffd1283bfa893c40e46ee2c36c1acd560967",
+      "features": [
+        "zip64-multi-disk-locator"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip64-entry-summary-mismatch",
+      "path": "fixtures/refuse-zip64-entry-summary-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2462,
+      "sha256": "5dfc8fb9566eb79b88d705537a77582ab609f6629598ed1dc7d1986d8f6a82f0",
+      "features": [
+        "zip64-entry-count-mismatch"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip64",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip64"
+      }
+    },
+    {
+      "id": "refuse-zip-multidisk-eocd",
+      "path": "fixtures/refuse-zip-multidisk-eocd.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "ca79c22c270ef822edee2bf3733476cb05b9b64153089c7cc2ed3283e99ce5e1",
+      "features": [
+        "multi-disk-eocd"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip-syntax"
+      }
+    },
+    {
+      "id": "refuse-zip-comment-signature",
+      "path": "fixtures/refuse-zip-comment-signature.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2407,
+      "sha256": "3ed9c00254a560950bee5603549fa72c2bec1c1a31d941073ed0d71b416e7159",
+      "features": [
+        "archive-comment-structural-signature"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "zip-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "zip-syntax"
+      }
+    },
+    {
+      "id": "refuse-zip-data-descriptor-mismatch",
+      "path": "fixtures/refuse-zip-data-descriptor-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2398,
+      "sha256": "6cfd7d7afc61876bdcb2590698a17685ab9978567b5669af021dcb6a3397c7ae",
+      "features": [
+        "corrupt-data-descriptor"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "local-central-mismatch",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "local-central-mismatch"
+      }
+    },
+    {
+      "id": "refuse-zip-unicode-path-mismatch",
+      "path": "fixtures/refuse-zip-unicode-path-mismatch.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2535,
+      "sha256": "5a638fcfe7c6be53fd38dd4911d5025eca28ad5eb449b927094108cd71a5b748",
+      "features": [
+        "unicode-path-identity-mismatch"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "unicode-path-mismatch",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "unicode-path-mismatch"
+      }
+    },
+    {
+      "id": "refuse-limit-entry-count",
+      "path": "fixtures/refuse-limit-entry-count.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2382,
+      "sha256": "19a9d0acc9667e649129fa112a6cb3de182139174d815f559a127b9ca31b9406",
+      "features": [
+        "limit-entry-count-10000"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "limit-exceeded",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "limit-exceeded"
+      }
+    },
+    {
+      "id": "refuse-limit-part-expanded",
+      "path": "fixtures/refuse-limit-part-expanded.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2495,
+      "sha256": "7a93565fcddf571db3f390a408c522e93e82447bd9edab6a3c1828c17efd5851",
+      "features": [
+        "limit-part-expansion-50mib"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "limit-exceeded",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "limit-exceeded"
+      }
+    },
+    {
+      "id": "refuse-limit-compression-bomb",
+      "path": "fixtures/refuse-limit-compression-bomb.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2875,
+      "sha256": "b35716972c466750237754f2b5f0b4827b3a408f684ae77168f86722b1ded991",
+      "features": [
+        "limit-compression-ratio-200"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "limit-exceeded",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "limit-exceeded"
+      }
+    },
+    {
+      "id": "refuse-opc-macro-workbook",
+      "path": "fixtures/refuse-opc-macro-workbook.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2360,
+      "sha256": "720d6c843dbee63a0a55559bac2bd7a01e0b7191b20e32fe2e2fb3d1bcf3f5a2",
+      "features": [
+        "macro-enabled-workbook-content-type"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-missing-content-type",
+      "path": "fixtures/refuse-opc-missing-content-type.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2511,
+      "sha256": "d5dc197d1578cf797072ff684439733cfa33e212369c0d60d4b20f8738441227",
+      "features": [
+        "missing-part-content-type"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-vba-part",
+      "path": "fixtures/refuse-opc-vba-part.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2565,
+      "sha256": "0b8607afcbd8acfc149f718eb105876751ffd961d0f28e40af3e6e68939b0a6f",
+      "features": [
+        "vba-project-part"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-activex-part",
+      "path": "fixtures/refuse-opc-activex-part.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2581,
+      "sha256": "08cc0d24f41ebdd87f1d57cc8447ccafc4d921c1f4a975e9eeb13b010c07f4db",
+      "features": [
+        "activex-part"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-dtd-entity",
+      "path": "fixtures/refuse-opc-dtd-entity.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2548,
+      "sha256": "bd56b7425fa8c885ffa4550d326efa7fbcc4970097cc568bb1fcd9aff881429e",
+      "features": [
+        "xml-dtd-entity"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "xml-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "xml-syntax"
+      }
+    },
+    {
+      "id": "refuse-opc-malformed-xml",
+      "path": "fixtures/refuse-opc-malformed-xml.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2604,
+      "sha256": "4d3d16571bf4e31c6f2df36aeb4e46b944b3784440b764b8d71107a686f13886",
+      "features": [
+        "malformed-xml-part"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "xml-syntax",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "xml-syntax"
+      }
+    },
+    {
+      "id": "refuse-opc-missing-relationship-target",
+      "path": "fixtures/refuse-opc-missing-relationship-target.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2808,
+      "sha256": "b0b8e073ddc63805bdfb7b6b4a388c3e035305869d63971209696e7b09e91f02",
+      "features": [
+        "missing-internal-relationship-target"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-duplicate-sheet-name",
+      "path": "fixtures/refuse-opc-duplicate-sheet-name.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2442,
+      "sha256": "3d6ad26688422986010aaf92ed9e94bf644d6b529f5a29d0005d2e20286c58e3",
+      "features": [
+        "duplicate-sheet-name"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-opc-no-visible-sheet",
+      "path": "fixtures/refuse-opc-no-visible-sheet.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2381,
+      "sha256": "42fdb46cb709a65e267a152c1dd05610eb362292f6e020c6770651858e473a13",
+      "features": [
+        "no-visible-worksheet"
+      ],
+      "expectedInspection": "refuse",
+      "expectedInspectionError": "opc-validation",
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "Tabelform edited value",
+        "expectedErrorCode": "opc-validation"
+      }
+    },
+    {
+      "id": "refuse-worksheet-formula",
+      "path": "fixtures/refuse-worksheet-formula.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2210,
+      "sha256": "a57f5791bc88ea2388b9787e76bd006545c9491387bdc4bc1158fad58a6fee9b",
+      "features": [
+        "formula-cell-target"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "formula-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-shared-formula",
+      "path": "fixtures/refuse-worksheet-shared-formula.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2339,
+      "sha256": "9523293b83d71cc6f2dbe9c397559d161e8a1aff33ee0c318909839f939471b5",
+      "features": [
+        "shared-formula-master-target"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "formula-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-shared-formula-intersection",
+      "path": "fixtures/refuse-worksheet-shared-formula-intersection.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2339,
+      "sha256": "9523293b83d71cc6f2dbe9c397559d161e8a1aff33ee0c318909839f939471b5",
+      "features": [
+        "shared-formula-range-intersection"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A2",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "formula-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-array-intersection",
+      "path": "fixtures/refuse-worksheet-array-intersection.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2317,
+      "sha256": "8bba6c9b120fcd851e94f41e9fc9f193a384a006ea57e32e43bf398d60b709eb",
+      "features": [
+        "array-formula-range-intersection"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "formula-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-cell-metadata",
+      "path": "fixtures/refuse-worksheet-cell-metadata.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2207,
+      "sha256": "91034ec8c52a408deb4a3c3464378d46625c475b55649cc4ca2b139610f33ff9",
+      "features": [
+        "dynamic-array-spill-metadata"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    },
+    {
+      "id": "refuse-worksheet-merged",
+      "path": "fixtures/refuse-worksheet-merged.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2298,
+      "sha256": "45b4f89738fb0f5555fdcd0d90da684a7b3e453713662f1662c6b3a6d92ab113",
+      "features": [
+        "merged-range-target"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "merged-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-shared-string",
+      "path": "fixtures/refuse-worksheet-shared-string.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2206,
+      "sha256": "fad39398cc9153a2829775c9b83fcb5bb14abbe39efdeae19d6828ee84a30df0",
+      "features": [
+        "shared-string-target"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "shared-string-cell"
+      }
+    },
+    {
+      "id": "refuse-worksheet-rich-inline",
+      "path": "fixtures/refuse-worksheet-rich-inline.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2248,
+      "sha256": "312ef3c45b8e4b7d1dc751544f898b6e2c9c7776e0581ad4f311d3b3df6c6419",
+      "features": [
+        "rich-text-inline-target"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    },
+    {
+      "id": "refuse-worksheet-alternate-content",
+      "path": "fixtures/refuse-worksheet-alternate-content.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2475,
+      "sha256": "74ff5534536245ea77d6a247e4e5adbe00316306288b7ce597128db920c089af",
+      "features": [
+        "markup-compatibility-alternate-content"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    },
+    {
+      "id": "refuse-worksheet-extension-list",
+      "path": "fixtures/refuse-worksheet-extension-list.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2268,
+      "sha256": "9992093314aa862368c429f2ac80d92d29473127e03da4957207f68c2a5a4cb2",
+      "features": [
+        "worksheet-extension-list"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    },
+    {
+      "id": "refuse-worksheet-unknown-markup",
+      "path": "fixtures/refuse-worksheet-unknown-markup.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2210,
+      "sha256": "e6e5c7abff60c69f1688810ef3942a18b7a1738221c47e2459a2623a4b150fb1",
+      "features": [
+        "unknown-worksheet-markup"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "A1",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    },
+    {
+      "id": "refuse-worksheet-missing-target",
+      "path": "fixtures/refuse-worksheet-missing-target.xlsx",
+      "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
+      "license": "MIT",
+      "bytes": 2200,
+      "sha256": "ffd54c94e1f45db7af1d9275a37a11525339fe777a4dd11e423b59cf3e34fe3d",
+      "features": [
+        "missing-target-cell"
+      ],
+      "expectedInspection": "inspect",
+      "expectedInspectionError": null,
+      "edit": {
+        "outcome": "refuse",
+        "sheet": "Data",
+        "cell": "B2",
+        "valueType": "text",
+        "value": "replacement",
+        "expectedErrorCode": "unsupported-worksheet"
+      }
+    }
+  ]
+}
