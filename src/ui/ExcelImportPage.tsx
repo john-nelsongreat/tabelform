@@ -383,7 +383,12 @@ export function ExcelImportPage() {
       // Keep the File in route state until Worker inspection has consumed it.
       // StrictMode's effect replay attaches to the same task instead of inspecting twice.
       void task.finally(() => {
-        if (active) navigate(`/excel?${params.toString()}`, { replace: true, state: null })
+        if (!active) return
+        if (routedUnifiedFile.current === pendingUnifiedFile) {
+          routedUnifiedFile.current = null
+          routedUnifiedTask.current = null
+        }
+        navigate(`/excel?${params.toString()}`, { replace: true, state: null })
       })
     }
 
