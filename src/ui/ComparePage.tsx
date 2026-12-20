@@ -40,16 +40,18 @@ export function ComparePage() {
 
   useEffect(() => {
     if (left === null || right === null) return
+    const availableLeftColumns = selectableColumns(left.dataset)
+    const availableRightColumns = selectableColumns(right.dataset)
     setKeyMappings((current) => {
       const valid = current.filter((mapping, index) => (
-        leftColumns.some((column) => column.id === mapping.leftColumnId)
-        && rightColumns.some((column) => column.id === mapping.rightColumnId)
+        availableLeftColumns.some((column) => column.id === mapping.leftColumnId)
+        && availableRightColumns.some((column) => column.id === mapping.rightColumnId)
         && current.findIndex((other) => other.leftColumnId === mapping.leftColumnId) === index
         && current.findIndex((other) => other.rightColumnId === mapping.rightColumnId) === index
       ))
       if (valid.length > 0) return valid
-      const leftKey = leftColumns[0]
-      const rightKey = rightColumns[0]
+      const leftKey = availableLeftColumns[0]
+      const rightKey = availableRightColumns[0]
       return leftKey === undefined || rightKey === undefined
         ? []
         : [{ leftColumnId: leftKey.id, rightColumnId: rightKey.id }]
