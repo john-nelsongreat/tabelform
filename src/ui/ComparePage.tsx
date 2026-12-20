@@ -113,7 +113,7 @@ export function ComparePage() {
     setError(result.ok ? null : result.errors.map((item) => item.message).join(' '))
   }
 
-  const canAddKeyPair = leftColumns.some((column) => !keyMappings.some((mapping) => mapping.leftColumnId === column.id))
+  const canAddKeyPair = keyMappings.length < 16 && leftColumns.some((column) => !keyMappings.some((mapping) => mapping.leftColumnId === column.id))
     && rightColumns.some((column) => !keyMappings.some((mapping) => mapping.rightColumnId === column.id))
 
   return (
