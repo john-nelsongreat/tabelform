@@ -795,12 +795,12 @@ function advancedTypedValue(value: string, dataType: 'text' | 'number' | 'date' 
   if (value === '') return null
   if (dataType === 'text') return value
   if (dataType === 'number') {
-    if (!/^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(value.trim())) return null
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim())) return null
     const number = Number(value)
     return Number.isFinite(number) ? number : null
   }
   if (dataType === 'date') {
-    if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return null
+    if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return null
     const date = Date.parse(value)
     return Number.isFinite(date) ? date : null
   }
