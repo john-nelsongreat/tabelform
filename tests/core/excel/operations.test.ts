@@ -891,7 +891,7 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
       match: 'all',
       formulaPolicy: 'exclude-formula-cells',
       keepMatches: true,
-    }, makeProjection({ cellSemanticsComplete: true })).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] }))
+    }, makeProjection({ cellSemanticsComplete: true }))).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] })
   })
 })
 
