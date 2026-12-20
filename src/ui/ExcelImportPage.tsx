@@ -368,6 +368,11 @@ export function ExcelImportPage() {
     return () => {
       active = false
       if (routedUnifiedFile.current === pendingUnifiedFile) routedUnifiedFile.current = null
+      // Do not invalidate the request during StrictMode's immediate effect replay;
+      // a real unmount has no matching setup to restore the route payload.
+      queueMicrotask(() => {
+        if (routedUnifiedFile.current !== pendingUnifiedFile) fileReadRequest.current += 1
+      })
     }
   }, [location.key, location.search, navigate, pendingUnifiedFile, readAndOpen])
 

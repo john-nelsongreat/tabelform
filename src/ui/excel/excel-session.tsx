@@ -598,6 +598,7 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
   const engine = useExcelEngine()
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE)
   const startedExtractions = useRef(new Set<string>())
+  const workerLifecycle = useRef(0)
   const {
     phase,
     bytes,
@@ -729,9 +730,16 @@ export function ExcelSessionProvider({ children }: { children: ReactNode }) {
     workbookRevision,
   ])
 
-  // Leaving the screen releases the dedicated Worker, including when it is idle.
-  // cancelPending preserves an idle Worker so inspection and extraction can share it.
-  useEffect(() => () => engine.dispose(), [engine])
+  // Defer disposal by one microtask so React StrictMode's effect replay can reattach
+  // before the Worker is released. A real unmount has no next setup, so it is disposed.
+  useEffect(() => {
+    const lifecycle = ++workerLifecycle.current
+    return () => {
+      queueMicrotask(() => {
+        if (workerLifecycle.current === lifecycle) engine.dispose()
+      })
+    }
+  }, [engine])
 
   const openFile = useCallback(
     (nextFileName: string, fileBytes: Uint8Array) => {
