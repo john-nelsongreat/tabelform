@@ -710,10 +710,11 @@ describe('B8.2 calculated column preview', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
     await harness.waitForApply()
-    expect(harness.cleaning().result?.ok).toBe(true)
-    if (harness.cleaning().result?.ok) {
-      expect(harness.cleaning().result.dataset.columns.map((column) => column.name)).toEqual(['id', 'amount', 'Double amount'])
-      expect(harness.cleaning().result.dataset.rows.map((row) => row[2])).toEqual(['20', '10'])
+    const result = harness.cleaning().result
+    expect(result?.ok).toBe(true)
+    if (result?.ok) {
+      expect(result.dataset.columns.map((column) => column.name)).toEqual(['id', 'amount', 'Double amount'])
+      expect(result.dataset.rows.map((row) => row[2])).toEqual(['20', '10'])
     }
   })
 
