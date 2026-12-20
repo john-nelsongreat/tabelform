@@ -235,7 +235,7 @@ function resolveOperations(
         errors.push({ stepIndex, code: 'duplicate-column-name', message: 'A column named "' + parsed.data.name + '" already exists.' })
         continue
       }
-      const expressionColumns = workingColumns.map((column) => ({
+      const expressionColumns = workingColumns.filter((column) => !column.synthetic).map((column) => ({
         id: column.id,
         name: column.name,
         occurrence: column.occurrence,
