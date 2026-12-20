@@ -494,3 +494,54 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
   })
 
 })
+
+describe('B8.2 calculated columns', () => {
+  it('adds a typed calculated column and supports later steps referencing it', () => {
+    const result = successfulResult(applyOperations(dataset, [
+      { type: 'addCalculatedColumn', name: 'Double amount', expression: 'ROUND(NUMBER(COL("amount")) * 2, 2)' },
+      { type: 'addCalculatedColumn', name: 'Tax', expression: 'NUMBER(COL("Double amount")) * 0.1' },
+    ]))
+    expect(result.dataset.columns.map((column) => column.name)).toEqual(['id', 'amount', 'name', 'Double amount', 'Tax'])
+    expect(result.dataset.rows.map((row) => row.slice(3))).toEqual([['20', '2'], ['', ''], ['4', '0.4'], ['20', '2']])
+    expect(result.rowSources).toEqual([1, 2, 3, 4])
+    expect(result.steps.map((step) => step.columnsAdded)).toEqual([1, 1])
+    expect(result.cumulative.columnsAdded).toBe(2)
+    expect(result.cumulative.columnsAffected).toEqual(['derived-double-amount', 'derived-tax'])
+  })
+
+  it('records row-level calculation errors and leaves failed calculated cells blank', () => {
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'addCalculatedColumn',
+      name: 'Division',
+      expression: 'NUMBER(COL("amount")) / 0',
+    }]))
+    expect(result.dataset.rows.map((row) => row[3])).toEqual(['', '', '', ''])
+    expect(result.steps[0]).toMatchObject({
+      type: 'addCalculatedColumn',
+      calculationErrorCount: 3,
+      calculationErrors: [
+        { rowSource: 1, columnName: 'Division', code: 'divide-by-zero' },
+        { rowSource: 3, columnName: 'Division', code: 'divide-by-zero' },
+        { rowSource: 4, columnName: 'Division', code: 'divide-by-zero' },
+      ],
+    })
+  })
+
+  it('rejects duplicate output names and unknown expression columns before applying any step', () => {
+    const duplicate = applyOperations(dataset, [{ type: 'addCalculatedColumn', name: 'AMOUNT', expression: '1 + 1' }])
+    expect(duplicate).toMatchObject({ ok: false, errors: [{ code: 'duplicate-column-name' }] })
+    const unknown = applyOperations(dataset, [{ type: 'addCalculatedColumn', name: 'New', expression: 'NUMBER(COL("Missing"))' }])
+    expect(unknown).toMatchObject({ ok: false, errors: [{ code: 'invalid-expression', message: expect.stringContaining('does not exist') }] })
+  })
+
+  it('keeps imported data immutable while previewing a calculated column', () => {
+    const before = structuredClone(dataset)
+    const preview = previewStep(dataset, [], {
+      type: 'addCalculatedColumn',
+      name: 'Label',
+      expression: 'CONCAT(COL("name"), "!")',
+    })
+    expect(preview.ok).toBe(true)
+    expect(dataset).toEqual(before)
+  })
+})
