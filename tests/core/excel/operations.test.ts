@@ -847,3 +847,50 @@ describe('B6.4 text and conditional transformations', () => {
     expect(split.preview.candidateProjection.view.rows).toEqual([['a', 'b']])
   })
 })
+
+
+describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
+  test('filters worksheet rows with explicit numeric comparison and preserves source coordinates', () => {
+    const projection = makeProjection()
+    const result = apply({
+      type: 'filterRows',
+      columnId: 'amount',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+      condition: { kind: 'greater-than', value: '12.50', dataType: 'number' },
+    }, projection)
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected worksheet filtering to succeed.')
+    expect(result.projection.view.rows.map((row) => row[0])).toEqual(['00456', '00789'])
+    expect(result.projection.rowOrigins.map((origin) => origin.row)).toEqual([3, 4])
+    expect(result.report.rowsRemoved).toBe(1)
+  })
+
+  test('sorts by multiple keys stably and leaves the original projection unchanged', () => {
+    const projection = makeProjection()
+    const before = JSON.stringify(projection)
+    const preview = previewExcelWorksheetOperation(projection, {
+      type: 'sortRows',
+      formulaPolicy: 'exclude-formula-cells',
+      keys: [
+        { columnId: 'amount', direction: 'descending', dataType: 'number', caseSensitive: false, empty: 'last' },
+        { columnId: 'account-id', direction: 'ascending', dataType: 'text', caseSensitive: true, empty: 'last' },
+      ],
+    }, makeWorkbook(), makeWorksheet())
+    expect(preview.ok).toBe(true)
+    if (!preview.ok) throw new Error('Expected worksheet sort preview to succeed.')
+    expect(preview.preview.candidateProjection.view.rows.map((row) => row[0])).toEqual(['00789', '00456', '00123'])
+    expect(preview.preview.candidateProjection.rowOrigins.map((origin) => origin.row)).toEqual([4, 3, 2])
+    expect(JSON.stringify(projection)).toBe(before)
+  })
+
+  test('fails closed when filtering would remove every worksheet row', () => {
+    expect(apply({
+      type: 'filterRows',
+      columnId: 'amount',
+      formulaPolicy: 'exclude-formula-cells',
+      keepMatches: true,
+      condition: { kind: 'equals', value: 'missing', dataType: 'text' },
+    })).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] })
+  })
+})
