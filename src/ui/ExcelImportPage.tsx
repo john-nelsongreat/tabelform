@@ -444,7 +444,9 @@ export function ExcelImportPage() {
         </p>
       </section>
 
-      {searchParams.get('unified') !== '1' && searchParams.get('workbookId') === null && (
+      {(searchParams.get('unified') !== '1' ||
+        (bytes === null && pendingUnifiedFile === null)) &&
+        searchParams.get('workbookId') === null && (
         <section aria-labelledby="excel-file-heading" className="flex flex-col gap-3">
           <h2 id="excel-file-heading" className={SECTION_TITLE}>
             <FileSpreadsheet aria-hidden className="h-4 w-4 shrink-0 text-brand" />

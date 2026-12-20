@@ -152,6 +152,14 @@ test.describe('Excel worksheet preview', () => {
     )
   })
 
+  test('offers an XLSX chooser when the unified Excel route is reopened without a pending file', async ({
+    page,
+  }) => {
+    await page.goto(at('/excel?unified=1'))
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview an Excel worksheet')
+    await expect(page.getByLabel('Choose an XLSX workbook')).toBeVisible()
+  })
+
   test('rejects a corrupt workbook before starting the Excel Worker', async ({ page }) => {
     await openExcelScreen(page)
     await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
