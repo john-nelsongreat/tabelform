@@ -926,7 +926,8 @@ export function applyExcelWorksheetOperation(
       || parsed.data.type === 'filterRows'
       || parsed.data.type === 'sortRows'
       || parsed.data.type === 'splitColumn'
-      || parsed.data.type === 'combineColumns')
+      || parsed.data.type === 'combineColumns'
+      || parsed.data.type === 'addCalculatedColumn')
     && !projection.cellSemanticsComplete
   ) {
     return missingSemanticsError()
