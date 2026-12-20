@@ -360,7 +360,9 @@ export function ExcelWorksheetOperationsPanel({
             <optgroup label="Rows and columns">
               <option value="selectRows">Keep selected rows</option>
               <option value="removeRows">Remove selected rows</option>
-              <option value="reorderRows">Reorder rows</option>\n              <option value="filterRows">Filter rows by a condition</option>\n              <option value="sortRows">Sort rows by one or more columns</option>
+              <option value="reorderRows">Reorder rows</option>
+              <option value="filterRows">Filter rows by a condition</option>
+              <option value="sortRows">Sort rows by one or more columns</option>
               <option value="selectColumns">Keep selected columns</option>
               <option value="removeColumns">Remove selected columns</option>
               <option value="renameColumn">Rename a column</option>
