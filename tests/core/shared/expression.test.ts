@@ -87,3 +87,19 @@ describe('safe calculated expression language', () => {
     expect(first).toEqual({ ok: true, value: 100 })
   })
 })
+
+
+  it('supports explicit boolean and ISO date conversion without locale guessing', () => {
+    const booleanExpression = compile('IF(BOOLEAN(COL("Active")), "yes", "no")')
+    expect(evaluateExpression(booleanExpression, ['10', '20', 'Ada', 'TRUE'])).toEqual({ ok: true, value: 'yes' })
+    const dateExpression = compile('DAYS_BETWEEN(DATE("2026-01-01"), DATE("2026-01-11"))')
+    expect(evaluateExpression(dateExpression, [])).toEqual({ ok: true, value: 10 })
+    const yearExpression = compile('YEAR(DATE("2026-12-21"))')
+    expect(evaluateExpression(yearExpression, [])).toEqual({ ok: true, value: 2026 })
+  })
+
+  it('returns null for invalid numeric, boolean and date conversions', () => {
+    expect(evaluateExpression(compile('NUMBER(COL("Name"))'), ['10', '20', 'not-a-number', 'TRUE'])).toEqual({ ok: true, value: null })
+    expect(evaluateExpression(compile('BOOLEAN(COL("Name"))'), ['10', '20', 'maybe', 'TRUE'])).toEqual({ ok: true, value: null })
+    expect(evaluateExpression(compile('DATE("2026-02-31")'), [])).toEqual({ ok: true, value: null })
+  })
