@@ -25,6 +25,8 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
   const [filterConditions, setFilterConditions] = useState<FilterCondition[]>([{ columnId: columns[0]?.id ?? '', kind: 'equals', value: '', dataType: 'text' }])
   const [filterMatch, setFilterMatch] = useState<'all' | 'any'>('all')
   const [sortColumnIds, setSortColumnIds] = useState<string[]>(columns.filter((item) => !item.synthetic && item.name !== '').slice(0, 2).map((item) => item.id))
+  const [filterConditions, setFilterConditions] = useState<FilterCondition[]>([{ columnId: columns[0]?.id ?? '', kind: 'equals', value: '', dataType: 'text' }])
+  const [filterMatch, setFilterMatch] = useState<'all' | 'any'>('all')
   const selectableColumns = columns.filter((item) => !item.synthetic && item.name !== '')
   const activeSortColumnIds = sortColumnIds.filter((id) => selectableColumns.some((item) => item.id === id))
   const selected = selectableColumns.find((column) => column.id === columnId) ?? selectableColumns[0]
