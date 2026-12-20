@@ -115,10 +115,10 @@ export function CleaningWorkspace() {
   }, [fileName, importRevision, imported])
 
   const displayNames = imported === null ? [] : columnDisplayNames(imported.columns)
+  const workspaceColumns = result !== null && result.ok ? result.dataset.columns : (imported?.columns ?? [])
+  const workspaceDisplayNames = columnDisplayNames(workspaceColumns)
   const displayById = new Map(
-    imported === null
-      ? []
-      : imported.columns.map((column, index) => [column.id, displayNames[index] ?? column.name]),
+    workspaceColumns.map((column, index) => [column.id, workspaceDisplayNames[index] ?? column.name]),
   )
 
   if (imported === null) {
@@ -458,8 +458,8 @@ export function CleaningWorkspace() {
         />
 
         <AdvancedOperationsPanel
-          columns={imported.columns}
-          displayNames={displayNames}
+          columns={workspaceColumns}
+          displayNames={workspaceDisplayNames}
           onFormChange={markFormChanged}
           onPreview={(operation) => {
             showPreview(operation)
