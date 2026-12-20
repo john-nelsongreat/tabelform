@@ -370,10 +370,11 @@ function compareSortValues(left: string, right: string, key: Extract<ResolvedSte
 /** Compares the final working dataset with the imported dataset, row by row. */
 function cumulativeReport(
   imported: Dataset,
+  columns: readonly Column[],
   rows: readonly Cell[][],
   rowSources: readonly number[],
 ): CumulativeReport {
-  const affected = new Set<number>()
+  const affected = new Set<string>()
   let valuesChanged = 0
 
   for (const [rowIndex, row] of rows.entries()) {
@@ -382,23 +383,27 @@ function cumulativeReport(
     const importedRow = imported.rows[source - 1]
     if (importedRow === undefined) continue
 
-    for (const [columnIndex, cell] of row.entries()) {
+    for (let columnIndex = 0; columnIndex < imported.columns.length; columnIndex += 1) {
+      const cell = row[columnIndex] ?? ''
       if (cell === (importedRow[columnIndex] ?? '')) continue
       valuesChanged += 1
-      affected.add(columnIndex)
+      const column = columns[columnIndex]
+      if (column !== undefined) affected.add(column.id)
+    }
+    for (let columnIndex = imported.columns.length; columnIndex < columns.length; columnIndex += 1) {
+      const cell = row[columnIndex] ?? ''
+      if (cell !== '') valuesChanged += 1
+      const column = columns[columnIndex]
+      if (column !== undefined) affected.add(column.id)
     }
   }
 
-  const columnsAffected: string[] = []
-  for (const columnIndex of [...affected].sort((left, right) => left - right)) {
-    const column = imported.columns[columnIndex]
-    if (column !== undefined) columnsAffected.push(column.id)
-  }
-
+  for (const column of columns.slice(imported.columns.length)) affected.add(column.id)
   return {
     rowsRemoved: imported.rows.length - rows.length,
     valuesChanged,
-    columnsAffected,
+    columnsAffected: columns.filter((column) => affected.has(column.id)).map((column) => column.id),
+    ...(columns.length > imported.columns.length ? { columnsAdded: columns.length - imported.columns.length } : {}),
   }
 }
 
@@ -410,6 +415,7 @@ export function applyOperations(
   if (!resolution.ok) return resolution
 
   let rows = dataset.rows
+  let columns = [...dataset.columns]
   let rowSources = dataset.rows.map((_, index) => index + 1)
   const steps: StepReport[] = []
 
@@ -456,6 +462,44 @@ export function applyOperations(
         applied = { rows: indexes.map((index) => rows[index]!), rowSources: indexes.map((index) => rowSources[index]!), report: {
           type: 'sortRows', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
           valuesChanged: 0, columnsAffected: [], examples: { changedValues: [], removedRows: [] },
+        } }
+        break
+      }
+      case 'addCalculatedColumn': {
+        const changedValues: import('./types.ts').ChangedValueExample[] = []
+        const calculationErrors: import('./types.ts').CalculationCellError[] = []
+        let calculationErrorCount = 0
+        let valuesChanged = 0
+        const nextRows = rows.map((row, rowIndex) => {
+          const result = evaluateExpression(step.expression, row)
+          const after = result.ok ? expressionValueToCell(result.value) : ''
+          if (!result.ok) {
+            calculationErrorCount += 1
+            if (calculationErrors.length < 100) calculationErrors.push({
+              rowSource: rowSources[rowIndex]!,
+              columnId: step.column.id,
+              columnName: step.column.name,
+              code: result.error.code,
+              message: result.error.message,
+            })
+          }
+          if (after !== '') {
+            valuesChanged += 1
+            if (changedValues.length < 20) changedValues.push({
+              rowSource: rowSources[rowIndex]!,
+              columnId: step.column.id,
+              before: '',
+              after,
+            })
+          }
+          return [...row, after]
+        })
+        columns = [...columns, step.column]
+        applied = { rows: nextRows, rowSources: [...rowSources], report: {
+          type: 'addCalculatedColumn', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
+          valuesChanged, columnsAffected: [step.column.id], columnsAdded: 1, addedColumnName: step.column.name,
+          examples: { changedValues, removedRows: [] },
+          ...(calculationErrorCount > 0 ? { calculationErrors, calculationErrorCount } : {}),
         } }
         break
       }
@@ -518,7 +562,7 @@ export function applyOperations(
     dataset: { columns: workingColumns, rows },
     rowSources,
     steps,
-    cumulative: cumulativeReport(dataset, rows, rowSources),
+    cumulative: cumulativeReport(dataset, columns, rows, rowSources),
   }
 }
 
