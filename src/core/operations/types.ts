@@ -6,6 +6,8 @@ export type OperationErrorCode =
   | 'unknown-column'
   | 'unnamed-column'
   | 'synthetic-column'
+  | 'invalid-expression'
+  | 'duplicate-column-name'
 
 export interface OperationError {
   /** 0-based index into the operations array; user-facing text uses index + 1. */
