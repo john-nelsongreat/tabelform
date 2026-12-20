@@ -149,7 +149,7 @@ function resolveOperations(
   const errors: OperationError[] = []
   const steps: ResolvedStep[] = []
   let workingColumns = [...dataset.columns]
-  const workingColumnTypes = new Map<string, ExpressionDataType>(dataset.columns.map((column) => [column.id, 'string']))
+  const workingColumnTypes = new Map<string, ExpressionDataType>(dataset.columns.map((column): [string, ExpressionDataType] => [column.id, 'string']))
 
   for (const [stepIndex, operation] of operations.entries()) {
     const unnamed = emptyNameRefIndexes(operation)
@@ -401,6 +401,7 @@ function cumulativeReport(
     }
   }
 
+  for (const column of columns.slice(imported.columns.length)) affected.add(column.id)
   return {
     rowsRemoved: imported.rows.length - rows.length,
     valuesChanged,
@@ -530,7 +531,7 @@ export function applyOperations(
         const valuesChanged = nextRows.reduce((count, row, index) => count + (row[step.columnIndex] !== rows[index]![step.columnIndex] ? 1 : 0), 0)
         applied = { rows: nextRows, rowSources: [...rowSources], report: {
           type: 'conditionalTransform', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
-          valuesChanged, columnsAffected: valuesChanged > 0 ? [dataset.columns[step.columnIndex]!.id] : [],
+          valuesChanged, columnsAffected: valuesChanged > 0 ? [columns[step.columnIndex]!.id] : [],
           examples: { changedValues, removedRows: [] },
         } }
         break
