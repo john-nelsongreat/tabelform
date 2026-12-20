@@ -784,4 +784,17 @@ describe('B8.2 calculated expression recipe preflight', () => {
       { code: 'invalid-expression', stepIndex: 0 },
     ])
   })
+
+  it('blocks duplicate calculated output names during recipe preflight', () => {
+    const recipe = makeRecipe({
+      operations: [
+        { type: 'addCalculatedColumn', name: 'id', expression: 'TEXT(COL("name"))' },
+        { type: 'addCalculatedColumn', name: 'ID', expression: 'TEXT(COL("name"))' },
+      ],
+    })
+    expect(checkCompatibility(recipe, datasetOf('customers-clean.csv'), []).blocking).toMatchObject([
+      { code: 'duplicate-column-name', stepIndex: 0 },
+      { code: 'duplicate-column-name', stepIndex: 1 },
+    ])
+  })
 })
