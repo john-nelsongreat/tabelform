@@ -120,3 +120,10 @@ describe('safe calculated expression language', () => {
     const nested = '('.repeat(70) + '1' + ')'.repeat(70)
     expect(compileExpression(nested, columns)).toMatchObject({ ok: false, errors: [{ code: 'syntax' }] })
   })
+
+
+  it('distinguishes an excluded null dependency from a real empty string', () => {
+    const expression = compile('COALESCE(COL("Name"), "fallback")')
+    expect(evaluateExpression(expression, [null, '20', 'Ada', 'TRUE'])).toEqual({ ok: true, value: 'fallback' })
+    expect(evaluateExpression(expression, ['10', '20', '', 'TRUE'])).toEqual({ ok: true, value: '' })
+  })
