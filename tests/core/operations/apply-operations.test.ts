@@ -379,7 +379,7 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
       action: { kind: 'set-value', value: 'Ada Lovelace' },
     }]))
     expect(result.dataset.rows.map((row) => row[2])).toEqual(['Ada Lovelace', 'Grace', 'Ada Lovelace', 'Alan'])
-    expect(result.steps[0]).toMatchObject({ type: 'conditionalTransform', valuesChanged: 1 })
+    expect(result.steps[0]).toMatchObject({ type: 'conditionalTransform', valuesChanged: 2 })
     expect(dataset).toEqual(before)
   })
 
