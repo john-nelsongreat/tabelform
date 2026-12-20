@@ -395,4 +395,40 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
     } as unknown as Operation])
     expect(malformed).toMatchObject({ ok: false, errors: [{ code: 'invalid-operation' }] })
   })
+
+  it('combines multiple filter predicates with explicit AND and OR semantics, including repeated columns', () => {
+    const all = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '5', dataType: 'number' } },
+        { column: { name: 'name', occurrence: 1 }, condition: { kind: 'equals', value: 'ada', caseSensitive: false } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(all.dataset.rows.map((row) => row[0])).toEqual(['a'])
+
+    const any = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '5', dataType: 'number' } },
+        { column: { name: 'name', occurrence: 1 }, condition: { kind: 'equals', value: 'ada', caseSensitive: false } },
+      ],
+      match: 'any',
+      keepMatches: true,
+    }]))
+    expect(any.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd'])
+
+    const sameColumn = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-or-equal', value: '2', dataType: 'number' } },
+        { column: { name: 'amount', occurrence: 1 }, condition: { kind: 'less-or-equal', value: '10', dataType: 'number' } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(sameColumn.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd'])
+  })
+
 })
