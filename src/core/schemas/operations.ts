@@ -95,6 +95,10 @@ const comparisonSchema = z.object({
   dataType: z.enum(['text', 'number', 'date', 'boolean']).optional(),
   caseSensitive: z.boolean().optional(),
   trimValues: z.boolean().optional(),
+}).superRefine((condition, context) => {
+  if (!['is-blank', 'is-not-blank'].includes(condition.kind) && condition.value === undefined) {
+    context.addIssue({ code: 'custom', path: ['value'], message: 'A comparison value is required for this condition.' })
+  }
 })
 export const filterRowsOperationSchema = z.object({
   type: z.literal('filterRows'),
