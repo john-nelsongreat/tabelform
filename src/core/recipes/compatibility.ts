@@ -1,4 +1,5 @@
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
+import { extractExpressionColumnReferences } from '../shared/expression.ts'
 import type { Recipe } from '../schemas/recipe.ts'
 import type { Column, Dataset, ImportResult, ImportWarning } from '../types.ts'
 
@@ -9,12 +10,25 @@ export interface MissingColumnBlocking {
   message: string
 }
 
+export interface DuplicateCalculatedColumnBlocking {
+  code: 'duplicate-column-name'
+  stepIndex: number
+  name: string
+  message: string
+}
+
+export interface InvalidExpressionBlocking {
+  code: 'invalid-expression'
+  stepIndex: number
+  message: string
+}
+
 export interface ImportFailedBlocking {
   code: 'import-failed'
   message: string
 }
 
-export type CompatibilityBlocking = MissingColumnBlocking | ImportFailedBlocking
+export type CompatibilityBlocking = MissingColumnBlocking | InvalidExpressionBlocking | DuplicateCalculatedColumnBlocking | ImportFailedBlocking
 
 export interface ColumnAllEmptyWarning {
   code: 'column-all-empty'
@@ -83,6 +97,8 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
       return operation.conditions.map((item) => item.column)
     case 'conditionalTransform':
       return [operation.column]
+    case 'addCalculatedColumn':
+      return []
     case 'sortRows':
       return operation.keys.map((key) => key.column)
     case 'removeEmptyRows':
@@ -100,10 +116,18 @@ function collectReferences(
   operations: readonly Operation[],
 ): Map<string, ReferenceEntry> {
   const references = new Map<string, ReferenceEntry>()
+  const derivedColumns = new Set<string>()
 
   for (const [stepIndex, operation] of operations.entries()) {
-    for (const ref of refsForOperation(operation)) {
+    const refs = operation.type === 'addCalculatedColumn'
+      ? (() => {
+          const parsed = extractExpressionColumnReferences(operation.expression)
+          return parsed.ok ? parsed.references : []
+        })()
+      : refsForOperation(operation)
+    for (const ref of refs) {
       const key = referenceKey(ref)
+      if (derivedColumns.has(key)) continue
       const existing = references.get(key)
       if (existing === undefined) {
         references.set(key, {
@@ -114,11 +138,13 @@ function collectReferences(
         existing.stepIndexes.push(stepIndex)
       }
     }
+    if (operation.type === 'addCalculatedColumn') {
+      derivedColumns.add(referenceKey({ name: operation.name, occurrence: 1 }))
+    }
   }
 
   return references
 }
-
 function stepList(stepIndexes: readonly number[]): string {
   return stepIndexes.length === 1
     ? `step ${(stepIndexes[0] ?? 0) + 1}`
@@ -157,10 +183,10 @@ export function checkCompatibility(
   const references = collectReferences(recipe.operations)
   const targetKeys = new Set(targetDataset.columns.map(columnKey))
 
-  const blocking: MissingColumnBlocking[] = []
+  const missingColumns: MissingColumnBlocking[] = []
   for (const entry of references.values()) {
     if (targetKeys.has(referenceKey(entry.column))) continue
-    blocking.push({
+    missingColumns.push({
       code: 'missing-column',
       column: { ...entry.column },
       stepIndexes: [...entry.stepIndexes],
@@ -169,7 +195,34 @@ export function checkCompatibility(
         `from the new file (used in ${stepList(entry.stepIndexes)}).`,
     })
   }
-  blocking.sort((left, right) => compareReferences(left, right))
+  missingColumns.sort((left, right) => compareReferences(left, right))
+  const invalidExpressions: InvalidExpressionBlocking[] = []
+  const duplicateCalculatedColumns: DuplicateCalculatedColumnBlocking[] = []
+  const knownColumnNames = new Set(targetDataset.columns.map((column) => column.name.toLocaleLowerCase('en-US')))
+  for (const [stepIndex, operation] of recipe.operations.entries()) {
+    if (operation.type !== 'addCalculatedColumn') continue
+    const normalizedName = operation.name.toLocaleLowerCase('en-US')
+    if (knownColumnNames.has(normalizedName)) {
+      duplicateCalculatedColumns.push({
+        code: 'duplicate-column-name',
+        stepIndex,
+        name: operation.name,
+        message: 'Step ' + (stepIndex + 1) + ': calculated column "' + operation.name + '" conflicts with an existing or earlier calculated column.',
+      })
+    } else {
+      knownColumnNames.add(normalizedName)
+    }
+    const parsed = extractExpressionColumnReferences(operation.expression)
+    if (!parsed.ok) {
+      const error = parsed.errors[0]
+      invalidExpressions.push({
+        code: 'invalid-expression',
+        stepIndex,
+        message: 'Step ' + (stepIndex + 1) + ': ' + (error?.message ?? 'The calculated expression is invalid.') + ' (character ' + ((error?.position ?? 0) + 1) + ').',
+      })
+    }
+  }
+  const blocking: CompatibilityBlocking[] = [...missingColumns, ...invalidExpressions, ...duplicateCalculatedColumns]
 
   const emptyColumnWarnings: ColumnAllEmptyWarning[] = []
   if (targetDataset.rows.length > 0) {
