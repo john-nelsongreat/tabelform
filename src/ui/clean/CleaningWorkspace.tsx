@@ -383,8 +383,8 @@ export function CleaningWorkspace() {
         className="flex min-w-0 flex-col gap-4 wide:col-start-2 wide:row-start-2 wide:max-h-[calc(100dvh_-_8.75rem)] wide:overflow-y-auto"
       >
         <OperationBuilder
-          columns={imported.columns}
-          displayNames={displayNames}
+          columns={workspaceColumns}
+          displayNames={workspaceDisplayNames}
           choice={choice}
           onChoiceChange={(nextChoice) => {
             setChoice(nextChoice)
