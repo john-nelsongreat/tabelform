@@ -689,7 +689,7 @@ The product owner has directed that B6.6 production-readiness work be actively r
 
 **Current scope:** B6.6 is the only outstanding Batch 6 workstream. It is tracked independently from Batch 6 closure and will proceed in parallel with Batch 8 under a separate branch/PR and exact-head verification.
 ### B6.7 — Implement workbook integrity and regression corpus
-[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 Create a legally usable, sanitized workbook fixture corpus covering simple/multi-sheet workbooks, formulas, formatting, merged cells, hidden sheets, dates, validations and other supported structures. Add automated integrity checks and reproducible reports.
 
