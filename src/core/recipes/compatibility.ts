@@ -80,6 +80,7 @@ function refsForOperation(operation: Operation): readonly ColumnRef[] {
     case 'handleMissingValues':
       return operation.action.columns
     case 'filterRows':
+      return operation.conditions.map((item) => item.column)
     case 'conditionalTransform':
       return [operation.column]
     case 'sortRows':
