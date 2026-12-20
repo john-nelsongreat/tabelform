@@ -102,8 +102,8 @@ const comparisonSchema = z.object({
 })
 export const filterRowsOperationSchema = z.object({
   type: z.literal('filterRows'),
-  column: columnRefSchema,
-  condition: comparisonSchema,
+  conditions: z.array(z.object({ column: columnRefSchema, condition: comparisonSchema })).min(1).max(16),
+  match: z.enum(['all', 'any']).optional(),
   keepMatches: z.boolean().default(true),
 })
 export const sortRowsOperationSchema = z.object({
