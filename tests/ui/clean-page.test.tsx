@@ -691,3 +691,46 @@ describe('cleaning workspace navigation', () => {
     expect(screen.queryByRole('button', { name: 'Continue to cleaning' })).toBeNull()
   })
 })
+
+
+describe('B8.2 calculated column preview', () => {
+  it('previews and explicitly adds a calculated column to the CSV cleaning result', async () => {
+    const harness = setup()
+    await harness.openCsv('id,amount\n1,10\n2,5')
+
+    fireEvent.change(screen.getByLabelText('Advanced operation'), { target: { value: 'calculated' } })
+    fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Double amount' } })
+    fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'NUMBER(COL("amount")) * 2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview advanced operation' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Preview: Add calculated column Double amount/ })).toBeInTheDocument()
+    })
+    expect(screen.getByText(/This preview does not change the working data/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add step' }))
+    await harness.waitForApply()
+    const result = harness.cleaning().result
+    expect(result?.ok).toBe(true)
+    if (result?.ok) {
+      expect(result.dataset.columns.map((column) => column.name)).toEqual(['id', 'amount', 'Double amount'])
+      expect(result.dataset.rows.map((row) => row[2])).toEqual(['20', '10'])
+    }
+  })
+
+  it('shows calculated-cell errors by imported record and output column in the preview', async () => {
+    const harness = setup()
+    await harness.openCsv('id,amount\n1,10\n2,20')
+
+    fireEvent.change(screen.getByLabelText('Advanced operation'), { target: { value: 'calculated' } })
+    fireEvent.change(screen.getByLabelText('New column name'), { target: { value: 'Division' } })
+    fireEvent.change(screen.getByLabelText('Expression'), { target: { value: 'NUMBER(COL("amount")) / 0' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Preview advanced operation' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('status', { name: 'Calculated cell errors' })).toHaveTextContent('2 calculated cell error(s)')
+    })
+    expect(screen.getByRole('status', { name: 'Calculated cell errors' })).toHaveTextContent('Imported record 1')
+    expect(screen.getByRole('status', { name: 'Calculated cell errors' })).toHaveTextContent('Division')
+  })
+})
