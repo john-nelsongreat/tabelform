@@ -17,6 +17,7 @@ export interface DatasetComparisonOptions {
 export interface DatasetComparisonError {
   code:
     | 'no-key-columns'
+    | 'too-many-key-columns'
     | 'unknown-left-key-column'
     | 'unknown-right-key-column'
     | 'duplicate-left-key-column'
@@ -193,6 +194,9 @@ function validateOptions(
   const mappings = options.keyMappings
   if (mappings.length === 0) {
     errors.push({ code: 'no-key-columns', message: 'Select at least one matching key-column pair before comparing datasets.' })
+  }
+  if (mappings.length > 16) {
+    errors.push({ code: 'too-many-key-columns', message: 'A composite key can contain at most 16 column pairs.' })
   }
   const leftIndexes: number[] = []
   const rightIndexes: number[] = []
