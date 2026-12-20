@@ -52,6 +52,32 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
   }).strict(),
   z.object({ type: z.literal('reorderRows'), sourceRows: sourceRowsSchema }).strict(),
   z.object({ type: z.literal('reorderColumns'), columnIds: columnIdsSchema }).strict(),
+
+  z.object({
+    type: z.literal('filterRows'),
+    columnId: z.string().min(1).max(128),
+    formulaPolicy: formulaPolicySchema,
+    keepMatches: z.boolean(),
+    condition: z.object({
+      kind: z.enum(['equals', 'not-equals', 'contains', 'starts-with', 'ends-with', 'greater-than', 'greater-or-equal', 'less-than', 'less-or-equal', 'is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace']),
+      value: z.string().max(1000).optional(),
+      dataType: z.enum(['text', 'number', 'date', 'boolean']).optional(),
+      caseSensitive: z.boolean().optional(),
+      trimValues: z.boolean().optional(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    type: z.literal('sortRows'),
+    formulaPolicy: formulaPolicySchema,
+    keys: z.array(z.object({
+      columnId: z.string().min(1).max(128),
+      direction: z.enum(['ascending', 'descending']),
+      dataType: z.enum(['text', 'number', 'date', 'boolean']),
+      caseSensitive: z.boolean(),
+      empty: z.enum(['first', 'last']),
+    }).strict()).min(1).max(32),
+  }).strict(),
+
   z.object({
     type: z.literal('handleMissingValues'),
     columnIds: columnIdsSchema,
@@ -305,6 +331,7 @@ function impactWarnings(
     || operation.type === 'reorderRows'
     || operation.type === 'reorderColumns'
     || operation.type === 'removeDuplicates'
+    || operation.type === 'filterRows'
     || operation.type === 'splitColumn'
     || operation.type === 'combineColumns'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
@@ -755,6 +782,65 @@ function createDerivedKind(columnId: string) {
   }
 }
 
+
+type AdvancedExcelCondition = Extract<ExcelWorksheetOperation, { type: 'filterRows' }>['condition']
+function advancedTypedValue(value: string, dataType: 'text' | 'number' | 'date' | 'boolean'): string | number | boolean | null {
+  if (value === '') return null
+  if (dataType === 'text') return value
+  if (dataType === 'number') {
+    if (!/^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?$/.test(value.trim())) return null
+    const number = Number(value)
+    return Number.isFinite(number) ? number : null
+  }
+  if (dataType === 'date') {
+    if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return null
+    const date = Date.parse(value)
+    return Number.isFinite(date) ? date : null
+  }
+  const normalized = value.trim().toLocaleLowerCase('en-US')
+  return normalized === 'true' || normalized === '1' ? true : normalized === 'false' || normalized === '0' ? false : null
+}
+function matchesAdvancedExcelCondition(value: string, semantics: ExcelProjectedCellSemantics, condition: AdvancedExcelCondition): boolean {
+  if (condition.kind === 'is-blank') return semantics.valueKind === 'blank'
+  if (condition.kind === 'is-empty-string') return semantics.valueKind === 'empty-string'
+  if (condition.kind === 'is-whitespace') return semantics.valueKind === 'whitespace'
+  if (condition.kind === 'is-not-blank') return semantics.valueKind !== 'blank'
+  const candidate = (condition.trimValues ?? false) ? value.trim() : value
+  const target = (condition.trimValues ?? false) ? (condition.value ?? '').trim() : (condition.value ?? '')
+  if (['equals', 'not-equals', 'contains', 'starts-with', 'ends-with'].includes(condition.kind)) {
+    const left = (condition.caseSensitive ?? true) ? candidate : candidate.toLocaleLowerCase('en-US')
+    const right = (condition.caseSensitive ?? true) ? target : target.toLocaleLowerCase('en-US')
+    if (condition.kind === 'equals') return left === right
+    if (condition.kind === 'not-equals') return left !== right
+    if (condition.kind === 'contains') return left.includes(right)
+    if (condition.kind === 'starts-with') return left.startsWith(right)
+    return left.endsWith(right)
+  }
+  const left = advancedTypedValue(candidate, condition.dataType ?? 'text')
+  const right = advancedTypedValue(target, condition.dataType ?? 'text')
+  if (typeof left !== 'number' || typeof right !== 'number') return false
+  if (condition.kind === 'greater-than') return left > right
+  if (condition.kind === 'greater-or-equal') return left >= right
+  if (condition.kind === 'less-than') return left < right
+  return left <= right
+}
+function compareAdvancedExcelValues(left: string, right: string, key: Extract<ExcelWorksheetOperation, { type: 'sortRows' }>['keys'][number]): number {
+  const a = advancedTypedValue(left, key.dataType)
+  const b = advancedTypedValue(right, key.dataType)
+  if (a === null || b === null) {
+    if (a === null && b === null) return 0
+    return a === null ? (key.empty === 'first' ? -1 : 1) : (key.empty === 'first' ? 1 : -1)
+  }
+  if (typeof a === 'string' && typeof b === 'string') {
+    const av = key.caseSensitive ? a : a.toLocaleLowerCase('en-US')
+    const bv = key.caseSensitive ? b : b.toLocaleLowerCase('en-US')
+    return av < bv ? -1 : av > bv ? 1 : 0
+  }
+  if (typeof a === 'number' && typeof b === 'number') return a < b ? -1 : a > b ? 1 : 0
+  if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b)
+  return 0
+}
+
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
@@ -918,6 +1004,48 @@ export function applyExcelWorksheetOperation(
         return failure('invalid-reorder', 'Reordering rows must include every current source row exactly once.')
       }
       next = withRows(projection, indexes)
+      rowsAffected = rowsBefore
+      break
+    }
+
+    case 'filterRows': {
+      const columnIndex = currentColumnIds.indexOf(parsed.data.columnId)
+      if (columnIndex < 0) return failure('unknown-column', 'The filter column no longer belongs to this worksheet projection.')
+      const keepIndexes: number[] = []
+      for (let rowIndex = 0; rowIndex < rowsBefore; rowIndex += 1) {
+        const semantics = cellSemanticsAt(rowIndex, columnIndex)
+        const formulaExcluded = semantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells'
+        const matches = !formulaExcluded && matchesAdvancedExcelCondition(
+          projection.view.rows[rowIndex]![columnIndex] ?? '', semantics, parsed.data.condition,
+        )
+        if (matches === parsed.data.keepMatches) keepIndexes.push(rowIndex)
+        else rowsAffected += 1
+      }
+      next = withRows(projection, keepIndexes)
+      break
+    }
+
+    case 'sortRows': {
+      const indexes = parsed.data.keys.map((key) => currentColumnIds.indexOf(key.columnId))
+      if (indexes.some((index) => index < 0)) return failure('unknown-column', 'One or more sort columns no longer belong to this worksheet projection.')
+      const order = currentRows.map((_, index) => index).sort((left, right) => {
+        for (let keyIndex = 0; keyIndex < parsed.data.keys.length; keyIndex += 1) {
+          const key = parsed.data.keys[keyIndex]!
+          const columnIndex = indexes[keyIndex]!
+          const leftSemantics = cellSemanticsAt(left, columnIndex)
+          const rightSemantics = cellSemanticsAt(right, columnIndex)
+          const leftValue = leftSemantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells' ? '' : projection.view.rows[left]![columnIndex] ?? ''
+          const rightValue = rightSemantics.formula && parsed.data.formulaPolicy === 'exclude-formula-cells' ? '' : projection.view.rows[right]![columnIndex] ?? ''
+          const compared = compareAdvancedExcelValues(leftValue, rightValue, key)
+          if (compared !== 0) {
+            const leftMissing = advancedTypedValue(leftValue, key.dataType) === null
+            const rightMissing = advancedTypedValue(rightValue, key.dataType) === null
+            return leftMissing || rightMissing || key.direction === 'ascending' ? compared : -compared
+          }
+        }
+        return left - right
+      })
+      next = withRows(projection, order)
       rowsAffected = rowsBefore
       break
     }
