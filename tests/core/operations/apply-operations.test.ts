@@ -431,4 +431,66 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
     expect(sameColumn.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd'])
   })
 
+
+  it('handles invalid numeric values, empty cells and deterministic en-US text comparisons', () => {
+    const data = freezeDataset(makeDataset(
+      [column('id', 'id'), column('amount', 'amount'), column('label', 'label')],
+      [['a', '2', 'I'], ['b', 'bad', 'İ'], ['c', '', 'i'], ['d', '10', 'i'], ['e', '2', 'I']],
+    ))
+    const sorted = successfulResult(applyOperations(data, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'descending', dataType: 'number', empty: 'last' },
+        { column: { name: 'label', occurrence: 1 }, direction: 'ascending', dataType: 'text', caseSensitive: false },
+      ],
+    }]))
+    expect(sorted.dataset.rows.map((row) => row[0])).toEqual(['d', 'a', 'e', 'b', 'c'])
+    const filtered = successfulResult(applyOperations(data, [{
+      type: 'filterRows',
+      conditions: [{ column: { name: 'label', occurrence: 1 }, condition: { kind: 'equals', value: 'i', caseSensitive: false } }],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(filtered.dataset.rows.map((row) => row[0])).toEqual(['a', 'c', 'd', 'e'])
+  })
+
+  it('uses strict typed date and boolean comparisons without locale-dependent coercion', () => {
+    const data = freezeDataset(makeDataset(
+      [column('id', 'id'), column('date', 'date'), column('active', 'active')],
+      [['a', '2026-01-02', 'true'], ['b', '2026-02-31', 'true'], ['c', '2025-12-31', 'false']],
+    ))
+    const filtered = successfulResult(applyOperations(data, [{
+      type: 'filterRows',
+      conditions: [
+        { column: { name: 'date', occurrence: 1 }, condition: { kind: 'greater-or-equal', value: '2026-01-01', dataType: 'date' } },
+        { column: { name: 'active', occurrence: 1 }, condition: { kind: 'equals', value: 'true', dataType: 'boolean' } },
+      ],
+      match: 'all',
+      keepMatches: true,
+    }]))
+    expect(filtered.dataset.rows.map((row) => row[0])).toEqual(['a'])
+  })
+
+  it('sorts a 20,000-row dataset deterministically without losing or duplicating row lineage', () => {
+    const rows = Array.from({ length: 20_000 }, (_, index) => [
+      'row-' + index,
+      index % 13 === 0 ? '' : index % 17 === 0 ? 'invalid' : String(index % 97),
+      index % 2 === 0 ? 'alpha' : 'Beta',
+    ])
+    const large = freezeDataset(makeDataset(
+      [column('id', 'id'), column('amount', 'amount'), column('group', 'group')],
+      rows,
+    ))
+    const result = successfulResult(applyOperations(large, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'ascending', dataType: 'number', empty: 'last' },
+        { column: { name: 'group', occurrence: 1 }, direction: 'ascending', dataType: 'text', caseSensitive: false },
+      ],
+    }]))
+    expect(result.dataset.rows).toHaveLength(20_000)
+    expect(new Set(result.rowSources).size).toBe(20_000)
+    expect([...result.rowSources].sort((left, right) => left - right)).toEqual(Array.from({ length: 20_000 }, (_, index) => index + 1))
+  })
+
 })
