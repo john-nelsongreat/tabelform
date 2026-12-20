@@ -10,6 +10,13 @@ export interface MissingColumnBlocking {
   message: string
 }
 
+export interface DuplicateCalculatedColumnBlocking {
+  code: 'duplicate-column-name'
+  stepIndex: number
+  name: string
+  message: string
+}
+
 export interface InvalidExpressionBlocking {
   code: 'invalid-expression'
   stepIndex: number
@@ -21,7 +28,7 @@ export interface ImportFailedBlocking {
   message: string
 }
 
-export type CompatibilityBlocking = MissingColumnBlocking | InvalidExpressionBlocking | ImportFailedBlocking
+export type CompatibilityBlocking = MissingColumnBlocking | InvalidExpressionBlocking | DuplicateCalculatedColumnBlocking | ImportFailedBlocking
 
 export interface ColumnAllEmptyWarning {
   code: 'column-all-empty'
@@ -190,8 +197,21 @@ export function checkCompatibility(
   }
   missingColumns.sort((left, right) => compareReferences(left, right))
   const invalidExpressions: InvalidExpressionBlocking[] = []
+  const duplicateCalculatedColumns: DuplicateCalculatedColumnBlocking[] = []
+  const knownColumnNames = new Set(targetDataset.columns.map((column) => column.name.toLocaleLowerCase('en-US')))
   for (const [stepIndex, operation] of recipe.operations.entries()) {
     if (operation.type !== 'addCalculatedColumn') continue
+    const normalizedName = operation.name.toLocaleLowerCase('en-US')
+    if (knownColumnNames.has(normalizedName)) {
+      duplicateCalculatedColumns.push({
+        code: 'duplicate-column-name',
+        stepIndex,
+        name: operation.name,
+        message: 'Step ' + (stepIndex + 1) + ': calculated column "' + operation.name + '" conflicts with an existing or earlier calculated column.',
+      })
+    } else {
+      knownColumnNames.add(normalizedName)
+    }
     const parsed = extractExpressionColumnReferences(operation.expression)
     if (!parsed.ok) {
       const error = parsed.errors[0]
@@ -202,7 +222,7 @@ export function checkCompatibility(
       })
     }
   }
-  const blocking: CompatibilityBlocking[] = [...missingColumns, ...invalidExpressions]
+  const blocking: CompatibilityBlocking[] = [...missingColumns, ...invalidExpressions, ...duplicateCalculatedColumns]
 
   const emptyColumnWarnings: ColumnAllEmptyWarning[] = []
   if (targetDataset.rows.length > 0) {
