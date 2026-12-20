@@ -58,6 +58,9 @@ export function StepsPanel({
                       )}`}
                     </p>
                   )}
+                  {report?.calculationErrorCount !== undefined && report.calculationErrorCount > 0 && (
+                    <p className="text-sm text-warning">{report.calculationErrorCount.toLocaleString('en-US')} calculated cell error(s); affected cells are blank.</p>
+                  )}
                   {report !== undefined && report.notes !== undefined && report.notes.length > 0 && (
                     <ul className="flex flex-col gap-1 text-sm text-warning">
                       {report.notes.map((note, index) => (
