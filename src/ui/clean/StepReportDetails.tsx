@@ -13,7 +13,7 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
       <ul className="flex flex-col gap-1 text-sm text-ink">
         <li>Rows removed: {step.rowsRemoved.toLocaleString('en-US')}</li>
         <li>Values changed: {step.valuesChanged.toLocaleString('en-US')}</li>
-        <li>Columns affected: {formatColumns(step.columnsAffected, displayById)}</li>
+        <li>Columns affected: {step.addedColumnName ?? formatColumns(step.columnsAffected, displayById)}</li>
       </ul>
 
       {step.columnsAdded !== undefined && step.columnsAdded > 0 && (
@@ -25,7 +25,7 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
           <p className="text-sm font-semibold text-warning">{step.calculationErrorCount.toLocaleString('en-US')} calculated cell error(s); affected cells are left blank.</p>
           <ul className="flex flex-col gap-1 text-sm text-warning">
             {step.calculationErrors?.map((error, index) => (
-              <li key={index}>Imported record {error.rowSource} · {displayById.get(error.columnId) ?? error.columnId}: {error.message}</li>
+              <li key={index}>Imported record {error.rowSource} · {error.columnName}: {error.message}</li>
             ))}
           </ul>
           {step.calculationErrorCount > (step.calculationErrors?.length ?? 0) && (
