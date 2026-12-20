@@ -64,7 +64,11 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
       dataType: z.enum(['text', 'number', 'date', 'boolean']).optional(),
       caseSensitive: z.boolean().optional(),
       trimValues: z.boolean().optional(),
-    }).strict(),
+    }).strict().superRefine((condition, context) => {
+      if (!['is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace'].includes(condition.kind) && condition.value === undefined) {
+        context.addIssue({ code: 'custom', path: ['value'], message: 'A comparison value is required for this condition.' })
+      }
+    }),
   }).strict(),
   z.object({
     type: z.literal('sortRows'),
