@@ -13,8 +13,26 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
       <ul className="flex flex-col gap-1 text-sm text-ink">
         <li>Rows removed: {step.rowsRemoved.toLocaleString('en-US')}</li>
         <li>Values changed: {step.valuesChanged.toLocaleString('en-US')}</li>
-        <li>Columns affected: {formatColumns(step.columnsAffected, displayById)}</li>
+        <li>Columns affected: {step.addedColumnName ?? formatColumns(step.columnsAffected, displayById)}</li>
       </ul>
+
+      {step.columnsAdded !== undefined && step.columnsAdded > 0 && (
+        <p className="text-sm text-ink">Calculated columns added: {step.columnsAdded.toLocaleString('en-US')}</p>
+      )}
+
+      {step.calculationErrorCount !== undefined && step.calculationErrorCount > 0 && (
+        <section role="status" aria-label="Calculated cell errors" className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-warning">{step.calculationErrorCount.toLocaleString('en-US')} calculated cell error(s); affected cells are left blank.</p>
+          <ul className="flex flex-col gap-1 text-sm text-warning">
+            {step.calculationErrors?.map((error, index) => (
+              <li key={index}>Imported record {error.rowSource} · {error.columnName}: {error.message}</li>
+            ))}
+          </ul>
+          {step.calculationErrorCount > (step.calculationErrors?.length ?? 0) && (
+            <p className="text-sm text-ink-muted">{(step.calculationErrorCount - (step.calculationErrors?.length ?? 0)).toLocaleString('en-US')} additional errors are not shown.</p>
+          )}
+        </section>
+      )}
 
       {step.notes !== undefined && step.notes.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-warning">
@@ -31,7 +49,7 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
             {step.examples.changedValues.map((example, index) => (
               <li key={index}>
                 {`Imported record ${example.rowSource} · ${
-                  displayById.get(example.columnId) ?? example.columnId
+                  (step.addedColumnName !== undefined && step.columnsAffected.includes(example.columnId)) ? step.addedColumnName : (displayById.get(example.columnId) ?? example.columnId)
                 }: `}
                 <span className="rounded bg-surface-muted px-1">
                   {`"${revealHiddenCharacters(example.before)}"`}
