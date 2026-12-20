@@ -854,10 +854,10 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
     const projection = makeProjection({ cellSemanticsComplete: true })
     const result = apply({
       type: 'filterRows',
-      columnId: 'amount',
+      conditions: [{ columnId: 'amount', condition: { kind: 'greater-than', value: '12.50', dataType: 'number' } }],
+      match: 'all',
       formulaPolicy: 'exclude-formula-cells',
       keepMatches: true,
-      condition: { kind: 'greater-than', value: '12.50', dataType: 'number' },
     }, projection)
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected worksheet filtering to succeed.')
@@ -887,10 +887,10 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
   test('fails closed when filtering would remove every worksheet row', () => {
     expect(apply({
       type: 'filterRows',
-      columnId: 'amount',
+      conditions: [{ columnId: 'amount', condition: { kind: 'equals', value: 'missing', dataType: 'text' } }],
+      match: 'all',
       formulaPolicy: 'exclude-formula-cells',
       keepMatches: true,
-      condition: { kind: 'equals', value: 'missing', dataType: 'text' },
     }, makeProjection({ cellSemanticsComplete: true })).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] }))
   })
 })
