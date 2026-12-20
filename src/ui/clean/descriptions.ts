@@ -24,6 +24,9 @@ export function plural(count: number, word: string): string {
 }
 
 export function describeOperation(operation: Operation): string {
+  if (operation.type === 'filterRows') return `Filter rows where ${operation.column.name} ${operation.condition.kind.replaceAll('-', ' ')}`
+  if (operation.type === 'sortRows') return `Sort rows by ${operation.keys.map((key) => key.column.name + ' ' + key.direction).join(', ')}`
+  if (operation.type === 'conditionalTransform') return `Conditional transform of ${operation.column.name} (${operation.condition.kind.replaceAll('-', ' ')})`
   if (operation.type === 'removeEmptyRows') return 'Remove empty rows'
 
   if (operation.type === 'removeDuplicates') {
