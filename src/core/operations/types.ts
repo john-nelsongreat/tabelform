@@ -40,6 +40,13 @@ export interface StepNote {
 }
 
 /** Counts describe the complete step result; examples are capped at 20 each. */
+export interface CalculationCellError {
+  rowSource: number
+  columnId: string
+  code: 'divide-by-zero' | 'numeric-overflow' | 'invalid-value'
+  message: string
+}
+
 export interface StepReport {
   type: Operation['type']
   rowsIn: number
@@ -54,6 +61,9 @@ export interface StepReport {
   }
   /** Only present when the step observed whitespace-only cells in its selected columns. */
   notes?: StepNote[]
+  columnsAdded?: number
+  calculationErrors?: CalculationCellError[]
+  calculationErrorCount?: number
 }
 
 /** Comparison of the final working dataset with the imported dataset. */
@@ -62,6 +72,7 @@ export interface CumulativeReport {
   valuesChanged: number
   /** Column ids in dataset order. */
   columnsAffected: string[]
+  columnsAdded?: number
 }
 
 export interface AppliedStep {
