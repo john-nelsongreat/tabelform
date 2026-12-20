@@ -137,7 +137,7 @@ test.describe('replay screen at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
@@ -294,7 +294,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
-    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)
@@ -337,7 +337,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
-    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)

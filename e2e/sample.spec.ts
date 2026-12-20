@@ -69,7 +69,7 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
     await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
     await expect(page.getByRole('region', { name: 'Imported data rows' }).getByRole('table')).toBeVisible()
-    await expect(page.getByText('sample-customers.csv')).toBeVisible()
+    await expect(page.getByText('sample-customers.csv', { exact: true })).toBeVisible()
   })
 
   test('offers the sample in the empty Cleaning workspace until a real upload replaces it', async ({
@@ -127,7 +127,7 @@ test.describe('sample data at 1440 px', () => {
     // Upload method: Playwright's setInputFiles with the same bundled file, read from the repo.
     await page.goto(at('/clean'))
     await page.getByRole('button', { name: 'Import' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles(SAMPLE_CSV)
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(SAMPLE_CSV)
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     const result = page.getByRole('region', { name: 'Replay result' })

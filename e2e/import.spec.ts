@@ -129,7 +129,7 @@ test.describe('import screen at 1440 px', () => {
     // Exercise the same drop event a browser dispatches when a user drops a file on Import.
     await page.getByRole('button', { name: 'Import' }).evaluate((element) => {
       const dataTransfer = new DataTransfer()
-      dataTransfer.items.add(new File(['id,city\\n1,Oslo\\n'], 'dropped.csv', { type: 'text/csv' }))
+      dataTransfer.items.add(new File(['id,city\n1,Oslo\n'], 'dropped.csv', { type: 'text/csv' }))
       element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
     })
 

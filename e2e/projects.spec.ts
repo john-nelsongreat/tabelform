@@ -638,7 +638,7 @@ test.describe('persistent projects', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     })
-    await expect(page.getByText('Ada')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Data table' }).getByText('Ada', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
@@ -1424,7 +1424,7 @@ test.describe('persistent projects', () => {
     await page.goto(at(`/projects/${projectId}`))
     await expect(page.getByRole('heading', { name: 'Project trim' })).toBeVisible()
     await page.getByRole('link', { name: 'Replay recipe' }).click()
-    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
+    await page.getByLabel('Choose a CSV file').setInputFiles({
       name: 'recipe-target.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n3, Grace Hopper \n4,Ada Lovelace\n'),
