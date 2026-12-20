@@ -868,7 +868,7 @@ function compareAdvancedExcelValues(left: string, right: string, key: Extract<Ex
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
-    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running missing-value, duplicate or conversion operations.',
+    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running filter, sort, missing-value, duplicate, conversion, conditional-transform or calculated-column operations.',
   )
 }
 
