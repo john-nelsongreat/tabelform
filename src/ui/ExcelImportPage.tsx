@@ -34,10 +34,28 @@ import {
   WARNING_CARD,
 } from './styles'
 
-function pendingUnifiedImportFileOf(state: unknown): File | null {
-  if (typeof File === 'undefined' || typeof state !== 'object' || state === null) return null
-  if (!('unifiedImportFile' in state) || !(state.unifiedImportFile instanceof File)) return null
-  return state.unifiedImportFile
+type UnifiedImportFile = Pick<File, 'name' | 'size' | 'arrayBuffer'>
+
+function pendingUnifiedImportFileOf(state: unknown): UnifiedImportFile | null {
+  if (typeof state !== 'object' || state === null || !('unifiedImportFile' in state)) return null
+  const candidate = state.unifiedImportFile
+  if (
+    typeof candidate !== 'object' ||
+    candidate === null ||
+    !('name' in candidate) ||
+    !('size' in candidate) ||
+    !('arrayBuffer' in candidate)
+  ) {
+    return null
+  }
+  if (
+    typeof candidate.name !== 'string' ||
+    typeof candidate.size !== 'number' ||
+    typeof candidate.arrayBuffer !== 'function'
+  ) {
+    return null
+  }
+  return candidate as UnifiedImportFile
 }
 
 const MiB = 1024 * 1024
@@ -136,7 +154,7 @@ export function ExcelImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
-  const routedUnifiedFile = useRef<File | null>(null)
+  const routedUnifiedFile = useRef<UnifiedImportFile | null>(null)
   const routedUnifiedTask = useRef<Promise<void> | null>(null)
   const unifiedImportEffectLifecycle = useRef(0)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
@@ -272,7 +290,7 @@ export function ExcelImportPage() {
     [operationPreview],
   )
 
-  const readAndOpen = useCallback(async (file: File): Promise<void> => {
+  const readAndOpen = useCallback(async (file: UnifiedImportFile): Promise<void> => {
     const request = ++fileReadRequest.current
     restoreRequest.current = null
     pendingRestore.current = null
