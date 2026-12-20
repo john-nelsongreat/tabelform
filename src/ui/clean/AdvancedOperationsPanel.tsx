@@ -25,18 +25,11 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
   const [filterConditions, setFilterConditions] = useState<FilterCondition[]>([{ columnId: columns[0]?.id ?? '', kind: 'equals', value: '', dataType: 'text' }])
   const [filterMatch, setFilterMatch] = useState<'all' | 'any'>('all')
   const [sortColumnIds, setSortColumnIds] = useState<string[]>(columns.filter((item) => !item.synthetic && item.name !== '').slice(0, 2).map((item) => item.id))
-  const [filterConditions, setFilterConditions] = useState<FilterCondition[]>([{ columnId: columns[0]?.id ?? '', kind: 'equals', value: '', dataType: 'text' }])
-  const [filterMatch, setFilterMatch] = useState<'all' | 'any'>('all')
   const selectableColumns = columns.filter((item) => !item.synthetic && item.name !== '')
   const activeSortColumnIds = sortColumnIds.filter((id) => selectableColumns.some((item) => item.id === id))
   const selected = selectableColumns.find((column) => column.id === columnId) ?? selectableColumns[0]
   const displayName = selected ? displayNames[columns.indexOf(selected)] ?? selected.name : ''
   const column = selected ? { name: selected.name, occurrence: selected.occurrence } : null
-
-  function update<T>(setter: (value: T) => void, nextValue: T): void {
-    setter(nextValue)
-    onFormChange()
-  }
 
   function update<T>(setter: (value: T) => void, nextValue: T): void {
     setter(nextValue)
@@ -89,7 +82,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
         </select>
       </label>
       {mode === 'transform' && <label className="flex flex-col gap-1 text-sm">Column
-        <select className={FIELD} value={selected?.id ?? ''} onChange={(event) => setColumnId(event.target.value)}>
+        <select className={FIELD} value={selected?.id ?? ''} onChange={(event) => update(setColumnId, event.target.value)}>
           {selectableColumns.map((item) => (
             <option key={item.id} value={item.id}>{displayNames[columns.indexOf(item)] ?? item.name}</option>
           ))}
