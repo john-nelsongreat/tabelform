@@ -98,7 +98,7 @@ test.describe('interrupted-write recovery', () => {
       // The click intentionally starts a navigation that cannot finish until the
       // IndexedDB transaction commits. Do not await Playwright's navigation wait:
       // observe the queued write concurrently, then kill the browser before commit.
-      const continueClick = page
+      void page
         .getByRole('button', { name: 'Continue to cleaning' })
         .click()
         .catch(() => undefined)
@@ -121,7 +121,6 @@ test.describe('interrupted-write recovery', () => {
       const browserPid = processInfo.processInfo.find((entry) => entry.type === 'browser')?.id
       if (browserPid === undefined) throw new Error('Could not identify the browser process.')
       process.kill(browserPid)
-      await continueClick
 
       for (let attempt = 0; attempt < 100 && browser.isConnected(); attempt += 1) {
         await delay(100)
