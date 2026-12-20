@@ -1,6 +1,6 @@
 import { operationSchema } from '../schemas/operations.ts'
 import { compileExpression, evaluateExpression, expressionValueToCell } from '../shared/expression.ts'
-import type { CompiledExpression } from '../shared/expression.ts'
+import type { CompiledExpression, ExpressionDataType } from '../shared/expression.ts'
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
 import type { Cell, Column, Dataset } from '../types.ts'
 import { applyHandleMissingValues } from './handleMissingValues.ts'
@@ -149,6 +149,7 @@ function resolveOperations(
   const errors: OperationError[] = []
   const steps: ResolvedStep[] = []
   let workingColumns = [...dataset.columns]
+  const workingColumnTypes = new Map<string, ExpressionDataType>(dataset.columns.map((column) => [column.id, 'string']))
 
   for (const [stepIndex, operation] of operations.entries()) {
     const unnamed = emptyNameRefIndexes(operation)
@@ -232,7 +233,7 @@ function resolveOperations(
         id: column.id,
         name: column.name,
         occurrence: column.occurrence,
-        dataType: 'string' as const,
+        dataType: workingColumnTypes.get(column.id) ?? 'string',
       }))
       const compiled = compileExpression(parsed.data.expression, expressionColumns)
       if (!compiled.ok) {
@@ -252,6 +253,7 @@ function resolveOperations(
       const column: Column = { id, name: parsed.data.name, occurrence: 1, rawHeader: parsed.data.name, synthetic: false }
       steps.push({ type: 'addCalculatedColumn', column, expression: compiled.expression })
       workingColumns.push(column)
+      workingColumnTypes.set(column.id, compiled.expression.resultType === 'null' ? 'string' : compiled.expression.resultType)
       continue
     }
 
