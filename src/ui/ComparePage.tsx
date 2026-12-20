@@ -211,7 +211,7 @@ export function ComparePage() {
             </div>
           </div>
           <p className="mt-3 text-xs text-ink-muted">
-            Blank key components and duplicate keys are never paired automatically. Those rows are reported as ambiguous.
+            Empty or whitespace-only key components and duplicate keys are never paired automatically. Those rows are reported as ambiguous.
             Exact matching is the default; whitespace and case are changed only when you select a normalization mode.
           </p>
         </section>
