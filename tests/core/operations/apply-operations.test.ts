@@ -386,7 +386,7 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
   it('rejects unknown columns and malformed typed comparisons before any step applies', () => {
     const result = applyOperations(dataset, [
       { type: 'trim', scope: { kind: 'all' } },
-      { type: 'filterRows', column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } },
+      { type: 'filterRows', column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' }, keepMatches: true },
     ])
     expect(result).toMatchObject({ ok: false, errors: [{ stepIndex: 1, code: 'unknown-column' }] })
     const malformed = applyOperations(dataset, [{
