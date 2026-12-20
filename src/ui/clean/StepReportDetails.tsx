@@ -16,6 +16,24 @@ export function StepReportDetails({ step, displayById }: StepReportDetailsProps)
         <li>Columns affected: {formatColumns(step.columnsAffected, displayById)}</li>
       </ul>
 
+      {step.columnsAdded !== undefined && step.columnsAdded > 0 && (
+        <p className="text-sm text-ink">Calculated columns added: {step.columnsAdded.toLocaleString('en-US')}</p>
+      )}
+
+      {step.calculationErrorCount !== undefined && step.calculationErrorCount > 0 && (
+        <section role="status" aria-label="Calculated cell errors" className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-warning">{step.calculationErrorCount.toLocaleString('en-US')} calculated cell error(s); affected cells are left blank.</p>
+          <ul className="flex flex-col gap-1 text-sm text-warning">
+            {step.calculationErrors?.map((error, index) => (
+              <li key={index}>Imported record {error.rowSource} · {displayById.get(error.columnId) ?? error.columnId}: {error.message}</li>
+            ))}
+          </ul>
+          {step.calculationErrorCount > (step.calculationErrors?.length ?? 0) && (
+            <p className="text-sm text-ink-muted">{(step.calculationErrorCount - (step.calculationErrors?.length ?? 0)).toLocaleString('en-US')} additional errors are not shown.</p>
+          )}
+        </section>
+      )}
+
       {step.notes !== undefined && step.notes.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm text-warning">
           {step.notes.map((note, index) => (
