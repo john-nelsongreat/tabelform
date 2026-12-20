@@ -330,3 +330,69 @@ describe('applyOperations', () => {
     expect(JSON.parse(JSON.stringify(failure))).toEqual(failure)
   })
 })
+
+
+describe('B8.1 advanced filtering, stable sorting and conditional transformations', () => {
+  const dataset = freezeDataset(makeDataset(
+    [column('id', 'id'), column('amount', 'amount'), column('name', 'name')],
+    [['a', '10', 'Ada'], ['b', '', 'Grace'], ['c', '2', 'ada'], ['d', '10', 'Alan']],
+  ))
+
+  it('filters with explicit numeric comparisons and preserves source row lineage', () => {
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'filterRows',
+      column: { name: 'amount', occurrence: 1 },
+      condition: { kind: 'greater-than', value: '2', dataType: 'number' },
+      keepMatches: true,
+    }]))
+    expect(result.dataset.rows.map((row) => row[0])).toEqual(['a', 'd'])
+    expect(result.rowSources).toEqual([1, 4])
+    expect(result.steps[0]).toMatchObject({ type: 'filterRows', rowsRemoved: 2, rowsOut: 2 })
+  })
+
+  it('sorts by multiple typed keys stably and applies explicit empty placement', () => {
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'sortRows',
+      keys: [
+        { column: { name: 'amount', occurrence: 1 }, direction: 'ascending', dataType: 'number', empty: 'last' },
+        { column: { name: 'id', occurrence: 1 }, direction: 'descending', dataType: 'text' },
+      ],
+    }]))
+    expect(result.dataset.rows.map((row) => row[0])).toEqual(['c', 'd', 'a', 'b'])
+    expect(result.rowSources).toEqual([3, 4, 1, 2])
+    expect(result.steps[0]).toMatchObject({ type: 'sortRows', rowsIn: 4, rowsOut: 4 })
+  })
+
+  it('conditionally transforms matching cells without mutating imported data', () => {
+    const before = structuredClone(dataset)
+    const preview = previewStep(dataset, [], {
+      type: 'conditionalTransform',
+      column: { name: 'name', occurrence: 1 },
+      condition: { kind: 'equals', value: 'ada', caseSensitive: false },
+      action: { kind: 'set-value', value: 'Ada Lovelace' },
+    })
+    expect(preview.ok).toBe(true)
+    const result = successfulResult(applyOperations(dataset, [{
+      type: 'conditionalTransform',
+      column: { name: 'name', occurrence: 1 },
+      condition: { kind: 'equals', value: 'ada', caseSensitive: false },
+      action: { kind: 'set-value', value: 'Ada Lovelace' },
+    }]))
+    expect(result.dataset.rows.map((row) => row[2])).toEqual(['Ada', 'Grace', 'Ada Lovelace', 'Alan'])
+    expect(result.steps[0]).toMatchObject({ type: 'conditionalTransform', valuesChanged: 1 })
+    expect(dataset).toEqual(before)
+  })
+
+  it('rejects unknown columns and malformed typed comparisons before any step applies', () => {
+    const result = applyOperations(dataset, [
+      { type: 'trim', scope: { kind: 'all' } },
+      { type: 'filterRows', column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } },
+    ])
+    expect(result).toMatchObject({ ok: false, errors: [{ stepIndex: 1, code: 'unknown-column' }] })
+    const malformed = applyOperations(dataset, [{
+      type: 'sortRows',
+      keys: [{ column: { name: 'id', occurrence: 1 }, direction: 'sideways' }],
+    } as unknown as Operation])
+    expect(malformed).toMatchObject({ ok: false, errors: [{ code: 'invalid-operation' }] })
+  })
+})
