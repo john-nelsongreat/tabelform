@@ -306,13 +306,13 @@ Compare IndexedDB and other appropriate browser-local storage approaches for pro
 **Required verification:** Decision record with schema proposal, quota/error handling, migration strategy, backup/restore design and tests/prototype evidence where useful. **Delivered:** comparison and decision record; real browser-enforced quota exhaustion, interrupted Chromium transaction recovery, backup/restore integrity and large-file timing are recorded in `docs/BATCH-2-OWNER-VERIFICATION.md`. The bounded IndexedDB decision is implemented in Batch 2 for project metadata, dataset references, activity and original source Blobs. The 49 MiB performance warning still blocks expansion to larger derived dataset/version payloads; OPFS remains unapproved.
 
 ### B1.6 — Research analytics and visualization technologies
-[~] **IN PROGRESS**
+[~] **IN PROGRESS — NOT CLOSED; REQUIRED BEFORE BATCH 9 ANALYTICS ENGINE**
 
 Benchmark realistic options such as TypeScript implementations, DuckDB-Wasm and Python/Pyodide where appropriate. Evaluate analytical coverage, statistical correctness, browser compatibility, offline use, worker integration, memory, package size, licensing, maintainability and cost. Separately compare chart/dashboard libraries and export options. Treat Python as an option to prove, not a requirement.
 
 **Evidence:** `docs/B1.6-ANALYTICS-AND-VISUALIZATION-RESEARCH.md` delivered analytics/visualization research synthesis with benchmark numbers reproduced from local research (`analytics-microbench.mjs`); research source location documented (outside repo at `C:\Users\great\Music\cleanshit\research\2026-11-13/`); recommendation by workload delivered; chart accessibility not yet evaluated; no production dependency added.
 
-**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). Chart accessibility remains a gate before Batch 10 dashboard finalization; no production chart dependency is approved.
+**Required verification:** Reproducible benchmark plan/results and a recommendation by workload. **Delivered:** benchmark numbers reproduced and recommendation delivered. **Remaining:** chart accessibility evaluation (ARIA, keyboard, contrast) not performed; research source not in GitHub repo (reviewers cannot access external files). B1.6 has never been closed, so it does not need reopening; it remains an open research task. It is not a blocker for Batch 8, but the analytics-engine decision must be completed before Batch 9. No production chart dependency is approved.
 
 ### B1.7 — Define architecture decision records and implementation boundaries
 [x] **OWNER VERIFIED — 2026-12-15**
@@ -568,7 +568,7 @@ Preserve cleaned CSV export options, formula-like warnings, original-byte downlo
 **Owner decisions (2026-12-12):** Architecture = separate module; Excel scope = full data-workbook support; development priority = parallel. B5.1, B5.2, B5.3 and B5.4 are technically implemented with real OOXML fixtures and exact-head CI. The approved data reader extracts worksheet values only; the separate metadata reader retains workbook structure and fidelity findings, and the original uploaded XLSX remains immutable. B5.4 provides multi-worksheet selection and one independent `DatasetView` per selected worksheet; project persistence remains later work in B5.6. No write/overwrite path is enabled.
 
 ### B5.1 — Implement Excel engine boundary and workbook domain model
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Create an Excel-specific domain model for workbook, worksheet, cell/range references, workbook metadata and supported feature preservation. Keep it separate from CSV dataset internals. Define adapters that expose tabular worksheet data through the shared contract without discarding workbook metadata.
 
@@ -577,7 +577,7 @@ Create an Excel-specific domain model for workbook, worksheet, cell/range refere
 **Implementation evidence (2026-12-12):** Parser-neutral schemas and types are implemented in `src/core/excel/model.ts`; `createExcelWorksheetDatasetProjection()` adapts explicit worksheet values to `DatasetView` while preserving 1-based source row/column/cell references. Tests cover workbook/worksheet metadata, hidden sheets, package-part path safety, formula text vs cached values, empty cells, fidelity status, rectangular projection, source mapping and non-mutation. `tests/core/excel/architecture.test.ts` and `tests/core/module-boundaries.test.ts` guard module ownership. See `docs/B5.1-EXCEL-DOMAIN-MODEL.md`. **Final exact-head verification:** PR head `0ce6ebc0b337e5af84202f3aadb537523a3154b2`, CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345): dependency audit 0 vulnerabilities; typecheck, lint, build, scope/dist guards, dev smoke; 1,019 unit tests passed (20 skipped); Chromium E2E 185/185 passed. The model/projection foundation is technically complete; reader-based import integration is B5.4.
 
 ### B5.2 — Implement XLSX file detection and import validation
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Detect supported XLSX files and validate archive structure, workbook metadata and limits. Handle corrupt, encrypted, password-protected, unsupported legacy XLS and mislabeled files with clear errors. Do not parse XLSX as CSV. Do not claim XLS support unless separately approved and tested.
 
@@ -586,7 +586,7 @@ Detect supported XLSX files and validate archive structure, workbook metadata an
 **Implementation evidence (2026-12-12):** `inspectZipArchive()` and `validateXlsxFile()` provide the structural ZIP/central-directory stage; `validateXlsxArchiveContent()` adds bounded streaming expansion of every package part, actual 50 MiB per-entry and 200 MiB aggregate budgets, size/CRC verification and DTD/entity rejection across all XML/relationship parts. `inspectExcelWorkbook()` invokes the full content preflight before the B5.3 metadata reader. It retains the existing 50 MiB upload limit and explicitly defers `.xls` and `.xlsm`. Exact-head candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed 20/20 real-workbook security/metadata tests, including under-declared 51 MiB and 225 MiB expansions and a DTD in shared strings; candidate comparison, dedicated Chromium Worker and unchanged distribution guard passed. The 5 MiB worksheet fixture completed in 72.4 ms; the minified Worker bundle was 54,821 bytes. Main application CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345) passed audit (0 vulnerabilities), typecheck, lint, 1,019 unit tests (20 skipped), build, scope/dist guards, dev-server smoke and Chromium E2E 185/185. `validateXlsxFile()` alone is not a safe parser gate; B5.4 must call `inspectExcelWorkbook()` before the data reader in a dedicated Worker.
 
 ### B5.3 — Implement workbook and worksheet inspection
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Read workbook metadata and list worksheets, including visibility/state where supported. Expose sheet names, dimensions and available metadata. Preserve original workbook structure. Avoid loading every worksheet's full cell data into UI state just to render the workbook list.
 
@@ -595,7 +595,7 @@ Read workbook metadata and list worksheets, including visibility/state where sup
 **Implementation evidence (2026-12-12):** `inspectExcelWorkbook()` invokes B5.2 `validateXlsxArchiveContent()` before the metadata reader, passing a defensive byte copy and validating the result against B5.1 schemas. The full preflight streams every ZIP part, enforces actual expansion budgets, verifies sizes/CRCs and rejects DTD/entity declarations across all XML/relationship parts. `OoxmlExcelWorkbookMetadataReader` then extracts bounded metadata-bearing OOXML parts and returns worksheet order/visibility/dimensions, merged ranges, table/drawing references, defined names, package relationships/content types and fidelity metadata without loading cell grids. It rechecks extracted metadata part sizes/CRCs, rejects unsafe internal relationship targets and never fetches external targets. Real fixtures cover visible/hidden/very-hidden/empty sheets, tables, comments, drawings, charts, images, names, large worksheet XML, underdeclared 51 MiB and 225 MiB expansions, DTD in shared strings and external relationships. See `docs/B5.3-WORKBOOK-INSPECTION.md`. **Final exact-head verification:** candidate evaluation [run 122](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427299) passed the full real-workbook metadata/security suite and dedicated Chromium Worker probe. Main CI [run 541](https://github.com/john-nelsongreat/tabelform/actions/runs/49024427345) passed audit (0 vulnerabilities), typecheck, lint, 1,019 unit tests (20 skipped), build, scope/dist guards, dev-server smoke and Chromium E2E 185/185. The metadata-inspection boundary is technically complete; cell extraction/import UX is B5.4, not B5.3.
 
 ### B5.4 — Build Excel import and sheet-selection experience
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Create an Excel-specific import flow consistent with the shared Tabelform design. Allow workbook inspection and selection of one or more sheets for data work. Explain which workbook features are recognized, preserved, unsupported or at risk. Keep CSV import routing and screens independent.
 
@@ -604,7 +604,7 @@ Create an Excel-specific import flow consistent with the shared Tabelform design
 **Implementation evidence (2026-12-13):** The `/excel` route is independent of CSV import and is scoped so the Excel Worker is not created on other pages. `src/core/excel/extract.ts` converts approved-reader values to text without coercion, selects an explicit header row, pads short rows, reports empty/duplicate headers, dates, booleans and cached formulas, preserves source row/column/cell origins, and projects a rectangular `DatasetView`. `src/worker/excel-handler.ts` makes extraction structurally unreachable until `inspectExcelWorkbook()` has passed full B5.2 preflight for the same workbook revision in that Worker; failed inspections clear retained workbook bytes. `ReadExcelFileWorksheetReader` wraps only `read-excel-file@9.3.25` in the dedicated Worker with `trim: false` and identity number parsing. The UI supports selecting any number of visible, hidden and very-hidden worksheets from an accessible checkbox list. Each selected worksheet owns its header row, extraction status, request revision, errors and independent `DatasetView` with its own workbook/worksheet/dataset identity and row/column/cell origins; worksheets are never concatenated. Extraction remains sequential through the existing Worker queue, and stale or cancelled results cannot replace a newer selection or header choice. The UI also provides per-worksheet preview switching, bounded preview, explicit value semantics and warnings, original-workbook download, and independent partial-failure and Worker error states. Tests cover extraction/projection, real feature-rich and multi-worksheet OOXML fixtures, hidden/very-hidden sheets, cached formulas, leading zeros, empty/malformed archives, adversarial archive rejection before reader invocation, a real Chromium Worker, sequential multi-sheet Worker gating, UI selection/header/stale-response states and accessibility. See `docs/B5.4-WORKSHEET-DATA-EXTRACTION.md`. Local final-tree verification (2026-12-13): typecheck and lint pass; focused Excel suite 53 passed / 1 skipped; 83 Vitest files passed / 2 skipped with 1,073 tests passed / 21 skipped; build 2,214 modules with a 206.37 kB `excel.worker`; scope guard 101 files / 0 banned patterns; dist guard 0 findings; dev smoke HTTP 200; npm audit 0 vulnerabilities; Chromium E2E 198/198 passed, including the multi-worksheet production journey and 340 px containment regression. Final exact-head CI on `b6d967015a524c9cad0e00a5c54e52791209c780` (PR #36): CI run 49093765006 passed audit (0 vulnerabilities), typecheck, lint, 1,073 unit tests (21 skipped), build, scope/dist guards, dev smoke and Chromium E2E 198/198; XLSX candidate run 49093764999 passed 26/26 integration tests against generated OOXML fixtures plus the Chromium Worker probe. No deployment, release or merge is part of this batch.
 
 ### B5.5 — Implement workbook preview and tabular projection
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 B5.4 now delivers bounded previews and one independent, provenance-preserving `DatasetView` per selected worksheet. B5.5 completes the remaining integration: make Excel `DatasetView` values consumable through the shared analytics and data-quality service boundaries, preserve worksheet/cell origins wherever those services support lineage, and audit whether additional displayed-value metadata can be represented reliably by the approved reader. Keep formulas, cached results and displayed values distinct only where supported by actual source evidence. Never infer or calculate a formula result.
 
@@ -613,14 +613,13 @@ B5.4 now delivers bounded previews and one independent, provenance-preserving `D
 **Implementation evidence (2026-12-14):** Investigation found no existing shared analytics or data-quality application services on the B5.4 base; Batch 7 quality/profiling and Batch 9 analytics remain future work, and the CSV path had no `DatasetView` service consumer. B5.5 therefore adds the smallest parser-neutral boundary in `src/core/shared/` rather than Batch 7 rules or UI. `SharedDatasetView` wraps the canonical `DatasetView` with validated Excel lineage and explicit value semantics; `sharedDatasetViewFromExcelProjection()` accepts B5.4 output structurally and `sharedDatasetViewFromCsv()` represents CSV without inventing workbook identity. `acceptDatasetView()` enforces runtime object/array shape, provenance, kinds, ordered/unique row and column origins, per-cell row/column consistency, value semantics, the existing 500,000-row ceiling and an Excel-specific 16,384-column worksheet ceiling before scanning; malformed inputs return structured errors. CSV views retain their existing column behavior. Accepted views require non-empty headers, so no redundant empty-header metric is exposed. `analyzeDatasetView()` and `assessDatasetViewQuality()` provide bounded read-only summaries with source worksheet rows for quality findings and formula examples. Each worksheet remains an independent input. Empty cells remain empty strings, formula cells use saved cached results and are never recalculated, and `displayedValues` is fixed to `not-available` because the approved reader has no reliable per-cell number-format/displayed-text evidence. Shared formula-like detection and non-ASCII counting moved to `src/core/shared/` with export-path re-exports, preserving the CSV import/export API and behavior. No Worker, protocol, extraction, preflight, persistence, write-back, dependency or UI change is included. Tests: 32 new tests across shared intake, analysis, quality and real-reader Excel integration (multi-sheet isolation, strict lineage ordering and cell mapping, malformed runtime inputs, exact Excel column boundary, CSV width compatibility, cached formulas, empty cells and limits), plus an actual CSV import-result regression. Local final-tree verification: focused shared/export run 8 files / 97 tests passed; full suite 87 files passed / 2 skipped with 1,100 tests passed / 21 skipped; typecheck and lint pass; build 2,216 modules with a 206.37 kB `excel.worker`; scope guard 107 files / 0 banned patterns; dist guard 0 findings; dev smoke HTTP 200; Chromium E2E 198/198 on rerun (one unrelated transient blob-read failure in an existing export round-trip passed in isolation); npm audit 0 vulnerabilities. See `docs/B5.5-SHARED-EXCEL-PROJECTION.md`. Review-hardening adds defensive runtime shape validation, strict ordered/unique worksheet lineage checks, cell-to-row-and-column consistency, the exact Excel column-limit boundary test, and removes the unreachable empty-header metric. The 12,000-row test covers mapping correctness; it is not a timing benchmark. Exact-head CI on review-hardened code head `513eeb189177430c5f09506c37437cd9f27aa512` passed [run 49262380217](https://github.com/john-nelsongreat/tabelform/actions/runs/49262380217): 88 test files passed / 2 skipped; 1,105 tests passed / 21 skipped; typecheck, lint, audit (0 vulnerabilities), build (2,216 modules), scope guard (107 files / 0 banned patterns), dist guard (0 findings), dev smoke HTTP 200 and Chromium E2E 198/198. A final docs-only commit follows this code head and receives its own CI run. The separate XLSX candidate evaluation is a manual `workflow_dispatch` and remains pending on the current PR head. No merge, deployment, release or B5.6 work is part of this batch.
 
 ### B5.6 — Persist workbooks in projects
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19; reopen regression fixed in PR #83**
 
 Store original workbook bytes and Excel-specific metadata through the project storage layer. Create references to selected sheet datasets without duplicating the original workbook unnecessarily. Reopen the workbook after reload and retain the correct sheet selection.
 
 **Required verification:** Binary integrity, reload/reopen, multi-sheet relationship and project isolation tests.
 
-**Batch exit criteria:** B5.1–B5.6 are technically implemented and merged, with the approved read-only Excel engine, independent worksheet projections and project persistence. Batch 5 remains **implemented — awaiting owner verification** until the product-owner walkthrough in `docs/BATCH-5-6-STATUS-RECONCILIATION.md` confirms multi-sheet import, project save/reopen and backup/restore. Do not describe Batch 5 as owner-verified before that walkthrough is reported.
-
+**Batch exit criteria:** B5.1–B5.6 are owner-verified and Batch 5 is **CLOSED — OWNER ACCEPTED (2026-12-19)**. B5.6's reopen-workbook issue was tracked in PR #83 and its fix merged to main as `2ecd005b2b8a02978cac655cef0e6e45d160b4f7`; the earlier acceptance exception is resolved by the merged fix and post-fix verification record.
 ---
 
 ## Batch 6 — Excel cleaning, transformations and export integrity
@@ -630,7 +629,7 @@ Store original workbook bytes and Excel-specific metadata through the project st
 **Dependencies:** Batch 5 technical implementation is complete; owner verification is pending. B6 cleaning review can be performed against the merged B5 baseline, but Batch 6 owner closure depends on the consolidated B5/B6 owner walkthrough.
 
 ### B6.1 — Implement worksheet-scoped row and column operations
-[P] IMPLEMENTED — AWAITING OWNER VERIFICATION
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Implement supported row/column selection, removal, rename and reorder operations in the Excel engine. Each operation is scoped to one worksheet projection; selected worksheets remain independent datasets. Preserve workbook identity and source-cell coordinates, and warn about source formulas, tables, charts, merged cells and defined names. These operations create derived datasets only and do not rewrite the original XLSX package.
 
@@ -638,7 +637,7 @@ Implement supported row/column selection, removal, rename and reorder operations
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, unit tests, build, scope/dist guards, dev smoke and Chromium E2E. Owner review remains required; no XLSX write-back or formula/reference rewriting is claimed.
 ### B6.2 — Implement missing-value and duplicate handling for worksheets
-[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Implement blank, empty-string, whitespace and formula-aware missing-value handling. Support filling selected cells, dropping rows by any/all selected-column policy, and removing duplicates by selected key columns with keep-first/last, case and trimming controls. Formula cells are excluded by default; including cached formula values is explicit. Blank, empty-string and whitespace duplicate keys remain distinct.
 
@@ -646,7 +645,7 @@ Implement blank, empty-string, whitespace and formula-aware missing-value handli
 
 **Required verification:** Exact-head GitHub Actions typecheck, lint, focused/full unit tests, build, security/scope guards, dev smoke and Chromium E2E. B6.5 must wire the confirmation flag into the workspace and only adopt destructive candidates after explicit user confirmation. Original workbook bytes and formula expressions remain unchanged.
 ### B6.3 — Implement data type and value transformations
-[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Implement explicit conversions for numeric, date/time, boolean, text and identifier values. Preserve identifiers and leading zeros unless the user explicitly chooses numeric conversion. Numeric parsing uses explicit decimal/group separators and string normalization, preserving decimal precision without floating-point coercion. Date/time parsing supports explicit YMD/MDY/DMY order, ISO date/date-time, time-only values and optional Excel serials using the workbook's 1900/1904 date system; the fictitious 1900 serial day 60 is rejected. Boolean parsing accepts a documented token set. Invalid values are either retained with an unparsed count and sample or cause the operation to fail atomically.
 
@@ -654,7 +653,7 @@ Implement explicit conversions for numeric, date/time, boolean, text and identif
 
 **Required verification:** Numeric locale/grouping and precision cases, date-order/leap-year/time/Excel-serial edge cases, boolean tokens, invalid-conversion atomicity, leading-zero identifiers, formula policy, preview immutability and exact-head GitHub Actions checks. B6.5 must wire the confirmation flag into the workspace.
 ### B6.4 — Implement Excel text and conditional transformations
-[P] ENGINE AND WORKSPACE INTEGRATED — AWAITING OWNER VERIFICATION
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Implement explicit text normalization, find/replace, split/combine and conditional transformations over the worksheet projection. All operations produce immutable derived projections; the original workbook package, formulas and source bytes are not rewritten.
 
@@ -672,7 +671,7 @@ The operation preview marks text, conditional, split and combine operations as r
 
 **Verification:** Exact-head [GitHub Actions run #49536016145](https://github.com/john-nelsongreat/tabelform/actions/runs/49536016145) passed: dependency audit, typecheck, lint, 93 test files passed / 2 skipped, 1,175 tests passed / 21 skipped, production build, scope guard, dist guard, development-server smoke and Chromium E2E. Focused tests cover Unicode/literal behavior, blank-vs-empty-string semantics, formula policies, derived-column lineage, confirmation previews and source immutability.
 ### B6.5 — Implement preview and projection for Excel cleaning operations
-[P] IMPLEMENTED — AWAITING OWNER VERIFICATION; PERFORMANCE AND PERSISTENCE LIMITATIONS RECORDED
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-19**
 
 Connect B6.1–B6.4 operations to the worksheet workspace. Users can configure all supported row/column selection and ordering, rename, missing-value, duplicate, type conversion, text, conditional, split and combine operations. Each operation produces a separate candidate projection and impact report; the candidate is shown separately and only becomes the active worksheet projection after explicit confirmation. Editing operation parameters or cancelling invalidates the candidate.
 
@@ -682,21 +681,21 @@ Connect B6.1–B6.4 operations to the worksheet workspace. Users can configure a
 
 **Evidence:** Exact-head [GitHub Actions run #49540551321](https://github.com/john-nelsongreat/tabelform/actions/runs/49540551321) passed: 93 test files passed / 2 skipped, 1,176 tests passed / 21 skipped, typecheck, lint, production build, dependency audit, scope/dist guards, development-server smoke and Chromium E2E. UI tests cover separate candidate preview, stale-preview invalidation after edits, explicit confirmation, undo, redo and redo-branch truncation.
 ### B6.6 — XLSX writer research and isolated preservation prototype
-[P] **RESEARCH AND ISOLATED PROTOTYPE COMPLETE — PRODUCTION INTEGRATION NOT APPROVED**
+[P] **ISOLATED IMPLEMENTATION COMPLETE — PRODUCTION INTEGRATION WORK REOPENED**
 
-The writer research, role-separated architecture, internal new-workbook adapter and isolated existing-workbook preservation writer have completed their bounded implementation and verification milestones. The preservation writer is maintained separately in [PR #80](https://github.com/john-nelsongreat/tabelform/pull/80), branch `b66-existing-workbook-preservation`, exact head `e9c0a726c65c4a535e6ca889f76969993aa66d0e`. The dedicated B6.6 workflow and ordinary CI passed on that exact head. PR #80 remains Draft and unmerged; the writer is not integrated into the production UI or enabled for existing-workbook write-back. This status records the completed research/prototype milestone only and does not claim a user-facing XLSX export feature.
+The writer research, architecture, new-workbook adapter and isolated existing-workbook preservation writer are merged to `main` through PR #80 as `58976584ea81d0c70b34c1e040529cca8385554c`. Dedicated verification run `50606606211` passed all four jobs; ordinary CI run `50606606212` passed. The writer remains isolated and is not imported, bundled, routed or connected to production import/edit/export/persistence flows.
 
-**Required verification:** Retain the isolated writer's exact-head CI and preservation evidence; complete any future production integration only under a separate explicit owner approval, with the full fidelity/security/performance/desktop compatibility gates. Do not merge PR #80 or enable production write-back as part of this task.
+The product owner has directed that B6.6 production-readiness work be actively resumed alongside Batch 8. This is not approval to turn on write-back immediately. The next B6.6 workstream must audit and implement the production integration boundary, broaden real-workbook compatibility evidence, and establish physical-device Worker memory/cancellation/recovery evidence. Unsupported workbook structures must continue to fail closed; source workbooks remain immutable until an explicitly approved write-back/export workflow is ready.
 
+**Current scope:** B6.6 is the only outstanding Batch 6 workstream. It is tracked independently from Batch 6 closure and will proceed in parallel with Batch 8 under a separate branch/PR and exact-head verification.
 ### B6.7 — Implement workbook integrity and regression corpus
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 Create a legally usable, sanitized workbook fixture corpus covering simple/multi-sheet workbooks, formulas, formatting, merged cells, hidden sheets, dates, validations and other supported structures. Add automated integrity checks and reproducible reports.
 
 **Required verification:** Full workbook regression suite, fixture manifest and evidence of supported/unsupported feature behavior. No test may assert preservation for a feature the chosen library cannot actually preserve. The existing 38-file pinned public corpus is reused without duplicating third-party binaries. New B6.7 assertions are in `tests/excel/workbook-integrity-corpus.test.ts`; the specification and current evidence are in `docs/B6.7-WORKBOOK-INTEGRITY-REGRESSION-CORPUS.md`. Exact-head CI passed on commit `2a9f28c1fed30b9e59484f5dd4b44825a77f49b8`, [run 50429135614](https://github.com/john-nelsongreat/tabelform/actions/runs/50429135614): dependency audit (0 vulnerabilities), typecheck, lint, pinned corpus download/provenance/inspection, 96 test files passed / 2 skipped, 1,227 tests passed / 21 skipped, production build, scope/dist guards, dev-server smoke, Chromium E2E 198/198, Chromium Worker XLSX generation and independent OpenPyXL verification of a 500,000-row XLSX. B6.7 is technically implemented; owner acceptance remains pending.
 
-**Batch exit criteria:** B6.1–B6.5 cleaning and projection behavior are implemented and owner-verified; B6.7 corpus and integrity checks pass exact-head CI and are owner-accepted. B6.6 research and isolated preservation prototype are complete, but production existing-workbook write-back remains a separate, explicit approval gate and is not claimed as a shipped export feature. Keep PR #80 Draft and unmerged.
-
+**Batch exit criteria:** B6.1–B6.5 and B6.7 are owner-verified and Batch 6's cleaning/integrity scope is **CLOSED — OWNER ACCEPTED (2026-12-19)**. B6.6's isolated writer implementation is merged and verified, but its production-readiness/integration work remains the sole separately tracked Batch 6 exception and proceeds in parallel with Batch 8. Closure does not claim that production existing-workbook write-back is enabled.
 ---
 
 ## Batch 7 — Shared data quality, profiling and smart detection
@@ -706,7 +705,7 @@ Create a legally usable, sanitized workbook fixture corpus covering simple/multi
 **Dependencies:** B4 and B6 owner verified.
 
 ### B7.1 — Implement shared column profiling
-[P] **IMPLEMENTED — AWAITING OWNER VERIFICATION**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Implementation evidence (2026-12-19):** PR #85 merged to main as `c96b77719ffa95af1522688c6b51be42c610fc47`; exact-head CI run `50465806595` passed all 49 job steps, including typecheck, lint, unit tests, build, Chromium E2E and independent workbook verification. Added bounded parser-neutral profiling for CSV and Excel through `SharedDatasetView`; focused tests cover empty/mixed values, identifiers, dates, booleans, deterministic sampling and worksheet identity. Awaiting owner verification.
 
@@ -715,25 +714,25 @@ Profile columns from both engines through the shared tabular contract. Calculate
 **Required verification:** Contract tests for CSV and Excel; empty, mixed-type, high-cardinality and large-data fixtures; deterministic statistics tests.
 
 ### B7.2 — Implement measurable data-quality dimensions
-[P] **IMPLEMENTED — CI PASSED**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Integration evidence (2026-12-19):** PR #86 merged to main as `8d932551fda7eb85382eb8b69a5c56a69b648997`; exact-head CI run `50466443803` passed. Adds five independent, bounded/read-only quality measures with transparent numerators, denominators and unknown states. Owner verification deferred to Batch 7 exit.
 
 
 ### B7.3 — Implement data-quality issue detection
-[P] **IMPLEMENTED — CI PASSED**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Integration evidence (2026-12-19):** PR #88 merged to main as `f6751b41ad99a0d09db77f57cc62b598251de657`; exact-head CI run `50467173963` passed. Detects missing values/empty records, duplicate rows and explicit duplicate keys, declared-kind invalid values, mixed patterns and inconsistent formats. Includes bounded scans, capped findings and source row/column references. Owner verification deferred to Batch 7 exit.
 
 
 ### B7.4 — Implement smart type and pattern detection
-[P] **IMPLEMENTED — CI PASSED**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Integration evidence (2026-12-19):** PR #95 merged to main as `e7b15a60a4876c0b4f448a307d9ae783014f47bc`; exact-head CI run `50468001151` passed. Adds non-mutating numeric/date/category/identifier/phone-like/mixed/text candidates, confidence and examples, bounded sampling, and explicit locale ambiguity. No locale is guessed and no source values are changed. Owner verification deferred to Batch 7 exit.
 
 
 ### B7.5 — Implement recommendation and preview pipeline
-[P] **IMPLEMENTED — CI PASSED**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Integration evidence (2026-12-19):** PR #96 merged to main as `4b96d7494ece6edc813b62a5548c21c3e8884766`; exact-head CI run `50467655544` passed. The read-only pipeline maps supported findings to risk-labelled before/after previews, marks every suggestion `awaiting-approval`, requires separate approval, never invents missing-value replacements, and scopes dismissals to dataset revision. Owner walkthrough deferred to Batch 7 exit.
 
@@ -742,14 +741,14 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 **Required verification:** Recommendation correctness, preview consistency, approval/cancel behavior and no-mutation-before-approval tests.
 
 ### B7.6 — Build the Data Quality Centre UI
-[P] **IMPLEMENTED — CI PASSED**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Integration evidence (2026-12-19):** PR #98 merged to main as `ecc1aaa4bb1be8501c3692c8f0278abb941e2845`; exact-head CI run `50468899476` passed, including typecheck, lint, unit tests, production build, Chromium E2E and independent workbook verification. The reusable Data Quality Centre is scoped to CSV datasets and active Excel worksheets; it shows metrics, column profiles, filtered findings, explanations, source-row/column navigation, and revision-scoped, risk-labelled previews. Owner verification is deferred until Batch 7 exit.
 
 
 
 ### B7.7 — Consolidate CSV and Excel import entry points
-[~] **IN PROGRESS — FINAL BATCH TASK**
+[x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
 **Implementation evidence (2026-12-19):** Branch `batch7-7-unified-import-entry-final` adds one Import action to the Cleaning workspace; a single content-detected CSV/XLSX picker; CSV encoding, delimiter and header retry controls that preserve the active dataset until successful validation; XLSX package preflight before replacing the active Excel session; routing into the existing CSV preview or Excel Worker/worksheet flow; consolidated Home/Cleaning/Recipes/Projects navigation; stale bare-route redirects; and project-context preservation for both formats. Focused tests cover format routing, unsupported files, cancellation, failed CSV validation, settings retry, project context, navigation, accessibility and existing Excel worksheet behavior. Exact-head CI pending. Owner walkthrough remains deferred to the Batch 7 exit.
 
@@ -803,6 +802,10 @@ Provide a preview of mappings, join results, conflicts and unmatched rows before
 Allow a saved, compatible workflow to run across multiple selected files. Validate compatibility first, isolate per-file errors and provide progress/cancel/retry. One failed file must not corrupt successful outputs or the project.
 
 **Required verification:** Mixed-success batches, cancellation, retry, memory limits, partial failure recovery and output lineage tests.
+
+**Batch 7 closure (2026-12-21):** Owner accepted Batch 7 after the actual Chromium walkthrough. B7.1–B7.7 and integrated scenarios A–D passed. Report and 55 evidence files are published at `docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md` and `docs/verification/batch-7-owner-walkthrough/`; manifest verification: 54 entries, zero mismatches. Acceptance evidence commit: `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`. The monolithic Vitest/jsdom navigation issue remains documented as an environment limitation; targeted Batch 7 tests passed 81/81. **Batch 7: CLOSED — OWNER ACCEPTED.**
+
+**Batch 8 start (2026-12-21):** Batch 8 is now the active implementation workstream. B8.1 is the first execution task. B6.6 production-readiness work will run as a parallel, separately gated workstream; it must not silently alter Batch 8 scope or activate write-back.
 
 **Batch exit criteria:** Users can compare, append, join and batch-process datasets with transparent previews and provenance.
 
