@@ -17,7 +17,7 @@ import type {
 type ResolvedStep =
   | { type: 'trim'; columnIndexes: number[] }
   | { type: 'removeEmptyRows' }
-  | { type: 'filterRows'; columnIndex: number; condition: import('../schemas/operations.ts').FilterRowsOperation['condition']; keepMatches: boolean }
+  | { type: 'filterRows'; conditions: Array<{ columnIndex: number; condition: import('../schemas/operations.ts').FilterRowsOperation['conditions'][number]['condition'] }>; match: 'all' | 'any'; keepMatches: boolean }
   | { type: 'sortRows'; keys: Array<{ columnIndex: number; direction: 'ascending' | 'descending'; dataType: 'text' | 'number' | 'date' | 'boolean'; caseSensitive: boolean; empty: 'first' | 'last' }> }
   | { type: 'conditionalTransform'; columnIndex: number; condition: import('../schemas/operations.ts').ConditionalTransformOperation['condition']; action: import('../schemas/operations.ts').ConditionalTransformOperation['action'] }
   | {
@@ -391,7 +391,8 @@ export function applyOperations(
         const keptSources: number[] = []
         const removedRows: import('./types.ts').RemovedRowExample[] = []
         for (const [index, row] of rows.entries()) {
-          const matches = matchesCondition(row[step.columnIndex] ?? '', step.condition)
+          const conditionResults = step.conditions.map((condition) => matchesCondition(row[condition.columnIndex] ?? '', condition.condition))
+          const matches = step.match === 'all' ? conditionResults.every(Boolean) : conditionResults.some(Boolean)
           if (matches === step.keepMatches) { keptRows.push(row); keptSources.push(rowSources[index]!) }
           else if (removedRows.length < 20) removedRows.push({ rowSource: rowSources[index]!, cells: [...row] })
         }
