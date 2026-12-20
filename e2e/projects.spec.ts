@@ -140,18 +140,18 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Multi-dataset project' })).toBeVisible()
     const projectId = page.url().split('/projects/')[1]
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'customers.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\nAda,36\n'),
     })
-    await expect(page.getByText('Ada')).toBeVisible()
+    await expect(page.getByRole('table').getByText('Ada', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
-    await page.goto(at(`/import?projectId=${projectId}`))
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.goto(at(`/clean?projectId=${projectId}`))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'orders.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('order,total\nA-001,120\n'),
@@ -503,10 +503,10 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('link', { name: 'Renamed project' })).toBeVisible()
     await page.getByRole('link', { name: 'Renamed project' }).click()
     await expect(page.getByText('This project is archived.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Import file to project' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Restore project' }).click()
     await expect(page.getByText('This project is archived.')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Import file to project' })).toBeVisible()
     await expect(page.getByText('Project restored')).toBeVisible()
 
     await page.getByRole('link', { name: 'All projects' }).click()
@@ -530,8 +530,8 @@ test.describe('persistent projects', () => {
     const alphaId = page.url().split('/projects/')[1] ?? ''
     expect(alphaId).not.toBe('')
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'alpha-private.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,secret\nAda,ALPHA-ONLY-VALUE\n'),
@@ -573,8 +573,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Project to delete' })).toBeVisible()
     const deletedId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'delete-with-project.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id\nDELETE-ME\n'),
@@ -632,13 +632,13 @@ test.describe('persistent projects', () => {
     const projectId = page.url().split('/projects/')[1] ?? ''
     expect(projectId).not.toBe('')
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'versioned.csv',
       mimeType: 'text/csv',
-      buffer: Buffer.from('name,age\\nAda,36\\n'),
+      buffer: Buffer.from('name,age\nAda,36\n'),
     })
-    await expect(page.getByText('Ada')).toBeVisible()
+    await expect(page.getByRole('table').getByText('Ada', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
@@ -749,8 +749,8 @@ test.describe('persistent projects', () => {
     const projectId = page.url().split('/projects/')[1] ?? ''
     expect(projectId).not.toBe('')
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'approved-cleaning.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1, Ada \n , \n2,Grace\n'),
@@ -863,8 +863,8 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Quota-safe cleaning versions' })).toBeVisible()
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'quota-cleaning.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1, Ada \n2,Grace\n'),
@@ -936,8 +936,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Snapshot recovery' })).toBeVisible()
     const projectId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'snapshot.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\\nAda,36\\n'),
@@ -1102,8 +1102,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Legacy source migration' })).toBeVisible()
     const projectId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'legacy.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\\nAda,36\\n'),
@@ -1200,8 +1200,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Backup recovery' })).toBeVisible()
     const originalProjectId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'backup.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,score\\nAda,99\\n'),
@@ -1246,14 +1246,14 @@ test.describe('persistent projects', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\\nAda,36\\n'),
     }
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles(file)
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(file)
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
     await page.goto(at(`/projects/${projectId}`))
-    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toBeVisible()
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({ ...file, name: 'same-copy.csv' })
+    await expect(page.getByRole('link', { name: 'Import file to project' })).toBeVisible()
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({ ...file, name: 'same-copy.csv' })
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await expect(page).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
 
@@ -1283,8 +1283,8 @@ test.describe('persistent projects', () => {
     await page.getByRole('button', { name: 'Create project' }).click()
     await expect(page.getByRole('heading', { name: 'Atomic backup' })).toBeVisible()
     const originalProjectId = page.url().split('/projects/')[1] ?? ''
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'atomic.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\\nAda,36\\n'),
@@ -1355,8 +1355,8 @@ test.describe('persistent projects', () => {
     await expect(page.getByRole('heading', { name: 'Recipe workspace' })).toBeVisible()
     const projectId = page.url().split('/projects/')[1] ?? ''
 
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'recipe-source.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1, Ada \n2,Grace\n'),
@@ -1467,6 +1467,6 @@ test.describe('persistent projects', () => {
 
     await expect(page.getByText('This project is archived.')).toBeVisible()
     await expect(page.getByText('Project archived')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Import CSV to project' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Import file to project' })).toHaveCount(0)
   })
 })

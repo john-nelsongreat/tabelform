@@ -66,8 +66,9 @@ async function openSeededReplay(page: Page, input: SeedRecipe): Promise<void> {
 }
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function continueToCleaning(page: Page): Promise<void> {
@@ -136,7 +137,7 @@ test.describe('replay screen at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
@@ -175,7 +176,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customers cleanup')
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-extra-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     await expect(resultRegion(page)).toContainText('Records in: 2 records')
@@ -227,7 +228,7 @@ test.describe('replay screen at 1440 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-renamed-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-renamed-column.csv'))
     await expect(
       page.getByRole('heading', {
         level: 2,
@@ -266,7 +267,7 @@ test.describe('replay screen at 1440 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-missing-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-missing-column.csv'))
     await expect(blockedRegion(page)).toContainText(
       'Column "city" (occurrence 1) is missing from the new file (used in step 2).',
     )
@@ -274,7 +275,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toHaveCount(0)
 
     // Input method for the recovery upload: Playwright's setInputFiles on the file input.
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
     await expect(blockedRegion(page)).toHaveCount(0)
     await expect(
@@ -293,7 +294,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)
@@ -304,7 +305,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cancel recipe')
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-extra-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
     await expect(confirmRegion(page)).toContainText('already has')
     await expect(confirmRegion(page)).toContainText('customers-clean.csv')
@@ -336,7 +337,7 @@ test.describe('replay screen at 1440 px', () => {
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await openImportScreen(page)
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await continueToCleaning(page)
     await addTrimStep(page)
@@ -345,7 +346,7 @@ test.describe('replay screen at 1440 px', () => {
     await recipeCard(page, 'Replace recipe').getByRole('link', { name: 'Replay' }).click()
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-extra-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
     await expect(confirmRegion(page)).toContainText(
       'Your workspace already has customers-clean.csv and its steps. Applying this recipe replaces the workspace file and its steps; Cancel keeps them.',
@@ -376,7 +377,7 @@ test.describe('replay screen at 1440 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     await expect(resultRegion(page)).toContainText('Records in: 5 records')
@@ -428,7 +429,7 @@ test.describe('replay screen at 1440 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-extra-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     await expect(page.getByRole('region', { name: 'Warnings' })).toContainText(
@@ -466,7 +467,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(page.getByText(FALLBACK_NOTICE)).toBeVisible()
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-extra-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Projected data rows' })).toContainText(
       'Ada Lovelace',
@@ -497,7 +498,7 @@ test.describe('replay screen at 1440 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles with the generated file path.
-    await page.setInputFiles('#csv-file', LARGE_FIXTURE)
+    await page.getByLabel('Choose a CSV file').setInputFiles( LARGE_FIXTURE)
     await expect(page.getByRole('status', { name: 'Replay status' })).toBeVisible()
 
     await page.getByText('Import settings for this file').click()
@@ -529,12 +530,12 @@ test.describe('replay screen at 375 px', () => {
     })
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy-renamed-column.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-renamed-column.csv'))
     await expect(blockedRegion(page)).toBeVisible()
     await expectNoPageScroll(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
     await expectNoPageScroll(page)
   })

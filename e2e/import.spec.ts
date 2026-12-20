@@ -9,12 +9,13 @@ const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 /** Input method for the uploads that use this helper: Playwright's setInputFiles on the labelled file input. */
 async function upload(page: Page, name: string): Promise<void> {
-  await page.setInputFiles('#csv-file', fixture(name))
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture(name))
 }
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function headerLabels(page: Page): Promise<string[]> {
@@ -113,31 +114,28 @@ test.describe('import screen at 1440 px', () => {
 
   test('shows the limits before a file is chosen and links from home', async ({ page }) => {
     await page.goto(at('/'))
-    await page.getByRole('link', { name: 'Import a CSV' }).click()
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Cleaning' }).click()
+    await page.getByRole('button', { name: 'Import' }).click()
 
-    await expect(page).toHaveURL(/\/import$/)
-    await expect(page.getByText(/comfortable up to 20 MiB/i)).toBeVisible()
-    await expect(page.getByText(/refused above 50 MiB/i)).toBeVisible()
-    await expect(page.getByText(/never uploaded/i)).toBeVisible()
-    await expect(page.getByLabel('Delimiter')).toHaveCount(0)
+    await expect(page).toHaveURL(/\/clean$/)
+    await expect(page.getByLabel('Choose a CSV or Excel workbook')).toHaveAttribute('accept', /\.csv/)
+    await expect(page.getByLabel('Choose a CSV or Excel workbook')).toHaveAttribute('accept', /\.xlsx/)
+    await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
   })
 
-  test('imports a file dropped on the drop zone', async ({ page }) => {
+  test('imports a file dropped on the unified Import action', async ({ page }) => {
     await openImportScreen(page)
 
-    // Input method for this upload: a DragEvent dispatched inside the page, carrying a
-    // DataTransfer with a File — the shape a browser builds for a real mouse drop.
-    await page
-      .getByRole('button', { name: /Drop a CSV file here/i })
-      .evaluate((element) => {
-        const dataTransfer = new DataTransfer()
-        dataTransfer.items.add(new File(['id,city\n1,Oslo\n'], 'dropped.csv', { type: 'text/csv' }))
-        element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
-      })
+    // Exercise the same drop event a browser dispatches when a user drops a file on Import.
+    await page.getByRole('button', { name: 'Import' }).evaluate((element) => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['id,city\n1,Oslo\n'], 'dropped.csv', { type: 'text/csv' }))
+      element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+    })
 
+    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('dropped.csv')
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'city'])
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('dropped.csv')
     await expect(page.getByRole('button', { name: 'Download original file' })).toBeEnabled()
   })
 
@@ -180,29 +178,18 @@ test.describe('import screen at 1440 px', () => {
 
     const alert = page.getByRole('alert')
     await expect(alert).toBeVisible()
-    await expect(alert).toContainText('The file could not be read as CSV.')
-    await expect(alert).toContainText('MissingQuotes')
-    await expect(alert).toContainText('record 2')
+    await expect(alert).toContainText('CSV parse error (MissingQuotes)')
+    await expect(alert).toContainText('Quoted field unterminated')
     await expect(page.getByRole('table')).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Try a different delimiter' }).click()
-    await expect(page.getByLabel('Delimiter')).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Adjust CSV settings and retry' })).toBeVisible()
+    await expect(page.getByLabel('Delimiter')).toBeVisible()
 
-    // The same file re-imported with the delimiter set by hand: still a parse error, and the
-    // summary now says "set by you" instead of "detected by Tabelform".
     await page.getByLabel('Delimiter').selectOption(',')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('Delimiter: comma (set by you)')
-    await expect(page.getByRole('alert')).toBeVisible()
+    await page.getByRole('button', { name: 'Retry CSV validation' }).click()
+    await expect(alert).toContainText('CSV parse error (MissingQuotes)')
 
-    await page.getByRole('button', { name: 'Try another encoding' }).click()
-    await expect(page.getByLabel('Encoding')).toBeFocused()
-
-    // Input method for this upload: a file chooser event from the recovery button.
-    const [fileChooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.getByRole('button', { name: 'Choose another file' }).click(),
-    ])
-    await fileChooser.setFiles(fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
 
     await expect(page.getByRole('table')).toBeVisible()
     expect(await headerLabels(page)).toEqual(['id', 'name', 'email', 'city'])

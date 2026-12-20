@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { columnDisplayNames } from '../../core/import/dataset'
 import type { ColumnRef, Operation } from '../../core/schemas/operations'
@@ -14,6 +14,7 @@ import { ExportPanel } from '../export/ExportPanel'
 import { useImportSession } from '../import-session-context'
 import { ALERT_CARD, LINK, PROSE, PROSE_SMALL, WARNING_CARD } from '../styles'
 import { DataPanel, type TableView } from './DataPanel'
+import { SampleDataBlock } from '../sample-data'
 import { DataQualityCentre } from './DataQualityCentre'
 import {
   describeOperation,
@@ -30,6 +31,7 @@ import { OperationBuilder } from './OperationBuilder'
 import { PreviewPanel } from './PreviewPanel'
 import { StepsPanel } from './StepsPanel'
 import { VersionSavePanel } from './VersionSavePanel'
+import { UnifiedImportEntry } from './UnifiedImportEntry'
 
 function columnRefs(columns: readonly Column[]): ColumnRef[] {
   return columns.map((column) => ({ name: column.name, occurrence: column.occurrence }))
@@ -46,6 +48,7 @@ function selectable(columns: readonly Column[], ids: readonly string[]): Column[
 }
 
 export function CleaningWorkspace() {
+  const navigate = useNavigate()
   const { fileName, result: importResult, isReading, importRevision } = useImportSession()
   const {
     operations,
@@ -74,7 +77,7 @@ export function CleaningWorkspace() {
   const [missingMatch, setMissingMatch] = useState<MissingMatchChoice>('any')
   const [fillValue, setFillValue] = useState('')
   const [view, setView] = useState<TableView>('imported')
-  const [qualityFocus, setQualityFocus] = useState<{ rowIndex: number | null; columnId: string | null }>({ rowIndex: null, columnId: null })
+  const [qualityFocus, setQualityFocus] = useState<{ revision: number; rowIndex: number | null; columnId: string | null }>({ revision: -1, rowIndex: null, columnId: null })
   const [showHidden, setShowHidden] = useState(false)
   const [confirmRemoveAll, setConfirmRemoveAll] = useState(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
@@ -120,9 +123,12 @@ export function CleaningWorkspace() {
   if (imported === null) {
     return (
       <section className="flex flex-col gap-4">
-        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-          Cleaning workspace
-        </h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+            Cleaning workspace
+          </h1>
+          <UnifiedImportEntry />
+        </div>
         <p
           role="status"
           aria-label="File reading status"
@@ -131,27 +137,17 @@ export function CleaningWorkspace() {
           {isReading ? 'Reading the file…' : ''}
         </p>
         <p className={PROSE}>
-          No data is imported yet. Import a CSV file first, then come back here to build cleaning
-          steps.
+          No data is imported yet. Use Import above to choose a CSV file or Excel workbook, then build cleaning steps here.
         </p>
         <p className={PROSE_SMALL}>
-          This screen works on whatever is loaded in this browser session, and two actions put data
-          here: importing a CSV file on the import screen, and replaying a saved recipe, which reads
-          the file you choose and loads that recipe’s steps into the steps panel.
+          This screen works on the dataset loaded in this browser session. You can import a CSV or Excel workbook, or replay a saved recipe.
         </p>
+        <SampleDataBlock onOpened={() => navigate('/import?unified=1')} />
         {importResult !== null && !importResult.ok && (
           <p className="text-sm text-danger">
             The last import failed. Check the import screen for the exact error.
           </p>
         )}
-        <p>
-          <Link
-            to="/import"
-            className={LINK}
-          >
-            Import a CSV file
-          </Link>
-        </p>
         <p>
           <Link
             to="/recipes"
@@ -281,11 +277,12 @@ export function CleaningWorkspace() {
     <div className="flex flex-col gap-[var(--cs-gap-panel)] wide:grid wide:grid-cols-[65fr_35fr] wide:grid-rows-[auto_minmax(0,1fr)] wide:items-start wide:gap-[var(--cs-gap-panel)]">
       {/* The notices block spans both grid columns, so every row template below it stays intact. */}
       <div className="flex flex-col gap-4 wide:col-span-2">
-        <section className="flex flex-col gap-2">
-          <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
-            Cleaning workspace
-          </h1>
-          <p className={PROSE}>
+        <section className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
+              Cleaning workspace
+            </h1>
+            <p className={PROSE}>
             <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
             {plural(operations.length, 'step')}.
           </p>
@@ -296,7 +293,9 @@ export function CleaningWorkspace() {
             >
               Saved recipes
             </Link>
-          </p>
+            </p>
+          </div>
+          <UnifiedImportEntry />
         </section>
 
         <p
@@ -344,7 +343,7 @@ export function CleaningWorkspace() {
             recommendations={qualityBundle.recommendations}
             onNavigateToReference={(rowIndex, columnId) => {
               setView('imported')
-              setQualityFocus({ rowIndex, columnId })
+              setQualityFocus({ revision: importRevision, rowIndex, columnId })
             }}
           />
         )}
@@ -497,8 +496,8 @@ export function CleaningWorkspace() {
           showHidden={showHidden}
           onToggleHidden={() => setShowHidden((current) => !current)}
           isCellChanged={isCellChanged}
-          focusRowIndex={qualityFocus.rowIndex}
-          focusColumnId={qualityFocus.columnId}
+          focusRowIndex={qualityFocus.revision === importRevision ? qualityFocus.rowIndex : null}
+          focusColumnId={qualityFocus.revision === importRevision ? qualityFocus.columnId : null}
         />
       </div>
     </div>

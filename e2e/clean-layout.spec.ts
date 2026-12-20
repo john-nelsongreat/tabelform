@@ -43,7 +43,7 @@ function trackWidths(tracks: string): number[] {
 }
 
 async function openSampleWorkspace(page: Page): Promise<void> {
-  await page.goto(at('/import'))
+  await page.goto(at('/clean'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '30 records' }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -51,8 +51,9 @@ async function openSampleWorkspace(page: Page): Promise<void> {
 }
 
 async function openFixtureWorkspace(page: Page, file: string, records: string): Promise<void> {
-  await page.goto(at('/import'))
-  await page.setInputFiles('#csv-file', fixture(file))
+  await page.goto(at('/clean'))
+  await page.getByRole('button', { name: 'Import' }).click()
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture(file))
   await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: records }).waitFor()
   await page.getByRole('button', { name: 'Continue to cleaning' }).click()
   await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()
@@ -258,8 +259,9 @@ test.describe('data grid typography', () => {
       ['900719925474099312345', '123456789012345678901234567890', '30'],
     ])
 
-    await page.goto(at('/import'))
-    await page.setInputFiles('#csv-file', fixture('inventory-messy.csv'))
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('inventory-messy.csv'))
     await page.getByRole('region', { name: 'Import summary' }).filter({ hasText: '4 records' }).waitFor()
     await page.getByRole('button', { name: 'Continue to cleaning' }).click()
     await page.getByRole('heading', { level: 1, name: 'Cleaning workspace' }).waitFor()

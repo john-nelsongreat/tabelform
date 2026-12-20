@@ -9,10 +9,9 @@ import { buildMultiWorksheetFixture, buildWorksheetFixture } from '../tests/supp
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 async function openExcelScreen(page: Page): Promise<void> {
-  await page.goto(at('/excel'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-    'Preview an Excel worksheet',
-  )
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 function fixturePath(name: string, bytes?: Uint8Array): string {
@@ -49,7 +48,7 @@ test.describe('Excel worksheet preview', () => {
     })
 
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
 
     const table = page.getByRole('table')
     await expect(table).toBeVisible({ timeout: 30_000 })
@@ -109,8 +108,7 @@ test.describe('Excel worksheet preview', () => {
     page,
   }) => {
     await openExcelScreen(page)
-    await page.setInputFiles(
-      '#excel-file',
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
       fixturePath('multi.xlsx', buildMultiWorksheetFixture()),
     )
 
@@ -154,18 +152,26 @@ test.describe('Excel worksheet preview', () => {
     )
   })
 
-  test('rejects a non-XLSX file in the Worker and never falls back to the main thread', async ({
+  test('offers an XLSX chooser when the unified Excel route is reopened without a pending file', async ({
     page,
   }) => {
-    await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('broken.txt'))
+    await page.goto(at('/excel?unified=1'))
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Preview an Excel worksheet')
+    await expect(page.getByLabel('Choose an XLSX workbook')).toBeVisible()
+  })
 
-    await expect(page.getByRole('alert')).toContainText(
-      'The workbook could not be inspected safely.',
+  test('rejects a corrupt workbook before starting the Excel Worker', async ({ page }) => {
+    await openExcelScreen(page)
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(
+      fixturePath('broken.xlsx', new Uint8Array([0x50, 0x4b, 0x03, 0x04])),
     )
+
+    // Content detection rejects the damaged package in the unified entry. It must not
+    // navigate into the Excel screen or attempt a CSV/main-thread fallback.
     await expect(page.getByRole('alert')).toContainText(
-      'The file contents are not a supported XLSX workbook. It was not parsed as CSV.',
+      'The selected workbook package is damaged or incomplete.',
     )
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
     await expect(page.getByRole('table')).toHaveCount(0)
   })
 
@@ -174,7 +180,7 @@ test.describe('Excel worksheet preview', () => {
     // width pushed the page to 400 px at a 375 px viewport; 340 px reproduces it on every platform.
     await page.setViewportSize({ width: 340, height: 900 })
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
 
     const sizes = await page.evaluate(() => ({
@@ -196,9 +202,9 @@ test.describe('Excel worksheet preview', () => {
     })
 
     await openExcelScreen(page)
-    await page.setInputFiles('#excel-file', fixturePath('worksheet.xlsx'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixturePath('worksheet.xlsx'))
 
-    await expect(page.getByRole('alert')).toContainText('The Excel background Worker failed.')
+    await expect(page.getByRole('alert')).toContainText('Excel import requires a Web Worker, which is unavailable in this browser.')
     await expect(page.getByRole('alert')).toContainText(
       'No worksheet data was read on the main thread.',
     )

@@ -83,21 +83,26 @@ test.describe('interrupted-write recovery', () => {
       const projectId = page.url().split('/projects/')[1] ?? ''
       expect(projectId).not.toBe('')
 
-      await page.getByRole('link', { name: 'Import CSV to project' }).click()
-      await expect(page.getByRole('heading', { name: 'Import a CSV' })).toBeVisible()
-
-      // A single quoted 30 MiB cell keeps parsing fast while exercising the real
-      // source-file write path. The init script also queues a 96 MiB blocker in
-      // the same transaction so the process kill is guaranteed to land before
-      // that transaction can commit.
+      await page.getByRole('link', { name: 'Import file to project' }).click()
+      // A single quoted 2 MiB cell crosses the sourceQueued observation threshold
+      // without making CSV parsing dominate this transaction-atomicity test. The
+      // init script queues a 96 MiB blocker in the same transaction so the process
+      // kill is still forced to occur before that transaction can commit.
       const csvPath = testInfo.outputPath('interrupted.csv')
-      const cell = 'x'.repeat(30 * 1024 * 1024)
+      const cell = 'x'.repeat(2 * 1024 * 1024)
       await writeFile(csvPath, `value\n"${cell}"\n`, 'utf8')
-      await page.getByLabel('Choose a CSV file').setInputFiles(csvPath)
+      await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(csvPath)
       await expect(page.getByRole('heading', { name: 'Table preview' })).toBeVisible({ timeout: 60_000 })
       await expect(page.getByRole('button', { name: 'Continue to cleaning' })).toBeEnabled()
+      console.log('[interrupted-write] preview-ready')
 
-      await page.getByRole('button', { name: 'Continue to cleaning' }).click()
+      // The click intentionally starts a navigation that cannot finish until the
+      // IndexedDB transaction commits. Do not await Playwright's navigation wait:
+      // observe the queued write concurrently, then kill the browser before commit.
+      void page
+        .getByRole('button', { name: 'Continue to cleaning' })
+        .click()
+        .catch(() => undefined)
       await page.waitForFunction(
         () => (window as Window & { __tabelformWriteState?: WriteState }).__tabelformWriteState?.sourceQueued === true,
         undefined,
@@ -107,6 +112,7 @@ test.describe('interrupted-write recovery', () => {
         () => (window as Window & { __tabelformWriteState?: WriteState }).__tabelformWriteState,
       )
       expect(state?.committed).toBe(false)
+      console.log('[interrupted-write] source-write-queued-before-commit')
 
       // Terminate the browser process outright, mid-transaction. This is not a
       // reload or a graceful close: the process is killed with the write queued.
@@ -117,11 +123,13 @@ test.describe('interrupted-write recovery', () => {
       const browserPid = processInfo.processInfo.find((entry) => entry.type === 'browser')?.id
       if (browserPid === undefined) throw new Error('Could not identify the browser process.')
       process.kill(browserPid)
+      console.log('[interrupted-write] browser-process-killed')
 
       for (let attempt = 0; attempt < 100 && browser.isConnected(); attempt += 1) {
         await delay(100)
       }
       expect(browser.isConnected()).toBe(false)
+      console.log('[interrupted-write] browser-disconnected')
       await delay(2_000)
 
       // Reopen the same on-disk profile in a new browser process.
@@ -131,6 +139,7 @@ test.describe('interrupted-write recovery', () => {
         baseURL,
       })
       const recovered = context.pages()[0] ?? await context.newPage()
+      console.log('[interrupted-write] profile-reopened')
       await recovered.goto(at(`/projects/${projectId}`))
       await expect(recovered.getByRole('heading', { name: projectName })).toBeVisible()
       await expect(recovered.getByText('No datasets in this project yet.')).toBeVisible()
@@ -169,6 +178,7 @@ test.describe('interrupted-write recovery', () => {
         database.close()
         return result
       }, projectId)
+      console.log('[interrupted-write] recovered-record-counts', counts)
       expect(counts).toEqual({
         projects: 1,
         sourceFiles: 0,
@@ -179,18 +189,22 @@ test.describe('interrupted-write recovery', () => {
         projectDatasetIds: [],
       })
 
-      // The recovered storage must accept new writes.
-      await recovered.getByRole('link', { name: 'Import CSV to project' }).click()
-      await recovered.getByLabel('Choose a CSV file').setInputFiles({
+      // The recovered storage must accept new writes through the same unified
+      // project-import entry used before the crash.
+      console.log('[interrupted-write] empty-state-verified')
+      await recovered.getByRole('link', { name: 'Import file to project' }).click()
+      await recovered.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
         name: 'after-crash.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from('name,age\nAda,36\n'),
       })
+      console.log('[interrupted-write] recovery-file-selected')
       await recovered.getByRole('button', { name: 'Continue to cleaning' }).click()
       await expect(recovered).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
       await recovered.goto(at(`/projects/${projectId}`))
       await expect(recovered.getByText('after-crash.csv', { exact: true })).toBeVisible()
       await expect(recovered.getByText('1 saved')).toBeVisible()
+      console.log('[interrupted-write] recovery-write-complete')
     } finally {
       await context.close().catch(() => undefined)
       await rm(profile, { recursive: true, force: true }).catch(() => undefined)

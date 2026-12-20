@@ -32,13 +32,13 @@ test.afterEach(async ({ page }) => {
 async function openSampleFromHome(page: Page): Promise<void> {
   await page.goto(at('/'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Import a CSV' })).toBeVisible()
-  await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
+  await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
 }
 
-/** Upload method: clicking the in-page "Try the sample file" button on the empty import screen. */
+/** Upload method: clicking the sample button in the empty Cleaning workspace. */
 async function openSampleFromImport(page: Page): Promise<void> {
-  await page.goto(at('/import'))
+  await page.goto(at('/clean'))
   await page.getByRole('button', { name: 'Try the sample file' }).click()
   await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
 }
@@ -66,20 +66,17 @@ test.describe('sample data at 1440 px', () => {
   test('opens the bundled sample from Home through the normal import path', async ({ page }) => {
     await openSampleFromHome(page)
 
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('6 columns')
-    await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('sample-customers.csv')
-    await expect(page.getByRole('heading', { name: 'Warnings' })).toHaveCount(0)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Download original file' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Continue to cleaning' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
+    await expect(page.getByText(/30 rows imported → 30 rows now/)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Imported data rows' }).getByRole('table')).toBeVisible()
+    await expect(page.getByText('sample-customers.csv', { exact: true })).toBeVisible()
   })
 
-  test('offers the sample in the import empty state until a real upload replaces it', async ({
+  test('offers the sample in the empty Cleaning workspace until a real upload replaces it', async ({
     page,
   }) => {
-    await page.goto(at('/import'))
+    await page.goto(at('/clean'))
+    await expect(page.getByRole('heading', { level: 1, name: 'Cleaning workspace' })).toBeVisible()
     await expect(
       page.getByRole('heading', { level: 2, name: 'Sample data (fictional)' }),
     ).toBeVisible()
@@ -89,7 +86,9 @@ test.describe('sample data at 1440 px', () => {
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
 
     // Upload method: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', join(ROOT, 'fixtures', 'customers-messy.csv'))
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(join(ROOT, 'fixtures', 'customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await expect(page.getByText('File: customers-messy.csv')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Try the sample file' })).toHaveCount(0)
@@ -125,8 +124,8 @@ test.describe('sample data at 1440 px', () => {
     await card.getByRole('link', { name: 'Replay' }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sample cleanup')
 
-    // Upload method: Playwright's setInputFiles with the same bundled file, read from the repo.
-    await page.setInputFiles('#csv-file', SAMPLE_CSV)
+    // Replay stays on its own route and uses its CSV-specific file chooser.
+    await page.getByLabel('Choose a CSV file').setInputFiles(SAMPLE_CSV)
     await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
 
     const result = page.getByRole('region', { name: 'Replay result' })

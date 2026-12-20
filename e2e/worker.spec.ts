@@ -17,8 +17,9 @@ const FALLBACK_NOTICE =
 const fixture = (name: string): string => join(FIXTURE_DIR, name)
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await expect(page.getByLabel('Choose a CSV or Excel workbook')).toBeAttached()
 }
 
 async function headerLabels(page: Page): Promise<string[]> {
@@ -54,7 +55,7 @@ test.describe('web worker', () => {
     })
 
     await openImportScreen(page)
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     // The first worker of the run pays for the dev server compiling the worker chunk.
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records', { timeout: 30_000 })
     await expect(page.getByText(FALLBACK_NOTICE)).toHaveCount(0)
@@ -88,14 +89,16 @@ test.describe('web worker', () => {
     ensureLargeFixture()
 
     await openImportScreen(page)
-    await page.setInputFiles('#csv-file', LARGE_FIXTURE)
-    await expect(page.getByText('Reading and parsing large-100k.csv…')).toBeVisible()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( LARGE_FIXTURE)
+    await expect(page.getByLabel('Import validation status')).toContainText(
+      'Validating selected file before replacing the active dataset.',
+    )
+    await expect(page.getByRole('button', { name: 'Importing…' })).toBeDisabled()
 
-    // Unrelated control: open the file chooser and dismiss it without choosing a file.
-    const chooserPromise = page.waitForEvent('filechooser')
-    await page.getByRole('button', { name: /Drop a CSV file here/i }).click()
-    const chooser = await chooserPromise
-    await chooser.setFiles([])
+    // The shell remains interactive while the large CSV is parsed in the Worker.
+    const themeToggle = page.getByRole('button', { name: /Switch to (dark|light) theme/ })
+    await themeToggle.click()
+    await expect(page.getByRole('button', { name: /Switch to (dark|light) theme/ })).toBeVisible()
 
     await expect(page.getByRole('table')).toBeVisible({ timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText(
@@ -105,16 +108,19 @@ test.describe('web worker', () => {
     await expect(page.getByText(FALLBACK_NOTICE)).toHaveCount(0)
   })
 
-  test('lets a settings change and a second quick upload supersede the first import', async ({ page }) => {
+  test('a later unified upload replaces the current import with fresh default settings', async ({ page }) => {
     test.slow()
     ensureLargeFixture()
 
     await openImportScreen(page)
-    await page.setInputFiles('#csv-file', LARGE_FIXTURE)
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( LARGE_FIXTURE)
     await expect(page.getByLabel('Delimiter')).toBeVisible()
 
     await page.selectOption('#delimiter', ';')
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+
+    await page.goto(at('/clean'))
+    await page.getByRole('button', { name: 'Import' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('customers-clean.csv'))
 
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('customers-clean.csv', { timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
@@ -135,7 +141,7 @@ test.describe('web worker', () => {
     await openImportScreen(page)
     await expect(page.getByText(FALLBACK_NOTICE)).toBeVisible()
 
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
 
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('3 records')
     await expect(page.getByRole('table')).toContainText('Ada Lovelace')

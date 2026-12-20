@@ -26,8 +26,9 @@ test.afterEach(async ({ page }) => {
 })
 
 async function openImportScreen(page: Page): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
 }
 
 async function continueToCleaning(page: Page): Promise<void> {
@@ -83,7 +84,7 @@ test.describe('recipe screens at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
 
@@ -173,7 +174,7 @@ test.describe('recipe screens at 1440 px', () => {
     await page.reload()
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)
@@ -249,7 +250,7 @@ test.describe('recipe screens at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: an in-memory file payload through setInputFiles.
-    await page.setInputFiles('#csv-file', {
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( {
       name: 'private-people.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,name\n1,MARKER-UNIQUE-9f3a\n', 'utf8'),
@@ -296,7 +297,7 @@ test.describe('recipe screens at 1440 px', () => {
     await openImportScreen(page)
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)
@@ -313,7 +314,7 @@ test.describe('recipe screens at 1440 px', () => {
 
     await openImportScreen(page)
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-clean.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-clean.csv'))
     await expect(page.getByRole('table')).toBeVisible()
     await expect(page.getByRole('cell', { name: 'Ada Lovelace' })).toBeVisible()
   })
@@ -353,7 +354,7 @@ test.describe('recipe screens at 375 px', () => {
 
     await openImportScreen(page)
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
-    await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles( fixture('customers-messy.csv'))
     await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('5 records')
     await continueToCleaning(page)
     await addTrimStep(page)

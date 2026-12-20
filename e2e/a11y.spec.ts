@@ -62,9 +62,10 @@ async function expectNoPageSidewaysScroll(page: Page, state: string): Promise<vo
 }
 
 async function openImport(page: Page, file: string): Promise<void> {
-  await page.goto(at('/import'))
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
-  await page.setInputFiles('#csv-file', fixture(file))
+  await page.goto(at('/clean'))
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+  await page.getByRole('button', { name: 'Import' }).click()
+  await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture(file))
   await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('records')
 }
 
@@ -145,8 +146,9 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with no file', async ({ page }) => {
-      await page.goto(at('/import'))
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import a CSV')
+      await page.goto(at('/clean'))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+      await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
       await failOnSeriousViolations(page, `import empty at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `import empty at ${width}`)
     })
@@ -159,20 +161,17 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('Excel screen with no file', async ({ page }) => {
-      await page.goto(at('/excel'))
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Preview an Excel worksheet',
-      )
+      await page.goto(at('/clean'))
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleaning workspace')
+      await expect(page.getByRole('button', { name: 'Import' })).toBeVisible()
       await failOnSeriousViolations(page, `excel empty at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `excel empty at ${width}`)
     })
 
     test('Excel screen with a worksheet loaded', async ({ page }) => {
-      await page.goto(at('/excel'))
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-        'Preview an Excel worksheet',
-      )
-      await page.setInputFiles('#excel-file', EXCEL_FIXTURE)
+      await page.goto(at('/clean'))
+      await page.getByRole('button', { name: 'Import' }).click()
+      await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(EXCEL_FIXTURE)
       await expect(page.getByRole('table')).toBeVisible()
       await expect(page.getByRole('checkbox', { name: /^Data / })).toBeChecked()
       await expect(page.getByLabel('Header row for Data')).toBeVisible()
@@ -183,7 +182,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with the sample loaded', async ({ page }) => {
-      await page.goto(at('/import'))
+      await page.goto(at('/clean'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByText('File: sample-customers.csv')).toBeVisible()
       await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
@@ -192,7 +191,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('cleaning screen with the sample loaded and the export copy visible', async ({ page }) => {
-      await page.goto(at('/import'))
+      await page.goto(at('/clean'))
       await page.getByRole('button', { name: 'Try the sample file' }).click()
       await expect(page.getByRole('region', { name: 'Import summary' })).toContainText('30 records')
       await page.getByRole('button', { name: 'Continue to cleaning' }).click()
@@ -209,8 +208,9 @@ for (const { width, theme } of VIEWPORT_THEMES) {
     })
 
     test('import screen with decode warnings', async ({ page }) => {
-      await page.goto(at('/import'))
-      await page.setInputFiles('#csv-file', fixture('windows-1252.csv'))
+      await page.goto(at('/clean'))
+      await page.getByRole('button', { name: 'Import' }).click()
+      await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles(fixture('windows-1252.csv'))
       await expect(
         page.getByRole('article', { name: 'Text that could not be decoded' }),
       ).toBeVisible()
@@ -262,7 +262,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await seedRecipe(page)
       await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
-      await page.setInputFiles('#csv-file', fixture('customers-messy-renamed-column.csv'))
+      await page.getByLabel('Choose a CSV file').setInputFiles(fixture('customers-messy-renamed-column.csv'))
       await expect(
         page.getByRole('region', { name: 'This recipe cannot be applied to this file.' }),
       ).toBeVisible()
@@ -275,7 +275,7 @@ for (const { width, theme } of VIEWPORT_THEMES) {
       await seedRecipe(page)
       await page.goto(at(`/replay/${RECIPE_ID}`))
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(RECIPE_NAME)
-      await page.setInputFiles('#csv-file', fixture('customers-messy.csv'))
+      await page.getByLabel('Choose a CSV file').setInputFiles(fixture('customers-messy.csv'))
       await expect(page.getByRole('heading', { level: 2, name: 'Replay result' })).toBeVisible()
       await failOnSeriousViolations(page, `replay ready at ${width}`)
       if (width <= 640) await expectNoPageSidewaysScroll(page, `replay ready at ${width}`)

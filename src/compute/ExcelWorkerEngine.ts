@@ -85,7 +85,9 @@ export class ExcelWorkerEngine implements ExcelEngine {
   }
 
   cancelPending(): void {
-    if (this.pending.size === 0 && this.worker === null) return
+    // A completed request leaves the Worker reusable for the next phase (inspection
+    // followed by extraction). Only terminate it when there is work to cancel.
+    if (this.pending.size === 0) return
     const requests = [...this.pending.values()]
     this.pending.clear()
     this.worker?.terminate()
@@ -94,7 +96,12 @@ export class ExcelWorkerEngine implements ExcelEngine {
   }
 
   dispose(): void {
-    this.cancelPending()
+    // Disposal also releases an idle Worker; cancelPending intentionally preserves it.
+    const requests = [...this.pending.values()]
+    this.pending.clear()
+    this.worker?.terminate()
+    this.worker = null
+    for (const request of requests) request.reject(new ExcelRequestCancelledError())
   }
 
   private send(request: ExcelRequest): Promise<ExcelResponse> {

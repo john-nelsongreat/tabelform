@@ -144,8 +144,8 @@ test.describe('projects page responsive layout', () => {
     }
 
     // Populated overview.
-    await page.getByRole('link', { name: 'Import CSV to project' }).click()
-    await page.getByLabel('Choose a CSV file').setInputFiles({
+    await page.getByRole('link', { name: 'Import file to project' }).click()
+    await page.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
       name: 'responsive-dataset.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('name,age\nAda,36\nGrace,45\n'),
