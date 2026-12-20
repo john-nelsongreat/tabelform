@@ -893,7 +893,9 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
       keepMatches: true,
     }, makeProjection({ cellSemanticsComplete: true })).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] }))
   })
-})describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
+})
+
+describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
   test('filters worksheet rows with explicit numeric comparison and preserves source coordinates', () => {
     const projection = makeProjection({ cellSemanticsComplete: true })
     const result = apply({
