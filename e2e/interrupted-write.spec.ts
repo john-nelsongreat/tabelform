@@ -189,13 +189,16 @@ test.describe('interrupted-write recovery', () => {
         projectDatasetIds: [],
       })
 
-      // The recovered storage must accept new writes.
-      await recovered.getByRole('link', { name: 'Import CSV to project' }).click()
-      await recovered.getByLabel('Choose a CSV file').setInputFiles({
+      // The recovered storage must accept new writes through the same unified
+      // project-import entry used before the crash.
+      console.log('[interrupted-write] empty-state-verified')
+      await recovered.getByRole('link', { name: 'Import file to project' }).click()
+      await recovered.getByLabel('Choose a CSV or Excel workbook').setInputFiles({
         name: 'after-crash.csv',
         mimeType: 'text/csv',
         buffer: Buffer.from('name,age\nAda,36\n'),
       })
+      console.log('[interrupted-write] recovery-file-selected')
       await recovered.getByRole('button', { name: 'Continue to cleaning' }).click()
       await expect(recovered).toHaveURL(/\/clean\?projectId=.*&datasetId=.*&versionId=/)
       await recovered.goto(at(`/projects/${projectId}`))
