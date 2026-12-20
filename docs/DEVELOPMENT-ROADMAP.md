@@ -755,7 +755,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — INITIAL ARCHITECTURE REVIEW**
+
+**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional` created from the accepted Batch 8 start commit `9d24d8632fffec59aa25306391c71a86a13f0e21`. Initial source inspection confirms CSV cleaning uses the canonical `Operation` schema and `applyOperations` pipeline, while Excel uses its separate `ExcelWorksheetOperation` schema and worksheet projection engine. B8.1 must preserve those engine boundaries, provide explicit AND/OR filter groups and type-aware/null-aware comparisons, guarantee stable sorting, scope Excel operations to the active worksheet, and use immutable candidate previews with explicit confirmation. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. Implementation and tests are not yet complete.
 
 Provide composable filter conditions with explicit AND/OR grouping, type-aware comparisons, null behavior and stable sorting. Define safe handling for large datasets and Excel sheet scope. Do not evaluate arbitrary user code.
 
