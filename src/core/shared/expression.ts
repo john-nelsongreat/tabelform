@@ -397,7 +397,7 @@ function evaluateNode(node: TypedNode, row: readonly string[]): EvaluateExpressi
   switch (node.name) {
     case 'NUMBER':
       if (typeof first === 'number' || first === null) return { ok: true, value: first }
-      return { ok: true, value: parseNumber(String(first))
+      return { ok: true, value: parseNumber(String(first)) }
     case 'BOOLEAN':
       if (typeof first === 'boolean' || first === null) return { ok: true, value: first }
       const booleanValue = String(first).trim().toLocaleLowerCase('en-US')
