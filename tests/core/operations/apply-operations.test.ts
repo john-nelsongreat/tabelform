@@ -341,8 +341,8 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
   it('filters with explicit numeric comparisons and preserves source row lineage', () => {
     const result = successfulResult(applyOperations(dataset, [{
       type: 'filterRows',
-      column: { name: 'amount', occurrence: 1 },
-      condition: { kind: 'greater-than', value: '2', dataType: 'number' },
+      conditions: [{ column: { name: 'amount', occurrence: 1 }, condition: { kind: 'greater-than', value: '2', dataType: 'number' } }],
+      match: 'all',
       keepMatches: true,
     }]))
     expect(result.dataset.rows.map((row) => row[0])).toEqual(['a', 'd'])
@@ -386,7 +386,7 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
   it('rejects unknown columns and malformed typed comparisons before any step applies', () => {
     const result = applyOperations(dataset, [
       { type: 'trim', scope: { kind: 'all' } },
-      { type: 'filterRows', column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' }, keepMatches: true },
+      { type: 'filterRows', conditions: [{ column: { name: 'missing', occurrence: 1 }, condition: { kind: 'equals', value: 'x' } }], match: 'all', keepMatches: true },
     ])
     expect(result).toMatchObject({ ok: false, errors: [{ stepIndex: 1, code: 'unknown-column' }] })
     const malformed = applyOperations(dataset, [{
