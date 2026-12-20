@@ -176,10 +176,10 @@ export function checkCompatibility(
   const references = collectReferences(recipe.operations)
   const targetKeys = new Set(targetDataset.columns.map(columnKey))
 
-  const blocking: MissingColumnBlocking[] = []
+  const missingColumns: MissingColumnBlocking[] = []
   for (const entry of references.values()) {
     if (targetKeys.has(referenceKey(entry.column))) continue
-    blocking.push({
+    missingColumns.push({
       code: 'missing-column',
       column: { ...entry.column },
       stepIndexes: [...entry.stepIndexes],
@@ -188,7 +188,21 @@ export function checkCompatibility(
         `from the new file (used in ${stepList(entry.stepIndexes)}).`,
     })
   }
-  blocking.sort((left, right) => compareReferences(left, right))
+  missingColumns.sort((left, right) => compareReferences(left, right))
+  const invalidExpressions: InvalidExpressionBlocking[] = []
+  for (const [stepIndex, operation] of recipe.operations.entries()) {
+    if (operation.type !== 'addCalculatedColumn') continue
+    const parsed = extractExpressionColumnReferences(operation.expression)
+    if (!parsed.ok) {
+      const error = parsed.errors[0]
+      invalidExpressions.push({
+        code: 'invalid-expression',
+        stepIndex,
+        message: 'Step ' + (stepIndex + 1) + ': ' + (error?.message ?? 'The calculated expression is invalid.') + ' (character ' + ((error?.position ?? 0) + 1) + ').',
+      })
+    }
+  }
+  const blocking: CompatibilityBlocking[] = [...missingColumns, ...invalidExpressions]
 
   const emptyColumnWarnings: ColumnAllEmptyWarning[] = []
   if (targetDataset.rows.length > 0) {
