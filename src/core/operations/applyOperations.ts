@@ -17,6 +17,9 @@ import type {
 type ResolvedStep =
   | { type: 'trim'; columnIndexes: number[] }
   | { type: 'removeEmptyRows' }
+  | { type: 'filterRows'; columnIndex: number; condition: import('../schemas/operations.ts').FilterRowsOperation['condition']; keepMatches: boolean }
+  | { type: 'sortRows'; keys: Array<{ columnIndex: number; direction: 'ascending' | 'descending'; dataType: 'text' | 'number' | 'date' | 'boolean'; caseSensitive: boolean; empty: 'first' | 'last' }> }
+  | { type: 'conditionalTransform'; columnIndex: number; condition: import('../schemas/operations.ts').ConditionalTransformOperation['condition']; action: import('../schemas/operations.ts').ConditionalTransformOperation['action'] }
   | {
       type: 'removeDuplicates'
       keyColumnIndexes: number[]
@@ -191,6 +194,27 @@ function resolveOperations(
       continue
     }
 
+    if (parsed.data.type === 'filterRows') {
+      const indexes = resolveColumnRefs(dataset.columns, [parsed.data.column], stepIndex, errors)
+      if (indexes !== null) steps.push({ type: 'filterRows', columnIndex: indexes[0]!, condition: parsed.data.condition, keepMatches: parsed.data.keepMatches })
+      continue
+    }
+
+    if (parsed.data.type === 'sortRows') {
+      const resolved = parsed.data.keys.map((key) => {
+        const indexes = resolveColumnRefs(dataset.columns, [key.column], stepIndex, errors)
+        return indexes === null ? null : { columnIndex: indexes[0]!, direction: key.direction, dataType: key.dataType, caseSensitive: key.caseSensitive, empty: key.empty }
+      })
+      if (resolved.every((key) => key !== null)) steps.push({ type: 'sortRows', keys: resolved as NonNullable<(typeof resolved)[number]>[] })
+      continue
+    }
+
+    if (parsed.data.type === 'conditionalTransform') {
+      const indexes = resolveColumnRefs(dataset.columns, [parsed.data.column], stepIndex, errors)
+      if (indexes !== null) steps.push({ type: 'conditionalTransform', columnIndex: indexes[0]!, condition: parsed.data.condition, action: parsed.data.action })
+      continue
+    }
+
     const columnIndexes = resolveColumnRefs(
       dataset.columns,
       parsed.data.action.columns,
@@ -206,6 +230,64 @@ function resolveOperations(
   }
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, steps }
+}
+
+
+type ComparisonCondition = import('../schemas/operations.ts').FilterRowsOperation['condition']
+function normalizedValue(value: string, trimValues: boolean, caseSensitive: boolean): string {
+  const trimmed = trimValues ? value.trim() : value
+  return caseSensitive ? trimmed : trimmed.toLocaleLowerCase('en-US')
+}
+function typedValue(value: string, dataType: 'text' | 'number' | 'date' | 'boolean'): string | number | boolean | null {
+  if (value === '') return null
+  if (dataType === 'text') return value
+  if (dataType === 'number') {
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim())) return null
+    const number = Number(value)
+    return Number.isFinite(number) ? number : null
+  }
+  if (dataType === 'date') {
+    if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return null
+    const date = Date.parse(value)
+    return Number.isFinite(date) ? date : null
+  }
+  const normalized = value.trim().toLocaleLowerCase('en-US')
+  return normalized === 'true' || normalized === '1' ? true : normalized === 'false' || normalized === '0' ? false : null
+}
+function matchesCondition(value: string, condition: ComparisonCondition): boolean {
+  const candidate = condition.trimValues ? value.trim() : value
+  if (condition.kind === 'is-blank') return candidate === ''
+  if (condition.kind === 'is-not-blank') return candidate !== ''
+  const target = condition.value ?? ''
+  if (['contains', 'starts-with', 'ends-with', 'equals', 'not-equals'].includes(condition.kind)) {
+    const left = normalizedValue(candidate, false, condition.caseSensitive)
+    const right = normalizedValue(target, false, condition.caseSensitive)
+    if (condition.kind === 'contains') return left.includes(right)
+    if (condition.kind === 'starts-with') return left.startsWith(right)
+    if (condition.kind === 'ends-with') return left.endsWith(right)
+    return condition.kind === 'equals' ? left === right : left !== right
+  }
+  const left = typedValue(candidate, condition.dataType)
+  const right = typedValue(target, condition.dataType)
+  if (left === null || right === null || typeof left !== typeof right) return false
+  if (condition.kind === 'greater-than') return left > right
+  if (condition.kind === 'greater-or-equal') return left >= right
+  if (condition.kind === 'less-than') return left < right
+  return left <= right
+}
+function compareSortValues(left: string, right: string, key: ResolvedStep & { type: 'sortRows' }['keys'][number]): number {
+  const a = typedValue(left, key.dataType)
+  const b = typedValue(right, key.dataType)
+  if (a === null || b === null) {
+    if (a === null && b === null) return 0
+    return a === null ? (key.empty === 'first' ? -1 : 1) : (key.empty === 'first' ? 1 : -1)
+  }
+  if (typeof a === 'string' && typeof b === 'string') {
+    const av = key.caseSensitive ? a : a.toLocaleLowerCase('en-US')
+    const bv = key.caseSensitive ? b : b.toLocaleLowerCase('en-US')
+    return av < bv ? -1 : av > bv ? 1 : 0
+  }
+  return a < b ? -1 : a > b ? 1 : 0
 }
 
 /** Compares the final working dataset with the imported dataset, row by row. */
@@ -264,6 +346,68 @@ export function applyOperations(
       case 'removeEmptyRows':
         applied = applyRemoveEmptyRows(rows, rowSources)
         break
+      case 'filterRows': {
+        const keptRows: Cell[][] = []
+        const keptSources: number[] = []
+        const removedRows: import('./types.ts').RemovedRowExample[] = []
+        for (const [index, row] of rows.entries()) {
+          const matches = matchesCondition(row[step.columnIndex] ?? '', step.condition)
+          if (matches === step.keepMatches) { keptRows.push(row); keptSources.push(rowSources[index]!) }
+          else if (removedRows.length < 20) removedRows.push({ rowSource: rowSources[index]!, cells: [...row] })
+        }
+        applied = { rows: keptRows, rowSources: keptSources, report: {
+          type: 'filterRows', rowsIn: rows.length, rowsOut: keptRows.length, rowsRemoved: rows.length-keptRows.length,
+          valuesChanged: 0, columnsAffected: [], examples: { changedValues: [], removedRows },
+        } }
+        break
+      }
+      case 'sortRows': {
+        const indexes = rows.map((_, index) => index).sort((a, b) => {
+          for (const key of step.keys) {
+            const compared = compareSortValues(rows[a]![key.columnIndex] ?? '', rows[b]![key.columnIndex] ?? '', key)
+            if (compared !== 0) return key.direction === 'ascending' ? compared : -compared
+          }
+          return a - b
+        })
+        applied = { rows: indexes.map((index) => rows[index]!), rowSources: indexes.map((index) => rowSources[index]!), report: {
+          type: 'sortRows', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
+          valuesChanged: 0, columnsAffected: [], examples: { changedValues: [], removedRows: [] },
+        } }
+        break
+      }
+      case 'conditionalTransform': {
+        const changedValues: import('./types.ts').ChangedValueExample[] = []
+        const nextRows = rows.map((row, rowIndex) => {
+          const before = row[step.columnIndex] ?? ''
+          if (!matchesCondition(before, step.condition)) return row
+          let after = before
+          if (step.action.kind === 'set-value') after = step.action.value
+          else {
+            const source = step.action.caseSensitive ? before : before.toLocaleLowerCase('en-US')
+            const find = step.action.caseSensitive ? step.action.find : step.action.find.toLocaleLowerCase('en-US')
+            const index = source.indexOf(find)
+            if (index >= 0) {
+              if (step.action.replaceAll) {
+                const escaped = step.action.find.replace(/[.*+?^${}()|[\]\\]/g, '\\      case 'removeEmptyRows':
+        applied = applyRemoveEmptyRows(rows, rowSources)
+        break
+')
+                after = before.replace(new RegExp(escaped, step.action.caseSensitive ? 'g' : 'gi'), step.action.replace)
+              } else after = before.slice(0, index) + step.action.replace + before.slice(index + step.action.find.length)
+            }
+          }
+          if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: dataset.columns[step.columnIndex]!.id, before, after })
+          if (after === before) return row
+          const copy = [...row]; copy[step.columnIndex] = after; return copy
+        })
+        const valuesChanged = nextRows.reduce((count, row, index) => count + (row[step.columnIndex] !== rows[index]![step.columnIndex] ? 1 : 0), 0)
+        applied = { rows: nextRows, rowSources: [...rowSources], report: {
+          type: 'conditionalTransform', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
+          valuesChanged, columnsAffected: valuesChanged > 0 ? [dataset.columns[step.columnIndex]!.id] : [],
+          examples: { changedValues, removedRows: [] },
+        } }
+        break
+      }
       case 'removeDuplicates':
         applied = applyRemoveDuplicates(rows, rowSources, {
           keyColumnIndexes: step.keyColumnIndexes,
