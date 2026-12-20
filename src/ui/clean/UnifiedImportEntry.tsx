@@ -99,11 +99,7 @@ export function UnifiedImportEntry() {
       if (detected.format === 'xlsx') {
         const params = new URLSearchParams(location.search)
         params.set('unified', '1')
-        navigate(`/excel?${params.toString()}`, {
-          // Pass the already-read bytes, not a File object, through router history state.
-          // This keeps the handoff independent of File structured-clone/realm identity.
-          state: { unifiedImportFile: { fileName: file.name, bytes } },
-        })
+        navigate(`/excel?${params.toString()}`, { state: { unifiedImportFile: file } })
         return
       }
       setMessage(

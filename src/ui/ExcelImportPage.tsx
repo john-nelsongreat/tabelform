@@ -34,28 +34,10 @@ import {
   WARNING_CARD,
 } from './styles'
 
-interface PendingUnifiedImportFile {
-  fileName: string
-  bytes: Uint8Array
-}
-
-function pendingUnifiedImportFileOf(state: unknown): PendingUnifiedImportFile | null {
-  if (typeof state !== 'object' || state === null || !('unifiedImportFile' in state)) {
-    return null
-  }
-  const candidate = state.unifiedImportFile
-  if (
-    typeof candidate !== 'object' ||
-    candidate === null ||
-    !('fileName' in candidate) ||
-    !('bytes' in candidate)
-  ) {
-    return null
-  }
-  if (typeof candidate.fileName !== 'string' || !(candidate.bytes instanceof Uint8Array)) {
-    return null
-  }
-  return { fileName: candidate.fileName, bytes: candidate.bytes }
+function pendingUnifiedImportFileOf(state: unknown): File | null {
+  if (typeof File === 'undefined' || typeof state !== 'object' || state === null) return null
+  if (!('unifiedImportFile' in state) || !(state.unifiedImportFile instanceof File)) return null
+  return state.unifiedImportFile
 }
 
 const MiB = 1024 * 1024
@@ -154,7 +136,7 @@ export function ExcelImportPage() {
 
   const fileInput = useRef<HTMLInputElement>(null)
   const fileReadRequest = useRef(0)
-  const routedUnifiedFile = useRef<PendingUnifiedImportFile | null>(null)
+  const routedUnifiedFile = useRef<File | null>(null)
   const [fileReadError, setFileReadError] = useState<string | null>(null)
   const [pendingInspectionFile, setPendingInspectionFile] = useState<{ fileName: string; bytes: Uint8Array } | null>(null)
   const [readingFile, setReadingFile] = useState(false)
@@ -288,7 +270,7 @@ export function ExcelImportPage() {
     [operationPreview],
   )
 
-  const readAndOpen = useCallback(async (file: File | PendingUnifiedImportFile): Promise<void> => {
+  const readAndOpen = useCallback(async (file: File): Promise<void> => {
     const request = ++fileReadRequest.current
     restoreRequest.current = null
     pendingRestore.current = null
@@ -298,8 +280,8 @@ export function ExcelImportPage() {
     setSaveMessage(null)
     setReadingFile(true)
     try {
-      const fileName = 'fileName' in file ? file.fileName : file.name
-      const fileBytes = 'fileName' in file ? file.bytes : await readFileBytes(file)
+      const fileName = file.name
+      const fileBytes = await readFileBytes(file)
       if (request !== fileReadRequest.current) return
       setPendingInspectionFile({ fileName, bytes: fileBytes })
       const revision = nextRevision()
@@ -370,7 +352,7 @@ export function ExcelImportPage() {
     let active = true
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
-    // Keep the byte payload in route state until Worker inspection has consumed it.
+    // Keep the File in route state until Worker inspection has consumed it.
     // React StrictMode replays effects: release the ref so the replay can start a
     // fresh request. Request revisions make the first attempt stale; the provider
     // defers Worker disposal so both attempts can safely share the same Worker.
