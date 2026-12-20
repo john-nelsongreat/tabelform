@@ -480,6 +480,7 @@ export function applyOperations(
             if (calculationErrors.length < 100) calculationErrors.push({
               rowSource: rowSources[rowIndex]!,
               columnId: step.column.id,
+              columnName: step.column.name,
               code: result.error.code,
               message: result.error.message,
             })
@@ -498,7 +499,7 @@ export function applyOperations(
         columns = [...columns, step.column]
         applied = { rows: nextRows, rowSources: [...rowSources], report: {
           type: 'addCalculatedColumn', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
-          valuesChanged, columnsAffected: [step.column.id], columnsAdded: 1,
+          valuesChanged, columnsAffected: [step.column.id], columnsAdded: 1, addedColumnName: step.column.name,
           examples: { changedValues, removedRows: [] },
           ...(calculationErrorCount > 0 ? { calculationErrors, calculationErrorCount } : {}),
         } }
