@@ -345,16 +345,21 @@ export function ExcelImportPage() {
     }
   }, [excelEngine.inspect, openValidatedFile, pendingInspectionFile])
 
-  const pendingUnifiedFile = pendingUnifiedImportFileOf(location.state)
+  // Parse route state once per location. The helper returns a new wrapper object;
+  // without memoization every render would look like a new pending file and restart
+  // inspection, invalidating the previous request token before it can finish.
+  const pendingUnifiedFile = useMemo(
+    () => pendingUnifiedImportFileOf(location.state),
+    [location.state],
+  )
 
   useEffect(() => {
     if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
     routedUnifiedFile.current = pendingUnifiedFile
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
-    // Keep the File in route state until the Worker inspection has consumed it.
-    // Clearing state before the async read/inspect completes makes the handoff fragile
-    // across router updates and gives a reload no recoverable pending selection.
+    // Keep the byte payload in route state until Worker inspection has consumed it.
+    // Clear it only after inspection completes so a route update cannot discard the handoff.
     void readAndOpen(pendingUnifiedFile).finally(() => {
       navigate(`/excel?${params.toString()}`, { replace: true, state: null })
     })
