@@ -1,0 +1,12 @@
+﻿
+ RUN  v5.0.5 C:/Users/great/Music/cleanshit/tabelform
+
+
+ Test Files  4 passed (4)
+      Tests  40 passed (40)
+   Start at  20:48:40
+   Duration  137.84s (tests 53%, environment 31%, setup 11%, import 3%, transform 2%)
+
+    Isolate  4 workers spawned ┬╖ ~13.00s startup each (spawn + environment, per file)
+             at least ~39.01s faster with isolate: false ΓÇö reuses workers across files instead of one per file
+

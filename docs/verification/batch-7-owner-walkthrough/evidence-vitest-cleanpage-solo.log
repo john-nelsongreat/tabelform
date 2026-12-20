@@ -1,0 +1,34 @@
+﻿
+ RUN  v5.0.5 C:/Users/great/Music/cleanshit/tabelform
+
+node.exe : ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Errors ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»...ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Error ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+Error: [vitest-pool]: Failed to start forks worker for test files 
+C:/Users/great/Music/cleanshit/tabelform/tests/ui/clean-page.test.tsx.
+ Γ¥» node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ Γ¥» Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ Γ¥» Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ Γ¥» listOnTimeout node:internal/timers:685:17
+ Γ¥» process.processTimers node:internal/timers:618:7
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+
+ Test Files  no tests
+      Tests  no tests
+     Errors  1 error
+   Start at  21:08:39
+   Duration  62.03s
+

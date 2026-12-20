@@ -1,0 +1,47 @@
+===== FINAL GIT / SERVER STATE =====
+Date: 2026-12-21 (local)
+Branch: main
+HEAD commit: 5a9215e06d97b6f6a3e8ec16342f2bfd6f24839f
+HEAD subject: docs(b6.6): record final preservation writer verification and merge
+Required commit match: 5a9215e06d97b6f6a3e8ec16342f2bfd6f24839f
+Dev server: GET http://localhost:5173/tabelform/ -> HTTP 200 OK
+
+git diff --stat: (empty)
+git diff --name-only: (empty)
+git status --short:
+?? BATCH-5-6-OWNER-WALKTHROUGH-REPORT.md
+?? BATCH-5.6-B6.7-POST-CI-OWNER-VERIFICATION.md
+?? check_final.py
+?? check_gen_manifest.py
+?? check_manifest.py
+?? check_new_manifest.py
+?? compare_ci.py
+?? compare_fixtures.py
+?? compare_fixtures2.py
+?? compare_parts.py
+?? compare_parts_detail.py
+?? compare_two_runs.py
+?? docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md
+?? docs/verification/batch-7-owner-walkthrough/
+?? test_all_excel.ps1
+?? test_all_raw_record.py
+?? test_direct_openpyxl.py
+?? test_excel_open.py
+?? test_excel_single.py
+?? test_full_excel.ps1
+?? test_local_gen_excel.ps1
+?? test_openpyxl_reopen.py
+?? test_openpyxl_reopen2.py
+?? test_raw_opencv_excel.ps1
+?? test_raw_openpyxl_excel.ps1
+?? test_raw_record.py
+?? test_raw_record2.py
+?? test_resource_profile.py
+?? test_unicode_sheet.py
+?? update_status_doc.py
+?? update_status_doc2.py
+?? update_status_doc3.py
+
+Note: tracked working tree is clean; all untracked entries are pre-existing user files or the Batch 7 report/evidence directory.
+No application source, tests, dependencies, fixtures, or configuration were changed.
+B6.6 preservation writer remains isolated/not wired into production; production existing-workbook write-back remains disabled.

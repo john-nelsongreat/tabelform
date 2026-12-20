@@ -1,0 +1,61 @@
+﻿
+ RUN  v5.0.5 C:/Users/great/Music/cleanshit/tabelform
+
+node.exe : Not implemented: navigation to another Document
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Not implemented...nother Document:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Not implemented: navigation to another Document
+ Γ¥» tests/ui/import-reading.test.tsx (5 tests | 1 failed) 42388ms
+   Γ¥» reading state (3)
+     ├ù shows the reading status before the result and removes it afterwards 21000ms
+[vitest-pool]: Timeout terminating forks worker for test files 
+C:/Users/great/Music/cleanshit/tabelform/tests/ui/import-session.test.tsx.
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  tests/ui/import-reading.test.tsx > reading state > shows the reading status before the result and removes it 
+afterwards
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/import-reading.test.tsx:76:3
+     74|
+     75| describe('reading state', () => {
+     76|   it('shows the reading status before the result and removes it afterwΓÇª
+       |   ^
+     77|     renderPage()
+     78|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Errors ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Error ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+Error: [vitest-pool]: Failed to start forks worker for test files 
+C:/Users/great/Music/cleanshit/tabelform/tests/ui/import-session.test.tsx.
+ Γ¥» node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ Γ¥» Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ Γ¥» Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ Γ¥» listOnTimeout node:internal/timers:685:17
+ Γ¥» process.processTimers node:internal/timers:618:7
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+
+ Test Files  1 failed | 9 passed (10)
+      Tests  1 failed | 223 passed (224)
+     Errors  1 error
+   Start at  20:53:25
+   Duration  441.29s (tests 50%, setup 25%, environment 14%, import 6%, transform 5%, worker 1%)
+
+    Isolate  10 workers spawned ┬╖ ~13.36s startup each (spawn + environment, per file)
+             at least ~120.22s faster with isolate: false ΓÇö reuses workers across files instead of one per file
+

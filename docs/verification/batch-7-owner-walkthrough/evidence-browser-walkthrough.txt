@@ -1,0 +1,125 @@
+===== BATCH 7 BROWSER OWNER WALKTHROUGH — ACTUAL CHROMIUM EVIDENCE LOG =====
+Date: 2026-12-20/21 (local)
+Branch/commit under test: main @ 5a9215e06d97b6f6a3e8ec16342f2bfd6f24839f
+Dev server: npm run dev (Vite), port 5173, base /tabelform; GET http://localhost:5173/tabelform/ -> HTTP 200 OK
+Browser: OpenCode built-in Chromium (Chrome/158.0.0.0, Win32, 800x529 viewport, dpr 1)
+
+CHROMIUM OPERATIONAL NOTE
+- The earlier evidence-browser-failure.txt recorded an environment blocker (page_crashed / no launch).
+- Chromium was made operational by restarting/confirming the Vite dev server was listening on port 5173 and opening a fresh tab
+  (tab_09e11d6c-d074-4076-81c0-7b9fcc76cf35) at http://localhost:5173/tabelform/. No application code, dependency, tool, or configuration changed.
+- App loaded: document.title "Tabelform", home page rendered (browser-01-home.png). No product code was edited.
+
+WALKTHROUGH INPUTS (workspace-local, untracked, outside repo fixtures)
+- .cache/walkthrough/worksheet.xlsx, multi.xlsx: generated only in .cache/walkthrough using the in-repo
+  tests/support/xlsx-fixture.ts builders (buildWorksheetFixture / buildMultiWorksheetFixture) via Node 24 TS import.
+- .cache/walkthrough/broken.xlsx: 4 bytes PK\x03\x04.
+- .cache/walkthrough/unsupported.bin: bytes 00..05.
+- CSV inputs used existing repo fixtures: fixtures/customers-messy.csv, fixtures/malformed-unterminated-quote.csv, fixtures/empty-file.csv.
+
+ACTUAL BROWSER STEPS AND OBSERVATIONS
+1. Home / empty Cleaning / invalid file validation (browser-01..07)
+- Home rendered with normal navigation; only favicon.ico 404 console noise.
+- /clean empty workspace: heading "Cleaning workspace"; Import button; drag/drop helper text; accessible file input
+  "Choose a CSV or Excel workbook"; sample data option.
+- Upload empty-file.csv -> alert "The selected file is empty." (browser-03).
+- Upload broken.xlsx -> alert "The selected workbook package is damaged or incomplete."; remained on /clean (browser-04).
+- Upload unsupported.bin -> alert "Unsupported file type. Choose a CSV/text file or a supported Excel workbook (.xlsx)." (browser-05).
+- Upload malformed-unterminated-quote.csv -> alert "CSV parse error (MissingQuotes): Quoted field unterminated";
+  "Adjust CSV settings and retry" panel with Encoding UTF-8, Delimiter Auto detect, Header record 1, active dataset not replaced note
+  (browser-06). Changed delimiter to Comma and clicked "Retry CSV validation" -> same parse error persisted, still /clean (browser-07).
+
+2. Unified CSV import + Data Quality Centre + interactions (browser-08..14, 30, 31, 37)
+- Upload fixtures/customers-messy.csv via unified Import input -> navigated to /import?unified=1;
+  heading "Import - Tabelform"; Import summary showed customers-messy.csv, 5 records, 4 columns, delimiter auto (browser-08).
+- Clicked "Continue to cleaning" -> /clean; summary "customers-messy.csv — 5 rows imported → 5 rows now; 0 steps."
+- Data Quality Centre heading + "5 rows · 4 columns" + "CSV dataset" badge (browser-09).
+- Five score cards: Completeness 70.0% (14/20); Whole-row uniqueness 100.0% (4/4); Declared-kind validity Unknown (0/0);
+  Declared-schema coverage 0.0% (0/4); Projected row structure 100.0% (5/5).
+- Column profile: id numeric 100% empty 2 / non-empty 3; name text 0% empty 1 / non-empty 4; email text 0% empty 1 / non-empty 4;
+  city text 0% empty 2 / non-empty 3 (browser-30).
+- Findings (8): 6 Missing value WARNING, 1 Empty record WARNING, 1 Inconsistent format INFO.
+  Info filter -> 1 finding (Inconsistent format, row 2 email); selecting it showed explanation and "Go to row 2 · email" (browser-10).
+  Error filter (on reopened project dataset) -> 0 findings and empty-state text "No findings match this filter." (browser-37).
+  Warning filter -> 7 findings.
+- Clicked "Go to row 2 · email" (first pass) and "Go to row 3 · id" (reopened project dataset):
+  active element became table row TR; Data table focused/visible; 5 rows; QC remained (browser-11).
+- Suggestions (3): Review empty records, Review inconsistent formats, Review missing values; each displayed "explicit approval required",
+  before/after preview, risk bullets, examples, Dismiss suggestion (browser-31).
+  Dismissed "Review empty records" -> Suggestions (3) became Suggestions (2), remaining titles were Review inconsistent formats and
+  Review missing values; data table still 5 rows and summary unchanged (browser-12).
+- Cleaning step preview: "Preview effect" produced "Preview: Trim whitespace (all columns)": Rows removed 0, Values changed 2,
+  Columns affected name, examples for record 1 and 2; note "This preview does not change the working data or the step list." (browser-13).
+  Clicked "Add step" -> status "Added Trim whitespace (all columns) as step 1.", summary "... 1 step.",
+  Step 1: Trim whitespace (all columns). Switched to Cleaned view -> 5 rows, 2 Changed badges on name values; Imported view unchanged (browser-14).
+
+3. Populated workspace failure safety and cancellation path (browser-15, 32)
+- With customers-messy.csv loaded + QC + step 1, uploaded broken.xlsx -> alert "The selected workbook package is damaged or incomplete.";
+  remained /clean; QC still present; 5 rows; step 1 still present; summary "... 5 rows imported → 5 rows now; 1 step." (browser-15).
+- On freshly loaded customers-messy.csv (5 rows, 0 steps, QC present), uploaded malformed-unterminated-quote.csv ->
+  alert "CSV parse error (MissingQuotes): Quoted field unterminated"; retry settings panel shown; active dataset remained
+  customers-messy.csv 5 rows 0 steps; QC still rendered; data table 5 rows (browser-32).
+- Picker cancel path: automation cannot drive the OS file dialog cancel directly. Instrumented Import button click (stubbed
+  HTMLInputElement.click only during the click) confirmed one file-picker request was issued and state was unchanged:
+  same dataset summary, same parse alert from previous attempt, QC present, 5 rows. No change event means no selectFile call.
+
+4. Excel multi-sheet unified import, independent headers, hidden sheet, quality view (browser-16..19)
+- Uploaded .cache/walkthrough/multi.xlsx through /clean unified Import input -> /excel?unified=1; heading
+  "Preview Excel worksheet"; Sales checked (visible), Customers unchecked, Hidden/VeryHidden/Empty unchecked (browser-16).
+- Checked Customers; set "Header row for Customers" to 2; clicked "Use header row" -> table/column headers became
+  Customer ID, Name, Active and values included Ada / Grace; header row input = 2 (browser-17).
+- Preview Sales -> header row 1, table still 00123 / 00007 / 10 / 20 / first / second (leading zeros preserved).
+  Preview Customers -> header row 2, table Ada / Grace retained independently.
+- Checked Hidden -> preview Hidden rendered Month/Total, Jan/5 and note "marked hidden in the workbook" (browser-18).
+  Unchecked Hidden; Sales preview remained working.
+- Expanded "Data Quality Centre · Sales": EXCEL dataset; score cards Completeness 100.0% (6/6), Whole-row uniqueness 100.0% (2/2),
+  Declared-kind validity Unknown (0/0), Declared-schema coverage 0.0% (0/3), Projected row structure 100.0% (2/2) (browser-19).
+
+5. Single-sheet workbook hidden/very-hidden/empty handling and Excel DQC profile (browser-33..36, 38)
+- Uploaded .cache/walkthrough/worksheet.xlsx through /clean unified Import -> /excel?unified=1; Data checked and preview rendered
+  00123, 191.34, 2024-01-02T00:00:00.000Z, spaced, TRUE (browser-33).
+- Checked Hidden -> preview Hidden rendered hidden-value / 42 and hidden notice (browser-34).
+- Checked VeryHidden -> preview VeryHidden rendered very-hidden-value and very hidden notice (browser-35).
+- Checked Empty -> alert 'Worksheet "Empty" could not be previewed safely. Worksheet "Empty" contains no cells to preview.'
+  with "Try this worksheet again"; no table rendered; Data remained checked (browser-36).
+- Fresh tab Data worksheet DQC: "Data · 4 rows · 7 columns", EXCEL dataset; Completeness 50.0% (14/28),
+  Whole-row uniqueness 100.0% (3/3), Declared-kind validity 100.0% (4/4), Declared-schema coverage 28.6% (2/7),
+  Projected row structure 100.0% (4/4); column profile showed 7 columns with detected kinds/confidence/empty/non-empty
+  (Code text, ID identifier, Amount numeric, Formula numeric, Date date, Active boolean, Note text); Findings (15) including
+  source-row lineage "row 2 (source row 3), Note" and "Go to row 2 · Note"; Suggestions (2) Review empty records and Review missing values
+  with approval-required previews (browser-38).
+
+6. Projects and persistence (browser-20..29)
+- Projects page: created "Batch 7 Walkthrough Project" with description "Owner walkthrough persistence check" -> navigated to
+  /projects/401721e8-2b83-44c5-9895-274fb01a5abf; heading project name; "Project created" activity (browser-20).
+- Reloaded project page -> project, Recent activity, Project created still present (browser-21).
+- Clicked "Import file to project" -> /clean?projectId=...; uploaded fixtures/customers-messy.csv -> /import?projectId=...&unified=1;
+  clicked Continue to cleaning -> URL /clean?projectId=401721e8-...&datasetId=3faef87a-9652-452e-8aff-431bab4722d3&versionId=12fca44a-...;
+  heading Cleaning workspace; 5 rows; QC rendered (browser-22).
+- Project overview showed Datasets 1 saved: customers-messy.csv, Version 1, "1 version record(s) · original file retained",
+  Open saved dataset, Recent activity Dataset added to project / Source file added to project / Project created (browser-23).
+- Imported .cache/walkthrough/multi.xlsx from project Import (projectId context) -> /excel?projectId=...&unified=1;
+  selected Sales and Customers; Customers header row 2 via Use header row; clicked "Save selected worksheets" ->
+  role=status "Saved 2 independent worksheet dataset(s) to the selected project." (browser-24, 25).
+- Project overview after reload: Excel workbooks 1 saved: multi.xlsx, "2 selected worksheet(s) · 5 total",
+  "Sales: header row 1 · Customers: header row 2", Reopen workbook; Datasets 3 saved: multi.xlsx — Sales, multi.xlsx — Customers,
+  customers-messy.csv; recent activity shows worksheet datasets created and Excel workbook added (browser-26).
+- Clicked "Reopen workbook" -> reopened Excel preview restored selected worksheets and header rows; status message
+  "Saved worksheet selection and header rows restored from the project."; preview Customers restored header row 2 with Ada table (browser-27).
+- From project overview clicked "Open saved dataset" for customers-messy.csv (confirm accepted) -> /import?projectId=...&
+  reopenedDataset=3faef87a-9652-452e-8aff-431bab4722d3&versionId=12fca44a-...&legacySettings=0; heading Import a CSV;
+  "Saved project dataset reopened"; table customers-messy.csv shown (browser-28).
+- Clicked Continue to cleaning -> returned to /clean with same datasetId/versionId; summary customers-messy.csv 5 rows 0 steps;
+  QC restored with Completeness 70.0% (14/20) (browser-29); error filter empty state verified on this reopened session (browser-37)
+  and Go to row 3 · id focused the table row (5 rows, QC remained).
+
+7. Console/network summary
+- See evidence-browser-console-network.txt.
+- No application JS console errors; only favicon.ico 404s.
+- Fresh-tab full capture: 120 requests, 0 dropped, failed 0; only non-2xx favicon.ico 404 x4; dedicated module worker
+  src/worker/excel.worker.ts?worker_file&type=module loaded; no external/upload requests.
+
+RESULT SUMMARY
+- All seven Batch 7 areas were exercised through the actual Chromium UI with screenshots/state evidence.
+- No product defects or blockers were found during the walkthrough.
+- No application source, tests, dependencies, fixtures, or configuration were modified.

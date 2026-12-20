@@ -1,0 +1,121 @@
+﻿
+ RUN  v5.0.5 C:/Users/great/Music/cleanshit/tabelform
+
+ Γ¥» tests/ui/clean-page.test.tsx (25 tests | 2 failed) 181905ms
+   Γ¥» cleaning workspace summary and steps (11)
+     ├ù adds a trim step and shows cleaned values with changed markers 29533ms
+   Γ¥» cleaning workspace data view (3)
+     ├ù paginates both views by 100 rows and keeps the exact total 30234ms
+ Γ¥» tests/ui/clean-page-duplicates-missing.test.tsx (8 tests | 3 failed) 110228ms
+   Γ¥» duplicates form (3)
+     ├ù disables unnamed and added columns, keeps safe defaults, and requires a key column 34916ms
+     ├ù previews the first-row survivor with its kept record and leaves the step list alone 22687ms
+   Γ¥» missing values form (5)
+     ├ù validates the fill value live, keeps strings verbatim, and marks filled cells 16095ms
+node.exe : 
+At line:1 char:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 5 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  tests/ui/clean-page-duplicates-missing.test.tsx > duplicates form > disables unnamed and added columns, keeps 
+safe defaults, and requires a key column
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/clean-page-duplicates-missing.test.tsx:84:3
+     82|   const SPARSE_HEADER_CSV = 'id,name,\n1, Ada , padded ,more\n'
+     83|
+     84|   it('disables unnamed and added columns, keeps safe defaults, and reqΓÇª
+       |   ^
+     85|     const harness = setup()
+     86|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/5]ΓÄ»
+
+ FAIL  tests/ui/clean-page-duplicates-missing.test.tsx > duplicates form > previews the first-row survivor with its 
+kept record and leaves the step list alone
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/clean-page-duplicates-missing.test.tsx:118:3
+    116|   })
+    117|
+    118|   it('previews the first-row survivor with its kept record and leaves ΓÇª
+       |   ^
+    119|     const harness = setup()
+    120|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[2/5]ΓÄ»
+
+ FAIL  tests/ui/clean-page-duplicates-missing.test.tsx > missing values form > validates the fill value live, keeps 
+strings verbatim, and marks filled cells
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/clean-page-duplicates-missing.test.tsx:191:3
+    189|
+    190| describe('missing values form', () => {
+    191|   it('validates the fill value live, keeps strings verbatim, and marksΓÇª
+       |   ^
+    192|     const harness = setup()
+    193|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[3/5]ΓÄ»
+
+ FAIL  tests/ui/clean-page.test.tsx > cleaning workspace summary and steps > adds a trim step and shows cleaned values 
+with changed markers
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/clean-page.test.tsx:260:3
+    258|   })
+    259|
+    260|   it('adds a trim step and shows cleaned values with changed markers',ΓÇª
+       |   ^
+    261|     const harness = setup()
+    262|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[4/5]ΓÄ»
+
+ FAIL  tests/ui/clean-page.test.tsx > cleaning workspace data view > paginates both views by 100 rows and keeps the 
+exact total
+Error: Test timed out in 15000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ Γ¥» tests/ui/clean-page.test.tsx:615:3
+    613|   })
+    614|
+    615|   it('paginates both views by 100 rows and keeps the exact total', asyΓÇª
+       |   ^
+    616|     const harness = setup()
+    617|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[5/5]ΓÄ»
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Errors ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Unhandled Error ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+Error: [vitest-pool]: Failed to start forks worker for test files 
+C:/Users/great/Music/cleanshit/tabelform/tests/ui/clean-version-save.test.tsx.
+ Γ¥» node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:94
+ Γ¥» Pool.schedule node_modules/vitest/dist/chunks/index.1TqnEahn.js:5921:5
+
+Caused by: Error: [vitest-pool-runner]: Timeout waiting for worker to respond
+ Γ¥» Timeout.<anonymous> node_modules/vitest/dist/chunks/index.1TqnEahn.js:5418:58
+ Γ¥» listOnTimeout node:internal/timers:685:17
+ Γ¥» process.processTimers node:internal/timers:618:7
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+
+ Test Files  2 failed | 2 passed (4)
+      Tests  5 failed | 33 passed (38)
+     Errors  1 error
+   Start at  20:53:39
+   Duration  573.61s (tests 65%, environment 26%, setup 5%, import 2%, transform 1%, worker 1%)
+
+    Isolate  4 workers spawned ┬╖ ~39.33s startup each (spawn + environment, per file)
+             at least ~117.98s faster with isolate: false ΓÇö reuses workers across files instead of one per file
+
