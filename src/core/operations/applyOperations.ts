@@ -1,4 +1,6 @@
 import { operationSchema } from '../schemas/operations.ts'
+import { compileExpression, evaluateExpression, expressionValueToCell } from '../shared/expression.ts'
+import type { CompiledExpression } from '../shared/expression.ts'
 import type { ColumnRef, Operation } from '../schemas/operations.ts'
 import type { Cell, Column, Dataset } from '../types.ts'
 import { applyHandleMissingValues } from './handleMissingValues.ts'
@@ -20,6 +22,7 @@ type ResolvedStep =
   | { type: 'filterRows'; columnIndex: number; condition: import('../schemas/operations.ts').FilterRowsOperation['condition']; keepMatches: boolean }
   | { type: 'sortRows'; keys: Array<{ columnIndex: number; direction: 'ascending' | 'descending'; dataType: 'text' | 'number' | 'date' | 'boolean'; caseSensitive: boolean; empty: 'first' | 'last' }> }
   | { type: 'conditionalTransform'; columnIndex: number; condition: import('../schemas/operations.ts').ConditionalTransformOperation['condition']; action: import('../schemas/operations.ts').ConditionalTransformOperation['action'] }
+  | { type: 'addCalculatedColumn'; column: Column; expression: CompiledExpression }
   | {
       type: 'removeDuplicates'
       keyColumnIndexes: number[]
@@ -145,6 +148,7 @@ function resolveOperations(
 ): Resolution {
   const errors: OperationError[] = []
   const steps: ResolvedStep[] = []
+  let workingColumns = [...dataset.columns]
 
   for (const [stepIndex, operation] of operations.entries()) {
     const unnamed = emptyNameRefIndexes(operation)
@@ -179,8 +183,8 @@ function resolveOperations(
     if (parsed.data.type === 'trim') {
       const columnIndexes =
         parsed.data.scope.kind === 'all'
-          ? dataset.columns.map((_, index) => index)
-          : resolveColumnRefs(dataset.columns, parsed.data.scope.columns, stepIndex, errors)
+          ? workingColumns.map((_, index) => index)
+          : resolveColumnRefs(workingColumns, parsed.data.scope.columns, stepIndex, errors)
       if (columnIndexes !== null) steps.push({ type: 'trim', columnIndexes })
       continue
     }
@@ -188,13 +192,13 @@ function resolveOperations(
     if (parsed.data.type === 'removeDuplicates') {
       const keyColumnIndexes =
         parsed.data.keys.kind === 'all'
-          ? dataset.columns.map((_, index) => index)
-          : resolveColumnRefs(dataset.columns, parsed.data.keys.columns, stepIndex, errors)
+          ? workingColumns.map((_, index) => index)
+          : resolveColumnRefs(workingColumns, parsed.data.keys.columns, stepIndex, errors)
       if (keyColumnIndexes === null) continue
       steps.push({
         type: 'removeDuplicates',
         keyColumnIndexes,
-        keyColumnIds: idsForIndexes(dataset.columns, keyColumnIndexes),
+        keyColumnIds: idsForIndexes(workingColumns, keyColumnIndexes),
         keep: parsed.data.keep,
         caseSensitive: parsed.data.caseSensitive,
         compareAfterTrim: parsed.data.compareAfterTrim,
@@ -203,28 +207,62 @@ function resolveOperations(
     }
 
     if (parsed.data.type === 'filterRows') {
-      const indexes = resolveColumnRefs(dataset.columns, [parsed.data.column], stepIndex, errors)
+      const indexes = resolveColumnRefs(workingColumns, [parsed.data.column], stepIndex, errors)
       if (indexes !== null) steps.push({ type: 'filterRows', columnIndex: indexes[0]!, condition: parsed.data.condition, keepMatches: parsed.data.keepMatches })
       continue
     }
 
     if (parsed.data.type === 'sortRows') {
       const resolved = parsed.data.keys.map((key) => {
-        const indexes = resolveColumnRefs(dataset.columns, [key.column], stepIndex, errors)
+        const indexes = resolveColumnRefs(workingColumns, [key.column], stepIndex, errors)
         return indexes === null ? null : { columnIndex: indexes[0]!, direction: key.direction, dataType: key.dataType ?? 'text', caseSensitive: key.caseSensitive ?? false, empty: key.empty ?? 'last' }
       })
       if (resolved.every((key) => key !== null)) steps.push({ type: 'sortRows', keys: resolved as NonNullable<(typeof resolved)[number]>[] })
       continue
     }
 
+
+    if (parsed.data.type === 'addCalculatedColumn') {
+      const normalizedName = parsed.data.name.toLocaleLowerCase('en-US')
+      if (workingColumns.some((column) => column.name.toLocaleLowerCase('en-US') === normalizedName)) {
+        errors.push({ stepIndex, code: 'duplicate-column-name', message: stepLabel(stepIndex) + ': a column named "' + parsed.data.name + '" already exists. Choose a unique name.' })
+        continue
+      }
+      const expressionColumns = workingColumns.map((column) => ({
+        id: column.id,
+        name: column.name,
+        occurrence: column.occurrence,
+        dataType: 'string' as const,
+      }))
+      const compiled = compileExpression(parsed.data.expression, expressionColumns)
+      if (!compiled.ok) {
+        const first = compiled.errors[0]
+        errors.push({
+          stepIndex,
+          code: 'invalid-expression',
+          message: stepLabel(stepIndex) + ': ' + (first?.message ?? 'The expression is invalid.') + ' (character ' + ((first?.position ?? 0) + 1) + ').',
+        })
+        continue
+      }
+      const slug = parsed.data.name.toLocaleLowerCase('en-US').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64) || 'column'
+      const usedIds = new Set(workingColumns.map((column) => column.id))
+      let id = 'derived-' + slug
+      let suffix = 2
+      while (usedIds.has(id)) { id = 'derived-' + slug + '-' + suffix; suffix += 1 }
+      const column: Column = { id, name: parsed.data.name, occurrence: 1, rawHeader: parsed.data.name, synthetic: false }
+      steps.push({ type: 'addCalculatedColumn', column, expression: compiled.expression })
+      workingColumns.push(column)
+      continue
+    }
+
     if (parsed.data.type === 'conditionalTransform') {
-      const indexes = resolveColumnRefs(dataset.columns, [parsed.data.column], stepIndex, errors)
+      const indexes = resolveColumnRefs(workingColumns, [parsed.data.column], stepIndex, errors)
       if (indexes !== null) steps.push({ type: 'conditionalTransform', columnIndex: indexes[0]!, condition: parsed.data.condition, action: parsed.data.action })
       continue
     }
 
     const columnIndexes = resolveColumnRefs(
-      dataset.columns,
+      workingColumns,
       parsed.data.action.columns,
       stepIndex,
       errors,
@@ -373,6 +411,7 @@ export function applyOperations(
   if (!resolution.ok) return resolution
 
   let rows = dataset.rows
+  let columns = [...dataset.columns]
   let rowSources = dataset.rows.map((_, index) => index + 1)
   const steps: StepReport[] = []
 
@@ -381,7 +420,7 @@ export function applyOperations(
 
     switch (step.type) {
       case 'trim':
-        applied = applyTrim(dataset.columns, rows, rowSources, step.columnIndexes)
+        applied = applyTrim(columns, rows, rowSources, step.columnIndexes)
         break
       case 'removeEmptyRows':
         applied = applyRemoveEmptyRows(rows, rowSources)
@@ -421,6 +460,43 @@ export function applyOperations(
         } }
         break
       }
+      case 'addCalculatedColumn': {
+        const changedValues: import('./types.ts').ChangedValueExample[] = []
+        const calculationErrors: import('./types.ts').CalculationCellError[] = []
+        let calculationErrorCount = 0
+        let valuesChanged = 0
+        const nextRows = rows.map((row, rowIndex) => {
+          const result = evaluateExpression(step.expression, row)
+          const after = result.ok ? expressionValueToCell(result.value) : ''
+          if (!result.ok) {
+            calculationErrorCount += 1
+            if (calculationErrors.length < 100) calculationErrors.push({
+              rowSource: rowSources[rowIndex]!,
+              columnId: step.column.id,
+              code: result.error.code,
+              message: result.error.message,
+            })
+          }
+          if (after !== '') {
+            valuesChanged += 1
+            if (changedValues.length < 20) changedValues.push({
+              rowSource: rowSources[rowIndex]!,
+              columnId: step.column.id,
+              before: '',
+              after,
+            })
+          }
+          return [...row, after]
+        })
+        columns = [...columns, step.column]
+        applied = { rows: nextRows, rowSources: [...rowSources], report: {
+          type: 'addCalculatedColumn', rowsIn: rows.length, rowsOut: rows.length, rowsRemoved: 0,
+          valuesChanged, columnsAffected: [step.column.id], columnsAdded: 1,
+          examples: { changedValues, removedRows: [] },
+          ...(calculationErrorCount > 0 ? { calculationErrors, calculationErrorCount } : {}),
+        } }
+        break
+      }
       case 'conditionalTransform': {
         const changedValues: import('./types.ts').ChangedValueExample[] = []
         const nextRows = rows.map((row, rowIndex) => {
@@ -441,7 +517,7 @@ export function applyOperations(
               if (index >= 0) after = before.slice(0, index) + step.action.replace + before.slice(index + step.action.find.length)
             }
           }
-          if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: dataset.columns[step.columnIndex]!.id, before, after })
+          if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: columns[step.columnIndex]!.id, before, after })
           if (after === before) return row
           const copy = [...row]; copy[step.columnIndex] = after; return copy
         })
@@ -463,7 +539,7 @@ export function applyOperations(
         })
         break
       case 'handleMissingValues':
-        applied = applyHandleMissingValues(dataset.columns, rows, rowSources, {
+        applied = applyHandleMissingValues(columns, rows, rowSources, {
           columnIndexes: step.columnIndexes,
           action: step.action,
         })
@@ -477,10 +553,10 @@ export function applyOperations(
 
   return {
     ok: true,
-    dataset: { columns: dataset.columns, rows },
+    dataset: { columns, rows },
     rowSources,
     steps,
-    cumulative: cumulativeReport(dataset, rows, rowSources),
+    cumulative: cumulativeReport(dataset, columns, rows, rowSources),
   }
 }
 
