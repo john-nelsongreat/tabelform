@@ -38,6 +38,11 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
     onFormChange()
   }
 
+  function update<T>(setter: (value: T) => void, nextValue: T): void {
+    setter(nextValue)
+    onFormChange()
+  }
+
   function submit(): void {
     if (mode === 'filter') {
       const conditions = filterConditions.flatMap((item) => {
@@ -169,7 +174,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview, onFo
           {!['is-blank', 'is-not-blank'].includes(condition) && (
             <>
               <label className="flex flex-col gap-1 text-sm">Comparison type
-                <select className={FIELD} value={dataType} onChange={(event) => setDataType(event.target.value as typeof dataType)}>
+                <select className={FIELD} value={dataType} onChange={(event) => update(setDataType, event.target.value as typeof dataType)}>
                   <option value="text">Text</option><option value="number">Number</option><option value="date">ISO date</option><option value="boolean">Boolean</option>
                 </select>
               </label>
