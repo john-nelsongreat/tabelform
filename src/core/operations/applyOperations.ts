@@ -275,7 +275,7 @@ function matchesCondition(value: string, condition: ComparisonCondition): boolea
   if (condition.kind === 'less-than') return left < right
   return left <= right
 }
-function compareSortValues(left: string, right: string, key: ResolvedStep & { type: 'sortRows' }['keys'][number]): number {
+function compareSortValues(left: string, right: string, key: Extract<ResolvedStep, { type: 'sortRows' }>['keys'][number]): number {
   const a = typedValue(left, key.dataType)
   const b = typedValue(right, key.dataType)
   if (a === null || b === null) {
@@ -385,15 +385,15 @@ export function applyOperations(
           else {
             const source = step.action.caseSensitive ? before : before.toLocaleLowerCase('en-US')
             const find = step.action.caseSensitive ? step.action.find : step.action.find.toLocaleLowerCase('en-US')
-            const index = source.indexOf(find)
-            if (index >= 0) {
-              if (step.action.replaceAll) {
-                const escaped = step.action.find.replace(/[.*+?^${}()|[\]\\]/g, '\\      case 'removeEmptyRows':
-        applied = applyRemoveEmptyRows(rows, rowSources)
-        break
-')
-                after = before.replace(new RegExp(escaped, step.action.caseSensitive ? 'g' : 'gi'), step.action.replace)
-              } else after = before.slice(0, index) + step.action.replace + before.slice(index + step.action.find.length)
+            if (step.action.replaceAll) {
+              if (step.action.caseSensitive) after = before.split(step.action.find).join(step.action.replace)
+              else {
+                const escaped = step.action.find.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')
+                after = before.replace(new RegExp(escaped, 'gi'), step.action.replace)
+              }
+            } else {
+              const index = source.indexOf(find)
+              if (index >= 0) after = before.slice(0, index) + step.action.replace + before.slice(index + step.action.find.length)
             }
           }
           if (after !== before && changedValues.length < 20) changedValues.push({ rowSource: rowSources[rowIndex]!, columnId: dataset.columns[step.columnIndex]!.id, before, after })
