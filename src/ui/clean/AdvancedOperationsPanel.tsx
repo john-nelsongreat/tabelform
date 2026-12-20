@@ -20,6 +20,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   const [replacement, setReplacement] = useState('')
   const [sortColumnIds, setSortColumnIds] = useState<string[]>(columns.filter((item) => !item.synthetic && item.name !== '').slice(0, 2).map((item) => item.id))
   const selectableColumns = columns.filter((item) => !item.synthetic && item.name !== '')
+  const activeSortColumnIds = sortColumnIds.filter((id) => selectableColumns.some((item) => item.id === id))
   const selected = selectableColumns.find((column) => column.id === columnId) ?? selectableColumns[0]
   const displayName = selected ? displayNames[columns.indexOf(selected)] ?? selected.name : ''
   const column = selected ? { name: selected.name, occurrence: selected.occurrence } : null
@@ -27,7 +28,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
   function submit(): void {
     if (column === null || selected?.synthetic || selected.name === '') return
     if (mode === 'sort') {
-      const keys = sortColumnIds.map((id) => columns.find((item) => item.id === id)).filter((item): item is Column => item !== undefined && !item.synthetic && item.name !== '').map((item) => ({ column: { name: item.name, occurrence: item.occurrence }, direction, dataType, empty, caseSensitive: false }))
+      const keys = activeSortColumnIds.map((id) => columns.find((item) => item.id === id)).filter((item): item is Column => item !== undefined && !item.synthetic && item.name !== '').map((item) => ({ column: { name: item.name, occurrence: item.occurrence }, direction, dataType, empty, caseSensitive: false }))
       if (keys.length > 0) onPreview({ type: 'sortRows', keys })
       return
     }
@@ -123,7 +124,7 @@ export function AdvancedOperationsPanel({ columns, displayNames, onPreview }: Ad
         </>
       )}
       <p className={PROSE_SMALL}>Selected: {displayName || 'No selectable column'}. Invalid typed values do not match numeric, date or boolean comparisons.</p>
-      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={(mode === 'sort' ? sortColumnIds.length === 0 : column === null || selected?.synthetic || selected?.name === '') || (mode !== 'sort' && !['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
+      <button type="button" className={BTN_PRIMARY} onClick={submit} disabled={(mode === 'sort' ? activeSortColumnIds.length === 0 : column === null || selected?.synthetic || selected?.name === '') || (mode !== 'sort' && !['is-blank', 'is-not-blank'].includes(condition) && value.length === 0)}>
         Preview advanced operation
       </button>
     </section>
