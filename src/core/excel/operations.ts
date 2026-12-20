@@ -6,6 +6,8 @@
  * Every surviving cell keeps its original worksheet coordinate.
  */
 import { z } from 'zod'
+import { compileExpression, evaluateExpression, expressionValueToCell } from '../shared/expression.ts'
+import type { ExpressionDataType } from '../shared/expression.ts'
 
 import {
   createExcelCellSemanticsLookup,
@@ -166,6 +168,12 @@ export const excelWorksheetOperationSchema = z.discriminatedUnion('type', [
     formulaPolicy: formulaPolicySchema,
   }).strict(),
   z.object({
+    type: z.literal('addCalculatedColumn'),
+    outputColumnName: z.string().trim().min(1).max(255),
+    expression: z.string().trim().min(1).max(1000),
+    formulaPolicy: formulaPolicySchema,
+  }).strict(),
+  z.object({
     type: z.literal('combineColumns'),
     columnIds: z.array(z.string().min(1).max(128)).min(2).max(16_384)
       .refine((ids) => new Set(ids).size === ids.length),
@@ -193,6 +201,7 @@ export type ExcelWorksheetOperationErrorCode =
   | 'cell-semantics-incomplete'
   | 'invalid-conversion'
   | 'formula-transform-unsupported'
+  | 'invalid-expression'
 
 export interface ExcelWorksheetOperationError {
   code: ExcelWorksheetOperationErrorCode
@@ -217,6 +226,8 @@ export interface ExcelWorksheetOperationReport {
   convertedCells: number
   conversionFailures: number
   conversionSamples: readonly { rowSource: number; value: string }[]
+  calculationErrors?: readonly { rowSource: number; columnName: string; code: string; message: string }[]
+  calculationErrorCount?: number
   warnings: readonly string[]
 }
 
@@ -339,6 +350,7 @@ function impactWarnings(
     || operation.type === 'sortRows'
     || operation.type === 'splitColumn'
     || operation.type === 'combineColumns'
+    || operation.type === 'addCalculatedColumn'
     || (operation.type === 'handleMissingValues' && operation.action.kind === 'drop-rows')
   let includesFormulaCachedValues = false
   if (operation.type === 'handleMissingValues') {
@@ -350,6 +362,7 @@ function impactWarnings(
     || operation.type === 'convertColumn'
     || operation.type === 'transformText'
     || operation.type === 'conditionalTransform'
+    || operation.type === 'addCalculatedColumn'
   ) {
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
@@ -855,7 +868,7 @@ function compareAdvancedExcelValues(left: string, right: string, key: Extract<Ex
 function missingSemanticsError(): ExcelWorksheetOperationResult {
   return failure(
     'cell-semantics-incomplete',
-    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running missing-value, duplicate or conversion operations.',
+    'This worksheet does not have a complete blank/empty-string/formula index. Reinspect the original workbook before running filter, sort, missing-value, duplicate, conversion, conditional-transform or calculated-column operations.',
   )
 }
 
@@ -913,7 +926,8 @@ export function applyExcelWorksheetOperation(
       || parsed.data.type === 'filterRows'
       || parsed.data.type === 'sortRows'
       || parsed.data.type === 'splitColumn'
-      || parsed.data.type === 'combineColumns')
+      || parsed.data.type === 'combineColumns'
+      || parsed.data.type === 'addCalculatedColumn')
     && !projection.cellSemanticsComplete
   ) {
     return missingSemanticsError()
@@ -935,6 +949,8 @@ export function applyExcelWorksheetOperation(
   let convertedCells = 0
   let conversionFailures = 0
   let conversionSamples: { rowSource: number; value: string }[] = []
+  let calculationErrors: { rowSource: number; columnName: string; code: string; message: string }[] = []
+  let calculationErrorCount = 0
 
   if (
     parsed.data.type === 'convertColumn'
@@ -1423,6 +1439,85 @@ export function applyExcelWorksheetOperation(
       break
     }
 
+    case 'addCalculatedColumn': {
+      const operation = parsed.data
+      if (hasColumnNameCollision(projection.view.columns, [operation.outputColumnName])) {
+        return failure('duplicate-column-name', 'The calculated output name already exists. Choose a unique column name.')
+      }
+      if (columnsBefore === 0) {
+        return failure('invalid-operation', 'A calculated column needs at least one source column so worksheet row and cell lineage can be preserved.')
+      }
+      const occurrences = new Map<string, number>()
+      const expressionColumns = projection.view.columns.map((name, index) => {
+        const occurrence = (occurrences.get(name) ?? 0) + 1
+        occurrences.set(name, occurrence)
+        const kind = projection.view.kinds[index]?.kind
+        const dataType: ExpressionDataType = kind === 'numeric' ? 'number' : kind === 'date' ? 'date' : kind === 'boolean' ? 'boolean' : 'string'
+        return { id: currentColumnIds[index]!, name, occurrence, dataType }
+      })
+      const compiled = compileExpression(operation.expression, expressionColumns)
+      if (!compiled.ok) {
+        const error = compiled.errors[0]
+        return failure('invalid-expression', (error?.message ?? 'The expression is invalid.') + ' (character ' + ((error?.position ?? 0) + 1) + ').')
+      }
+      const dependencyIndexes = compiled.expression.dependencies
+        .map((dependency) => currentColumnIds.indexOf(dependency.columnId))
+        .filter((index) => index >= 0)
+      const anchorIndex = dependencyIndexes[0] ?? 0
+      const sourceIndexes = [...new Set(dependencyIndexes.flatMap((index) => projection.columnSourceIndexes[index] ?? []))]
+      const retainedSourceIndexes = sourceIndexes.length > 0 ? sourceIndexes : [...(projection.columnSourceIndexes[anchorIndex] ?? [])]
+      if (retainedSourceIndexes.length === 0) {
+        return failure('invalid-operation', 'The selected expression dependencies do not retain source worksheet coordinates.')
+      }
+      const outputId = createDerivedColumnId(operation.outputColumnName, currentColumnIds)
+      const outputKind = {
+        ...createDerivedKind(outputId),
+        kind: compiled.expression.resultType === 'number' ? 'numeric' as const
+          : compiled.expression.resultType === 'date' ? 'date' as const
+            : compiled.expression.resultType === 'boolean' ? 'boolean' as const : 'text' as const,
+      }
+      const rows = projection.view.rows.map((row, rowIndex) => {
+        const evaluationRow: (string | null)[] = [...row]
+        if (operation.formulaPolicy === 'exclude-formula-cells') {
+          for (const columnIndex of dependencyIndexes) {
+            if (cellSemanticsAt(rowIndex, columnIndex).formula) evaluationRow[columnIndex] = null
+          }
+        }
+        const result = evaluateExpression(compiled.expression, evaluationRow)
+        if (!result.ok) {
+          calculationErrorCount += 1
+          if (calculationErrors.length < 100) calculationErrors.push({
+            rowSource: projection.rowOrigins[rowIndex]?.row ?? rowIndex + 1,
+            columnName: operation.outputColumnName,
+            code: result.error.code,
+            message: result.error.message,
+          })
+          return [...row, '']
+        }
+        return [...row, expressionValueToCell(result.value)]
+      })
+      const outputOrigin = projection.columnOrigins[anchorIndex]!
+      const cellOrigins = projection.cellOrigins.map((row) => [...row, row[anchorIndex]!])
+      next = {
+        ...projection,
+        view: {
+          ...projection.view,
+          columns: [...projection.view.columns, operation.outputColumnName],
+          rows,
+          kinds: [...projection.view.kinds, outputKind],
+          rowCount: rows.length,
+        },
+        columnOrigins: [...projection.columnOrigins, outputOrigin],
+        columnSourceIndexes: [...projection.columnSourceIndexes, retainedSourceIndexes],
+        cellOrigins,
+      }
+      columnsAdded = 1
+      columnsAffected = 1
+      cellsAffected = rowsBefore
+      rowsAffected = rowsBefore
+      break
+    }
+
     case 'combineColumns': {
       const operation = parsed.data
       const indexes = operation.columnIds.map((id) => currentColumnIds.indexOf(id))
@@ -1610,6 +1705,7 @@ export function applyExcelWorksheetOperation(
       conversionFailures,
       conversionSamples,
       columnsAdded,
+      ...(calculationErrorCount > 0 ? { calculationErrors, calculationErrorCount } : {}),
       warnings,
     },
   }
