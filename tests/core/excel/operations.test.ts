@@ -894,3 +894,72 @@ describe('B8.1 Excel typed filtering and stable multi-key sorting', () => {
     })).toMatchObject({ ok: false, errors: [{ code: 'empty-result' }] })
   })
 })
+
+
+describe('B8.2 Excel calculated columns', () => {
+  test('adds a typed derived column while preserving source worksheet lineage', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const before = JSON.stringify(projection)
+    const result = applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Double Amount',
+      expression: 'NUMBER(COL("Amount")) * 2',
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected Excel calculated column to succeed.')
+    expect(result.projection.view.columns).toEqual(['Account ID', 'Amount', 'Region', 'Double Amount'])
+    expect(result.projection.view.rows.map((row) => row[3])).toEqual(['25', '40', '60'])
+    expect(result.projection.view.kinds[3]?.kind).toBe('numeric')
+    expect(result.projection.rowOrigins).toEqual(projection.rowOrigins)
+    expect(result.projection.columnSourceIndexes[3]).toEqual([2])
+    expect(JSON.stringify(projection)).toBe(before)
+    expect(result.report.columnsAdded).toBe(1)
+  })
+
+  test('excludes formula dependencies by default and includes cached values only by explicit choice', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true, formulaCellAddresses: ['B2'] })
+    const excluded = applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Double Amount',
+      expression: 'NUMBER(COL("Amount")) * 2',
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(excluded.ok).toBe(true)
+    if (!excluded.ok) throw new Error('Expected formula-excluding calculation to succeed.')
+    expect(excluded.projection.view.rows.map((row) => row[3])).toEqual(['', '40', '60'])
+
+    const included = applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Double Amount',
+      expression: 'NUMBER(COL("Amount")) * 2',
+      formulaPolicy: 'include-cached-values',
+    }, makeWorkbook(), makeWorksheet())
+    expect(included.ok).toBe(true)
+    if (!included.ok) throw new Error('Expected cached-value calculation to succeed.')
+    expect(included.projection.view.rows.map((row) => row[3])).toEqual(['25', '40', '60'])
+    expect(included.report.warnings).toContain('Cached formula values were included by explicit choice.')
+  })
+
+  test('reports per-row division errors and fails closed on unknown columns', () => {
+    const projection = makeProjection({ cellSemanticsComplete: true })
+    const result = applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Division',
+      expression: 'NUMBER(COL("Amount")) / 0',
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected row-level calculation errors to be reported.')
+    expect(result.report.calculationErrorCount).toBe(3)
+    expect(result.report.calculationErrors?.[0]).toMatchObject({ rowSource: 2, columnName: 'Division', code: 'divide-by-zero' })
+    expect(result.projection.view.rows.map((row) => row[3])).toEqual(['', '', ''])
+
+    expect(applyExcelWorksheetOperation(projection, {
+      type: 'addCalculatedColumn',
+      outputColumnName: 'Missing',
+      expression: 'COL("Not a column")',
+      formulaPolicy: 'exclude-formula-cells',
+    }, makeWorkbook(), makeWorksheet())).toMatchObject({ ok: false, errors: [{ code: 'invalid-expression' }] })
+  })
+})
