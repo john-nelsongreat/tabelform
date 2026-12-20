@@ -49,6 +49,13 @@ interface BuilderState {
   splitNames: string
   remainder: 'last' | 'discard'
   keepSource: boolean
+  filterConditionKind: 'equals' | 'not-equals' | 'contains' | 'starts-with' | 'ends-with' | 'greater-than' | 'greater-or-equal' | 'less-than' | 'less-or-equal' | 'is-blank' | 'is-not-blank' | 'is-empty-string' | 'is-whitespace'
+  filterConditionValue: string
+  filterDataType: 'text' | 'number' | 'date' | 'boolean'
+  filterKeepMatches: boolean
+  sortDirection: 'ascending' | 'descending'
+  sortDataType: 'text' | 'number' | 'date' | 'boolean'
+  sortEmpty: 'first' | 'last'
 }
 
 interface Props {
@@ -127,6 +134,13 @@ function initialBuilder(projection: ExcelWorksheetDatasetProjection): BuilderSta
     splitNames: 'Part 1, Part 2',
     remainder: 'last',
     keepSource: true,
+    filterConditionKind: 'equals',
+    filterConditionValue: '',
+    filterDataType: 'text',
+    filterKeepMatches: true,
+    sortDirection: 'ascending',
+    sortDataType: 'text',
+    sortEmpty: 'last',
   }
 }
 
@@ -185,6 +199,34 @@ export function ExcelWorksheetOperationsPanel({
         return { type: form.type, sourceRows }
       case 'reorderRows':
         return { type: 'reorderRows', sourceRows: orderedRows }
+      case 'filterRows':
+        return {
+          type: 'filterRows',
+          columnId: form.columnId,
+          formulaPolicy: form.formulaPolicy,
+          keepMatches: form.filterKeepMatches,
+          condition: ['is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace'].includes(form.filterConditionKind)
+            ? { kind: form.filterConditionKind }
+            : {
+                kind: form.filterConditionKind as 'equals' | 'not-equals' | 'contains' | 'starts-with' | 'ends-with' | 'greater-than' | 'greater-or-equal' | 'less-than' | 'less-or-equal',
+                value: form.filterConditionValue,
+                dataType: form.filterDataType,
+                caseSensitive: form.caseSensitive,
+                trimValues: form.trimValues,
+              },
+        }
+      case 'sortRows':
+        return {
+          type: 'sortRows',
+          formulaPolicy: form.formulaPolicy,
+          keys: form.columnIds.map((columnId) => ({
+            columnId,
+            direction: form.sortDirection,
+            dataType: form.sortDataType,
+            caseSensitive: form.caseSensitive,
+            empty: form.sortEmpty,
+          })),
+        }
       case 'selectColumns':
       case 'removeColumns':
         return { type: form.type, columnIds: form.columnIds }
@@ -323,7 +365,7 @@ export function ExcelWorksheetOperationsPanel({
             <optgroup label="Rows and columns">
               <option value="selectRows">Keep selected rows</option>
               <option value="removeRows">Remove selected rows</option>
-              <option value="reorderRows">Reorder rows</option>
+              <option value="reorderRows">Reorder rows</option>\n              <option value="filterRows">Filter rows by a condition</option>\n              <option value="sortRows">Sort rows by one or more columns</option>
               <option value="selectColumns">Keep selected columns</option>
               <option value="removeColumns">Remove selected columns</option>
               <option value="renameColumn">Rename a column</option>
@@ -358,7 +400,7 @@ export function ExcelWorksheetOperationsPanel({
           </label>
         )}
 
-        {['selectColumns', 'removeColumns', 'handleMissingValues', 'removeDuplicates', 'transformText', 'combineColumns'].includes(form.type) && (
+        {['selectColumns', 'removeColumns', 'handleMissingValues', 'removeDuplicates', 'transformText', 'combineColumns', 'sortRows'].includes(form.type) && (
           <fieldset className="flex flex-col gap-2 text-sm">
             <legend className="font-medium">Columns</legend>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -372,13 +414,61 @@ export function ExcelWorksheetOperationsPanel({
           </fieldset>
         )}
 
-        {['renameColumn', 'convertColumn', 'conditionalTransform', 'splitColumn'].includes(form.type) && (
+        {['renameColumn', 'convertColumn', 'conditionalTransform', 'splitColumn', 'filterRows'].includes(form.type) && (
           <label className="flex flex-col gap-1 text-sm">
             Column
             <select className={FIELD} value={form.columnId} onChange={(event) => update('columnId', event.target.value)}>
               {columnOptions.map((column) => <option key={column.id} value={column.id}>{column.label}</option>)}
             </select>
           </label>
+        )}
+
+
+        {form.type === 'filterRows' && (
+          <>
+            <label className="flex flex-col gap-1 text-sm">Filter condition
+              <select className={FIELD} value={form.filterConditionKind} onChange={(event) => update('filterConditionKind', event.target.value as BuilderState['filterConditionKind'])}>
+                <option value="equals">Equals</option><option value="not-equals">Does not equal</option>
+                <option value="contains">Contains</option><option value="starts-with">Starts with</option><option value="ends-with">Ends with</option>
+                <option value="greater-than">Greater than</option><option value="greater-or-equal">At least</option><option value="less-than">Less than</option><option value="less-or-equal">At most</option>
+                <option value="is-blank">Is blank</option><option value="is-not-blank">Is not blank</option><option value="is-empty-string">Is empty string</option><option value="is-whitespace">Is whitespace</option>
+              </select>
+            </label>
+            {!['is-blank', 'is-not-blank', 'is-empty-string', 'is-whitespace'].includes(form.filterConditionKind) && (
+              <>
+                <label className="flex flex-col gap-1 text-sm">Comparison type
+                  <select className={FIELD} value={form.filterDataType} onChange={(event) => update('filterDataType', event.target.value as BuilderState['filterDataType'])}>
+                    <option value="text">Text</option><option value="number">Number</option><option value="date">ISO date</option><option value="boolean">Boolean</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm">Compare value
+                  <input className={FIELD} value={form.filterConditionValue} onChange={(event) => update('filterConditionValue', event.target.value)} maxLength={1000} />
+                </label>
+              </>
+            )}
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.filterKeepMatches} onChange={(event) => update('filterKeepMatches', event.target.checked)} /> Keep matching rows (uncheck to keep non-matching rows)</label>
+          </>
+        )}
+
+        {form.type === 'sortRows' && (
+          <>
+            <p className={PROSE}>Select two or more columns for multi-key sorting. Their current selected order is the sort priority.</p>
+            <label className="flex flex-col gap-1 text-sm">Value type
+              <select className={FIELD} value={form.sortDataType} onChange={(event) => update('sortDataType', event.target.value as BuilderState['sortDataType'])}>
+                <option value="text">Text</option><option value="number">Number</option><option value="date">ISO date</option><option value="boolean">Boolean</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Direction (all selected keys)
+              <select className={FIELD} value={form.sortDirection} onChange={(event) => update('sortDirection', event.target.value as BuilderState['sortDirection'])}>
+                <option value="ascending">Ascending</option><option value="descending">Descending</option>
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">Empty / invalid values
+              <select className={FIELD} value={form.sortEmpty} onChange={(event) => update('sortEmpty', event.target.value as BuilderState['sortEmpty'])}>
+                <option value="last">Last</option><option value="first">First</option>
+              </select>
+            </label>
+          </>
         )}
 
         {form.type === 'renameColumn' && (
@@ -529,7 +619,7 @@ export function ExcelWorksheetOperationsPanel({
         )}
       </div>
 
-      {['handleMissingValues', 'removeDuplicates', 'convertColumn', 'transformText', 'conditionalTransform', 'splitColumn', 'combineColumns'].includes(form.type) && (
+      {['handleMissingValues', 'removeDuplicates', 'convertColumn', 'transformText', 'conditionalTransform', 'splitColumn', 'combineColumns', 'filterRows', 'sortRows'].includes(form.type) && (
         <label className="mt-3 flex max-w-md flex-col gap-1 text-sm">Formula handling
           <select className={FIELD} value={form.formulaPolicy} onChange={(event) => update('formulaPolicy', event.target.value as FormulaPolicy)}>
             <option value="exclude-formula-cells">Exclude formula cells (safe default)</option>
