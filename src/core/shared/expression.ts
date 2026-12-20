@@ -121,6 +121,7 @@ function tokenize(source: string): Token[] {
     }
     throw new ExpressionFailure('syntax', 'Unexpected character "' + character + '".', position)
   }
+  if (tokens.length > 256) throw new ExpressionFailure('syntax', 'The expression is too complex. Reduce the number of tokens.', source.length)
   tokens.push({ kind: 'eof', value: '', position: source.length })
   return tokens
 }
@@ -319,10 +320,10 @@ function typecheck(
 
 
 function parseIsoDate(value: string): string | null {
-  if (!/^\\d{4}-\\d{2}-\\d{2}(?:$|T)/.test(value)) return null
+  if (!/^\d{4}-\d{2}-\d{2}(?:$|T)/.test(value)) return null
   const timestamp = Date.parse(value)
   if (!Number.isFinite(timestamp)) return null
-  if (/^\\d{4}-\\d{2}-\\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return null
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(timestamp).toISOString().slice(0, 10) !== value) return null
   return value
 }
 
