@@ -764,9 +764,13 @@ Provide composable filter conditions with explicit AND/OR grouping, type-aware c
 **Required verification:** Condition truth-table tests, null/type/locale cases, stable sort tests, large-data tests and UI preview tests.
 
 ### B8.2 — Implement calculated columns and expression evaluation
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — SAFE EXPRESSION ENGINE AND DUAL-ENGINE INTEGRATION**
 
-Design a constrained, safe expression language for common calculations and derived columns. Support documented functions and type checking. Do not use eval/new Function or arbitrary code execution. Show errors by row/column and preview results before applying.
+Design and implementation are underway on `batch8-2-calculated-columns-expressions-v2`, stacked on the current B8.1 branch. CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the worksheet projection engine. Both share only a bounded tokenizer/parser/type-checker/evaluator. The language supports explicit `COL("Header", occurrence)` references, typed conversions, arithmetic, comparisons, boolean/null logic, text/numeric/date functions and row-level error reporting. It has fixed source/token/nesting limits and does not use eval, new Function, property access or arbitrary code execution.
+
+Excel formula dependencies are excluded as null by default; cached values are used only by explicit choice with a warning. Derived worksheet columns retain source lineage. This work does not enable or integrate existing-workbook write-back; source workbook bytes remain immutable.
+
+**Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests, deterministic calculations, recipe preflight and UI preview/apply tests. Exact-head CI and correction remain required before merge.
 
 **Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests and deterministic calculation tests.
 
