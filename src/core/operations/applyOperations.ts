@@ -275,6 +275,19 @@ function matchesCondition(value: string, condition: ComparisonCondition): boolea
   if (condition.kind === 'less-than') return left < right
   return left <= right
 }
+function replaceInsensitiveAll(value: string, find: string, replacement: string): string {
+  const source = value.toLocaleLowerCase('en-US')
+  const needle = find.toLocaleLowerCase('en-US')
+  let cursor = 0
+  let output = ''
+  while (cursor < value.length) {
+    const index = source.indexOf(needle, cursor)
+    if (index < 0) return output + value.slice(cursor)
+    output += value.slice(cursor, index) + replacement
+    cursor = index + find.length
+  }
+  return output
+}
 function compareSortValues(left: string, right: string, key: Extract<ResolvedStep, { type: 'sortRows' }>['keys'][number]): number {
   const a = typedValue(left, key.dataType)
   const b = typedValue(right, key.dataType)
@@ -388,8 +401,7 @@ export function applyOperations(
             if (step.action.replaceAll) {
               if (step.action.caseSensitive) after = before.split(step.action.find).join(step.action.replace)
               else {
-                const escaped = step.action.find.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&')
-                after = before.replace(new RegExp(escaped, 'gi'), step.action.replace)
+                after = replaceInsensitiveAll(before, step.action.find, step.action.replace)
               }
             } else {
               const index = source.indexOf(find)
