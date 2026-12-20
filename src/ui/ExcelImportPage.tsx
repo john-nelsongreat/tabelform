@@ -356,13 +356,19 @@ export function ExcelImportPage() {
   useEffect(() => {
     if (pendingUnifiedFile === null || routedUnifiedFile.current === pendingUnifiedFile) return
     routedUnifiedFile.current = pendingUnifiedFile
+    let active = true
     const params = new URLSearchParams(location.search)
     params.set('unified', '1')
     // Keep the byte payload in route state until Worker inspection has consumed it.
-    // Clear it only after inspection completes so a route update cannot discard the handoff.
+    // React StrictMode replays effects: release the ref on cleanup so the replay can
+    // restart work cancelled by the provider's matching cleanup.
     void readAndOpen(pendingUnifiedFile).finally(() => {
-      navigate(`/excel?${params.toString()}`, { replace: true, state: null })
+      if (active) navigate(`/excel?${params.toString()}`, { replace: true, state: null })
     })
+    return () => {
+      active = false
+      if (routedUnifiedFile.current === pendingUnifiedFile) routedUnifiedFile.current = null
+    }
   }, [location.key, location.search, navigate, pendingUnifiedFile, readAndOpen])
 
   function applyHeaderRow(): void {
