@@ -1391,7 +1391,7 @@ mod tests {
     #[test]
     fn preserves_opaque_extensions_outside_sheet_data_but_refuses_data_subtrees() {
         let alt = minimal_sheet(
-            r#"<row r="1"><mc:AlternateContent><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
+            r#"<row r="1"><mc:AlternateContent xmlns:mc="urn:mc"><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
         );
         assert_eq!(
             patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default())
