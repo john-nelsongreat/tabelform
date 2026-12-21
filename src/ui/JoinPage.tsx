@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 
 import { columnDisplayNames } from '../core/import/dataset.ts'
-import { importCsv } from '../core/import/import-csv.ts'
+import { readFileBytes } from '../core/import/read-file.ts'
+import { nextRevision } from '../compute/revisions.ts'
 import { createExportFile } from '../core/export/result.ts'
 import { analyzeJoin, executeJoin, type JoinColumnRename, type JoinKeyMapping, type JoinKeyNormalization, type JoinOptions, type JoinType, type JoinAnalysisResult, type JoinExecutionResult } from '../core/shared/relational-join.ts'
 import { sharedDatasetViewFromCsv, type SharedDatasetView } from '../core/shared/dataset-view.ts'
 import type { DatasetView } from '../core/types.ts'
+import { useComputeEngine } from './compute/compute-engine-context'
 import { downloadBytes } from './download'
 import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
 
@@ -52,6 +54,11 @@ export function JoinPage() {
   const [joined, setJoined] = useState<JoinExecutionResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  const requestRef = useRef(0)
+  const engine = useComputeEngine()
+
+  useEffect(() => () => { requestRef.current += 1 }, [])
 
   useEffect(() => {
     if (left === null || right === null) return
@@ -136,12 +143,21 @@ export function JoinPage() {
       setError('The two selected files exceed the 100 MiB combined join limit.')
       return
     }
+    const request = ++requestRef.current
+    setReading(true)
     setError(null)
     setAnalysis(null)
     setJoined(null)
     setDownloadMessage(null)
     try {
-      const imported = importCsv(new Uint8Array(await file.arrayBuffer()))
+      const bytes = await readFileBytes(file)
+      if (request !== requestRef.current) return
+      const imported = await engine.import({
+        revision: nextRevision(),
+        bytes,
+        settings: { encoding: 'utf-8', headerRecordIndex: 1 },
+      })
+      if (request !== requestRef.current) return
       if (!imported.ok) {
         setError(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
         return
@@ -157,7 +173,9 @@ export function JoinPage() {
         setRightSize(file.size)
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
+      if (request === requestRef.current) setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
+    } finally {
+      if (request === requestRef.current) setReading(false)
     }
   }
 
@@ -271,16 +289,17 @@ export function JoinPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <label className={FIELD}>
             <span>Left CSV dataset</span>
-            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} />
+            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} disabled={reading} />
             {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
           </label>
           <label className={FIELD}>
             <span>Right CSV dataset</span>
-            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} />
+            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} disabled={reading} />
             {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
           </label>
         </div>
-        <p className={PROSE_SMALL}>Each source uses Tabelform's existing CSV parser and 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
+        <p className={PROSE_SMALL}>Each source uses Tabelform's existing worker-backed CSV parser and 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
+        {reading && <p role="status" className={PROSE}>Reading selected file…</p>}
       </div>
       {left !== null && right !== null && (
         <>
