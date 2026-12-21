@@ -1046,7 +1046,10 @@ fn extend_namespace_scope(
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
         if attr.name == "xmlns" {
-            if matches!(attr.value.as_ref(), "http://www.w3.org/XML/1998/namespace" | "http://www.w3.org/2000/xmlns/") {
+            if matches!(
+                attr.value.as_ref(),
+                "http://www.w3.org/XML/1998/namespace" | "http://www.w3.org/2000/xmlns/"
+            ) {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     "the default namespace cannot use a reserved XML namespace URI",
@@ -1147,13 +1150,15 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
                         "the xmlns prefix and namespace URI are reserved",
                     );
                 }
-                if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace" {
+                if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace"
+                {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
                         "the xml prefix has an invalid namespace binding",
                     );
                 }
-                if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace" {
+                if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace"
+                {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
                         "the XML namespace URI may only be bound to the xml prefix",
