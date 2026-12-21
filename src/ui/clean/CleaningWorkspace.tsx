@@ -127,6 +127,7 @@ export function CleaningWorkspace() {
           <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
             Cleaning workspace
           </h1>
+          <Link to="/append" className={LINK}>Append datasets</Link>
           <UnifiedImportEntry />
         </div>
         <p
@@ -282,6 +283,7 @@ export function CleaningWorkspace() {
             <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">
               Cleaning workspace
             </h1>
+            <Link to="/append" className={LINK}>Append datasets</Link>
             <p className={PROSE}>
             <span className="font-medium text-ink">{fileName}</span> — {summary};{' '}
             {plural(operations.length, 'step')}.
