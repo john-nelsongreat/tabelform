@@ -1945,8 +1945,9 @@ fn expand_replaced_row_span(
             "replaced row attributes are not valid UTF-8",
         )
     })?;
+    let expected_row = row.to_string();
     if !row_has_only_reference_and_spans(attributes)
-        || find_attr_owned(attributes, "r")?.as_deref() != Some(row.to_string().as_str())
+        || find_attr_owned(attributes, "r")?.as_deref() != Some(expected_row.as_str())
     {
         return err(
             ErrorCode::ReopenValidation,
