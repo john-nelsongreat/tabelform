@@ -1107,8 +1107,7 @@ fn has_one_cell_chart_anchor(xml: &[u8]) -> Result<bool> {
                 } else if one_cell_anchor_depth.is_some() && local_name == "graphicData" {
                     let attributes = parse_attrs(attrs_raw)?;
                     if attributes.iter().any(|attribute| {
-                        attribute.name == "uri"
-                            && attribute.value.ends_with("/chart")
+                        attribute.name == "uri" && attribute.value.ends_with("/chart")
                     }) {
                         return Ok(true);
                     }
