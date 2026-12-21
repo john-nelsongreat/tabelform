@@ -1662,6 +1662,39 @@ pub(crate) fn patch_worksheet(
     })
 }
 
+fn expand_created_row_span(
+    xml: &[u8],
+    row: u32,
+    cell_span: &Range<usize>,
+) -> Result<Range<usize>> {
+    let opening = format!("<row r=\"{row}\">");
+    let opening_bytes = opening.as_bytes();
+    let opening_start = xml[..cell_span.start]
+        .windows(opening_bytes.len())
+        .rposition(|window| window == opening_bytes)
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                format!("created row {row} opening tag was not found"),
+            )
+        })?;
+    if opening_start + opening_bytes.len() != cell_span.start {
+        return err(
+            ErrorCode::ReopenValidation,
+            format!("created row {row} contains unexpected bytes before its target cell"),
+        );
+    }
+    let closing = b"</row>";
+    let closing_end = cell_span.end + closing.len();
+    if xml.get(cell_span.end..closing_end) != Some(closing.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            format!("created row {row} contains unexpected bytes after its target cell"),
+        );
+    }
+    Ok(opening_start..closing_end)
+}
+
 pub(crate) fn verify_batch_patch(
     original_xml: &[u8],
     patched_xml: &[u8],
@@ -1677,6 +1710,7 @@ pub(crate) fn verify_batch_patch(
 
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
+    let mut created_row: Option<u32> = None;
     for (cell_ref, value) in edits {
         let parsed_ref = parse_cell_ref(cell_ref)?;
         let original = analyze_worksheet(original_xml, parsed_ref)?;
@@ -1694,6 +1728,18 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
+        let patched_span = if original.row_inserted {
+            if created_row.is_some() {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may create at most one missing row",
+                );
+            }
+            created_row = Some(parsed_ref.row);
+            expand_created_row_span(patched_xml, parsed_ref.row, &patched.span)?
+        } else {
+            patched.span
+        };
         original_spans.push((
             parsed_ref.row,
             parsed_ref.col,
@@ -1704,7 +1750,7 @@ pub(crate) fn verify_batch_patch(
             parsed_ref.row,
             parsed_ref.col,
             cell_ref.clone(),
-            patched.span,
+            patched_span,
         ));
     }
 
