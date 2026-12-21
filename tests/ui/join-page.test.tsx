@@ -31,7 +31,7 @@ describe('JoinPage', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: '4. Joined dataset preview' })).toBeInTheDocument())
     expect(screen.getByText(/3 rows · 3 columns/)).toBeInTheDocument()
     expect(screen.getByText('L1')).toBeInTheDocument()
-    expect(screen.getByText('R1')).toBeInTheDocument()
+    expect(screen.getAllByText('R1')).toHaveLength(2)
     expect(screen.getByText('L3')).toBeInTheDocument()
   })
 
