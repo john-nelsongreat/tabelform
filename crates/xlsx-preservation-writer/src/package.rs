@@ -296,12 +296,19 @@ pub fn edit_workbook_cells(
     cancel: &dyn Cancellation,
 ) -> Result<BatchEditOutput> {
     if requests.is_empty() {
-        return err(ErrorCode::InvalidArgument, "batch edit requires at least one cell request");
+        return err(
+            ErrorCode::InvalidArgument,
+            "batch edit requires at least one cell request",
+        );
     }
 
     let mut seen = std::collections::HashSet::with_capacity(requests.len());
     for request in requests {
-        let key = format!("{}!{}", request.sheet_name.to_lowercase(), request.cell_ref.to_ascii_uppercase());
+        let key = format!(
+            "{}!{}",
+            request.sheet_name.to_lowercase(),
+            request.cell_ref.to_ascii_uppercase()
+        );
         if !seen.insert(key.clone()) {
             return err(
                 ErrorCode::InvalidArgument,
@@ -320,7 +327,10 @@ pub fn edit_workbook_cells(
     }
 
     check_cancel(cancel)?;
-    Ok(BatchEditOutput { bytes: current, reports })
+    Ok(BatchEditOutput {
+        bytes: current,
+        reports,
+    })
 }
 
 pub fn edit_workbook_cell_file(
