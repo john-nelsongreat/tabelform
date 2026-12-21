@@ -110,13 +110,14 @@ describe('ExistingWorkbookWriterEngine', () => {
       reopened: { ok: true, sheetCount: 1 },
     })
 
-    await expect(promise).resolves.toMatchObject({
+    const staged = await promise
+    expect(staged).toMatchObject({
       sourceBytes: 4,
       outputBytes: 3,
       editsApplied: 1,
       reopened: { ok: true, sheetCount: 1 },
     })
-    await expect(promise).resolves.toMatchObject({ bytes: new Uint8Array([9, 8, 7]) })
+    expect([...staged.bytes]).toEqual([9, 8, 7])
     expect([...source]).toEqual([1, 2, 3, 4])
   })
 
