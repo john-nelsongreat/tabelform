@@ -1495,8 +1495,9 @@ pub(crate) fn verify_batch_patch(
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     for (cell_ref, value) in edits {
-        let original = analyze_worksheet(original_xml, parse_cell_ref(cell_ref)?)?;
-        let patched = analyze_worksheet(patched_xml, parse_cell_ref(cell_ref)?)?;
+        let parsed_ref = parse_cell_ref(cell_ref)?;
+        let original = analyze_worksheet(original_xml, parsed_ref)?;
+        let patched = analyze_worksheet(patched_xml, parsed_ref)?;
         if original.style != patched.style {
             return err(
                 ErrorCode::ReopenValidation,
@@ -1510,12 +1511,15 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
-        original_spans.push((cell_ref.clone(), original.span));
-        patched_spans.push((cell_ref.clone(), patched.span));
+        original_spans.push((parsed_ref.row, parsed_ref.col, cell_ref.clone(), original.span));
+        patched_spans.push((parsed_ref.row, parsed_ref.col, cell_ref.clone(), patched.span));
     }
 
-    original_spans.sort_by_key(|(_, span)| span.start);
-    patched_spans.sort_by_key(|(_, span)| span.start);
+    // Missing cells in the same row can share a zero-width insertion offset in the
+    // source XML. Break those ties by numeric row/column order so the source spans
+    // align with the actual order of the inserted cells, independent of request order.
+    original_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
+    patched_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     if original_spans.len() != patched_spans.len() {
         return err(
             ErrorCode::ReopenValidation,
@@ -1525,8 +1529,10 @@ pub(crate) fn verify_batch_patch(
 
     let mut original_cursor = 0_usize;
     let mut patched_cursor = 0_usize;
-    for ((original_cell, original_span), (patched_cell, patched_span)) in
-        original_spans.iter().zip(&patched_spans)
+    for (
+        (_, _, original_cell, original_span),
+        (_, _, patched_cell, patched_span),
+    ) in original_spans.iter().zip(&patched_spans)
     {
         if original_cell != patched_cell
             || original_span.start < original_cursor
@@ -1772,6 +1778,32 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn batch_verification_accepts_multiple_missing_cells_in_one_row_in_any_request_order() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"C1\"><v>3</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value_b = CellValue::Text("b".to_owned());
+        let value_a = CellValue::Text("a".to_owned());
+        let first = patch_worksheet(&original, "B1", &value_b, &Limits::default()).unwrap();
+        let second = patch_worksheet(&first.new_xml, "A1", &value_a, &Limits::default()).unwrap();
+        verify_batch_patch(
+            &original,
+            &second.new_xml,
+            &[
+                (String::from("B1"), value_b),
+                (String::from("A1"), value_a),
+            ],
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(second.new_xml).unwrap();
+        assert!(output.contains(
+            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">a</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">b</t></is></c><c r=\"C1\"><v>3</v></c></row>"
+        ));
     }
 
     #[test]
