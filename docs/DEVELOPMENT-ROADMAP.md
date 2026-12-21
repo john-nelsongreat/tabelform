@@ -796,11 +796,15 @@ Tests now cover all four join types, one-to-many/many-to-many fan-out, unmatched
 **No B8.5 CI has been triggered yet.** Next: review the current exact branch head, inspect all changed call paths, run the test/fix loop, then submit the route-integrated branch to exact-head CI. Owner walkthrough remains part of combined Batch 8 acceptance.
 
 ### B8.6 — Build merge preview and conflict resolution UI
-[ ] **NOT STARTED**
+[~] **IMPLEMENTATION IN PROGRESS — SEMANTICS AND SAFETY BOUNDARY DEFINED**
 
-Provide a preview of mappings, join results, conflicts and unmatched rows before creating a derived dataset. Let users resolve column-name collisions and choose explicit policies. Never overwrite input datasets.
+Branch `batch8-6-merge-preview-conflict-resolution-v1` is stacked on B8.5 branch `batch8-5-relational-joins-v3` while B8.5 exact-head CI runs on PR #110. B8.6 is defined as a one-to-one full-outer reconciliation, not a many-to-many join. It uses explicit composite keys and the B8.5 normalization rules; duplicate keys block execution rather than silently selecting or dropping rows. Matched records combine same-name/same-occurrence columns, with conflicting values requiring an explicit reject/prefer-left/prefer-right policy. Unmatched rows use an explicit include-both/matched-only/left-only/right-only policy. Side suffixes and explicit renames resolve output-column collisions.
 
-**Required verification:** Playwright tests for preview, confirmation, cancellation, conflicts and input immutability.
+The preview must show mappings, matched/unmatched rows, duplicate-key blockers, conflicting-cell samples, projected schema and resource limits before allocating output rows. Confirmation is a separate step; cancel must not create a result. Source datasets remain immutable, and the derived dataset carries left/right source-row lineage plus Excel workbook/worksheet metadata. Output limits remain 500,000 rows, 100,000 columns and 10,000,000 cells.
+
+Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. Core implementation, UI and tests have not yet been added; no B8.6 CI has been triggered.
+
+**Required verification:** Unique-key matches, both unmatched sides, missing/duplicate keys, all conflict and unmatched policies, schema collisions, preview/apply parity, resource limits, source immutability, and Playwright preview/confirm/cancel/conflict flows.
 
 ### B8.7 — Implement multi-file batch processing
 [ ] **NOT STARTED**
