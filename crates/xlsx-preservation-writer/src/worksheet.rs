@@ -1019,7 +1019,7 @@ fn parse_row_index(raw: &str) -> Result<u32> {
     Ok(row)
 }
 
-fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
+fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
     let mut saw_default = false;
     let mut declared_prefixes = vec!["xml".to_owned()];
     let mut used_prefixes = Vec::new();
@@ -1086,7 +1086,7 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
             format!("worksheet root uses undeclared namespace prefix {prefix:?}"),
         );
     }
-    Ok(())
+    Ok(declared_prefixes)
 }
 
 fn validate_t_attrs(attrs_raw: &str) -> Result<()> {
