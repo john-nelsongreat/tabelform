@@ -3,7 +3,6 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   ExistingWorkbookWriterCancelledError,
   ExistingWorkbookWriterEngine,
-  ExistingWorkbookWriterError,
   ExistingWorkbookWritebackDisabledError,
 } from '../../src/compute/existing-workbook-writer-engine'
 import type {
