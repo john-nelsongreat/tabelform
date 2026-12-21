@@ -303,15 +303,12 @@ pub fn edit_workbook_cells(
 
     let mut seen = std::collections::HashSet::with_capacity(requests.len());
     for request in requests {
-        let key = format!(
-            "{}!{}",
-            request.sheet_name.to_lowercase(),
-            request.cell_ref.to_ascii_uppercase()
-        );
-        if !seen.insert(key.clone()) {
+        let cell = worksheet::canonical_cell_ref(&request.cell_ref)?;
+        let key = (request.sheet_name.to_lowercase(), cell.clone());
+        if !seen.insert(key) {
             return err(
                 ErrorCode::InvalidArgument,
-                format!("duplicate cell target in batch: {key}"),
+                format!("duplicate cell target in batch: {}!{cell}", request.sheet_name),
             );
         }
     }
