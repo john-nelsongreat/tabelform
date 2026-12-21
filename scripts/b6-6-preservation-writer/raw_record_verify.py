@@ -483,7 +483,8 @@ def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
         raise ValueError(f"invalid cell reference {cell_ref!r}")
     escaped = re.escape(row_number.group(1).encode("ascii"))
     pattern = re.compile(
-        rb"<row\b(?=[^>]*\br=(?:" + b'"' + escaped + b'"|' + b"'" + escaped + b"'))[^>]*(?:/>|>)"
+        rb"<row\b(?=[^>]*\br=(?:" + b'"' + escaped + b'"|' + b"'" + escaped + b"'))"
+        rb"[^>]*(?:/>|>)"
     )
     return pattern.search(xml_bytes) is not None
 
@@ -502,7 +503,8 @@ def remove_cell_if_present(
     """
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=(?:" + b'"' + escaped + b'"|' + b"'" + escaped + b"'))[^>]*?(?:/>|>.*?</c>)",
+        rb"<c\b(?=[^>]*\br=(?:" + b'"' + escaped + b'"|' + b"'" + escaped + b"'))"
+        rb"[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
     matches = list(pattern.finditer(xml_bytes))
@@ -665,7 +667,11 @@ def verify_raw_preservation(
     output_by_name = {entry["name"]: entry for entry in output_entries}
     source_edited_name = resolve_entry_name(source_entries, edited_part)
     output_edited_name = resolve_entry_name(output_entries, edited_part)
-    if source_edited_name is not None and output_edited_name is not None and source_edited_name == output_edited_name:
+    if (
+        source_edited_name is not None
+        and output_edited_name is not None
+        and source_edited_name == output_edited_name
+    ):
         edited_part = source_edited_name
     additional_actual: set[str] = set()
     additional_part_issues: list[str] = []
