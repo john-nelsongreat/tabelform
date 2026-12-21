@@ -36,6 +36,7 @@ export interface JoinPreview {
   estimatedOutputRows: number
   estimatedOutputCells: number
   withinRowLimit: boolean
+  withinColumnLimit: boolean
   withinCellLimit: boolean
   warnings: string[]
 }
@@ -227,6 +228,7 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
   let unmatchedRightRows = rightIndex.missingRows.length
   let duplicateKeyGroups = 0
   let manyToManyKeyGroups = 0
+  let rowMultiplicationGroups = 0
   let matchingLeftMultiplicity = false
   let matchingRightMultiplicity = false
 
@@ -239,6 +241,7 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
       matchedRowPairs += leftRows.length * rightRows.length
       if (leftRows.length > 1) matchingLeftMultiplicity = true
       if (rightRows.length > 1) matchingRightMultiplicity = true
+      if (leftRows.length > 1 || rightRows.length > 1) rowMultiplicationGroups += 1
       if (leftRows.length > 1 && rightRows.length > 1) manyToManyKeyGroups += 1
     } else if (leftRows.length > 0) {
       unmatchedLeftRows += leftRows.length
@@ -259,14 +262,8 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
   const outputColumns = left.columns.length + right.columns.length
   const estimatedOutputCells = estimatedOutputRows * outputColumns
   const withinRowLimit = estimatedOutputRows <= MAX_RECORD_COUNT
+  const withinColumnLimit = outputColumns <= MAX_JOIN_COLUMNS
   const withinCellLimit = estimatedOutputCells <= MAX_JOIN_CELLS
-  const rowMultiplicationGroups = manyToManyKeyGroups +
-    [...keys].filter((key) => {
-      const leftCount = leftIndex.byKey.get(key)?.length ?? 0
-      const rightCount = rightIndex.byKey.get(key)?.length ?? 0
-      return leftCount > 0 && rightCount > 0 && (leftCount > 1 || rightCount > 1) &&
-        !(leftCount > 1 && rightCount > 1)
-    }).length
   const warnings: string[] = []
   if (rowMultiplicationGroups > 0) {
     warnings.push(`${rowMultiplicationGroups.toLocaleString('en-US')} matching key group(s) will multiply rows because at least one side contains duplicate keys.`)
@@ -277,7 +274,7 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
   if (leftIndex.missingRows.length > 0 || rightIndex.missingRows.length > 0) {
     warnings.push(`Rows with blank key components never match: ${leftIndex.missingRows.length.toLocaleString('en-US')} left and ${rightIndex.missingRows.length.toLocaleString('en-US')} right.`)
   }
-  if (!withinRowLimit || !withinCellLimit) {
+  if (!withinRowLimit || !withinColumnLimit || !withinCellLimit) {
     warnings.push('The estimated output exceeds the configured resource limit; the join cannot be built until the inputs or selected columns are reduced.')
   }
   return {
@@ -302,6 +299,7 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
       estimatedOutputRows,
       estimatedOutputCells,
       withinRowLimit,
+      withinColumnLimit,
       withinCellLimit,
       warnings,
     },
@@ -379,23 +377,19 @@ export function joinDatasets(left: Dataset, right: Dataset, options: JoinOptions
     })
   }
 
+  const leftKeyIndexes = options.keyMappings.map((mapping) => left.columns.findIndex((column) => column.id === mapping.leftColumnId))
+  const rightKeyIndexes = options.keyMappings.map((mapping) => right.columns.findIndex((column) => column.id === mapping.rightColumnId))
+  const mode = options.keyNormalization ?? 'exact'
   if (options.joinType === 'right') {
     for (let rightRow = 0; rightRow < right.rows.length; rightRow += 1) {
-      const rightKey = encodeKey(
-        (analysis.rightIndex.missingRows.includes(rightRow) ? [] : options.keyMappings.map((mapping) => {
-          const index = right.columns.findIndex((column) => column.id === mapping.rightColumnId)
-          return right.rows[rightRow]?.[index] ?? ''
-        })),
-        options.keyNormalization ?? 'exact',
-      )
+      const rightKey = encodeKey(rightKeyIndexes.map((index) => right.rows[rightRow]?.[index] ?? ''), mode)
       const leftRows = rightKey === null ? undefined : analysis.leftIndex.byKey.get(rightKey)
       if (leftRows === undefined || leftRows.length === 0) appendPair(null, rightRow)
       else for (const leftRow of leftRows) appendPair(leftRow, rightRow)
     }
   } else {
-    const leftKeyIndexes = options.keyMappings.map((mapping) => left.columns.findIndex((column) => column.id === mapping.leftColumnId))
     for (let leftRow = 0; leftRow < left.rows.length; leftRow += 1) {
-      const leftKey = encodeKey(leftKeyIndexes.map((index) => left.rows[leftRow]?.[index] ?? ''), options.keyNormalization ?? 'exact')
+      const leftKey = encodeKey(leftKeyIndexes.map((index) => left.rows[leftRow]?.[index] ?? ''), mode)
       const rightRows = leftKey === null ? undefined : analysis.rightIndex.byKey.get(leftKey)
       if (rightRows === undefined || rightRows.length === 0) {
         if (options.joinType === 'left' || options.joinType === 'full') appendPair(leftRow, null)
@@ -406,13 +400,7 @@ export function joinDatasets(left: Dataset, right: Dataset, options: JoinOptions
     if (options.joinType === 'full') {
       const leftKeys = analysis.leftIndex.byKey
       for (let rightRow = 0; rightRow < right.rows.length; rightRow += 1) {
-        const rightKey = encodeKey(
-          options.keyMappings.map((mapping) => {
-            const index = right.columns.findIndex((column) => column.id === mapping.rightColumnId)
-            return right.rows[rightRow]?.[index] ?? ''
-          }),
-          options.keyNormalization ?? 'exact',
-        )
+        const rightKey = encodeKey(rightKeyIndexes.map((index) => right.rows[rightRow]?.[index] ?? ''), mode)
         if (rightKey === null || !leftKeys.has(rightKey)) appendPair(null, rightRow)
       }
     }
