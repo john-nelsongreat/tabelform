@@ -773,7 +773,7 @@ Design a constrained, safe expression language for common calculations and deriv
 ### B8.3 — Implement dataset comparison
 [~] **IN PROGRESS — FINAL CI CORRECTION**
 
-Implementation is present on PR #105. The first full Chromium run failed because the new Compare navigation entry was not included in two existing keyboard-order assertions; both assertions were corrected on head `fd579f3e3aee0ce4d066adf142ed4eefd4f73939`. Exact-head CI run `50701322372` is running; do not merge until all required checks pass.
+Implementation is present on PR #105. The first full Chromium run failed because the new Compare navigation entry was not included in two existing keyboard-order assertions; both assertions were corrected and the full tab order now includes the Compare link. Exact-head CI run `50701839402` is running on head `faf529e074483d46260323cfa2926e573f01d559`; do not merge until all required checks pass.
 
 Compare two dataset versions or files using user-selected key columns or a clearly explained row identity strategy. Report added, removed and changed records, changed columns and structural differences. Handle duplicate keys and ambiguous matching explicitly; do not silently pair incorrect records.
 
@@ -782,7 +782,7 @@ Compare two dataset versions or files using user-selected key columns or a clear
 ### B8.4 — Implement dataset append/union
 [~] **IN PROGRESS — CORE AND WORKSPACE IMPLEMENTATION**
 
-The schema-mapped CSV append engine, preview/export workspace, lineage and resource guards are implemented on `batch8-4-dataset-append-union`. Focused tests cover reordered/missing columns, type conflicts, empty inputs, duplicate headers, lineage, date validation and pre-allocation cell-budget rejection. The browser suite covers mapping, preview, lineage, export and conflict resolution. Exact-head CI has not yet been run; inspect and complete the code/test pass before opening the PR.
+The schema-mapped CSV append engine, preview/export workspace, lineage and resource guards are implemented on `batch8-4-dataset-append-union`. Focused tests cover reordered/missing columns, type conflicts, empty inputs, duplicate headers, lineage, valid/invalid ISO dates, the worksheet column ceiling and pre-allocation row/cell-budget rejection. Type inference scans each source grid once, and the UI surfaces import warnings. The browser suite covers mapping, preview, lineage, export and conflict resolution. Exact-head CI has not yet been run; inspect and complete the code/test pass before opening the PR.
 
 Allow users to append rows from multiple datasets with explicit column mapping, type compatibility checks and missing-column behavior. Preview the resulting schema and row counts. Preserve source lineage for every resulting record where feasible.
 
