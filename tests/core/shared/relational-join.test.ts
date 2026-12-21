@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { analyzeJoin, executeJoin, type JoinOptions } from '../../../src/core/shared/relational-join.ts'
+import { analyzeJoin, executeJoin, getJoinExecutionBlockers, type JoinOptions } from '../../../src/core/shared/relational-join.ts'
 import { sharedDatasetViewFromCsv, sharedDatasetViewFromExcelProjection } from '../../../src/core/shared/dataset-view.ts'
 import type { DatasetView, LogicalKind } from '../../../src/core/types.ts'
 
@@ -227,6 +227,13 @@ describe('relational join analysis and execution', () => {
     })
     expect(repeated.ok).toBe(false)
     if (!repeated.ok) expect(repeated.errors[0]?.code).toBe('duplicate-left-key-column')
+  })
+
+
+  test('reports column, row and cell limits without allocating an output dataset', () => {
+    expect(getJoinExecutionBlockers(1, 100_001).map(item => item.code)).toContain('too-many-columns')
+    expect(getJoinExecutionBlockers(500_001, 1).map(item => item.code)).toContain('too-many-rows')
+    expect(getJoinExecutionBlockers(500_000, 21).map(item => item.code)).toContain('too-many-cells')
   })
 
   test('rejects projected output beyond the row and cell budgets before materialization', () => {
