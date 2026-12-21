@@ -488,6 +488,21 @@ def self_closing_sheet_data_tag(xml_bytes: bytes) -> bytes | None:
     return matches[0].group(0) if matches else None
 
 
+def self_closing_row_tag(xml_bytes: bytes, cell_ref: str) -> bytes | None:
+    """Return the exact self-closing target row tag, if present."""
+    row_number = re.search(r"([0-9]+)$", cell_ref)
+    if row_number is None:
+        raise ValueError(f"invalid cell reference {cell_ref!r}")
+    escaped = re.escape(row_number.group(1).encode("ascii"))
+    pattern = re.compile(
+        rb"<row\b(?=[^>]*\br=(?:" + b'"' + escaped + b'"|' + b"'" + escaped + b"'))[^>]*/>"
+    )
+    matches = list(pattern.finditer(xml_bytes))
+    if len(matches) > 1:
+        raise ValueError(f"row {row_number.group(1)} occurs more than once in worksheet XML")
+    return matches[0].group(0) if matches else None
+
+
 def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
     """Return whether the worksheet contains the explicit row for a cell reference."""
     row_number = re.search(r"([0-9]+)$", cell_ref)
@@ -506,6 +521,7 @@ def remove_cell_if_present(
     cell_ref: str,
     *,
     remove_empty_row: bool = False,
+    restore_empty_row_tag: bytes | None = None,
     restore_empty_sheet_data: bytes | None = None,
 ) -> tuple[bytes, bool]:
     """Remove a target cell and optionally its newly created, now-empty row.
@@ -542,6 +558,19 @@ def remove_cell_if_present(
         if rows and not rows[0].group("body").strip():
             row = rows[0]
             result = result[: row.start()] + result[row.end() :]
+    if restore_empty_row_tag is not None:
+        row_number = re.search(r"([0-9]+)$", cell_ref)
+        if row_number is None:
+            raise ValueError(f"invalid cell reference {cell_ref!r}")
+        escaped_row = re.escape(row_number.group(1).encode("ascii"))
+        empty_row = re.compile(
+            rb"<row\b(?=[^>]*\br=(?:" + b'"' + escaped_row + b'"|' + b"'" + escaped_row + b"'))[^>]*>\s*</row>"
+        )
+        matches = list(empty_row.finditer(result))
+        if len(matches) != 1:
+            raise ValueError("replaced self-closing row did not reduce to exactly one empty row")
+        match = matches[0]
+        result = result[: match.start()] + restore_empty_row_tag + result[match.end() :]
     if restore_empty_sheet_data is not None:
         empty_sheet_data = re.compile(rb"<sheetData\b[^>]*>\s*</sheetData>")
         matches = list(empty_sheet_data.finditer(result))
@@ -741,6 +770,10 @@ def verify_raw_preservation(
     worksheet_diff = None
     independent_zip_pass = False
     source_target_present = None
+    output_target_present = None
+    source_row_was_present = None
+    source_row_tag = None
+    source_sheet_data_tag = None
     if source_edited is None:
         edited_entry_issues.append("edited part missing from source")
     if output_edited is None:
@@ -799,6 +832,7 @@ def verify_raw_preservation(
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             try:
                 source_row_was_present = row_present(source_sheet, cell_ref)
+                source_row_tag = self_closing_row_tag(source_sheet, cell_ref)
                 source_sheet_data_tag = self_closing_sheet_data_tag(source_sheet)
                 source_without_target, source_target_present = remove_cell_if_present(
                     source_sheet, cell_ref
@@ -807,6 +841,7 @@ def verify_raw_preservation(
                     output_sheet,
                     cell_ref,
                     remove_empty_row=not source_row_was_present,
+                    restore_empty_row_tag=source_row_tag,
                     restore_empty_sheet_data=source_sheet_data_tag,
                 )
                 if not output_target_present:
@@ -893,6 +928,7 @@ def verify_raw_preservation(
         "editedCell": cell_ref,
         "sourceTargetCellPresent": source_target_present if source_edited is not None and output_edited is not None else None,
         "sourceTargetRowPresent": source_row_was_present if source_edited is not None and output_edited is not None else None,
+        "sourceTargetRowSelfClosing": source_row_tag is not None if source_edited is not None and output_edited is not None else None,
         "sourceSheetDataSelfClosing": source_sheet_data_tag is not None if source_edited is not None and output_edited is not None else None,
         "additionalEditedParts": sorted(additional_actual),
         "additionalEditedPartIssues": additional_part_issues,

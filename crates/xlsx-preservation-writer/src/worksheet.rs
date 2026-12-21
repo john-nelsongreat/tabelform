@@ -161,6 +161,35 @@ pub(crate) fn canonical_cell_ref(raw: &str) -> Result<String> {
     Ok(parse_cell_ref(raw)?.canonical())
 }
 
+fn row_has_only_reference_and_spans(attrs_raw: &str) -> bool {
+    let mut remaining = attrs_raw.trim();
+    while !remaining.is_empty() {
+        let name_end = remaining
+            .find(|character: char| character.is_whitespace() || character == '=')
+            .unwrap_or(remaining.len());
+        let name = &remaining[..name_end];
+        if name != "r" && name != "spans" {
+            return false;
+        }
+        remaining = remaining[name_end..].trim_start();
+        let Some(after_equals) = remaining.strip_prefix('=') else {
+            return false;
+        };
+        remaining = after_equals.trim_start();
+        let Some(quote) = remaining.chars().next() else {
+            return false;
+        };
+        if quote != '"' && quote != '\'' {
+            return false;
+        }
+        let Some(value_end) = remaining[quote.len_utf8()..].find(quote) else {
+            return false;
+        };
+        remaining = remaining[quote.len_utf8() + value_end + quote.len_utf8()..].trim_start();
+    }
+    true
+}
+
 fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
@@ -312,6 +341,7 @@ struct TargetInfo {
     shared_string_index: Option<u32>,
     row_inserted: bool,
     sheet_data_replaced: bool,
+    row_replaced: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,6 +413,7 @@ impl TargetState {
             shared_string_index,
             row_inserted: false,
             sheet_data_replaced: false,
+            row_replaced: false,
         })
     }
 }
@@ -785,10 +816,54 @@ impl Analyzer {
                         );
                     }
                     if self_closing {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a target cell into a self-closing row",
-                        );
+                        if !row_has_only_reference_and_spans(attrs_raw)
+                            || row_style
+                            || custom_format
+                        {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                "cannot insert a target cell into a self-closing row with unsupported attributes or formatting",
+                            );
+                        }
+                        if let Some(spans) = find_attr_owned(attrs_raw, "spans")? {
+                            let (min_raw, max_raw) = spans.split_once(':').ok_or_else(|| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans attribute is invalid",
+                                )
+                            })?;
+                            let min = min_raw.parse::<u32>().map_err(|_| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans minimum is invalid",
+                                )
+                            })?;
+                            let max = max_raw.parse::<u32>().map_err(|_| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans maximum is invalid",
+                                )
+                            })?;
+                            if min == 0
+                                || min > max
+                                || max > 16_384
+                                || self.target.col < min
+                                || self.target.col > max
+                            {
+                                return err(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans do not contain the target column",
+                                );
+                            }
+                        }
+                        self.target_info = Some(TargetInfo {
+                            span: start..end,
+                            style: None,
+                            shared_string_index: None,
+                            row_inserted: false,
+                            sheet_data_replaced: false,
+                            row_replaced: true,
+                        });
                     }
                 }
             }
@@ -1210,6 +1285,7 @@ impl Analyzer {
                         shared_string_index: None,
                         row_inserted: false,
                         sheet_data_replaced: false,
+                        row_replaced: false,
                     });
                 }
                 self.current_row = None;
@@ -1246,6 +1322,39 @@ impl Analyzer {
                 ErrorCode::UnsupportedWorksheet,
                 "unterminated worksheet cell",
             );
+        }
+        if self
+            .target_info
+            .as_ref()
+            .is_some_and(|info| info.row_replaced)
+        {
+            if !self.sheet_data_rows_ordered {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row when row references are not unique and ascending",
+                );
+            }
+            if self.target_column_has_explicit_style {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row when the target column has explicit formatting",
+                );
+            }
+            if self.target_in_merged_range {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row inside a merged range",
+                );
+            }
+            if !self
+                .dimension
+                .is_some_and(|range| range.contains(self.target))
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row outside the declared worksheet dimension",
+                );
+            }
         }
         if self.target_info.is_none() && self.target_row_count == 0 {
             if self.sheet_data_self_closing {
@@ -1288,6 +1397,7 @@ impl Analyzer {
                     shared_string_index: None,
                     row_inserted: true,
                     sheet_data_replaced: true,
+                    row_replaced: false,
                 });
             }
             if !self.sheet_data_rows_ordered {
@@ -1333,6 +1443,7 @@ impl Analyzer {
                 shared_string_index: None,
                 row_inserted: true,
                 sheet_data_replaced: false,
+                row_replaced: false,
             });
         }
         self.target_info.ok_or_else(|| {
@@ -1701,6 +1812,28 @@ pub(crate) fn patch_worksheet(
         replacement.extend_from_slice(row_close);
         replacement.extend_from_slice(sheet_data_close);
         (replacement, cell_start..cell_start + cell_replacement.len())
+    } else if info.row_replaced {
+        let original_row_tag = xml.get(old_span.clone()).ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "self-closing target row span is outside worksheet XML",
+            )
+        })?;
+        if !original_row_tag.ends_with(b"/>") || original_row_tag.len() < 2 {
+            return err(
+                ErrorCode::ReopenValidation,
+                "self-closing target row tag has an unexpected shape",
+            );
+        }
+        let mut row_open = original_row_tag[..original_row_tag.len() - 2].to_vec();
+        row_open.push(b'>');
+        let mut replacement =
+            Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
+        replacement.extend_from_slice(&row_open);
+        let cell_start = old_span.start + row_open.len();
+        replacement.extend_from_slice(&cell_replacement);
+        replacement.extend_from_slice(row_close);
+        (replacement, cell_start..cell_start + cell_replacement.len())
     } else if info.row_inserted {
         let mut replacement =
             Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
@@ -1765,6 +1898,88 @@ fn expand_created_row_span(xml: &[u8], row: u32, cell_span: &Range<usize>) -> Re
     Ok(opening_start..closing_end)
 }
 
+fn expand_replaced_row_span(
+    xml: &[u8],
+    row: u32,
+    cell_span: &Range<usize>,
+    original_row_tag: &[u8],
+) -> Result<Range<usize>> {
+    let row_open_start = xml[..cell_span.start]
+        .windows(b"<row".len())
+        .rposition(|window| window == b"<row")
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced self-closing row opening tag was not found",
+            )
+        })?;
+    let attributes_start = row_open_start + b"<row".len();
+    if !xml
+        .get(attributes_start)
+        .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
+    {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row opening tag has an unexpected name",
+        );
+    }
+    let row_open_end = xml[attributes_start..]
+        .iter()
+        .position(|byte| *byte == b'>')
+        .map(|offset| attributes_start + offset + 1)
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced row opening tag is unterminated",
+            )
+        })?;
+    if row_open_end != cell_span.start {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row contains unexpected bytes before its target cell",
+        );
+    }
+    if !original_row_tag.ends_with(b"/>") || original_row_tag.len() < 2 {
+        return err(
+            ErrorCode::ReopenValidation,
+            "source self-closing row tag has an unexpected shape",
+        );
+    }
+    let mut expected_open = original_row_tag[..original_row_tag.len() - 2].to_vec();
+    expected_open.push(b'>');
+    if xml.get(row_open_start..row_open_end) != Some(expected_open.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row opening tag differs from the original row attributes",
+        );
+    }
+    let attributes =
+        std::str::from_utf8(&xml[attributes_start..row_open_end - 1]).map_err(|_| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced row attributes are not valid UTF-8",
+            )
+        })?;
+    let expected_row = row.to_string();
+    if !row_has_only_reference_and_spans(attributes)
+        || find_attr_owned(attributes, "r")?.as_deref() != Some(expected_row.as_str())
+    {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row attributes differ from the validated source row",
+        );
+    }
+    let closing = b"</row>";
+    let closing_end = cell_span.end + closing.len();
+    if xml.get(cell_span.end..closing_end) != Some(closing.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row closing tag was not found after its target cell",
+        );
+    }
+    Ok(row_open_start..closing_end)
+}
+
 fn expand_created_sheet_data_span(
     xml: &[u8],
     row: u32,
@@ -1811,9 +2026,25 @@ pub(crate) fn verify_batch_patch(
         );
     }
 
+    let mut self_closing_rows = Vec::new();
+    for (cell_ref, _) in edits {
+        let parsed_ref = parse_cell_ref(cell_ref)?;
+        let original = analyze_worksheet(original_xml, parsed_ref)?;
+        if original.row_replaced {
+            if self_closing_rows.contains(&parsed_ref.row) {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may edit only one cell in a self-closing row",
+                );
+            }
+            self_closing_rows.push(parsed_ref.row);
+        }
+    }
+
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     let mut created_row: Option<u32> = None;
+    let mut replaced_rows: Vec<u32> = Vec::new();
     for (cell_ref, value) in edits {
         let parsed_ref = parse_cell_ref(cell_ref)?;
         let original = analyze_worksheet(original_xml, parsed_ref)?;
@@ -1840,6 +2071,21 @@ pub(crate) fn verify_batch_patch(
             }
             created_row = Some(parsed_ref.row);
             expand_created_sheet_data_span(patched_xml, parsed_ref.row, &patched.span)?
+        } else if original.row_replaced {
+            if replaced_rows.contains(&parsed_ref.row) {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may edit only one cell in a self-closing row",
+                );
+            }
+            replaced_rows.push(parsed_ref.row);
+            let original_row_tag = original_xml.get(original.span.clone()).ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    "source self-closing row span is outside worksheet XML",
+                )
+            })?;
+            expand_replaced_row_span(patched_xml, parsed_ref.row, &patched.span, original_row_tag)?
         } else if original.row_inserted {
             if created_row.is_some() {
                 return err(
@@ -2248,6 +2494,147 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn inserts_target_cell_into_safe_self_closing_row() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" spans=\"1:1\"/></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Text("new".to_owned());
+        let patch = patch_worksheet(&original, "A1", &value, &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml.clone()).unwrap();
+        assert!(output.contains(
+            "<row r=\"1\" spans=\"1:1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">new</t></is></c></row>"
+        ));
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("A1"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn batch_verification_refuses_two_targets_in_one_self_closing_row() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let first_value = CellValue::Text("first".to_owned());
+        let second_value = CellValue::Text("second".to_owned());
+        let first = patch_worksheet(&original, "A1", &first_value, &Limits::default()).unwrap();
+        let second =
+            patch_worksheet(&first.new_xml, "B1", &second_value, &Limits::default()).unwrap();
+        assert_eq!(
+            verify_batch_patch(
+                &original,
+                &second.new_xml,
+                &[
+                    (String::from("A1"), first_value),
+                    (String::from("B1"), second_value),
+                ],
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn refuses_unsafe_self_closing_row_replacements() {
+        let styled = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" s=\"1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                styled.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let spans_exclude_target = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"2:2\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                spans_exclude_target.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let unknown_attribute = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" hidden=\"1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                unknown_attribute.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let merged_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                merged_anchor.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let merged_non_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                merged_non_anchor.as_bytes(),
+                "B1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::MergedCell
+        );
+
+        let outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"B1:B2\"/><sheetData><row r=\"1\" spans=\"1:1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                outside_dimension.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
     }
 
     #[test]
