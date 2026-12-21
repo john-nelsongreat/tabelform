@@ -470,7 +470,7 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
 def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'" + escaped + rb"'))[^>]*(?:/>|>.*?</c>)",
+        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'" + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
     match = pattern.search(xml_bytes)
