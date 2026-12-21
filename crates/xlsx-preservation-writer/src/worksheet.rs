@@ -1116,7 +1116,7 @@ fn extend_namespace_scope(
                 scope.push(prefix.to_owned());
             }
         } else if let Some((prefix, local)) = attr.name.split_once(':') {
-            if !is_valid_qname(&attr.name) || prefix.is_empty() || local.is_empty() || local.contains(':') {
+            if !is_valid_qname(attr.name) || prefix.is_empty() || local.is_empty() || local.contains(':') {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     format!("malformed namespaced worksheet attribute {:?}", attr.name),
