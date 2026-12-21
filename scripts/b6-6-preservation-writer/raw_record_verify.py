@@ -474,7 +474,7 @@ def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
         raise ValueError(f"invalid cell reference {cell_ref!r}")
     escaped = re.escape(row_number.group(1).encode("ascii"))
     pattern = re.compile(
-        rb"<row\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
+        rb"<row\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'
         + escaped + rb"'))[^>]*(?:/>|>)",
     )
     return pattern.search(xml_bytes) is not None
@@ -494,7 +494,7 @@ def remove_cell_if_present(
     """
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
+        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'
         + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
@@ -511,7 +511,7 @@ def remove_cell_if_present(
             raise ValueError(f"invalid cell reference {cell_ref!r}")
         escaped_row = re.escape(row_number.group(1).encode("ascii"))
         row_pattern = re.compile(
-            rb"<row\\b(?=[^>]*\\br=(?:\\\"" + escaped_row + rb"\\\"|'"
+            rb"<row\b(?=[^>]*\br=(?:\"" + escaped_row + rb"\"|'
             + escaped_row + rb"'))[^>]*>(?P<body>.*?)</row>",
             re.DOTALL,
         )
