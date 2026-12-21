@@ -49,7 +49,7 @@ const EDITS = [
 function setup() {
   const workers: FakeWorker[] = []
   const engine = new ExistingWorkbookWriterEngine({
-    enabled: true,
+    enableForTests: true,
     wasmModuleUrl: 'https://example.test/pkg/preservation_writer.js',
     createWorker: () => {
       const worker = new FakeWorker()
@@ -229,7 +229,7 @@ describe('ExistingWorkbookWriterEngine', () => {
   test('postMessage failure rejects the request and dispose terminates the Worker', async () => {
     const worker = new FakeWorker()
     const engine = new ExistingWorkbookWriterEngine({
-      enabled: true,
+      enableForTests: true,
       wasmModuleUrl: 'https://example.test/pkg/preservation_writer.js',
       createWorker: () => worker as unknown as Worker,
     })
