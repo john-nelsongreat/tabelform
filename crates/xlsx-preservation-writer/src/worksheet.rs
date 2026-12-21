@@ -1170,8 +1170,8 @@ pub(crate) fn verify_batch_patch(
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     for (cell_ref, value) in edits {
-        let original = analyze_worksheet(original_xml, cell_ref, limits)?;
-        let patched = analyze_worksheet(patched_xml, cell_ref, limits)?;
+        let original = analyze_worksheet(original_xml, parse_cell_ref(cell_ref)?)?;
+        let patched = analyze_worksheet(patched_xml, parse_cell_ref(cell_ref)?)?;
         if original.style != patched.style {
             return err(
                 ErrorCode::ReopenValidation,
