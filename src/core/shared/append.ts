@@ -114,13 +114,15 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   if (plan.columns.length > MAX_APPEND_COLUMNS) {
     return { ok: false, errors: [error('column-limit-exceeded', 'The output schema exceeds the 100,000-column append-service limit.')] }
   }
+  const sources: readonly AppendSource[] = plan.sources
+  const outputColumns: readonly AppendOutputColumn[] = plan.columns
   if (plan.missingColumnPolicy !== 'fill-empty' && plan.missingColumnPolicy !== 'reject') {
     return { ok: false, errors: [error('invalid-output-schema', 'Choose an explicit missing-column policy.')] }
   }
 
   const outputById = new Map<string, AppendOutputColumn>()
   const outputNames = new Set<string>()
-  for (const column of plan.columns) {
+  for (const column of outputColumns) {
     if (
       typeof column.id !== 'string' || column.id.trim() === '' ||
       typeof column.name !== 'string' || column.name.trim() === '' ||
@@ -137,7 +139,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   const sourceIds = new Set<string>()
   const sourcePlans: { source: AppendSource; mapping: Map<string, string> }[] = []
   let totalRows = 0
-  for (const source of plan.sources) {
+  for (const source of sources) {
     const view = source?.dataset?.view
     if (!view || typeof view.id !== 'string' || sourceIds.has(view.id)) {
       errors.push(error('duplicate-source', 'Each source dataset must have a unique, non-empty dataset id.'))
@@ -159,11 +161,12 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       errors.push(error('invalid-mapping', 'Every source needs an explicit column-mapping list.'))
       continue
     }
+    const sourceMappings: readonly AppendColumnMapping[] = source.mappings
     const sourceKinds = new Map(view.kinds.map(kind => [kind.columnId, kind] as const))
     const mapping = new Map<string, string>()
     const mappedTargets = new Set<string>()
     const seenSources = new Set<string>()
-    for (const item of source.mappings) {
+    for (const item of sourceMappings) {
       if (
         !sourceKinds.has(item.sourceColumnId) ||
         seenSources.has(item.sourceColumnId) ||
@@ -187,13 +190,13 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
     if (seenSources.size !== view.columns.length) {
       errors.push(error('invalid-mapping', 'Every source column must be mapped or explicitly excluded.'))
     }
-    if (plan.missingColumnPolicy === 'reject' && mappedTargets.size !== plan.columns.length) {
+    if (plan.missingColumnPolicy === 'reject' && mappedTargets.size !== outputColumns.length) {
       errors.push(error('missing-column', 'This source does not provide every output column and the plan rejects missing columns.'))
     }
     sourcePlans.push({ source, mapping })
   }
 
-  const projectedCells = totalRows * plan.columns.length
+  const projectedCells = totalRows * outputColumns.length
   if (!Number.isSafeInteger(projectedCells) || projectedCells > MAX_APPEND_CELLS) {
     errors.push(error('cell-limit-exceeded', 'The appended result would exceed the 10,000,000-cell memory budget. Reduce the row or column count and try again.'))
   }
@@ -206,7 +209,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   }
   if (errors.length > 0) return { ok: false, errors }
 
-  const targetIndexById = new Map(plan.columns.map((column, index) => [column.id, index] as const))
+  const targetIndexById = new Map(outputColumns.map((column, index) => [column.id, index] as const))
   const kindsByTarget = new Map<string, ColumnKind[]>()
   for (const { source } of sourcePlans) {
     const kindById = new Map(source.dataset.view.kinds.map(kind => [kind.columnId, kind] as const))
