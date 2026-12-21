@@ -789,11 +789,13 @@ Allow users to append rows from multiple datasets with explicit column mapping, 
 **Required verification:** Column mapping, reordered columns, extra/missing columns, type conflict, empty dataset and lineage tests.
 
 ### B8.5 — Implement relational joins
-[ ] **NOT STARTED**
+[~] **CORE ENGINE IN PROGRESS — CARDINALITY ANALYSIS AND EXECUTION BOUNDARY**
 
-Implement inner, left, right and full outer joins with one or multiple key columns. Explain cardinality, duplicate keys, unmatched records and potential row multiplication before execution. Provide conflict suffix/rename controls.
+Branch `batch8-5-relational-joins-v1` was started from main `d25cc3bdf997fa57d9dfcdfa209a7c1d235c99db` while B8.4 exact-head CI runs on PR #108. The new parser-neutral core boundary accepts validated CSV or Excel SharedDatasetViews and supports inner, left, right and full outer joins; one-to-16 explicit composite key pairs; exact matching by default with opt-in trim/case normalization; and never-matching blank/whitespace keys.
 
-**Required verification:** Join truth-table fixtures, one-to-many/many-to-many cases, null keys, duplicate keys, row-count estimates and performance tests.
+The engine computes exact matched-pair and unmatched-row counts, duplicate-key groups, maximum fan-out and bounded duplicate-key samples before materialization. Duplicate keys produce the full one-to-many/many-to-many pair expansion rather than silent deduplication. Key columns are emitted once; colliding non-key columns receive deterministic side suffixes, with explicit rename controls. Both sources remain immutable and each output row retains left/right source references, including Excel workbook/worksheet identity. Output is bounded to 500,000 rows, 100,000 columns and 10,000,000 cells before allocation.
+
+Core truth-table, composite-key, null-key, duplicate/fan-out, rename, lineage and row-limit tests have been added. The UI and browser tests are not yet implemented, and no B8.5 CI has been triggered. Next work: inspect/fix the core tests and edge cases, then build the analysis-before-execution Join workspace with cardinality warnings and conflict controls.
 
 ### B8.6 — Build merge preview and conflict resolution UI
 [ ] **NOT STARTED**
