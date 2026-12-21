@@ -2026,6 +2026,21 @@ pub(crate) fn verify_batch_patch(
         );
     }
 
+    let mut self_closing_rows = Vec::new();
+    for (cell_ref, _) in edits {
+        let parsed_ref = parse_cell_ref(cell_ref)?;
+        let original = analyze_worksheet(original_xml, parsed_ref)?;
+        if original.row_replaced {
+            if self_closing_rows.contains(&parsed_ref.row) {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may edit only one cell in a self-closing row",
+                );
+            }
+            self_closing_rows.push(parsed_ref.row);
+        }
+    }
+
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     let mut created_row: Option<u32> = None;
