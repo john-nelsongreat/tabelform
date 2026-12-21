@@ -149,6 +149,22 @@ describe('relational join analysis and execution', () => {
     if (result.ok) expect(result.columns.map(column => column.name)).toEqual(['Territory', 'Record ID'])
   })
 
+
+  test('reports when duplicate-key samples are deliberately truncated', () => {
+    const left = view('left', 'left.csv', ['id'], [['1'], ['1'], ['2'], ['2']], ['identifier'])
+    const right = view('right', 'right.csv', ['id'], [['1'], ['2']], ['identifier'])
+    const result = analyzeJoin(left, right, {
+      ...baseOptions('inner'),
+      duplicateKeySampleLimit: 0,
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.summary.duplicateKeyGroups).toBe(2)
+      expect(result.duplicateKeySamples).toHaveLength(0)
+      expect(result.duplicateKeySamplesTruncated).toBe(true)
+    }
+  })
+
   test('retains both source row references for joined Excel and CSV rows', () => {
     const excelView: DatasetView = {
       id: 'workbook-sheet',
