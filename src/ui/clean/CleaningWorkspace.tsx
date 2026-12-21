@@ -129,6 +129,7 @@ export function CleaningWorkspace() {
           </h1>
           <Link to="/append" className={LINK}>Append datasets</Link>
           <Link to="/join" className={LINK}>Join datasets</Link>
+          <Link to="/merge" className={LINK}>Merge datasets</Link>
           <UnifiedImportEntry />
         </div>
         <p
