@@ -182,6 +182,8 @@ jobs:
       - name: Install LibreOffice
         run: |
           set -euo pipefail
+          # Ignore the hosted image's unrelated Microsoft feed when it returns 403.
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec sh -c 'grep -q "packages.microsoft.com" "$1" && rm -f "$1"' _ {} \;
           sudo apt-get update
           sudo apt-get install -y libreoffice-calc
           soffice --version | tee "$EVIDENCE/libreoffice-version.txt"
@@ -304,6 +306,12 @@ jobs:
           set -euo pipefail
           cp "$EVIDENCE/corpus-report.json" "$EVIDENCE/corpus/report.json"
 
+      - name: Verify pivot-dependent public samples are refused
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-pivot-dependency-refusals.py \
+            --report "$EVIDENCE/corpus-report.json"
+
       - name: Probe alternate ordinary cell targets in public workbooks
         run: |
           set -euo pipefail
@@ -408,7 +416,7 @@ jobs:
             --libreoffice-report "$EVIDENCE/libreoffice-corpus-report.json" \
             --script scripts/b6-6-preservation-writer/verify-excel-desktop.ps1 \
             --output-dir "$EVIDENCE/excel-desktop-pack" \
-            --expected-accepted 20 \
+            --expected-accepted 21 \
             | tee "$EVIDENCE/excel-desktop-pack-summary.json"
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
@@ -651,8 +659,9 @@ jobs:
           path: evidence/app/
           if-no-files-found: error
           retention-days: 30
-  excel-desktop-script:
-    name: Windows PowerShell parser validation for owner Excel verifier
+
+  excel-pack-powershell-syntax:
+    name: Excel desktop pack PowerShell syntax
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
@@ -661,15 +670,15 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Parse owner-side Excel desktop verifier
+      - name: Parse interactive Excel desktop verifier
         shell: pwsh
         run: |
-          $scriptPath = Join-Path $env:GITHUB_WORKSPACE "scripts/b6-6-preservation-writer/verify-excel-desktop.ps1"
+          $path = "scripts/b6-6-preservation-writer/verify-excel-desktop.ps1"
           $tokens = $null
-          $parseErrors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors) | Out-Null
-          if ($parseErrors.Count -gt 0) {
-            $parseErrors | Format-List *
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
             exit 1
           }
-          Write-Host "Owner-side Excel desktop verifier parses successfully."
+          Write-Host "PowerShell verifier syntax passed."
