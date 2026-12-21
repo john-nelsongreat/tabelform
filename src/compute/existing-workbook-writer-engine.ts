@@ -277,7 +277,13 @@ export class ExistingWorkbookWriterEngine {
       )
       return
     }
-    if (!response.reopened || typeof response.reopened !== 'object' || Array.isArray(response.reopened)) {
+    if (
+      !response.reopened ||
+      typeof response.reopened !== 'object' ||
+      Array.isArray(response.reopened) ||
+      response.reopened.ok !== true ||
+      output.byteLength === 0
+    ) {
       request.reject(
         new ExistingWorkbookWriterError(
           'reopen-validation',
