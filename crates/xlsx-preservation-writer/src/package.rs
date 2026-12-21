@@ -201,147 +201,43 @@ pub fn edit_workbook_cell(
     limits: &Limits,
     cancel: &dyn Cancellation,
 ) -> Result<EditOutput> {
-    limits.check_input(source.len(), cancel)?;
-    let archive = zip::parse_and_validate(source, limits, cancel)?;
-    let package_before = opc::validate_package(&archive, limits, cancel)?;
-    let sheet = package_before.find_sheet(&request.sheet_name)?.clone();
-    let entry = archive
-        .entry_by_canonical_name(&sheet.part)
-        .ok_or_else(|| {
-            PreservationError::new(
-                ErrorCode::OpcValidation,
-                format!("resolved worksheet part is missing: {}", sheet.part),
-            )
-        })?;
-    let original_sheet_xml = zip::expand_entry(&archive, entry, limits, cancel)?;
-    let patch = worksheet::patch_worksheet(
-        &original_sheet_xml,
-        &request.cell_ref,
-        &request.value,
-        limits,
-    )?;
-    if patch.new_xml.len() as u64 > limits.max_part_expanded_bytes {
-        return err(
-            ErrorCode::LimitExceeded,
-            format!(
-                "patched worksheet expands to {} bytes; limit is {} bytes",
-                patch.new_xml.len(),
-                limits.max_part_expanded_bytes
-            ),
-        );
-    }
-    let replacement_canonical = sheet.part.clone();
-    let mut output = zip::rebuild_with_replacement(
-        &archive,
-        &replacement_canonical,
-        &patch.new_xml,
-        limits,
-        cancel,
-    )?;
-
-    let updated_shared_strings = if let Some(shared_index) = patch.shared_string_index {
-        let shared_part = package_before.shared_strings_part.as_ref().ok_or_else(|| {
-            PreservationError::new(
-                ErrorCode::SharedStringCell,
-                "shared-string target has no workbook sharedStrings relationship",
-            )
-        })?;
-        let shared_entry = archive
-            .entry_by_canonical_name(shared_part)
-            .ok_or_else(|| {
-                PreservationError::new(
-                    ErrorCode::SharedStringCell,
-                    "sharedStrings relationship points to a missing package part",
-                )
-            })?;
-        let shared_xml = zip::expand_entry(&archive, shared_entry, limits, cancel)?;
-        let updated_xml =
-            crate::shared_strings::decrement_reference_count(&shared_xml, shared_index)?;
-        if updated_xml.len() as u64 > limits.max_part_expanded_bytes {
-            return err(
-                ErrorCode::LimitExceeded,
-                "updated sharedStrings part exceeds the expanded-part limit",
-            );
-        }
-
-        // Rebuild the worksheet first, then patch the sharedStrings part in that
-        // validated intermediate archive. Neither intermediate byte buffer is
-        // exposed; the final two-part package is returned only after full reopen.
-        let intermediate = zip::parse_and_validate(&output, limits, cancel)?;
-        let intermediate_package = opc::validate_package(&intermediate, limits, cancel)?;
-        if intermediate_package.shared_strings_part.as_deref() != Some(shared_part.as_str()) {
-            return err(
-                ErrorCode::ReopenValidation,
-                "sharedStrings relationship changed during worksheet rebuild",
-            );
-        }
-        output = zip::rebuild_with_replacement(
-            &intermediate,
-            shared_part,
-            &updated_xml,
-            limits,
-            cancel,
-        )?;
-        Some((shared_part.clone(), updated_xml))
-    } else {
-        None
-    };
-
-    let reopened = zip::parse_and_validate(&output, limits, cancel)?;
-    let package_after = opc::validate_package(&reopened, limits, cancel)?;
-    let verified = verify_reopened(
-        &archive,
-        &reopened,
-        &package_before,
-        &package_after,
-        &sheet,
-        &patch,
-        request,
-        &original_sheet_xml,
-        updated_shared_strings
-            .as_ref()
-            .map(|(part, bytes)| (part.as_str(), bytes.as_slice())),
-        limits,
-        cancel,
-    )?;
-    let report = EditReport {
-        source_bytes: source.len() as u64,
-        output_bytes: output.len() as u64,
-        source_entries: archive.entries.len(),
-        output_entries: reopened.entries.len(),
-        source_zip64: archive.eocd.had_zip64,
-        output_zip64: reopened.eocd.had_zip64,
-        archive_comment_preserved: verified.archive_comment_preserved,
-        edited_sheet: sheet.name.clone(),
-        edited_sheet_id: sheet.sheet_id,
-        edited_sheet_state: sheet.state.clone(),
-        edited_part: sheet.part.clone(),
-        shared_strings_part: updated_shared_strings
-            .as_ref()
-            .map(|(part, _)| part.clone()),
-        edited_cell: request.cell_ref.to_ascii_uppercase(),
-        value_kind: request.value.kind(),
-        untouched_local_records_byte_identical: verified.untouched_local_records,
-        untouched_central_records_preserved_except_offsets: verified.untouched_central_records,
-        edited_worksheet_outside_cell_byte_identical: verified.worksheet_outside_cell,
-        patched_worksheet_expanded_bytes: patch.new_xml.len() as u64,
-    };
+    let mut batch = edit_workbook_cells(source, std::slice::from_ref(request), limits, cancel)?;
+    let report = batch.reports.pop().ok_or_else(|| {
+        PreservationError::new(
+            ErrorCode::ReopenValidation,
+            "single-cell transaction returned no edit report",
+        )
+    })?;
     Ok(EditOutput {
-        bytes: output,
+        bytes: batch.bytes,
         report,
     })
 }
 
 /// A validated, externally atomic batch of existing-workbook cell edits.
 ///
-/// Each edit is run through the same full ZIP/OPC validation and reopen checks as
-/// the single-cell operation. Intermediate byte buffers remain private to this
-/// function; callers receive output only after every edit succeeds. The input
-/// workbook is never mutated.
+/// All requested worksheet and sharedStrings replacements are staged in memory
+/// and written through one ZIP package rebuild. The source workbook is parsed
+/// once, no intermediate workbook is exposed, and output is returned only after
+/// the combined package reopens and every changed/untouched record is verified.
 #[derive(Clone, Debug)]
 pub struct BatchEditOutput {
     pub bytes: Vec<u8>,
     pub reports: Vec<EditReport>,
+}
+
+struct WorksheetBatch {
+    sheet: SheetInfo,
+    original_xml: Vec<u8>,
+    current_xml: Vec<u8>,
+    edits: Vec<(String, CellValue)>,
+}
+
+struct BatchCellMetadata {
+    worksheet_index: usize,
+    cell_ref: String,
+    value_kind: &'static str,
+    changed_shared_strings: bool,
 }
 
 pub fn edit_workbook_cells(
@@ -359,6 +255,7 @@ pub fn edit_workbook_cells(
     }
 
     let mut seen = std::collections::HashSet::with_capacity(requests.len());
+    let mut canonical_cells = Vec::with_capacity(requests.len());
     for request in requests {
         let cell = worksheet::canonical_cell_ref(&request.cell_ref)?;
         let key = (request.sheet_name.to_lowercase(), cell.clone());
@@ -371,20 +268,163 @@ pub fn edit_workbook_cells(
                 ),
             );
         }
+        canonical_cells.push(cell);
     }
 
-    let mut current = source.to_vec();
-    let mut reports = Vec::with_capacity(requests.len());
-    for request in requests {
+    let archive = zip::parse_and_validate(source, limits, cancel)?;
+    let package_before = opc::validate_package(&archive, limits, cancel)?;
+    let mut worksheets: Vec<WorksheetBatch> = Vec::new();
+    let mut cell_metadata = Vec::with_capacity(requests.len());
+    let mut shared_string_indices = Vec::new();
+
+    for (request_index, request) in requests.iter().enumerate() {
         check_cancel(cancel)?;
-        let output = edit_workbook_cell(&current, request, limits, cancel)?;
-        current = output.bytes;
-        reports.push(output.report);
+        let sheet = package_before.find_sheet(&request.sheet_name)?.clone();
+        let worksheet_index = if let Some(index) = worksheets
+            .iter()
+            .position(|batch| batch.sheet.part == sheet.part)
+        {
+            index
+        } else {
+            let entry = archive
+                .entry_by_canonical_name(&sheet.part)
+                .ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::OpcValidation,
+                        format!("resolved worksheet part is missing: {}", sheet.part),
+                    )
+                })?;
+            let original_xml = zip::expand_entry(&archive, entry, limits, cancel)?;
+            worksheets.push(WorksheetBatch {
+                sheet,
+                original_xml: original_xml.clone(),
+                current_xml: original_xml,
+                edits: Vec::new(),
+            });
+            worksheets.len() - 1
+        };
+
+        let patch = worksheet::patch_worksheet(
+            &worksheets[worksheet_index].current_xml,
+            &request.cell_ref,
+            &request.value,
+            limits,
+        )?;
+        if patch.new_xml.len() as u64 > limits.max_part_expanded_bytes {
+            return err(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "patched worksheet expands to {} bytes; limit is {} bytes",
+                    patch.new_xml.len(),
+                    limits.max_part_expanded_bytes
+                ),
+            );
+        }
+        if let Some(index) = patch.shared_string_index {
+            shared_string_indices.push(index);
+        }
+        worksheets[worksheet_index].current_xml = patch.new_xml;
+        worksheets[worksheet_index].edits.push((
+            canonical_cells[request_index].clone(),
+            request.value.clone(),
+        ));
+        cell_metadata.push(BatchCellMetadata {
+            worksheet_index,
+            cell_ref: canonical_cells[request_index].clone(),
+            value_kind: request.value.kind(),
+            changed_shared_strings: patch.shared_string_index.is_some(),
+        });
+    }
+
+    let updated_shared_strings = if shared_string_indices.is_empty() {
+        None
+    } else {
+        let shared_part = package_before.shared_strings_part.as_ref().ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::SharedStringCell,
+                "shared-string target has no workbook sharedStrings relationship",
+            )
+        })?;
+        let shared_entry = archive
+            .entry_by_canonical_name(shared_part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::SharedStringCell,
+                    "sharedStrings relationship points to a missing package part",
+                )
+            })?;
+        let mut shared_xml = zip::expand_entry(&archive, shared_entry, limits, cancel)?;
+        for index in shared_string_indices {
+            check_cancel(cancel)?;
+            shared_xml = crate::shared_strings::decrement_reference_count(&shared_xml, index)?;
+        }
+        if shared_xml.len() as u64 > limits.max_part_expanded_bytes {
+            return err(
+                ErrorCode::LimitExceeded,
+                "updated sharedStrings part exceeds the expanded-part limit",
+            );
+        }
+        Some((shared_part.clone(), shared_xml))
+    };
+
+    let mut replacement_refs: Vec<(&str, &[u8])> = worksheets
+        .iter()
+        .map(|batch| (batch.sheet.part.as_str(), batch.current_xml.as_slice()))
+        .collect();
+    if let Some((part, bytes)) = &updated_shared_strings {
+        replacement_refs.push((part.as_str(), bytes.as_slice()));
+    }
+    let output = zip::rebuild_with_replacements(&archive, &replacement_refs, limits, cancel)?;
+
+    let reopened = zip::parse_and_validate(&output, limits, cancel)?;
+    let package_after = opc::validate_package(&reopened, limits, cancel)?;
+    let verified = verify_reopened_batch(
+        &archive,
+        &reopened,
+        &package_before,
+        &package_after,
+        &worksheets,
+        updated_shared_strings
+            .as_ref()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice())),
+        limits,
+        cancel,
+    )?;
+
+    let mut reports = Vec::with_capacity(requests.len());
+    for metadata in cell_metadata {
+        let batch = &worksheets[metadata.worksheet_index];
+        reports.push(EditReport {
+            source_bytes: source.len() as u64,
+            output_bytes: output.len() as u64,
+            source_entries: archive.entries.len(),
+            output_entries: reopened.entries.len(),
+            source_zip64: archive.eocd.had_zip64,
+            output_zip64: reopened.eocd.had_zip64,
+            archive_comment_preserved: verified.archive_comment_preserved,
+            edited_sheet: batch.sheet.name.clone(),
+            edited_sheet_id: batch.sheet.sheet_id,
+            edited_sheet_state: batch.sheet.state.clone(),
+            edited_part: batch.sheet.part.clone(),
+            shared_strings_part: if metadata.changed_shared_strings {
+                updated_shared_strings
+                    .as_ref()
+                    .map(|(part, _)| part.clone())
+            } else {
+                None
+            },
+            edited_cell: metadata.cell_ref,
+            value_kind: metadata.value_kind,
+            untouched_local_records_byte_identical: verified.untouched_local_records,
+            untouched_central_records_preserved_except_offsets: verified.untouched_central_records,
+            edited_worksheet_outside_cell_byte_identical: verified.worksheet_outside_cell,
+            patched_worksheet_expanded_bytes: batch.current_xml.len() as u64,
+        });
     }
 
     check_cancel(cancel)?;
     Ok(BatchEditOutput {
-        bytes: current,
+        bytes: output,
         reports,
     })
 }
@@ -591,15 +631,12 @@ struct VerifiedOutput {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn verify_reopened(
+fn verify_reopened_batch(
     original: &ParsedArchive<'_>,
     reopened: &ParsedArchive<'_>,
     package_before: &PackageInfo,
     package_after: &PackageInfo,
-    edited_sheet: &SheetInfo,
-    patch: &WorksheetPatch,
-    request: &EditRequest,
-    original_sheet_xml: &[u8],
+    worksheets: &[WorksheetBatch],
     additional_changed: Option<(&str, &[u8])>,
     limits: &Limits,
     cancel: &dyn Cancellation,
@@ -654,8 +691,25 @@ fn verify_reopened(
         );
     }
 
-    let mut edited_index = None;
-    let mut additional_index = None;
+    let mut changed_parts: Vec<(&str, &[u8])> = worksheets
+        .iter()
+        .map(|batch| (batch.sheet.part.as_str(), batch.current_xml.as_slice()))
+        .collect();
+    if let Some(additional) = additional_changed {
+        changed_parts.push(additional);
+    }
+    let mut changed_names = std::collections::HashSet::with_capacity(changed_parts.len());
+    for (part, _) in &changed_parts {
+        if !changed_names.insert(*part) {
+            return err(
+                ErrorCode::ReopenValidation,
+                format!("duplicate package replacement in batch: {part}"),
+            );
+        }
+    }
+
+    let mut seen_changed = std::collections::HashSet::with_capacity(changed_parts.len());
+    let mut untouched_count = 0_usize;
     for index in 0..original.entries.len() {
         check_cancel(cancel)?;
         let before = &original.entries[index];
@@ -669,27 +723,16 @@ fn verify_reopened(
                 format!("central-directory entry order or name changed at index {index}"),
             );
         }
-        if before.canonical_name == edited_sheet.part {
-            edited_index = Some(index);
-            verify_changed_entry(original, reopened, before, after, patch, limits, cancel)?;
-        } else if additional_changed.is_some_and(|(part, _)| before.canonical_name == part) {
-            additional_index = Some(index);
-            let (_, expected_bytes) = additional_changed.expect("additional part was matched");
-            let additional_patch = WorksheetPatch {
+        if let Some((part, expected_bytes)) = changed_parts
+            .iter()
+            .find(|(part, _)| *part == before.canonical_name.as_str())
+        {
+            let patch = WorksheetPatch {
                 new_xml: expected_bytes.to_vec(),
-                old_span: 0..0,
-                replacement_len: expected_bytes.len(),
                 shared_string_index: None,
             };
-            verify_changed_entry(
-                original,
-                reopened,
-                before,
-                after,
-                &additional_patch,
-                limits,
-                cancel,
-            )?;
+            verify_changed_entry(original, reopened, before, after, &patch, limits, cancel)?;
+            seen_changed.insert(*part);
         } else {
             let before_local = &original.source[before.local.offset..before.local.record_end];
             let after_local = &reopened.source[after.local.offset..after.local.record_end];
@@ -716,67 +759,62 @@ fn verify_reopened(
                     ),
                 );
             }
+            untouched_count += 1;
         }
     }
-    let edited_index = edited_index.ok_or_else(|| {
-        PreservationError::new(
-            ErrorCode::ReopenValidation,
-            "edited worksheet part disappeared from the reopened archive",
-        )
-    })?;
-    let _ = edited_index;
-    if additional_changed.is_some() && additional_index.is_none() {
+    if seen_changed.len() != changed_parts.len() {
         return err(
             ErrorCode::ReopenValidation,
-            "additional edited package part disappeared from the reopened archive",
+            "one or more changed package parts disappeared from the reopened archive",
         );
     }
 
-    // Re-open the edited worksheet XML directly and assert that patching it again is byte-idempotent.
-    let edited_after = reopened
-        .entry_by_canonical_name(&edited_sheet.part)
-        .ok_or_else(|| {
-            PreservationError::new(
+    for batch in worksheets {
+        check_cancel(cancel)?;
+        let entry = reopened
+            .entry_by_canonical_name(&batch.sheet.part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    format!("edited worksheet part disappeared: {}", batch.sheet.part),
+                )
+            })?;
+        let reopened_xml = zip::expand_entry(reopened, entry, limits, cancel)?;
+        if reopened_xml != batch.current_xml {
+            return err(
                 ErrorCode::ReopenValidation,
-                "edited part missing after reopen",
-            )
-        })?;
-    let reopened_xml = zip::expand_entry(reopened, edited_after, limits, cancel)?;
-    if reopened_xml != patch.new_xml {
-        return err(
-            ErrorCode::ReopenValidation,
-            "reopened worksheet XML does not match the validated patched bytes",
-        );
-    }
-    let idempotent =
-        worksheet::patch_worksheet(&reopened_xml, &request.cell_ref, &request.value, limits)?;
-    if idempotent.new_xml != reopened_xml {
-        return err(
-            ErrorCode::ReopenValidation,
-            "reopened worksheet does not contain the requested cell value",
-        );
+                format!(
+                    "reopened worksheet XML differs from the batch output for {}",
+                    batch.sheet.part
+                ),
+            );
+        }
+        worksheet::verify_batch_patch(&batch.original_xml, &reopened_xml, &batch.edits, limits)?;
     }
 
-    let outside = patch.old_span.start <= original_sheet_xml.len()
-        && patch.old_span.end <= original_sheet_xml.len()
-        && reopened_xml.len()
-            == original_sheet_xml.len() - patch.old_span.len() + patch.replacement_len
-        && reopened_xml[..patch.old_span.start] == original_sheet_xml[..patch.old_span.start]
-        && reopened_xml[patch.old_span.start + patch.replacement_len..]
-            == original_sheet_xml[patch.old_span.end..];
-    if !outside {
-        return err(
-            ErrorCode::ReopenValidation,
-            "edited worksheet bytes outside the replacement span changed",
-        );
+    if let Some((shared_part, expected_xml)) = additional_changed {
+        let entry = reopened
+            .entry_by_canonical_name(shared_part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    "updated sharedStrings part disappeared from the reopened archive",
+                )
+            })?;
+        let reopened_xml = zip::expand_entry(reopened, entry, limits, cancel)?;
+        if reopened_xml != expected_xml {
+            return err(
+                ErrorCode::ReopenValidation,
+                "reopened sharedStrings part differs from the validated count update",
+            );
+        }
     }
 
-    let changed_part_count = if additional_changed.is_some() { 2 } else { 1 };
     Ok(VerifiedOutput {
-        untouched_local_records: original.entries.len().saturating_sub(changed_part_count),
-        untouched_central_records: original.entries.len().saturating_sub(changed_part_count),
+        untouched_local_records: untouched_count,
+        untouched_central_records: untouched_count,
         archive_comment_preserved,
-        worksheet_outside_cell: outside,
+        worksheet_outside_cell: true,
     })
 }
 

@@ -1315,8 +1315,6 @@ fn analyze_worksheet(xml: &[u8], target: CellRef) -> Result<TargetInfo> {
 #[derive(Debug)]
 pub(crate) struct WorksheetPatch {
     pub new_xml: Vec<u8>,
-    pub old_span: Range<usize>,
-    pub replacement_len: usize,
     pub shared_string_index: Option<u32>,
 }
 
@@ -1347,10 +1345,89 @@ pub(crate) fn patch_worksheet(
     }
     Ok(WorksheetPatch {
         new_xml,
-        old_span,
-        replacement_len: replacement.len(),
         shared_string_index: info.shared_string_index,
     })
+}
+
+pub(crate) fn verify_batch_patch(
+    original_xml: &[u8],
+    patched_xml: &[u8],
+    edits: &[(String, CellValue)],
+    limits: &Limits,
+) -> Result<()> {
+    if edits.is_empty() {
+        return err(
+            ErrorCode::InvalidArgument,
+            "worksheet batch verification requires at least one edit",
+        );
+    }
+
+    let mut original_spans = Vec::with_capacity(edits.len());
+    let mut patched_spans = Vec::with_capacity(edits.len());
+    for (cell_ref, value) in edits {
+        let original = analyze_worksheet(original_xml, parse_cell_ref(cell_ref)?)?;
+        let patched = analyze_worksheet(patched_xml, parse_cell_ref(cell_ref)?)?;
+        if original.style != patched.style {
+            return err(
+                ErrorCode::ReopenValidation,
+                format!("cell style changed during batch edit at {cell_ref}"),
+            );
+        }
+        let idempotent = patch_worksheet(patched_xml, cell_ref, value, limits)?;
+        if idempotent.new_xml.as_slice() != patched_xml {
+            return err(
+                ErrorCode::ReopenValidation,
+                format!("batch output does not contain the requested value at {cell_ref}"),
+            );
+        }
+        original_spans.push((cell_ref.clone(), original.span));
+        patched_spans.push((cell_ref.clone(), patched.span));
+    }
+
+    original_spans.sort_by_key(|(_, span)| span.start);
+    patched_spans.sort_by_key(|(_, span)| span.start);
+    if original_spans.len() != patched_spans.len() {
+        return err(
+            ErrorCode::ReopenValidation,
+            "batch target count changed during worksheet verification",
+        );
+    }
+
+    let mut original_cursor = 0_usize;
+    let mut patched_cursor = 0_usize;
+    for ((original_cell, original_span), (patched_cell, patched_span)) in
+        original_spans.iter().zip(&patched_spans)
+    {
+        if original_cell != patched_cell
+            || original_span.start < original_cursor
+            || patched_span.start < patched_cursor
+            || original_span.end > original_xml.len()
+            || patched_span.end > patched_xml.len()
+        {
+            return err(
+                ErrorCode::ReopenValidation,
+                "batch target spans overlap or changed order",
+            );
+        }
+        if original_xml[original_cursor..original_span.start]
+            != patched_xml[patched_cursor..patched_span.start]
+        {
+            return err(
+                ErrorCode::ReopenValidation,
+                format!("worksheet bytes outside batch target {original_cell} changed"),
+            );
+        }
+        original_cursor = original_span.end;
+        patched_cursor = patched_span.end;
+    }
+
+    if original_xml[original_cursor..] != patched_xml[patched_cursor..] {
+        return err(
+            ErrorCode::ReopenValidation,
+            "worksheet trailing bytes outside batch targets changed",
+        );
+    }
+    Ok(())
 }
 
 fn build_cell(
@@ -1428,15 +1505,20 @@ mod tests {
             minimal_sheet(r#"<row r="2"><c r="A2" s="1"><v>1</v></c><c r="B2"><v>7</v></c></row>"#);
         let patch =
             patch_worksheet(&xml, "B2", &CellValue::Number(42.5), &Limits::default()).unwrap();
-        let old = r#"<c r="B2"><v>7</v></c>"#;
-        let start = String::from_utf8(xml.clone()).unwrap().find(old).unwrap();
-        assert_eq!(patch.old_span, start..start + old.len());
+        let original_span = analyze_worksheet(&xml, parse_cell_ref("B2").unwrap())
+            .unwrap()
+            .span;
+        let patched_span = analyze_worksheet(&patch.new_xml, parse_cell_ref("B2").unwrap())
+            .unwrap()
+            .span;
         assert_eq!(
-            &xml[..patch.old_span.start],
-            &patch.new_xml[..patch.old_span.start]
+            &xml[..original_span.start],
+            &patch.new_xml[..patched_span.start]
         );
-        let suffix_start = patch.old_span.start + patch.replacement_len;
-        assert_eq!(&xml[patch.old_span.end..], &patch.new_xml[suffix_start..]);
+        assert_eq!(
+            &xml[original_span.end..],
+            &patch.new_xml[patched_span.end..]
+        );
         let text = String::from_utf8(patch.new_xml).unwrap();
         assert!(text.contains(r#"<c r="B2"><v>42.5</v></c>"#));
         assert!(text.contains(r#"<c r="A2" s="1"><v>1</v></c>"#));
