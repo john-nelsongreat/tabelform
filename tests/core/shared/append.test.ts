@@ -52,8 +52,8 @@ describe('appendDatasets', () => {
     ]))
     expect(result.ok).toBe(true)
     if (!result.ok) return
-    expect(result.dataset.rows).toEqual([['Ada', '12', ''], ['Grace', '18', '']])
-    expect(result.dataset.rowOrigins.map(origin => [origin.sourceDatasetId, origin.sourceRow])).toEqual([['left', 1], ['right', 1]])
+    expect(result.dataset.rows).toEqual([['Ada', '12'], ['Grace', '18']])
+    expect(result.dataset.rowOrigins.map(origin => [origin.outputRow, origin.sourceDatasetId, origin.sourceRow])).toEqual([[1, 'left', 1], [2, 'right', 1]])
     expect(result.dataset.rowCount).toBe(2)
   })
 
