@@ -109,9 +109,9 @@ describe('relational join analysis and execution', () => {
       expect(result.summary.missingKeyRowsRight).toBe(2)
       expect(result.dataset.rows).toEqual([
         ['', 'left blank', ''],
-        ['', 'left spaces', ''],
+        ['  ', 'left spaces', ''],
         ['', '', 'right blank'],
-        ['', '', 'right tab'],
+        ['\t', '', 'right tab'],
       ])
     }
   })
@@ -282,11 +282,13 @@ describe('relational join analysis and execution', () => {
     expect(incompatible.ok).toBe(false)
     if (!incompatible.ok) expect(incompatible.errors[0]?.code).toBe('incompatible-key-kind')
 
-    const repeated = analyzeJoin(left, right, {
+    const repeatedLeft = view('repeated-left', 'left.csv', ['id'], [['1']], ['identifier'])
+    const repeatedRight = view('repeated-right', 'right.csv', ['id'], [['1']], ['identifier'])
+    const repeated = analyzeJoin(repeatedLeft, repeatedRight, {
       type: 'inner',
       keyMappings: [
-        { leftColumnId: 'left-column-0', rightColumnId: 'right-column-0' },
-        { leftColumnId: 'left-column-0', rightColumnId: 'right-column-0' },
+        { leftColumnId: 'repeated-left-column-0', rightColumnId: 'repeated-right-column-0' },
+        { leftColumnId: 'repeated-left-column-0', rightColumnId: 'repeated-right-column-0' },
       ],
     })
     expect(repeated.ok).toBe(false)
