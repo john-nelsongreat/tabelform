@@ -18,7 +18,7 @@ fn run() -> Result<(), String> {
     let sheet = workbook
         .sheet_by_name_mut(sheet_name)
         .map_err(|error| format!("worksheet lookup failed for {sheet_name}: {error:?}"))?;
-    sheet.cell_mut(cell_address).set_value(value);
+    sheet.cell_mut(cell_address.as_str()).set_value(value);
     umya_spreadsheet::writer::xlsx::write(&workbook, output)
         .map_err(|error| format!("write failed: {error:?}"))?;
     Ok(())
