@@ -152,6 +152,56 @@ describe('relational join analysis and execution', () => {
   })
 
 
+
+  test('keeps exact matching case-sensitive unless normalization is selected', () => {
+    const left = view('left', 'left.csv', ['id'], [['A']], ['categorical'])
+    const right = view('right', 'right.csv', ['id'], [['a']], ['text'])
+    const exact = analyzeJoin(left, right, baseOptions('inner'))
+    expect(exact.ok).toBe(true)
+    if (exact.ok) expect(exact.summary.matchedPairs).toBe(0)
+    const normalized = analyzeJoin(left, right, { ...baseOptions('inner'), keyNormalization: 'trim-case-insensitive' })
+    expect(normalized.ok).toBe(true)
+    if (normalized.ok) {
+      expect(normalized.summary.matchedPairs).toBe(1)
+      expect(normalized.columns[0]?.kind).toBe('text')
+    }
+  })
+
+  test('uses deterministic side suffixes for colliding non-key headers by default', () => {
+    const left = view('left', 'left.csv', ['id', 'value'], [['1', 'L']], ['identifier', 'text'])
+    const right = view('right', 'right.csv', ['id', 'value'], [['1', 'R']], ['identifier', 'text'])
+    const result = analyzeJoin(left, right, baseOptions('inner'))
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.columns.map(column => column.name)).toEqual(['id', 'value_left', 'value_right'])
+  })
+
+  test('rejects renaming a selected key through the non-key rename list', () => {
+    const left = view('left', 'left.csv', ['id'], [['1']], ['identifier'])
+    const right = view('right', 'right.csv', ['id'], [['1']], ['identifier'])
+    const result = analyzeJoin(left, right, {
+      ...baseOptions('inner'),
+      columnRenames: [{ side: 'left', columnId: 'left-column-0', name: 'New ID' }],
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]?.code).toBe('invalid-column-name')
+  })
+
+  test('caps composite keys at sixteen pairs', () => {
+    const names = Array.from({ length: 17 }, (_, index) => 'Key ' + index)
+    const kinds = names.map(() => 'text' as const)
+    const left = view('left', 'left.csv', names, [names.map(() => 'x')], kinds)
+    const right = view('right', 'right.csv', names, [names.map(() => 'x')], kinds)
+    const result = analyzeJoin(left, right, {
+      type: 'inner',
+      keyMappings: names.map((_, index) => ({
+        leftColumnId: 'left-column-' + index,
+        rightColumnId: 'right-column-' + index,
+      })),
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]?.code).toBe('too-many-key-columns')
+  })
+
   test('reports when duplicate-key samples are deliberately truncated', () => {
     const left = view('left', 'left.csv', ['id'], [['1'], ['1'], ['2'], ['2']], ['identifier'])
     const right = view('right', 'right.csv', ['id'], [['1'], ['2']], ['identifier'])
