@@ -5,7 +5,7 @@ import { sharedDatasetViewFromCsv } from '../core/shared/dataset-view.ts'
 import { columnDisplayNames } from '../core/import/dataset.ts'
 import { importCsv } from '../core/import/import-csv.ts'
 import type { DatasetView } from '../core/types.ts'
-import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
+import { ALERT_CARD, BTN_PRIMARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
 
 interface LoadedSource {
   dataset: AppendSource['dataset']
