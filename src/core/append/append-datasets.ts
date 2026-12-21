@@ -145,19 +145,14 @@ function inferColumnTypes(dataset: Dataset): AppendColumnType[] {
 }
 
 export function inferAppendColumnTypes(dataset: Dataset): ReadonlyMap<string, AppendColumnType> {
-  return new Map(dataset.columns.map((column, index) => [column.id, inferColumnTypes(dataset)[index] ?? 'unknown']))
+  const types = inferColumnTypes(dataset)
+  return new Map(dataset.columns.map((column, index) => [column.id, types[index] ?? 'unknown']))
 }
 
 export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
   const index = dataset.columns.findIndex((column) => column.id === columnId)
   if (index < 0) return 'unknown'
   return inferColumnTypes(dataset)[index] ?? 'unknown'
-}
-
-export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
-  const index = dataset.columns.findIndex((column) => column.id === columnId)
-  if (index < 0) return 'unknown'
-  return inferColumnTypeAt(dataset, index)
 }
 
 function compatibleType(
