@@ -169,7 +169,7 @@ export function ComparePage() {
               const usedLeft = new Set(keyMappings.filter((_, other) => other !== index).map((item) => item.leftColumnId))
               const usedRight = new Set(keyMappings.filter((_, other) => other !== index).map((item) => item.rightColumnId))
               return (
-                <fieldset key={index} className="grid gap-2 rounded-md border border-line p-3 md:grid-cols-[1fr_1fr_auto]">
+                <fieldset key={mapping.leftColumnId + ':' + mapping.rightColumnId} className="grid gap-2 rounded-md border border-line p-3 md:grid-cols-[1fr_1fr_auto]">
                   <legend className="px-1 text-xs font-semibold text-ink-muted">Key pair {index + 1}</legend>
                   <label className="flex flex-col gap-1 text-sm">Left key column
                     <select className={FIELD} value={mapping.leftColumnId} onChange={(event) => updateMapping(index, 'leftColumnId', event.target.value)}>
