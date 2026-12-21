@@ -185,8 +185,10 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
       message: `A join can use at most ${MAX_JOIN_KEY_COLUMNS} key-column pairs.`,
     })
   }
-  if ((options.leftSuffix ?? '_left').length > 32 || (options.rightSuffix ?? '_right').length > 32 ||
-      /[\u0000-\u001f]/.test(options.leftSuffix ?? '') || /[\u0000-\u001f]/.test(options.rightSuffix ?? '')) {
+  const leftSuffix = options.leftSuffix ?? '_left'
+  const rightSuffix = options.rightSuffix ?? '_right'
+  if (typeof leftSuffix !== 'string' || typeof rightSuffix !== 'string' || leftSuffix.length > 32 || rightSuffix.length > 32 ||
+      /[\u0000-\u001f]/.test(leftSuffix) || /[\u0000-\u001f]/.test(rightSuffix)) {
     errors.push({ code: 'invalid-suffix', message: 'Column conflict suffixes must be 32 characters or fewer and contain no control characters.' })
   }
 
@@ -202,7 +204,7 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
       code: 'unknown-column-rename',
       message: 'A column rename refers to a column that no longer exists.',
     })
-    if (typeof value !== 'string' || value.trim() === '' || value.length > 256 || /[\\u0000-\\u001f]/.test(value)) errors.push({
+    if (typeof value !== 'string' || value.trim() === '' || value.length > 256 || /[\u0000-\u001f]/.test(value)) errors.push({
       code: 'invalid-column-rename',
       message: 'Renamed output headers must contain visible text, be 256 characters or fewer, and contain no control characters.',
     })
