@@ -55,6 +55,7 @@ KNOWN_ERROR_CODES = {
     "formula-cell",
     "shared-string-cell",
     "merged-cell",
+    "pivot-dependency",
     "opc-validation",
     "reopen-validation",
     "staging",

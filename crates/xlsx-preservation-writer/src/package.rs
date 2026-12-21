@@ -273,7 +273,8 @@ pub fn edit_workbook_cells(
 
     let archive = zip::parse_and_validate(source, limits, cancel)?;
     let package_before = opc::validate_package(&archive, limits, cancel)?;
-    opc::reject_pivot_workbook_edits(&archive, limits, cancel)?;
+    let pivot_dependencies =
+        opc::PivotDependencyIndex::build(&archive, &package_before, limits, cancel)?;
     let mut worksheets: Vec<WorksheetBatch> = Vec::new();
     let mut cell_metadata = Vec::with_capacity(requests.len());
     let mut shared_string_indices = Vec::new();
@@ -281,6 +282,7 @@ pub fn edit_workbook_cells(
     for (request_index, request) in requests.iter().enumerate() {
         check_cancel(cancel)?;
         let sheet = package_before.find_sheet(&request.sheet_name)?.clone();
+        pivot_dependencies.validate_target(&sheet, &canonical_cells[request_index])?;
         let worksheet_index = if let Some(index) = worksheets
             .iter()
             .position(|batch| batch.sheet.part == sheet.part)
