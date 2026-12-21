@@ -1043,6 +1043,18 @@ fn is_valid_qname(name: &str) -> bool {
     }
 }
 
+fn validate_ignorable_prefixes(value: &str, scope: &[String]) -> Result<()> {
+    for prefix in value.split_whitespace() {
+        if !is_valid_ncname(prefix) || !scope.iter().any(|existing| existing == prefix) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("mc:Ignorable references unbound or malformed prefix {prefix:?}"),
+            );
+        }
+    }
+    Ok(())
+}
+
 fn extend_namespace_scope(
     parent: &[String],
     element_name: &str,
@@ -1050,6 +1062,7 @@ fn extend_namespace_scope(
 ) -> Result<Vec<String>> {
     let mut scope = parent.to_vec();
     let mut used_prefixes = Vec::new();
+    let mut ignorable_values = Vec::new();
 
     if !is_valid_qname(element_name) {
         return err(
@@ -1126,6 +1139,9 @@ fn extend_namespace_scope(
                     format!("malformed namespaced worksheet attribute {:?}", attr.name),
                 );
             }
+            if attr.name == "mc:Ignorable" {
+                ignorable_values.push(attr.value.into_owned());
+            }
             used_prefixes.push(prefix.to_owned());
         }
     }
@@ -1136,6 +1152,9 @@ fn extend_namespace_scope(
             format!("worksheet markup uses undeclared namespace prefix {prefix:?}"),
         );
     }
+    for value in ignorable_values {
+        validate_ignorable_prefixes(&value, &scope)?;
+    }
     Ok(scope)
 }
 
@@ -1143,6 +1162,7 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
     let mut saw_default = false;
     let mut declared_prefixes = vec!["xml".to_owned()];
     let mut used_prefixes = Vec::new();
+    let mut ignorable_values = Vec::new();
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
         match attr.name {
@@ -1208,6 +1228,9 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
                     )
                 })?;
                 used_prefixes.push(prefix.to_owned());
+                if name == "mc:Ignorable" {
+                    ignorable_values.push(attr.value.into_owned());
+                }
             }
             other => {
                 return err(
@@ -1231,6 +1254,9 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
             ErrorCode::UnsupportedWorksheet,
             format!("worksheet root uses undeclared namespace prefix {prefix:?}"),
         );
+    }
+    for value in ignorable_values {
+        validate_ignorable_prefixes(&value, &declared_prefixes)?;
     }
     Ok(declared_prefixes)
 }
