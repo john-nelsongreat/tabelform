@@ -41,7 +41,7 @@ test.describe('B8.5 relational joins', () => {
     const lineagePromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download row lineage JSON' }).click()
     expect((await lineagePromise).suggestedFilename()).toBe('joined-dataset-lineage.json')
-    await expect(page.getByText(/Downloaded joined-dataset-lineage\\.json/)).toBeVisible()
+    await expect(page.getByText(/Downloaded joined-dataset-lineage\.json/)).toBeVisible()
   })
 
   test('allows a user to choose key normalization and rename conflicting headers', async ({ page }) => {
