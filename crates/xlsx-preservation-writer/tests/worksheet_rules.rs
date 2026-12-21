@@ -984,9 +984,8 @@ fn worksheets_with_chart_drawings_are_refused_for_cell_edits() {
 
     let error = edit_error(&source, "Data", "A1", CellValue::Number(2.0));
     assert_eq!(error.code(), ErrorCode::UnsupportedWorksheet);
-    assert!(error.to_string().contains("chart drawings"));
+    assert!(error.to_string().contains("one-cell chart anchors"));
 }
-
 
 #[test]
 fn worksheets_with_two_cell_chart_anchors_remain_eligible() {
