@@ -367,7 +367,7 @@ function impactWarnings(
     includesFormulaCachedValues = operation.formulaPolicy === 'include-cached-values'
   }
 
-  const formulasPresent = workbook.fidelity.some(
+  const formulasPresent = projection.formulaCellAddresses.length > 0 || workbook.fidelity.some(
     (record) => record.feature === 'formulas'
       && record.affectedPartPaths.includes(worksheet.partPath),
   )
