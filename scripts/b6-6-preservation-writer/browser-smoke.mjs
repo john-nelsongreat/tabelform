@@ -544,7 +544,10 @@ try {
                 productionResponse.editCount === batchEdits.length,
                 'production adapter edit count mismatch'
               );
-              check(productionResponse.reopened?.ok === true, 'production adapter output did not reopen');
+              check(
+                productionResponse.reopened?.ok === true,
+                `production adapter output did not reopen: ${JSON.stringify(productionResponse.reopened)}`
+              );
               check(
                 productionHash === results.batchEdit.outputSha256,
                 'production adapter output differs from the independently verified browser Worker output'
