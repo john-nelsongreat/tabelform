@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from raw_record_verify import remove_cell, remove_cell_if_present
+from raw_record_verify import remove_cell, remove_cell_if_present, row_present
 
 
 class RemoveCellTests(unittest.TestCase):
@@ -41,6 +41,34 @@ class RemoveCellTests(unittest.TestCase):
         result, found = remove_cell_if_present(xml, "B2")
         self.assertFalse(found)
         self.assertEqual(result, xml)
+
+    def test_inserted_missing_row_can_be_removed_for_outside_cell_comparison(self) -> None:
+        source = (
+            b'<worksheet><sheetData><row r="1"><c r="A1"/></row>'
+            b'<row r="2"><c r="A2"/></row><row r="4"><c r="A4"/></row>'
+            b'</sheetData></worksheet>'
+        )
+        output = (
+            b'<worksheet><sheetData><row r="1"><c r="A1"/></row>'
+            b'<row r="2"><c r="A2"/></row><row r="3"><c r="C3"/></row>'
+            b'<row r="4"><c r="A4"/></row></sheetData></worksheet>'
+        )
+        self.assertFalse(row_present(source, "C3"))
+        self.assertTrue(row_present(output, "C3"))
+        result, found = remove_cell_if_present(
+            output, "C3", remove_empty_row=not row_present(source, "C3")
+        )
+        self.assertTrue(found)
+        self.assertEqual(result, source)
+
+    def preserves_a_preexisting_empty_row_when_removing_an_inserted_cell(self) -> None:
+        source = b'<worksheet><sheetData><row r="3"></row></sheetData></worksheet>'
+        output = b'<worksheet><sheetData><row r="3"><c r="C3"/></row></sheetData></worksheet>'
+        result, found = remove_cell_if_present(
+            output, "C3", remove_empty_row=not row_present(source, "C3")
+        )
+        self.assertTrue(found)
+        self.assertEqual(result, source)
 
     def test_inserted_target_can_be_removed_for_outside_cell_comparison(self) -> None:
         source = b'<worksheet><sheetData><row r="2"><c r="C2"/></row></sheetData></worksheet>'
