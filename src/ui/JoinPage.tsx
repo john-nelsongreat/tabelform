@@ -356,7 +356,7 @@ export function JoinPage() {
                 </div>
               ))}
               <button type="button" className={BTN_SECONDARY} onClick={addKeyMapping} disabled={keyMappings.length >= 16 || keyMappings.length >= left.view.columns.length || keyMappings.length >= right.view.columns.length}>Add composite key</button>
-              {keyMappings.map((mapping, index) => (
+              {keyMappings.map((_, index) => (
                 <label key={'key-name-' + index} className={FIELD}>
                   <span>Output name for key {index + 1}</span>
                   <input value={keyColumnNames[index] ?? ''} onChange={event => { const value = event.currentTarget.value; setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? value : name)); setAnalysis(null); setJoined(null) }} />
