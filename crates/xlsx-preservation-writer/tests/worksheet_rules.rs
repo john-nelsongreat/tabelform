@@ -365,7 +365,8 @@ fn shared_string_and_rich_or_unsupported_cell_representations_are_refused() {
         r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><t>rich</t></r></is></c><c r="B1"><v>1</v></c></row></sheetData>"#,
     ));
     let output = edit_output(&source, "Data", "B1", CellValue::Number(2.0));
-    let edited = String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    let edited =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(edited.contains(rich_text));
     assert!(edited.contains(r#"<c r="B1"><v>2</v></c>"#));
 }
