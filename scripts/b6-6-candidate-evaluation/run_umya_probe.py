@@ -136,6 +136,7 @@ def zip_record_fingerprints(path: Path, edited_part: str):
     records = Counter()
     duplicate_names = []
     with zipfile.ZipFile(path) as archive, path.open("rb") as raw:
+        archive_comment = archive.comment.hex()
         infos = archive.infolist()
         counts = Counter(info.filename for info in infos)
         duplicate_names = sorted(name for name, count in counts.items() if count > 1)
@@ -149,6 +150,22 @@ def zip_record_fingerprints(path: Path, edited_part: str):
             filename_len, extra_len = struct.unpack_from("<HH", local_fixed, 26)
             local_name_and_extra = raw.read(filename_len + extra_len)
             compressed_payload = raw.read(info.compress_size)
+            local_extra = local_name_and_extra[filename_len:]
+            cursor = 0
+            zip64_local = info.file_size > 0xFFFFFFFF or info.compress_size > 0xFFFFFFFF
+            while cursor + 4 <= len(local_extra):
+                field_id, field_size = struct.unpack_from("<HH", local_extra, cursor)
+                cursor += 4
+                if field_id == 0x0001:
+                    zip64_local = True
+                cursor += field_size
+            descriptor = b""
+            if info.flag_bits & 0x08:
+                descriptor_head = raw.read(4)
+                if descriptor_head == b"PK\\x07\\x08":
+                    descriptor = descriptor_head + raw.read(20 if zip64_local else 12)
+                else:
+                    descriptor = descriptor_head + raw.read(16 if zip64_local else 8)
             metadata = {
                 "filename": info.filename,
                 "crc": info.CRC,
@@ -166,10 +183,10 @@ def zip_record_fingerprints(path: Path, edited_part: str):
                 "external_attr": info.external_attr,
                 "volume": info.volume,
             }
-            payload = local_fixed + local_name_and_extra + compressed_payload
+            payload = local_fixed + local_name_and_extra + compressed_payload + descriptor
             fingerprint = hashlib.sha256(payload + json.dumps(metadata, sort_keys=True).encode()).hexdigest()
             records[(info.filename, fingerprint)] += 1
-    return records, duplicate_names
+    return records, duplicate_names, archive_comment
 
 
 def compare_package_parts(source_path: Path, output_path: Path, edited_part: str):
@@ -182,13 +199,14 @@ def compare_package_parts(source_path: Path, output_path: Path, edited_part: str
     changed = sorted(name for name in common_untouched if left[name] != right[name])
     missing = sorted(names_left - names_right)
     added = sorted(names_right - names_left)
-    source_records, source_duplicates = zip_record_fingerprints(source_path, edited_part)
-    output_records, output_duplicates = zip_record_fingerprints(output_path, edited_part)
+    source_records, source_duplicates, source_archive_comment = zip_record_fingerprints(source_path, edited_part)
+    output_records, output_duplicates, output_archive_comment = zip_record_fingerprints(output_path, edited_part)
     missing_records = sorted(name for name, fingerprint in source_records - output_records)
     added_records = sorted(name for name, fingerprint in output_records - source_records)
     changed_records = sorted(set(missing_records) & set(added_records))
     duplicate_names = sorted(set(source_duplicates) | set(output_duplicates))
-    raw_record_pass = not missing_records and not added_records and not duplicate_names
+    archive_comment_pass = source_archive_comment == output_archive_comment
+    raw_record_pass = not missing_records and not added_records and not duplicate_names and archive_comment_pass
     return {
         "sourcePartCount": len(names_left),
         "outputPartCount": len(names_right),
@@ -201,6 +219,7 @@ def compare_package_parts(source_path: Path, output_path: Path, edited_part: str
         "addedUntouchedZipRecords": added_records,
         "changedUntouchedZipRecords": changed_records,
         "duplicateZipEntryNames": duplicate_names,
+        "archiveCommentPass": archive_comment_pass,
         "rawUntouchedZipRecordPass": raw_record_pass,
         "editedWorksheetPart": edited_part,
         "packagePreservationPass": not missing and not added and not changed and raw_record_pass,
