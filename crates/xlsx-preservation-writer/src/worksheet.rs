@@ -311,6 +311,7 @@ struct TargetInfo {
     style: Option<String>,
     shared_string_index: Option<u32>,
     row_inserted: bool,
+    sheet_data_replaced: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -381,6 +382,7 @@ impl TargetState {
             style: self.style,
             shared_string_index,
             row_inserted: false,
+            sheet_data_replaced: false,
         })
     }
 }
@@ -391,7 +393,10 @@ struct Analyzer {
     sheet_data_seen: bool,
     sheet_data_depth: usize,
     sheet_data_open_end: Option<usize>,
+    sheet_data_span: Option<Range<usize>>,
     sheet_data_self_closing: bool,
+    sheet_data_has_attributes: bool,
+    sheet_data_tag_supported: bool,
     sheet_data_last_row_index: Option<u32>,
     sheet_data_last_row_end: Option<usize>,
     sheet_data_insert_before: Option<usize>,
@@ -425,7 +430,10 @@ impl Analyzer {
             sheet_data_seen: false,
             sheet_data_depth: 0,
             sheet_data_open_end: None,
+            sheet_data_span: None,
             sheet_data_self_closing: false,
+            sheet_data_has_attributes: false,
+            sheet_data_tag_supported: false,
             sheet_data_last_row_index: None,
             sheet_data_last_row_end: None,
             sheet_data_insert_before: None,
@@ -721,7 +729,10 @@ impl Analyzer {
                 }
                 self.sheet_data_seen = true;
                 self.sheet_data_open_end = Some(end);
+                self.sheet_data_span = Some(start..end);
                 self.sheet_data_self_closing = self_closing;
+                self.sheet_data_has_attributes = !attrs_raw.trim().is_empty();
+                self.sheet_data_tag_supported = name == "sheetData";
                 if !self_closing {
                     self.sheet_data_depth += 1;
                 }
@@ -1198,6 +1209,7 @@ impl Analyzer {
                         style: None,
                         shared_string_index: None,
                         row_inserted: false,
+                        sheet_data_replaced: false,
                     });
                 }
                 self.current_row = None;
@@ -1237,10 +1249,46 @@ impl Analyzer {
         }
         if self.target_info.is_none() && self.target_row_count == 0 {
             if self.sheet_data_self_closing {
-                return err(
-                    ErrorCode::UnsupportedWorksheet,
-                    "cannot insert a missing worksheet row into self-closing sheetData",
-                );
+                if self.sheet_data_has_attributes || !self.sheet_data_tag_supported {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot replace self-closing sheetData with attributes or a non-standard qualified name",
+                    );
+                }
+                if self.target_column_has_explicit_style {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert into self-closing sheetData when the target column has explicit formatting",
+                    );
+                }
+                if self.target_in_merged_range {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert into self-closing sheetData inside a merged range",
+                    );
+                }
+                if !self
+                    .dimension
+                    .is_some_and(|range| range.contains(self.target))
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert into self-closing sheetData outside the declared worksheet dimension",
+                    );
+                }
+                let span = self.sheet_data_span.clone().ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot locate self-closing sheetData for safe replacement",
+                    )
+                })?;
+                return Ok(TargetInfo {
+                    span,
+                    style: None,
+                    shared_string_index: None,
+                    row_inserted: true,
+                    sheet_data_replaced: true,
+                });
             }
             if !self.sheet_data_rows_ordered {
                 return err(
@@ -1284,6 +1332,7 @@ impl Analyzer {
                 style: None,
                 shared_string_index: None,
                 row_inserted: true,
+                sheet_data_replaced: false,
             });
         }
         self.target_info.ok_or_else(|| {
