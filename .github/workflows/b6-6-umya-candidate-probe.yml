@@ -7,6 +7,7 @@ on:
       - "scripts/b6-6-candidate-evaluation/**"
       - "docs/B6.6-COMPATIBILITY-RESEARCH-TRACKER.md"
       - "testdata/b6-6-corpus/manifest.json"
+      - ".github/workflows/b6-6-umya-candidate-probe.yml"
 
 permissions:
   contents: read
