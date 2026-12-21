@@ -772,7 +772,6 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
     );
 }
 
-
 #[test]
 fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     let root = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#;
