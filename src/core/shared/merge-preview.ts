@@ -194,15 +194,6 @@ function sourceRow(source: SharedDatasetView, rowIndex: number): number {
   return source.lineage?.rowOrigins[rowIndex]?.row ?? rowIndex + 1
 }
 
-function columnOccurrences(columns: readonly string[]): number[] {
-  const counts = new Map<string, number>()
-  return columns.map(name => {
-    const occurrence = (counts.get(name) ?? 0) + 1
-    counts.set(name, occurrence)
-    return occurrence
-  })
-}
-
 function columnKey(name: string, occurrence: number): string {
   return JSON.stringify([name, occurrence]) ?? ''
 }
