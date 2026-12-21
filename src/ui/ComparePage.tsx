@@ -170,6 +170,7 @@ export function ComparePage() {
             Pair columns that identify the same record. Add multiple pairs for a composite key. Columns are
             matched by their selected mapping, not by position.
           </p>
+          {(leftColumns.length === 0 || rightColumns.length === 0) && <p role="alert" className="mt-3 text-sm text-danger">Each dataset needs at least one named, non-synthetic column to use as a comparison key.</p>}
           <div className="mt-3 flex flex-col gap-3">
             {keyMappings.map((mapping, index) => {
               const usedLeft = new Set(keyMappings.filter((_, other) => other !== index).map((item) => item.leftColumnId))
@@ -200,6 +201,7 @@ export function ComparePage() {
             })}
             <div className="flex flex-wrap items-end gap-3">
               <button type="button" className={BTN_SECONDARY} disabled={!canAddKeyPair} onClick={addKeyPair}>Add key pair</button>
+              {keyMappings.length === 16 && <span className="text-xs text-ink-muted">Maximum 16 key pairs.</span>}
               <label className="flex min-w-56 flex-col gap-1 text-sm">Key normalization
                 <select className={FIELD} value={normalization} onChange={(event) => { setNormalization(event.target.value as KeyNormalization); setComparison(null) }}>
                   <option value="exact">Exact (case-sensitive)</option>
