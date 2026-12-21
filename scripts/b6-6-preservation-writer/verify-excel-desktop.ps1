@@ -25,8 +25,8 @@ function Get-Sha256([string]$Path) {
 
 function Get-SheetSignature($Workbook) {
     $items = @()
-    for ($index = 1; $index -le $Workbook.Worksheets.Count; $index++) {
-        $sheet = $Workbook.Worksheets.Item($index)
+    for ($index = 1; $index -le $Workbook.Sheets.Count; $index++) {
+        $sheet = $Workbook.Sheets.Item($index)
         $items += [pscustomobject]@{
             name = [string]$sheet.Name
             visibility = [int]$sheet.Visible
