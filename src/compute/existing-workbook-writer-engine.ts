@@ -47,11 +47,22 @@ export interface ExistingWorkbookWriterEngineOptions {
   readonly initializationTimeoutMs?: number
 }
 
+function trustedWasmModuleUrl(value: string): string {
+  const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin
+  const url = new URL(value, origin)
+  if (url.origin !== origin || !url.pathname.endsWith('/pkg/preservation_writer.js')) {
+    throw new ExistingWorkbookWriterError(
+      'writer-module-url-invalid',
+      'The preservation WASM module must be loaded from this application origin and its /pkg path.',
+    )
+  }
+  return url.href
+}
+
 function defaultWasmModuleUrl(): string {
   const base = import.meta.env.BASE_URL || '/'
-  const origin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin
   const normalizedBase = base.endsWith('/') ? base : `${base}/`
-  return new URL(`${normalizedBase}pkg/preservation_writer.js`, origin).href
+  return trustedWasmModuleUrl(`${normalizedBase}pkg/preservation_writer.js`)
 }
 
 function createModuleWorker(): Worker {
@@ -90,7 +101,7 @@ export class ExistingWorkbookWriterEngine {
       isExistingWorkbookWritebackEnabled() ||
       (import.meta.env.MODE === 'test' && options.enableForTests === true)
     this.createWorker = options.createWorker ?? createModuleWorker
-    this.wasmModuleUrl = options.wasmModuleUrl ?? defaultWasmModuleUrl()
+    this.wasmModuleUrl = trustedWasmModuleUrl(options.wasmModuleUrl ?? defaultWasmModuleUrl())
     this.initializationTimeoutMs = options.initializationTimeoutMs ?? 30_000
   }
 
