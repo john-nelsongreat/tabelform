@@ -699,7 +699,6 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
     );
 }
 
-
 #[test]
 fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
     let source = feature_workbook();
