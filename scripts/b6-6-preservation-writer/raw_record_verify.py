@@ -770,6 +770,10 @@ def verify_raw_preservation(
     worksheet_diff = None
     independent_zip_pass = False
     source_target_present = None
+    output_target_present = None
+    source_row_was_present = None
+    source_row_tag = None
+    source_sheet_data_tag = None
     if source_edited is None:
         edited_entry_issues.append("edited part missing from source")
     if output_edited is None:
