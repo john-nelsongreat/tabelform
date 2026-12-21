@@ -139,8 +139,14 @@ try {
             $record.outputCheck = $outputCheck
 
             $outputWorkbook.Activate()
-            $outputWorkbook.Worksheets.Item([string]$entry.sheet).Activate()
-            $outputWorkbook.Worksheets.Item([string]$entry.sheet).Range([string]$entry.cell).Select()
+            $targetSheetInfo = @($outputCheck.sheetSignature | Where-Object { $_.name -ceq [string]$entry.sheet })[0]
+            if ($targetSheetInfo.visibility -eq -1) {
+                $outputWorkbook.Worksheets.Item([string]$entry.sheet).Activate()
+                $outputWorkbook.Worksheets.Item([string]$entry.sheet).Range([string]$entry.cell).Select()
+            }
+            else {
+                Write-Host ("Target worksheet {0} is hidden (visibility={1}); it will not be forcibly unhidden." -f $entry.sheet, $targetSheetInfo.visibility)
+            }
             if ($Interactive) {
                 $answer = Read-Host "Review $($entry.id) in Excel. Confirm no repair/recovery warning and no unexpected visual change? Enter Y to accept"
                 if ($answer -notmatch "^(Y|YES)$") {
