@@ -18,11 +18,11 @@ describe('JoinPage', () => {
     await act(async () => { fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
       target: { files: [csvFile('left.csv', 'id,value\n1,L1\n1,L2\n2,L3\n')] },
     }) })
+    await waitFor(() => expect(screen.getByText('left.csv · 3 rows')).toBeInTheDocument())
     await act(async () => { fireEvent.change(screen.getByLabelText('Right CSV dataset'), {
       target: { files: [csvFile('right.csv', 'id,value\n1,R1\n3,R3\n')] },
     }) })
 
-    await waitFor(() => expect(screen.getByText('left.csv · 3 rows')).toBeInTheDocument())
     await waitFor(() => expect(screen.getByText('right.csv · 2 rows')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Create joined dataset' })).not.toBeInTheDocument()
 
