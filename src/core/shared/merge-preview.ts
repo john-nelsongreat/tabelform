@@ -536,6 +536,8 @@ export function executeMerge(
       const rightValue = rightIndex < 0 ? '' : joinedRow[rightIndex] ?? ''
       if (column.sourceSide === 'left') return leftValue
       if (column.sourceSide === 'right') return rightValue
+      if (!hasLeft) return rightValue
+      if (!hasRight) return leftValue
       if (leftValue === rightValue) return leftValue
       return options.conflictPolicy === 'prefer-right' ? rightValue : leftValue
     })
