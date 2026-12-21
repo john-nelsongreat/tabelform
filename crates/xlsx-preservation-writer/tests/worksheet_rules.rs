@@ -771,3 +771,41 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
             .sheets
     );
 }
+
+#[test]
+fn mce_ignorable_prefixes_must_be_bound_in_scope() {
+    let root = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#;
+    let data = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#;
+
+    let unbound_root = simple_sheet(data).replace(
+        root,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x14">"#,
+    );
+    let source = build_workbook(&unbound_root);
+    assert_eq!(
+        edit_error(&source, "Data", "A1", CellValue::Number(2.0)).code(),
+        ErrorCode::UnsupportedWorksheet
+    );
+
+    let bound_root = simple_sheet(data).replace(
+        root,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="urn:x14" mc:Ignorable="x14">"#,
+    );
+    let source = build_workbook(&bound_root);
+    let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
+    let worksheet = String::from_utf8(
+        read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml"),
+    )
+    .unwrap();
+    assert!(worksheet.contains(r#"mc:Ignorable="x14""#));
+
+    let unbound_nested = simple_sheet(data).replace(
+        "</worksheet>",
+        r#"<extLst xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="x14"><ext uri="urn:test"/></extLst></worksheet>"#,
+    );
+    let source = build_workbook(&unbound_nested);
+    assert_eq!(
+        edit_error(&source, "Data", "A1", CellValue::Number(2.0)).code(),
+        ErrorCode::UnsupportedWorksheet
+    );
+}
