@@ -34,6 +34,7 @@ export interface MergeError {
     | 'conflicting-column-renames'
     | 'duplicate-key-conflicts'
     | 'conflicting-values'
+    | 'missing-source-column'
   message: string
 }
 
@@ -537,8 +538,6 @@ export function executeMerge(
     return { ok: false, errors: prepared.preview.blockers }
   }
 
-  const leftColumnIndex = (columnId: string): number => left.view.kinds.findIndex(kind => kind.columnId === columnId)
-  const rightColumnIndex = (columnId: string): number => right.view.kinds.findIndex(kind => kind.columnId === columnId)
   const rows: string[][] = []
   const rowOrigins: JoinedRowOrigin[] = []
   const emittedRightRows = new Set<number>()
@@ -546,11 +545,9 @@ export function executeMerge(
   const emit = (leftRowIndex: number | null, rightRowIndex: number | null) => {
     const leftRow = leftRowIndex === null ? [] : left.view.rows[leftRowIndex] ?? []
     const rightRow = rightRowIndex === null ? [] : right.view.rows[rightRowIndex] ?? []
-    const output = prepared.preview.columns.map(column => {
-      const leftIndex = column.leftColumnId === null ? -1 : leftColumnIndex(column.leftColumnId)
-      const rightIndex = column.rightColumnId === null ? -1 : rightColumnIndex(column.rightColumnId)
-      const leftValue = leftIndex < 0 ? '' : leftRow[leftIndex] ?? ''
-      const rightValue = rightIndex < 0 ? '' : rightRow[rightIndex] ?? ''
+    const output = prepared.columns.map(({ column, leftIndex, rightIndex }) => {
+      const leftValue = leftIndex === null ? '' : leftRow[leftIndex] ?? ''
+      const rightValue = rightIndex === null ? '' : rightRow[rightIndex] ?? ''
       if (column.sourceSide === 'key') return leftRowIndex === null ? rightValue : leftValue
       if (column.sourceSide === 'left') return leftValue
       if (column.sourceSide === 'right') return rightValue
@@ -598,10 +595,10 @@ export function executeMerge(
     }
   }
 
-  const kinds: ColumnKind[] = prepared.preview.columns.map(column => {
+  const kinds: ColumnKind[] = prepared.columns.map(({ column, leftIndex, rightIndex }) => {
     if (column.sourceSide === 'key' || column.sourceSide === 'both') {
-      const leftKind = left.view.kinds.find(kind => kind.columnId === column.leftColumnId)!
-      const rightKind = right.view.kinds.find(kind => kind.columnId === column.rightColumnId)!
+      const leftKind = left.view.kinds[leftIndex!]!
+      const rightKind = right.view.kinds[rightIndex!]!
       return {
         columnId: column.id,
         kind: column.kind,
@@ -611,8 +608,8 @@ export function executeMerge(
       }
     }
     const source = column.sourceSide === 'left' ? left : right
-    const sourceId = column.sourceSide === 'left' ? column.leftColumnId : column.rightColumnId
-    return { ...source.view.kinds.find(kind => kind.columnId === sourceId)!, columnId: column.id }
+    const sourceIndex = column.sourceSide === 'left' ? leftIndex : rightIndex
+    return { ...source.view.kinds[sourceIndex!]!, columnId: column.id }
   })
   const dataset: MergedDataset = {
     id: 'merged-' + left.view.id + '-' + right.view.id,
