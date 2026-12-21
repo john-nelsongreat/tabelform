@@ -17,6 +17,7 @@ import type { Column, Dataset } from '../core/types.ts'
 import { nextRevision } from '../compute/revisions.ts'
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD } from './styles'
 import { useComputeEngine } from './compute/compute-engine-context'
+import { downloadBytes } from './download'
 
 interface LoadedDataset {
   name: string
@@ -197,6 +198,18 @@ export function JoinPage() {
     setResult(next)
     setError(next.ok ? null : next.errors.map((item) => item.message).join(' '))
     setDownloadNotice(null)
+  }
+
+  function downloadJoinLineage() {
+    if (result === null || !result.ok || left === null || right === null) return
+    const bytes = new TextEncoder().encode(JSON.stringify({
+      joinType: result.preview.joinType,
+      leftSource: { fileName: left.name, datasetRows: left.dataset.rows.length },
+      rightSource: { fileName: right.name, datasetRows: right.dataset.rows.length },
+      rowSources: result.rowSources,
+    }, null, 2))
+    downloadBytes(bytes, 'joined-dataset-lineage.json', 'application/json;charset=utf-8')
+    setDownloadNotice('Downloaded joined-dataset-lineage.json with left/right source-row references.')
   }
 
   function downloadJoinedCsv() {
@@ -388,7 +401,10 @@ export function JoinPage() {
           <section role="status" aria-label="Joined dataset summary" className={CARD}>
             <h2 className="text-lg font-semibold text-ink">Joined dataset preview</h2>
             <p className="mt-1 text-sm text-ink-muted">{formatCount(result.dataset.rows.length)} output rows · {formatCount(result.dataset.columns.length)} output columns</p>
-            <button type="button" className={BTN_PRIMARY + ' mt-4'} onClick={downloadJoinedCsv}>Download joined CSV</button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" className={BTN_PRIMARY} onClick={downloadJoinedCsv}>Download joined CSV</button>
+              <button type="button" className={BTN_SECONDARY} onClick={downloadJoinLineage}>Download row lineage JSON</button>
+            </div>
             {downloadNotice !== null && <p role="status" className="mt-2 text-sm text-ink-muted">{downloadNotice}</p>}
           </section>
           <section className={CARD} aria-labelledby="join-sample-heading">
