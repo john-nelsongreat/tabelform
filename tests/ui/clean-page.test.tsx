@@ -121,8 +121,9 @@ describe('cleaning workspace empty state', () => {
     expect(explanation.textContent).not.toMatch(/coming soon/i)
 
     const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(1)
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/recipes'])
+    expect(links).toHaveLength(2)
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/append', '/recipes'])
+    expect(screen.getByRole('link', { name: 'Append datasets' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Saved recipes' })).toBeInTheDocument()
   })
 
