@@ -330,7 +330,7 @@ export function JoinPage() {
             <label className={FIELD}>
               <span>Left CSV dataset</span>
               <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} disabled={reading} />
-              {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
+              {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} {left.view.rowCount === 1 ? 'row' : 'rows'}</small>}
               {leftWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
             </label>
           </div>
@@ -346,7 +346,7 @@ export function JoinPage() {
             <label className={FIELD}>
               <span>Right CSV dataset</span>
               <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} disabled={reading} />
-              {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
+              {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} {right.view.rowCount === 1 ? 'row' : 'rows'}</small>}
               {rightWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
             </label>
           </div>
