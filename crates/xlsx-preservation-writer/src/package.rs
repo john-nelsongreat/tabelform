@@ -729,8 +729,6 @@ fn verify_reopened_batch(
         {
             let patch = WorksheetPatch {
                 new_xml: expected_bytes.to_vec(),
-                old_span: 0..0,
-                replacement_len: expected_bytes.len(),
                 shared_string_index: None,
             };
             verify_changed_entry(original, reopened, before, after, &patch, limits, cancel)?;
