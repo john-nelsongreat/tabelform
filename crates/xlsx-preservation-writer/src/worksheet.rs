@@ -188,6 +188,9 @@ fn parse_range(raw: &str) -> Result<CellRange> {
 enum NodeKind {
     Worksheet,
     SheetData,
+    Dimension,
+    Cols,
+    Col,
     Row,
     Cell,
     Is,
@@ -214,19 +217,19 @@ fn map_element(name: &str) -> Option<NodeKind> {
         "f" => NodeKind::F,
         "mergeCells" => NodeKind::MergeCells,
         "mergeCell" => NodeKind::MergeCell,
+        "dimension" => NodeKind::Dimension,
+        "cols" => NodeKind::Cols,
+        "col" => NodeKind::Col,
         "sheetPr"
         | "tabColor"
         | "outlinePr"
         | "pageSetUpPr"
-        | "dimension"
         | "sheetViews"
         | "sheetView"
         | "pane"
         | "selection"
         | "pivotSelection"
         | "sheetFormatPr"
-        | "cols"
-        | "col"
         | "sheetCalcPr"
         | "sheetProtection"
         | "protectedRanges"
@@ -386,6 +389,15 @@ struct Analyzer {
     sheet_data_seen: bool,
     sheet_data_depth: usize,
     current_row: Option<u32>,
+    current_row_open_end: Option<usize>,
+    current_row_insert_before: Option<usize>,
+    current_row_last_cell_end: Option<usize>,
+    current_row_last_col: Option<u32>,
+    current_row_ordered: bool,
+    current_row_insert_allowed: bool,
+    target_row_count: usize,
+    dimension: Option<CellRange>,
+    target_column_has_explicit_style: bool,
     current_cell: Option<CellRef>,
     target_state: Option<TargetState>,
     target_info: Option<TargetInfo>,
@@ -404,6 +416,15 @@ impl Analyzer {
             sheet_data_seen: false,
             sheet_data_depth: 0,
             current_row: None,
+            current_row_open_end: None,
+            current_row_insert_before: None,
+            current_row_last_cell_end: None,
+            current_row_last_col: None,
+            current_row_ordered: true,
+            current_row_insert_allowed: true,
+            target_row_count: 0,
+            dimension: None,
+            target_column_has_explicit_style: false,
             current_cell: None,
             target_state: None,
             target_info: None,
@@ -595,6 +616,80 @@ impl Analyzer {
 
         match kind {
             NodeKind::Worksheet => {}
+            NodeKind::Dimension => {
+                if parent != Some(NodeKind::Worksheet) || self.dimension.is_some() {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "dimension is not a unique worksheet child",
+                    );
+                }
+                let reference = find_attr_owned(attrs_raw, "ref")?.ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "worksheet dimension is missing ref",
+                    )
+                })?;
+                self.dimension = Some(parse_range(&reference)?);
+            }
+            NodeKind::Cols => {
+                if parent != Some(NodeKind::Worksheet) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cols is not a worksheet child",
+                    );
+                }
+            }
+            NodeKind::Col => {
+                if parent != Some(NodeKind::Cols) || !self_closing {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "column definitions must be empty children of cols",
+                    );
+                }
+                if let Some(style_raw) = find_attr_owned(attrs_raw, "style")? {
+                    let style = style_raw.parse::<u32>().map_err(|_| {
+                        PreservationError::new(
+                            ErrorCode::UnsupportedWorksheet,
+                            "column style index is invalid",
+                        )
+                    })?;
+                    if style > 0 {
+                        let min_raw = find_attr_owned(attrs_raw, "min")?.ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column definition is missing min",
+                            )
+                        })?;
+                        let max_raw = find_attr_owned(attrs_raw, "max")?.ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column definition is missing max",
+                            )
+                        })?;
+                        let min = min_raw.parse::<u32>().map_err(|_| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column min is invalid",
+                            )
+                        })?;
+                        let max = max_raw.parse::<u32>().map_err(|_| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column max is invalid",
+                            )
+                        })?;
+                        if min == 0 || min > max || max > 16_384 {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column range is invalid",
+                            );
+                        }
+                        if self.target.col >= min && self.target.col <= max {
+                            self.target_column_has_explicit_style = true;
+                        }
+                    }
+                }
+            }
             NodeKind::SheetData => {
                 if parent != Some(NodeKind::Worksheet) {
                     return err(
@@ -625,6 +720,30 @@ impl Analyzer {
                     Some(value) => Some(parse_row_index(value)?),
                     None => None,
                 };
+                self.current_row_open_end = Some(end);
+                self.current_row_insert_before = None;
+                self.current_row_last_cell_end = None;
+                self.current_row_last_col = None;
+                self.current_row_ordered = true;
+                let row_style = find_attr_owned(attrs_raw, "s")?.is_some();
+                let custom_format =
+                    find_attr_owned(attrs_raw, "customFormat")?.is_some_and(|value| value != "0");
+                self.current_row_insert_allowed = !row_style && !custom_format && !self_closing;
+                if self.current_row == Some(self.target.row) {
+                    self.target_row_count += 1;
+                    if self.target_row_count > 1 {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            format!("worksheet contains duplicate row {}", self.target.row),
+                        );
+                    }
+                    if self_closing {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a target cell into a self-closing row",
+                        );
+                    }
+                }
             }
             NodeKind::Cell => {
                 if parent != Some(NodeKind::Row) {
@@ -645,6 +764,20 @@ impl Analyzer {
                         ErrorCode::UnsupportedWorksheet,
                         format!("cell {raw_ref} is in row {row}"),
                     );
+                }
+                if self.current_row == Some(self.target.row) {
+                    if let Some(previous_col) = self.current_row_last_col
+                        && cell_ref.col <= previous_col
+                    {
+                        self.current_row_ordered = false;
+                    }
+                    if cell_ref.col > self.target.col && self.current_row_insert_before.is_none() {
+                        self.current_row_insert_before = Some(start);
+                    }
+                    if self_closing {
+                        self.current_row_last_col = Some(cell_ref.col);
+                        self.current_row_last_cell_end = Some(end);
+                    }
                 }
                 let is_target = cell_ref == self.target;
                 if is_target {
@@ -936,23 +1069,89 @@ impl Analyzer {
         self.namespace_stack.pop();
         match kind {
             NodeKind::Cell => {
-                if let Some(cell_ref) = self.current_cell.take()
-                    && cell_ref == self.target
-                {
-                    let state = self.target_state.take().ok_or_else(|| {
-                        PreservationError::new(
-                            ErrorCode::UnsupportedWorksheet,
-                            "missing target cell state",
-                        )
-                    })?;
-                    self.target_info = Some(state.finish(end)?);
+                if let Some(cell_ref) = self.current_cell.take() {
+                    if self.current_row == Some(self.target.row) && cell_ref.row == self.target.row
+                    {
+                        if let Some(previous_col) = self.current_row_last_col
+                            && cell_ref.col <= previous_col
+                        {
+                            self.current_row_ordered = false;
+                        }
+                        self.current_row_last_col = Some(cell_ref.col);
+                        self.current_row_last_cell_end = Some(end);
+                    }
+                    if cell_ref == self.target {
+                        let state = self.target_state.take().ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "missing target cell state",
+                            )
+                        })?;
+                        self.target_info = Some(state.finish(end)?);
+                    }
                 }
             }
             NodeKind::Is => {
                 self.is_state = None;
             }
             NodeKind::Row => {
+                if self.current_row == Some(self.target.row) && self.target_info.is_none() {
+                    if !self.current_row_insert_allowed {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing target cell into a row with explicit row formatting",
+                        );
+                    }
+                    if !self.current_row_ordered {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing target cell into a row with non-ascending cell references",
+                        );
+                    }
+                    if self.target_column_has_explicit_style {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing target cell into a column with explicit column formatting",
+                        );
+                    }
+                    if self.target_row_count != 1 {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a target cell into an ambiguous worksheet row",
+                        );
+                    }
+                    if !self
+                        .dimension
+                        .is_some_and(|range| range.contains(self.target))
+                    {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing target cell outside the declared worksheet dimension",
+                        );
+                    }
+                    let offset = self
+                        .current_row_insert_before
+                        .or(self.current_row_last_cell_end)
+                        .or(self.current_row_open_end)
+                        .ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "cannot determine a safe target-cell insertion point",
+                            )
+                        })?;
+                    self.target_info = Some(TargetInfo {
+                        span: offset..offset,
+                        style: None,
+                        shared_string_index: None,
+                    });
+                }
                 self.current_row = None;
+                self.current_row_open_end = None;
+                self.current_row_insert_before = None;
+                self.current_row_last_cell_end = None;
+                self.current_row_last_col = None;
+                self.current_row_ordered = true;
+                self.current_row_insert_allowed = true;
             }
             NodeKind::SheetData => {
                 self.sheet_data_depth = self.sheet_data_depth.saturating_sub(1);
@@ -1365,8 +1564,9 @@ pub(crate) fn verify_batch_patch(
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     for (cell_ref, value) in edits {
-        let original = analyze_worksheet(original_xml, parse_cell_ref(cell_ref)?)?;
-        let patched = analyze_worksheet(patched_xml, parse_cell_ref(cell_ref)?)?;
+        let parsed_ref = parse_cell_ref(cell_ref)?;
+        let original = analyze_worksheet(original_xml, parsed_ref)?;
+        let patched = analyze_worksheet(patched_xml, parsed_ref)?;
         if original.style != patched.style {
             return err(
                 ErrorCode::ReopenValidation,
@@ -1380,12 +1580,25 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
-        original_spans.push((cell_ref.clone(), original.span));
-        patched_spans.push((cell_ref.clone(), patched.span));
+        original_spans.push((
+            parsed_ref.row,
+            parsed_ref.col,
+            cell_ref.clone(),
+            original.span,
+        ));
+        patched_spans.push((
+            parsed_ref.row,
+            parsed_ref.col,
+            cell_ref.clone(),
+            patched.span,
+        ));
     }
 
-    original_spans.sort_by_key(|(_, span)| span.start);
-    patched_spans.sort_by_key(|(_, span)| span.start);
+    // Missing cells in the same row can share a zero-width insertion offset in the
+    // source XML. Break those ties by numeric row/column order so the source spans
+    // align with the actual order of the inserted cells, independent of request order.
+    original_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
+    patched_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     if original_spans.len() != patched_spans.len() {
         return err(
             ErrorCode::ReopenValidation,
@@ -1395,7 +1608,7 @@ pub(crate) fn verify_batch_patch(
 
     let mut original_cursor = 0_usize;
     let mut patched_cursor = 0_usize;
-    for ((original_cell, original_span), (patched_cell, patched_span)) in
+    for ((_, _, original_cell, original_span), (_, _, patched_cell, patched_span)) in
         original_spans.iter().zip(&patched_spans)
     {
         if original_cell != patched_cell
@@ -1497,6 +1710,192 @@ mod tests {
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{MAIN_NS}\"><sheetData>{sheet_data}</sheetData></worksheet>"
         )
         .into_bytes()
+    }
+
+    #[test]
+    fn inserts_missing_cell_in_sorted_position_within_existing_row() {
+        let xml = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c><c r=\"C1\"><v>3</v></c></row></sheetData></worksheet>"
+        );
+        let patch = patch_worksheet(
+            xml.as_bytes(),
+            "A1",
+            &CellValue::Number(1.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(patch.new_xml).unwrap();
+        assert!(output.contains(
+            "<row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>2</v></c><c r=\"C1\"><v>3</v></c></row>"
+        ));
+        assert!(output.contains("<dimension ref=\"A1:C1\"/>"));
+    }
+
+    #[test]
+    fn appends_missing_cell_and_inserts_into_empty_existing_row() {
+        let append = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        let appended = patch_worksheet(
+            append.as_bytes(),
+            "C1",
+            &CellValue::Text("tail".to_owned()),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert!(String::from_utf8(appended.new_xml)
+            .unwrap()
+            .contains("<c r=\"B1\"><v>2</v></c><c r=\"C1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">tail</t></is></c>"));
+
+        let empty = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:A1\"/><sheetData><row r=\"1\"></row></sheetData></worksheet>"
+        );
+        let inserted = patch_worksheet(
+            empty.as_bytes(),
+            "A1",
+            &CellValue::Boolean(true),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert!(
+            String::from_utf8(inserted.new_xml)
+                .unwrap()
+                .contains("<row r=\"1\"><c r=\"A1\" t=\"b\"><v>1</v></c></row>")
+        );
+    }
+
+    #[test]
+    fn refuses_unsafe_missing_cell_insertion_cases() {
+        let missing_row = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B2\"/><sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let no_dimension = minimal_sheet(r#"<row r="1"><c r="B1"><v>2</v></c></row>"#);
+        assert_eq!(
+            patch_worksheet(
+                &no_dimension,
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let styled_row = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" s=\"2\" customFormat=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &styled_row.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let unordered_row = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &unordered_row.into_bytes(),
+                "C1",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"B1:C1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &outside_dimension.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn refuses_missing_cell_in_column_with_explicit_style() {
+        let xml = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><cols><col min=\"1\" max=\"1\" width=\"10\" style=\"1\"/></cols><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &xml.into_bytes(),
+                "A1",
+                &CellValue::Text("new".to_owned()),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn batch_verification_accepts_missing_cell_insertion() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Number(1.0);
+        let patch = patch_worksheet(&original, "A1", &value, &Limits::default()).unwrap();
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("A1"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn batch_verification_accepts_multiple_missing_cells_in_one_row_in_any_request_order() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"C1\"><v>3</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value_b = CellValue::Text("b".to_owned());
+        let value_a = CellValue::Text("a".to_owned());
+        let first = patch_worksheet(&original, "B1", &value_b, &Limits::default()).unwrap();
+        let second = patch_worksheet(&first.new_xml, "A1", &value_a, &Limits::default()).unwrap();
+        verify_batch_patch(
+            &original,
+            &second.new_xml,
+            &[(String::from("B1"), value_b), (String::from("A1"), value_a)],
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(second.new_xml).unwrap();
+        assert!(output.contains(
+            "<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">a</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">b</t></is></c><c r=\"C1\"><v>3</v></c></row>"
+        ));
     }
 
     #[test]

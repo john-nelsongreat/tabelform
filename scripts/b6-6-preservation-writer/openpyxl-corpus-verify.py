@@ -126,11 +126,16 @@ def main() -> int:
             if name == target_sheet:
                 left_coordinates.discard(target_cell)
                 right_coordinates.discard(target_cell)
+                source_target_present = target_cell in left_cells
                 source_target, output_target = left[target_cell], right[target_cell]
+                result["sourceTargetCellPresent"] = source_target_present
                 if output_target.value != args.edit_value:
                     errors.append(f"{name}!{target_cell}: edited value differs from requested value")
-                if source_target._style != output_target._style:
-                    errors.append(f"{name}!{target_cell}: target cell style changed")
+                if source_target_present:
+                    if source_target._style != output_target._style:
+                        errors.append(f"{name}!{target_cell}: target cell style changed")
+                elif output_target._style is not None and any(output_target._style):
+                    errors.append(f"{name}!{target_cell}: inserted target cell acquired a non-default style")
                 if (source_target.hyperlink.target if source_target.hyperlink else None) != (output_target.hyperlink.target if output_target.hyperlink else None):
                     errors.append(f"{name}!{target_cell}: target hyperlink changed")
                 if (source_target.comment.text if source_target.comment else None) != (output_target.comment.text if output_target.comment else None):
