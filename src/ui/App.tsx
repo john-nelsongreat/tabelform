@@ -4,6 +4,7 @@ import {
   FolderOpen,
   House,
   ListChecks,
+  Layers,
   Menu,
   Moon,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
+import { AppendPage } from './AppendPage'
 import { CleanPage } from './CleanPage'
 import { CleaningSessionProvider } from './cleaning-session'
 import { ComputeEngineProvider } from './compute/ComputeEngineProvider'
@@ -45,6 +47,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/import': 'Import - Tabelform',
   '/excel': 'Import Excel - Tabelform',
   '/clean': 'Cleaning - Tabelform',
+  '/append': 'Append datasets - Tabelform',
   '/recipes': 'Recipes - Tabelform',
   '/projects': 'Projects - Tabelform',
 }
@@ -85,6 +88,7 @@ const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
+  { to: '/append', label: 'Append', icon: Layers, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
@@ -123,6 +127,7 @@ function RoutedContent() {
         <Route path="/import" element={<CsvImportRoute />} />
         <Route path="/excel" element={<ExcelImportRoute />} />
         <Route path="/clean" element={<CleanPage />} />
+        <Route path="/append" element={<AppendPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
