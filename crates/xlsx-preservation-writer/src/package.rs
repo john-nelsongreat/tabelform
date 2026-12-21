@@ -80,6 +80,7 @@ pub struct EditReport {
     pub edited_sheet_id: u32,
     pub edited_sheet_state: String,
     pub edited_part: String,
+    pub shared_strings_part: Option<String>,
     pub edited_cell: String,
     pub value_kind: &'static str,
     pub untouched_local_records_byte_identical: usize,
@@ -97,7 +98,7 @@ pub struct EditOutput {
 impl EditReport {
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"ok\":true,\"sourceBytes\":{},\"outputBytes\":{},\"sourceEntries\":{},\"outputEntries\":{},\"sourceZip64\":{},\"outputZip64\":{},\"archiveCommentPreserved\":{},\"editedSheet\":\"{}\",\"editedSheetId\":{},\"editedSheetState\":\"{}\",\"editedPart\":\"{}\",\"editedCell\":\"{}\",\"valueKind\":\"{}\",\"untouchedLocalRecordsByteIdentical\":{},\"untouchedCentralRecordsPreservedExceptOffsets\":{},\"editedWorksheetOutsideCellByteIdentical\":{},\"patchedWorksheetExpandedBytes\":{}}}",
+            "{{\"ok\":true,\"sourceBytes\":{},\"outputBytes\":{},\"sourceEntries\":{},\"outputEntries\":{},\"sourceZip64\":{},\"outputZip64\":{},\"archiveCommentPreserved\":{},\"editedSheet\":\"{}\",\"editedSheetId\":{},\"editedSheetState\":\"{}\",\"editedPart\":\"{}\",\"sharedStringsPart\":\"{}\",\"editedCell\":\"{}\",\"valueKind\":\"{}\",\"untouchedLocalRecordsByteIdentical\":{},\"untouchedCentralRecordsPreservedExceptOffsets\":{},\"editedWorksheetOutsideCellByteIdentical\":{},\"patchedWorksheetExpandedBytes\":{}}}",
             self.source_bytes,
             self.output_bytes,
             self.source_entries,
@@ -109,6 +110,7 @@ impl EditReport {
             self.edited_sheet_id,
             json_escape(&self.edited_sheet_state),
             json_escape(&self.edited_part),
+            json_escape(self.shared_strings_part.as_deref().unwrap_or("")),
             json_escape(&self.edited_cell),
             json_escape(self.value_kind),
             self.untouched_local_records_byte_identical,
@@ -229,13 +231,61 @@ pub fn edit_workbook_cell(
         );
     }
     let replacement_canonical = sheet.part.clone();
-    let output = zip::rebuild_with_replacement(
+    let mut output = zip::rebuild_with_replacement(
         &archive,
         &replacement_canonical,
         &patch.new_xml,
         limits,
         cancel,
     )?;
+
+    let updated_shared_strings = if let Some(shared_index) = patch.shared_string_index {
+        let shared_part = package_before.shared_strings_part.as_ref().ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::SharedStringCell,
+                "shared-string target has no workbook sharedStrings relationship",
+            )
+        })?;
+        let shared_entry = archive
+            .entry_by_canonical_name(shared_part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::SharedStringCell,
+                    "sharedStrings relationship points to a missing package part",
+                )
+            })?;
+        let shared_xml = zip::expand_entry(&archive, shared_entry, limits, cancel)?;
+        let updated_xml =
+            crate::shared_strings::decrement_reference_count(&shared_xml, shared_index)?;
+        if updated_xml.len() as u64 > limits.max_part_expanded_bytes {
+            return err(
+                ErrorCode::LimitExceeded,
+                "updated sharedStrings part exceeds the expanded-part limit",
+            );
+        }
+
+        // Rebuild the worksheet first, then patch the sharedStrings part in that
+        // validated intermediate archive. Neither intermediate byte buffer is
+        // exposed; the final two-part package is returned only after full reopen.
+        let intermediate = zip::parse_and_validate(&output, limits, cancel)?;
+        let intermediate_package = opc::validate_package(&intermediate, limits, cancel)?;
+        if intermediate_package.shared_strings_part.as_deref() != Some(shared_part.as_str()) {
+            return err(
+                ErrorCode::ReopenValidation,
+                "sharedStrings relationship changed during worksheet rebuild",
+            );
+        }
+        output = zip::rebuild_with_replacement(
+            &intermediate,
+            shared_part,
+            &updated_xml,
+            limits,
+            cancel,
+        )?;
+        Some((shared_part.clone(), updated_xml))
+    } else {
+        None
+    };
 
     let reopened = zip::parse_and_validate(&output, limits, cancel)?;
     let package_after = opc::validate_package(&reopened, limits, cancel)?;
@@ -248,6 +298,9 @@ pub fn edit_workbook_cell(
         &patch,
         request,
         &original_sheet_xml,
+        updated_shared_strings
+            .as_ref()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice())),
         limits,
         cancel,
     )?;
@@ -263,6 +316,9 @@ pub fn edit_workbook_cell(
         edited_sheet_id: sheet.sheet_id,
         edited_sheet_state: sheet.state.clone(),
         edited_part: sheet.part.clone(),
+        shared_strings_part: updated_shared_strings
+            .as_ref()
+            .map(|(part, _)| part.clone()),
         edited_cell: request.cell_ref.to_ascii_uppercase(),
         value_kind: request.value.kind(),
         untouched_local_records_byte_identical: verified.untouched_local_records,
@@ -544,12 +600,14 @@ fn verify_reopened(
     patch: &WorksheetPatch,
     request: &EditRequest,
     original_sheet_xml: &[u8],
+    additional_changed: Option<(&str, &[u8])>,
     limits: &Limits,
     cancel: &dyn Cancellation,
 ) -> Result<VerifiedOutput> {
     check_cancel(cancel)?;
     if package_before.workbook_part != package_after.workbook_part
         || package_before.sheets != package_after.sheets
+        || package_before.shared_strings_part != package_after.shared_strings_part
     {
         return err(
             ErrorCode::ReopenValidation,
@@ -597,6 +655,7 @@ fn verify_reopened(
     }
 
     let mut edited_index = None;
+    let mut additional_index = None;
     for index in 0..original.entries.len() {
         check_cancel(cancel)?;
         let before = &original.entries[index];
@@ -613,6 +672,24 @@ fn verify_reopened(
         if before.canonical_name == edited_sheet.part {
             edited_index = Some(index);
             verify_changed_entry(original, reopened, before, after, patch, limits, cancel)?;
+        } else if additional_changed.is_some_and(|(part, _)| before.canonical_name == part) {
+            additional_index = Some(index);
+            let (_, expected_bytes) = additional_changed.expect("additional part was matched");
+            let additional_patch = WorksheetPatch {
+                new_xml: expected_bytes.to_vec(),
+                old_span: 0..0,
+                replacement_len: expected_bytes.len(),
+                shared_string_index: None,
+            };
+            verify_changed_entry(
+                original,
+                reopened,
+                before,
+                after,
+                &additional_patch,
+                limits,
+                cancel,
+            )?;
         } else {
             let before_local = &original.source[before.local.offset..before.local.record_end];
             let after_local = &reopened.source[after.local.offset..after.local.record_end];
@@ -648,6 +725,12 @@ fn verify_reopened(
         )
     })?;
     let _ = edited_index;
+    if additional_changed.is_some() && additional_index.is_none() {
+        return err(
+            ErrorCode::ReopenValidation,
+            "additional edited package part disappeared from the reopened archive",
+        );
+    }
 
     // Re-open the edited worksheet XML directly and assert that patching it again is byte-idempotent.
     let edited_after = reopened
@@ -688,9 +771,10 @@ fn verify_reopened(
         );
     }
 
+    let changed_part_count = if additional_changed.is_some() { 2 } else { 1 };
     Ok(VerifiedOutput {
-        untouched_local_records: original.entries.len().saturating_sub(1),
-        untouched_central_records: original.entries.len().saturating_sub(1),
+        untouched_local_records: original.entries.len().saturating_sub(changed_part_count),
+        untouched_central_records: original.entries.len().saturating_sub(changed_part_count),
         archive_comment_preserved,
         worksheet_outside_cell: outside,
     })

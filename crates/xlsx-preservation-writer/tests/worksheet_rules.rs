@@ -714,3 +714,66 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
         "failed batch changed its source"
     );
 }
+
+#[test]
+fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
+    let source = feature_workbook();
+    let original = source.clone();
+    let output = edit_output(
+        &source,
+        "Data",
+        "A1",
+        CellValue::Text("replacement shared value".to_owned()),
+    );
+
+    assert_eq!(
+        source, original,
+        "shared-string edit must not mutate source"
+    );
+    assert_eq!(
+        output.report.shared_strings_part.as_deref(),
+        Some("xl/sharedstrings.xml")
+    );
+    assert_eq!(output.report.untouched_local_records_byte_identical, 11);
+
+    let worksheet =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(worksheet.contains(
+        r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">replacement shared value</t></is></c>"#
+    ));
+
+    let shared_strings =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/sharedStrings.xml")).unwrap();
+    assert!(shared_strings.contains(r#"count="0" uniqueCount="1""#));
+    assert!(shared_strings.contains("WRAPPED_ONLY_SHARED_STRING"));
+
+    // Only the edited worksheet and its related sharedStrings table may change.
+    for name in [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/worksheets/sheet2.xml",
+        "xl/worksheets/sheet3.xml",
+        "xl/worksheets/_rels/sheet1.xml.rels",
+        "xl/styles.xml",
+        "xl/tables/table1.xml",
+        "xl/comments1.xml",
+        "xl/drawings/vmlDrawing1.vml",
+    ] {
+        assert_eq!(
+            local_record_bytes(&source, name),
+            local_record_bytes(&output.bytes, name),
+            "untouched package record {name} changed"
+        );
+    }
+
+    let reopened = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
+        .expect("shared-string output reopens");
+    assert_eq!(
+        reopened.sheets,
+        inspect_workbook(&source, &Limits::default(), &NeverCancelled)
+            .unwrap()
+            .sheets
+    );
+}

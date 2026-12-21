@@ -246,6 +246,12 @@ def verify_fixture(
             else:
                 expected_part = edit["expectedEditedPart"]
                 expected_cell = edit["cell"].upper()
+                additional_parts = (
+                    [edit_payload["sharedStringsPart"]]
+                    if edit_payload.get("sharedStringsPart")
+                    else []
+                )
+                expected_untouched_records = inspect_payload.get("entries", 0) - 1 - len(additional_parts)
                 checks = {
                     "sourceBytes": len(source_bytes),
                     "outputBytes": output.stat().st_size,
@@ -257,11 +263,12 @@ def verify_fixture(
                     "editedSheet": edit["sheet"],
                     "editedPart": expected_part,
                     "editedCell": expected_cell,
-                    "untouchedLocalRecordsByteIdentical": inspect_payload.get("entries", 0) - 1,
+                    "untouchedLocalRecordsByteIdentical": expected_untouched_records,
                     "untouchedCentralRecordsPreservedExceptOffsets": inspect_payload.get(
                         "entries", 0
                     )
-                    - 1,
+                    - 1
+                    - len(additional_parts),
                     "editedWorksheetOutsideCellByteIdentical": True,
                 }
                 for key, expected in checks.items():
@@ -298,7 +305,7 @@ def verify_fixture(
                             )
                 try:
                     raw_report = verify_raw_preservation(
-                        source, output, expected_part, expected_cell
+                        source, output, expected_part, expected_cell, additional_parts
                     )
                     record["rawRecord"] = {
                         key: raw_report[key]
@@ -313,6 +320,9 @@ def verify_fixture(
                             "zip64Preserved",
                             "editedEntryValid",
                             "editedEntryIssues",
+                            "additionalEditedParts",
+                            "additionalEditedPartIssues",
+                            "additionalEditedPartsValid",
                             "worksheetOutsideEditedCellByteForByte",
                             "independentZipCrcAndDecompressionPass",
                         )

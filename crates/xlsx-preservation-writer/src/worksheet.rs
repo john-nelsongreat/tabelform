@@ -306,6 +306,7 @@ fn map_element(name: &str) -> Option<NodeKind> {
 struct TargetInfo {
     span: Range<usize>,
     style: Option<String>,
+    shared_string_index: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,6 +314,7 @@ enum TargetType {
     NumericOrBlank,
     Boolean,
     InlineStr,
+    SharedString,
 }
 
 #[derive(Clone, Debug)]
@@ -322,6 +324,7 @@ struct TargetState {
     existing_type: TargetType,
     has_v: bool,
     has_is: bool,
+    value_text: Option<String>,
 }
 
 impl TargetState {
@@ -343,10 +346,36 @@ impl TargetState {
                     );
                 }
             }
+            TargetType::SharedString => {
+                if self.has_is || !self.has_v {
+                    return err(
+                        ErrorCode::SharedStringCell,
+                        "shared-string target must contain exactly one <v> index",
+                    );
+                }
+            }
         }
+        let shared_string_index = if self.existing_type == TargetType::SharedString {
+            let raw = self.value_text.as_deref().unwrap_or("").trim();
+            if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+                return err(
+                    ErrorCode::SharedStringCell,
+                    "shared-string target has an invalid index value",
+                );
+            }
+            Some(raw.parse::<u32>().map_err(|_| {
+                PreservationError::new(
+                    ErrorCode::SharedStringCell,
+                    "shared-string target index overflows",
+                )
+            })?)
+        } else {
+            None
+        };
         Ok(TargetInfo {
             span: self.start..end,
             style: self.style,
+            shared_string_index,
         })
     }
 }
@@ -384,6 +413,28 @@ impl Analyzer {
         match event {
             XmlEvent::XmlDecl | XmlEvent::Comment => Ok(()),
             XmlEvent::Text { raw } => {
+                if self.stack.last() == Some(&NodeKind::V)
+                    && self.current_cell == Some(self.target)
+                    && self
+                        .target_state
+                        .as_ref()
+                        .is_some_and(|state| state.existing_type == TargetType::SharedString)
+                    && !raw.trim().is_empty()
+                {
+                    let state = self.target_state.as_mut().ok_or_else(|| {
+                        PreservationError::new(
+                            ErrorCode::SharedStringCell,
+                            "shared-string value has no target cell state",
+                        )
+                    })?;
+                    if state.value_text.replace(raw.trim().to_owned()).is_some() {
+                        return err(
+                            ErrorCode::SharedStringCell,
+                            "shared-string target contains multiple index text segments",
+                        );
+                    }
+                    return Ok(());
+                }
                 if !raw.trim().is_empty()
                     && matches!(
                         self.stack.last(),
@@ -398,6 +449,19 @@ impl Analyzer {
                 Ok(())
             }
             XmlEvent::CData { raw } => {
+                if self.stack.last() == Some(&NodeKind::V)
+                    && self.current_cell == Some(self.target)
+                    && self
+                        .target_state
+                        .as_ref()
+                        .is_some_and(|state| state.existing_type == TargetType::SharedString)
+                    && !raw.trim().is_empty()
+                {
+                    return err(
+                        ErrorCode::SharedStringCell,
+                        "shared-string index must not use CDATA",
+                    );
+                }
                 if !raw.trim().is_empty()
                     && matches!(
                         self.stack.last(),
@@ -550,12 +614,7 @@ impl Analyzer {
                         None | Some("n") => TargetType::NumericOrBlank,
                         Some("b") => TargetType::Boolean,
                         Some("inlineStr") => TargetType::InlineStr,
-                        Some("s") => {
-                            return err(
-                                ErrorCode::SharedStringCell,
-                                "shared-string cell edits require a sharedStrings update path and are refused",
-                            );
-                        }
+                        Some("s") => TargetType::SharedString,
                         Some("str") | Some("e") | Some("d") => {
                             return err(
                                 ErrorCode::UnsupportedWorksheet,
@@ -586,6 +645,7 @@ impl Analyzer {
                                 existing_type: target_type,
                                 has_v: false,
                                 has_is: false,
+                                value_text: None,
                             }
                             .finish(end)?,
                         );
@@ -597,6 +657,7 @@ impl Analyzer {
                             existing_type: target_type,
                             has_v: false,
                             has_is: false,
+                            value_text: None,
                         });
                     }
                 } else {
@@ -1027,6 +1088,7 @@ pub(crate) struct WorksheetPatch {
     pub new_xml: Vec<u8>,
     pub old_span: Range<usize>,
     pub replacement_len: usize,
+    pub shared_string_index: Option<u32>,
 }
 
 pub(crate) fn patch_worksheet(
@@ -1058,6 +1120,7 @@ pub(crate) fn patch_worksheet(
         new_xml,
         old_span,
         replacement_len: replacement.len(),
+        shared_string_index: info.shared_string_index,
     })
 }
 
@@ -1175,16 +1238,18 @@ mod tests {
             ErrorCode::FormulaCell
         );
         let shared = minimal_sheet(r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#);
-        assert_eq!(
-            patch_worksheet(
-                &shared,
-                "A1",
-                &CellValue::Text("x".to_owned()),
-                &Limits::default()
-            )
-            .unwrap_err()
-            .code(),
-            ErrorCode::SharedStringCell
+        let shared_patch = patch_worksheet(
+            &shared,
+            "A1",
+            &CellValue::Text("x".to_owned()),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert_eq!(shared_patch.shared_string_index, Some(0));
+        assert!(
+            String::from_utf8(shared_patch.new_xml)
+                .unwrap()
+                .contains(r#"<c r="A1" t="inlineStr">"#)
         );
         let merged = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"

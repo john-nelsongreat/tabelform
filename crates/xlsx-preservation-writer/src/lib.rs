@@ -11,6 +11,7 @@ mod error;
 mod limits;
 mod opc;
 mod package;
+mod shared_strings;
 mod worksheet;
 mod xml;
 mod zip;

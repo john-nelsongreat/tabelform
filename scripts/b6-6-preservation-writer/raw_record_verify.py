@@ -479,11 +479,99 @@ def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
     return xml_bytes[: match.start()] + xml_bytes[match.end() :]
 
 
+def normalize_shared_strings_count(data: bytes) -> bytes:
+    """Normalize only the SST root count value; all other XML bytes must match."""
+    root_start = data.find(b"<sst")
+    if root_start < 0:
+        return data
+    root_end = data.find(b">", root_start)
+    if root_end < 0:
+        return data
+    tag = bytearray(data[root_start : root_end + 1])
+    position = len(b"<sst")
+    whitespace = (32, 9, 13, 10)
+    while position < len(tag):
+        while position < len(tag) and tag[position] in whitespace:
+            position += 1
+        if position >= len(tag) or tag[position] in (ord(">"), ord("/")):
+            break
+        name_start = position
+        while position < len(tag) and tag[position] not in (32, 61, 9, 13, 10, 47, 62):
+            position += 1
+        name = bytes(tag[name_start:position])
+        while position < len(tag) and tag[position] in whitespace:
+            position += 1
+        if position >= len(tag) or tag[position] != 61:
+            return data
+        position += 1
+        while position < len(tag) and tag[position] in whitespace:
+            position += 1
+        if position >= len(tag) or tag[position] not in (34, 39):
+            return data
+        quote = tag[position]
+        position += 1
+        value_start = position
+        while position < len(tag) and tag[position] != quote:
+            position += 1
+        if position >= len(tag):
+            return data
+        if name == b"count":
+            if not tag[value_start:position].isdigit():
+                return data
+            tag[value_start:position] = b"<count>"
+            return data[:root_start] + bytes(tag) + data[root_end + 1 :]
+        position += 1
+    return data
+
+def verify_shared_strings_record(
+    source_path: Path,
+    output_path: Path,
+    source_entry: dict,
+    output_entry: dict,
+) -> list[str]:
+    """Verify an SST edit changed only its root count and valid ZIP metadata."""
+    issues: list[str] = []
+    name = source_entry["name"]
+    with zipfile.ZipFile(source_path) as source_zip, zipfile.ZipFile(output_path) as output_zip:
+        source_xml = source_zip.read(name)
+        output_xml = output_zip.read(name)
+    if normalize_shared_strings_count(source_xml) != normalize_shared_strings_count(output_xml):
+        issues.append("sharedStrings XML changed outside its root count attribute")
+    if output_entry["method"] != 0:
+        issues.append(f"sharedStrings method is {output_entry['method']}, expected Stored")
+    expected_flags = source_entry["flags"] & 0x0800
+    if output_entry["flags"] != expected_flags:
+        issues.append("sharedStrings flags changed unexpectedly")
+    if output_entry["crc"] != (zipfile.crc32(output_xml) & 0xFFFFFFFF):
+        issues.append("sharedStrings CRC does not match expanded content")
+    if not (output_entry["compressed"] == output_entry["uncompressed"] == len(output_xml)):
+        issues.append("sharedStrings sizes do not match expanded content")
+    if output_entry["comment"] != source_entry["comment"]:
+        issues.append("sharedStrings entry comment changed")
+    if len(output_entry["localExtra"]) != len(source_entry["localExtra"]):
+        issues.append("sharedStrings local extra length changed")
+    elif not bytes_equal_except(
+        source_entry["localExtra"],
+        output_entry["localExtra"],
+        local_extra_ranges(source_entry),
+    ):
+        issues.append("sharedStrings local extra changed outside ZIP64 size slots")
+    if len(output_entry["recordBytes"]) != len(source_entry["recordBytes"]):
+        issues.append("sharedStrings central record length changed")
+    elif not bytes_equal_except(
+        source_entry["recordBytes"],
+        output_entry["recordBytes"],
+        slot_ranges_for_edited(source_entry),
+    ):
+        issues.append("sharedStrings central record changed outside allowed fields")
+    return issues
+
 def verify_raw_preservation(
     source_path: Path | str,
     output_path: Path | str,
     edited_part: str = "xl/worksheets/sheet1.xml",
     cell_ref: str = "B2",
+    additional_edited_parts: list[str] | None = None,
 ) -> dict:
     source_path = Path(source_path)
     output_path = Path(output_path)
@@ -500,6 +588,20 @@ def verify_raw_preservation(
     output_entries = output["entries"]
     source_by_name = {entry["name"]: entry for entry in source_entries}
     output_by_name = {entry["name"]: entry for entry in output_entries}
+    additional_actual: set[str] = set()
+    additional_part_issues: list[str] = []
+    for requested in additional_edited_parts or []:
+        matches = [name for name in source_by_name if name.lower() == requested.lower()]
+        if len(matches) != 1:
+            additional_part_issues.append(
+                f"additional edited part {requested!r} does not resolve uniquely in source"
+            )
+            continue
+        actual = matches[0]
+        if actual == edited_part:
+            additional_part_issues.append("additional edited part duplicates the worksheet part")
+            continue
+        additional_actual.add(actual)
     missing = sorted(set(source_by_name) - set(output_by_name))
     added = sorted(set(output_by_name) - set(source_by_name))
     order_preserved = [entry["name"] for entry in source_entries] == [
@@ -511,7 +613,7 @@ def verify_raw_preservation(
     compared = 0
     for source_entry in source_entries:
         name = source_entry["name"]
-        if name == edited_part or name not in output_by_name:
+        if name == edited_part or name in additional_actual or name not in output_by_name:
             continue
         compared += 1
         output_entry = output_by_name[name]
@@ -600,6 +702,25 @@ def verify_raw_preservation(
                 edited_entry_issues.append(str(error))
         edited_entry_ok = not edited_entry_issues
 
+    additional_entries_ok = not additional_part_issues
+    for name in sorted(additional_actual):
+        source_additional = source_by_name.get(name)
+        output_additional = output_by_name.get(name)
+        if source_additional is None or output_additional is None:
+            additional_part_issues.append(f"additional edited part {name} is missing")
+            additional_entries_ok = False
+            continue
+        if not name.lower().endswith("sharedstrings.xml"):
+            additional_part_issues.append(f"unsupported additional edited part type: {name}")
+            additional_entries_ok = False
+            continue
+        part_issues = verify_shared_strings_record(
+            source_path, output_path, source_additional, output_additional
+        )
+        if part_issues:
+            additional_entries_ok = False
+            additional_part_issues.extend(f"{name}: {issue}" for issue in part_issues)
+
     archive_comment_preserved = source["comment"] == output["comment"]
     zip64_preserved = source["hadZip64"] == output["hadZip64"]
     if source["hadZip64"] and output["hadZip64"]:
@@ -625,6 +746,7 @@ def verify_raw_preservation(
         and archive_comment_preserved
         and zip64_preserved
         and edited_entry_ok
+        and additional_entries_ok
         and worksheet_outside_cell
         and independent_zip_pass
     )
@@ -648,6 +770,9 @@ def verify_raw_preservation(
         "zip64Preserved": zip64_preserved,
         "editedWorksheetPart": edited_part,
         "editedCell": cell_ref,
+        "additionalEditedParts": sorted(additional_actual),
+        "additionalEditedPartIssues": additional_part_issues,
+        "additionalEditedPartsValid": additional_entries_ok,
         "editedEntryValid": edited_entry_ok,
         "editedEntryIssues": edited_entry_issues,
         "worksheetOutsideEditedCellByteForByte": worksheet_outside_cell,
@@ -662,9 +787,10 @@ def main() -> int:
     parser.add_argument("output", type=Path)
     parser.add_argument("--edited-part", default="xl/worksheets/sheet1.xml")
     parser.add_argument("--cell", default="B2")
+    parser.add_argument("--additional-edited-part", action="append", default=[])
     args = parser.parse_args()
     report = verify_raw_preservation(
-        args.source, args.output, args.edited_part, args.cell
+        args.source, args.output, args.edited_part, args.cell, args.additional_edited_part
     )
     print(json.dumps(report, indent=2))
     return 0 if report["pass"] else 1
