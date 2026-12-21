@@ -114,7 +114,6 @@ export function CleaningWorkspace() {
     return { quality: quality.quality, profile: profile.profile, issues: issues.report, recommendations: recommendations.recommendations }
   }, [fileName, importRevision, imported])
 
-  const displayNames = imported === null ? [] : columnDisplayNames(imported.columns)
   const workspaceColumns = result !== null && result.ok ? result.dataset.columns : (imported?.columns ?? [])
   const workspaceDisplayNames = columnDisplayNames(workspaceColumns)
   const displayById = new Map(
