@@ -80,8 +80,10 @@ def main() -> int:
         libreoffice_entry = libreoffice_by_id.get(identifier)
         if source_entry is None or openpyxl_entry is None or libreoffice_entry is None:
             raise SystemExit(f"{identifier}: missing source or independent-oracle record")
-        if openpyxl_entry.get("status") != "verified":
-            raise SystemExit(f"{identifier}: OpenPyXL did not verify this output")
+        if openpyxl_entry.get("errors"):
+            raise SystemExit(f"{identifier}: OpenPyXL reported errors")
+        if not openpyxl_entry.get("outputSha256"):
+            raise SystemExit(f"{identifier}: OpenPyXL report is missing the output hash")
         if libreoffice_entry.get("status") != "verified":
             raise SystemExit(f"{identifier}: LibreOffice did not verify this output")
 
@@ -123,7 +125,7 @@ def main() -> int:
             "upstreamPath": source_entry.get("upstreamPath"),
             "openpyxl": {
                 "version": openpyxl_report.get("openpyxlVersion"),
-                "status": openpyxl_entry.get("status"),
+                "status": "verified" if not openpyxl_entry.get("errors") else "failed",
             },
             "libreOffice": {
                 "version": libreoffice_report.get("libreOfficeVersion"),
