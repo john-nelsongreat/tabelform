@@ -310,6 +310,7 @@ struct TargetInfo {
     span: Range<usize>,
     style: Option<String>,
     shared_string_index: Option<u32>,
+    row_inserted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -379,6 +380,7 @@ impl TargetState {
             span: self.start..end,
             style: self.style,
             shared_string_index,
+            row_inserted: false,
         })
     }
 }
@@ -388,6 +390,13 @@ struct Analyzer {
     stack: Vec<NodeKind>,
     sheet_data_seen: bool,
     sheet_data_depth: usize,
+    sheet_data_open_end: Option<usize>,
+    sheet_data_self_closing: bool,
+    sheet_data_row_count: usize,
+    sheet_data_last_row_index: Option<u32>,
+    sheet_data_last_row_end: Option<usize>,
+    sheet_data_insert_before: Option<usize>,
+    sheet_data_rows_ordered: bool,
     current_row: Option<u32>,
     current_row_open_end: Option<usize>,
     current_row_insert_before: Option<usize>,
@@ -415,6 +424,13 @@ impl Analyzer {
             stack: Vec::new(),
             sheet_data_seen: false,
             sheet_data_depth: 0,
+            sheet_data_open_end: None,
+            sheet_data_self_closing: false,
+            sheet_data_row_count: 0,
+            sheet_data_last_row_index: None,
+            sheet_data_last_row_end: None,
+            sheet_data_insert_before: None,
+            sheet_data_rows_ordered: true,
             current_row: None,
             current_row_open_end: None,
             current_row_insert_before: None,
@@ -704,6 +720,8 @@ impl Analyzer {
                     );
                 }
                 self.sheet_data_seen = true;
+                self.sheet_data_open_end = Some(end);
+                self.sheet_data_self_closing = self_closing;
                 if !self_closing {
                     self.sheet_data_depth += 1;
                 }
@@ -720,6 +738,22 @@ impl Analyzer {
                     Some(value) => Some(parse_row_index(value)?),
                     None => None,
                 };
+                self.sheet_data_row_count += 1;
+                match self.current_row {
+                    Some(row) => {
+                        if self.sheet_data_last_row_index.is_some_and(|previous| row <= previous) {
+                            self.sheet_data_rows_ordered = false;
+                        }
+                        self.sheet_data_last_row_index = Some(row);
+                        if row > self.target.row && self.sheet_data_insert_before.is_none() {
+                            self.sheet_data_insert_before = Some(start);
+                        }
+                    }
+                    None => self.sheet_data_rows_ordered = false,
+                }
+                if self_closing {
+                    self.sheet_data_last_row_end = Some(end);
+                }
                 self.current_row_open_end = Some(end);
                 self.current_row_insert_before = None;
                 self.current_row_last_cell_end = None;
@@ -970,6 +1004,17 @@ impl Analyzer {
                     )
                 })?;
                 let range = parse_range(&reference)?;
+                if self
+                    .target_info
+                    .as_ref()
+                    .is_some_and(|info| info.row_inserted)
+                    && range.contains(self.target)
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert a missing worksheet row inside a merged range",
+                    );
+                }
                 if range.contains(self.target) && range.start != self.target {
                     return err(
                         ErrorCode::MergedCell,
@@ -1095,6 +1140,9 @@ impl Analyzer {
                 self.is_state = None;
             }
             NodeKind::Row => {
+                if self.current_row.is_some() {
+                    self.sheet_data_last_row_end = Some(end);
+                }
                 if self.current_row == Some(self.target.row) && self.target_info.is_none() {
                     if !self.current_row_insert_allowed {
                         return err(
@@ -1143,6 +1191,7 @@ impl Analyzer {
                         span: offset..offset,
                         style: None,
                         shared_string_index: None,
+                        row_inserted: false,
                     });
                 }
                 self.current_row = None;
@@ -1154,6 +1203,51 @@ impl Analyzer {
                 self.current_row_insert_allowed = true;
             }
             NodeKind::SheetData => {
+                if self.target_info.is_none() && self.target_row_count == 0 {
+                    if self.sheet_data_self_closing {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row into self-closing sheetData",
+                        );
+                    }
+                    if !self.sheet_data_rows_ordered {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row when existing row references are not unique and ascending",
+                        );
+                    }
+                    if self.target_column_has_explicit_style {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row into a column with explicit formatting",
+                        );
+                    }
+                    if !self
+                        .dimension
+                        .is_some_and(|range| range.contains(self.target))
+                    {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row outside the declared worksheet dimension",
+                        );
+                    }
+                    let offset = self
+                        .sheet_data_insert_before
+                        .or(self.sheet_data_last_row_end)
+                        .or(self.sheet_data_open_end)
+                        .ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "cannot determine a safe missing-row insertion point",
+                            )
+                        })?;
+                    self.target_info = Some(TargetInfo {
+                        span: offset..offset,
+                        style: None,
+                        shared_string_index: None,
+                        row_inserted: true,
+                    });
+                }
                 self.sheet_data_depth = self.sheet_data_depth.saturating_sub(1);
             }
             _ => {}
@@ -1525,8 +1619,28 @@ pub(crate) fn patch_worksheet(
 ) -> Result<WorksheetPatch> {
     let target = parse_cell_ref(cell_ref)?;
     let info = analyze_worksheet(xml, target)?;
-    let replacement = build_cell(&target.canonical(), info.style.as_deref(), value, limits)?;
+    let cell_replacement = build_cell(&target.canonical(), info.style.as_deref(), value, limits)?;
     let old_span = info.span;
+    let row_open = format!("<row r=\"{}\">", target.row);
+    let row_close = b"</row>";
+    let (replacement, expected_cell_span) = if info.row_inserted {
+        let mut replacement = Vec::with_capacity(
+            row_open.len() + cell_replacement.len() + row_close.len(),
+        );
+        replacement.extend_from_slice(row_open.as_bytes());
+        let cell_start = old_span.start + row_open.len();
+        replacement.extend_from_slice(&cell_replacement);
+        replacement.extend_from_slice(row_close);
+        (
+            replacement,
+            cell_start..cell_start + cell_replacement.len(),
+        )
+    } else {
+        (
+            cell_replacement.clone(),
+            old_span.start..old_span.start + cell_replacement.len(),
+        )
+    };
     let mut new_xml =
         Vec::with_capacity(xml.len() - (old_span.end - old_span.start) + replacement.len());
     new_xml.extend_from_slice(&xml[..old_span.start]);
@@ -1534,8 +1648,8 @@ pub(crate) fn patch_worksheet(
     new_xml.extend_from_slice(&xml[old_span.end..]);
 
     let validated = analyze_worksheet(&new_xml, target)?;
-    if validated.span != (old_span.start..old_span.start + replacement.len())
-        || &new_xml[validated.span.clone()] != replacement.as_slice()
+    if validated.span != expected_cell_span
+        || &new_xml[validated.span.clone()] != cell_replacement.as_slice()
     {
         return err(
             ErrorCode::ReopenValidation,
