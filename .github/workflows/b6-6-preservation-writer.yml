@@ -183,6 +183,9 @@ jobs:
           python --version | tee "$EVIDENCE/python-version.txt"
           node --version | tee "$EVIDENCE/node-version.txt"
 
+      - name: Test independent raw-record cell-span verifier
+        run: python scripts/b6-6-preservation-writer/test_raw_record_verify.py
+
       - name: Install LibreOffice
         run: |
           set -euo pipefail

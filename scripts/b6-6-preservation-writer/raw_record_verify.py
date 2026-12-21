@@ -470,7 +470,7 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
 def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=\"" + escaped + rb"\")[^>]*(?:/>|>.*?</c>)",
+        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'" + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
     match = pattern.search(xml_bytes)
@@ -566,6 +566,22 @@ def verify_shared_strings_record(
         issues.append("sharedStrings central record changed outside allowed fields")
     return issues
 
+def first_difference(left: bytes, right: bytes) -> dict | None:
+    limit = min(len(left), len(right))
+    offset = next((index for index in range(limit) if left[index] != right[index]), limit)
+    if offset == len(left) == len(right):
+        return None
+    start = max(0, offset - 32)
+    end = offset + 32
+    return {
+        "offset": offset,
+        "sourceLength": len(left),
+        "outputLength": len(right),
+        "sourceContextHex": left[start:end].hex(),
+        "outputContextHex": right[start:end].hex(),
+    }
+
+
 def verify_raw_preservation(
     source_path: Path | str,
     output_path: Path | str,
@@ -633,6 +649,7 @@ def verify_raw_preservation(
     edited_entry_ok = False
     edited_entry_issues: list[str] = []
     worksheet_outside_cell = False
+    worksheet_diff = None
     independent_zip_pass = False
     if source_edited is None:
         edited_entry_issues.append("edited part missing from source")
@@ -691,10 +708,13 @@ def verify_raw_preservation(
             ):
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             try:
-                worksheet_outside_cell = remove_cell(
-                    source_sheet, cell_ref
-                ) == remove_cell(output_sheet, cell_ref)
+                source_without_target = remove_cell(source_sheet, cell_ref)
+                output_without_target = remove_cell(output_sheet, cell_ref)
+                worksheet_outside_cell = source_without_target == output_without_target
                 if not worksheet_outside_cell:
+                    worksheet_diff = first_difference(
+                        source_without_target, output_without_target
+                    )
                     edited_entry_issues.append(
                         "worksheet bytes outside edited cell changed"
                     )
@@ -776,6 +796,7 @@ def verify_raw_preservation(
         "editedEntryValid": edited_entry_ok,
         "editedEntryIssues": edited_entry_issues,
         "worksheetOutsideEditedCellByteForByte": worksheet_outside_cell,
+        "worksheetOutsideCellFirstDifference": worksheet_diff,
         "independentZipCrcAndDecompressionPass": independent_zip_pass,
         "pass": pass_flag,
     }

@@ -391,6 +391,9 @@ struct Analyzer {
     target_info: Option<TargetInfo>,
     is_state: Option<u8>,
     saw_worksheet: bool,
+    opaque_depth: usize,
+    namespace_stack: Vec<Vec<String>>,
+    opaque_namespace_stack: Vec<Vec<String>>,
 }
 
 impl Analyzer {
@@ -406,10 +409,43 @@ impl Analyzer {
             target_info: None,
             is_state: None,
             saw_worksheet: false,
+            opaque_depth: 0,
+            namespace_stack: Vec::new(),
+            opaque_namespace_stack: Vec::new(),
         }
     }
 
     fn handle(&mut self, event: XmlEvent<'_>) -> Result<()> {
+        if self.opaque_depth > 0 {
+            match event {
+                XmlEvent::StartTag {
+                    name,
+                    attrs_raw,
+                    self_closing,
+                    ..
+                } => {
+                    let parent_scope = self
+                        .opaque_namespace_stack
+                        .last()
+                        .cloned()
+                        .unwrap_or_default();
+                    let scope = extend_namespace_scope(&parent_scope, name, attrs_raw)?;
+                    if !self_closing {
+                        self.opaque_depth += 1;
+                        self.opaque_namespace_stack.push(scope);
+                    }
+                }
+                XmlEvent::EndTag { .. } => {
+                    self.opaque_depth = self.opaque_depth.saturating_sub(1);
+                    self.opaque_namespace_stack.pop();
+                }
+                XmlEvent::XmlDecl
+                | XmlEvent::Comment
+                | XmlEvent::Text { .. }
+                | XmlEvent::CData { .. } => {}
+            }
+            return Ok(());
+        }
         match event {
             XmlEvent::XmlDecl | XmlEvent::Comment => Ok(()),
             XmlEvent::Text { raw } => {
@@ -495,36 +531,58 @@ impl Analyzer {
         end: usize,
     ) -> Result<()> {
         let parent = self.stack.last().copied();
-        if parent == Some(NodeKind::Is) && name != "t" {
+        let Some(kind) = map_element(name) else {
+            let non_target_rich_text_run = parent == Some(NodeKind::Is)
+                && self.current_cell.is_some_and(|cell| cell != self.target);
+            if self.current_cell == Some(self.target)
+                || (self.sheet_data_depth > 0 && !non_target_rich_text_run)
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("unsupported markup <{name}> inside worksheet data or edited cell"),
+                );
+            }
+            let parent_scope = self.namespace_stack.last().cloned().unwrap_or_default();
+            let scope = extend_namespace_scope(&parent_scope, name, attrs_raw)?;
+            if !self_closing {
+                self.opaque_depth = 1;
+                self.opaque_namespace_stack.push(scope);
+            }
+            return Ok(());
+        };
+        let namespace_scope = if kind == NodeKind::Worksheet {
+            validate_root_attrs(attrs_raw)?
+        } else {
+            let parent_scope = self.namespace_stack.last().cloned().unwrap_or_default();
+            extend_namespace_scope(&parent_scope, name, attrs_raw)?
+        };
+        if kind == NodeKind::Other
+            && (self.current_cell == Some(self.target)
+                || (self.sheet_data_depth > 0 && self.current_cell.is_none()))
+        {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("unsupported worksheet structure <{name}> inside sheetData or edited cell"),
+            );
+        }
+        if parent == Some(NodeKind::Is) && name != "t" && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 format!("rich text or inline markup element <{name}> is not supported"),
             );
         }
-        if parent == Some(NodeKind::T) {
+        if parent == Some(NodeKind::T) && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                "nested markup inside inline-string text",
+                "nested markup inside edited inline-string text",
             );
         }
-        if parent == Some(NodeKind::V) {
+        if parent == Some(NodeKind::V) && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                "nested markup inside cell value",
+                "nested markup inside edited cell value",
             );
         }
-        if name == "extLst" {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                "worksheet extension lists are not supported",
-            );
-        }
-        let Some(kind) = map_element(name) else {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                format!("unsupported worksheet element <{name}>"),
-            );
-        };
         if kind == NodeKind::Worksheet {
             if parent.is_some() || self.saw_worksheet {
                 return err(
@@ -532,10 +590,7 @@ impl Analyzer {
                     "multiple or nested worksheet roots",
                 );
             }
-            validate_root_attrs(attrs_raw)?;
             self.saw_worksheet = true;
-        } else {
-            validate_generic_attrs(attrs_raw)?;
         }
 
         match kind {
@@ -660,28 +715,18 @@ impl Analyzer {
                             value_text: None,
                         });
                     }
-                } else {
-                    if let Some(cell_type) = attrs.t.as_deref()
-                        && !matches!(cell_type, "n" | "b" | "s" | "inlineStr" | "str" | "e" | "d")
-                    {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            format!("unknown cell type {cell_type:?} on non-target cell"),
-                        );
-                    }
-                    if !self_closing {
-                        self.current_cell = Some(cell_ref);
-                    }
+                } else if !self_closing {
+                    self.current_cell = Some(cell_ref);
                 }
             }
             NodeKind::Is => {
                 if parent != Some(NodeKind::Cell) {
                     return err(ErrorCode::UnsupportedWorksheet, "<is> is not inside a cell");
                 }
-                if !attrs_raw.trim().is_empty() {
+                if self.current_cell == Some(self.target) && !attrs_raw.trim().is_empty() {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
-                        "<is> must not have attributes",
+                        "<is> must not have attributes on the edited cell",
                     );
                 }
                 if let Some(cell_ref) = self.current_cell
@@ -709,7 +754,9 @@ impl Analyzer {
                 if parent != Some(NodeKind::Is) {
                     return err(ErrorCode::UnsupportedWorksheet, "<t> is not inside <is>");
                 }
-                validate_t_attrs(attrs_raw)?;
+                if self.current_cell == Some(self.target) {
+                    validate_t_attrs(attrs_raw)?;
+                }
                 let Some(count) = self.is_state.as_mut() else {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
@@ -728,10 +775,10 @@ impl Analyzer {
                 if parent != Some(NodeKind::Cell) {
                     return err(ErrorCode::UnsupportedWorksheet, "<v> is not inside a cell");
                 }
-                if !attrs_raw.trim().is_empty() {
+                if self.current_cell == Some(self.target) && !attrs_raw.trim().is_empty() {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
-                        "<v> must not have attributes",
+                        "<v> must not have attributes on the edited cell",
                     );
                 }
                 if let Some(cell_ref) = self.current_cell
@@ -804,6 +851,7 @@ impl Analyzer {
         }
         if !self_closing {
             self.stack.push(kind);
+            self.namespace_stack.push(namespace_scope);
         }
         Ok(())
     }
@@ -885,6 +933,7 @@ impl Analyzer {
                 "unexpected worksheet end tag",
             );
         };
+        self.namespace_stack.pop();
         match kind {
             NodeKind::Cell => {
                 if let Some(cell_ref) = self.current_cell.take()
@@ -914,7 +963,13 @@ impl Analyzer {
     }
 
     fn finish(self) -> Result<TargetInfo> {
-        if self.sheet_data_depth != 0 || !self.sheet_data_seen {
+        if self.opaque_depth != 0
+            || !self.opaque_namespace_stack.is_empty()
+            || !self.namespace_stack.is_empty()
+            || !self.stack.is_empty()
+            || self.sheet_data_depth != 0
+            || !self.sheet_data_seen
+        {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 "worksheet has no recognized sheetData",
@@ -970,32 +1025,146 @@ fn parse_row_index(raw: &str) -> Result<u32> {
     Ok(row)
 }
 
-fn check_attr_namespace(name: &str) -> Result<()> {
-    if name == "xmlns" || name == "xmlns:r" || name == "xml:space" || name.starts_with("r:") {
-        return Ok(());
+fn is_valid_ncname(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+}
+
+fn is_valid_qname(name: &str) -> bool {
+    match name.split_once(':') {
+        Some((prefix, local)) => {
+            is_valid_ncname(prefix) && is_valid_ncname(local) && !local.contains(':')
+        }
+        None => is_valid_ncname(name),
     }
-    if name.contains(':') {
+}
+
+fn validate_ignorable_prefixes(value: &str, scope: &[String]) -> Result<()> {
+    for prefix in value.split_whitespace() {
+        if !is_valid_ncname(prefix) || !scope.iter().any(|existing| existing == prefix) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("mc:Ignorable references unbound or malformed prefix {prefix:?}"),
+            );
+        }
+    }
+    Ok(())
+}
+
+fn extend_namespace_scope(
+    parent: &[String],
+    element_name: &str,
+    attrs_raw: &str,
+) -> Result<Vec<String>> {
+    let mut scope = parent.to_vec();
+    let mut used_prefixes = Vec::new();
+    let mut ignorable_values = Vec::new();
+
+    if !is_valid_qname(element_name) {
         return err(
             ErrorCode::UnsupportedWorksheet,
-            format!("unsupported extension or namespace attribute {name:?}"),
+            format!("malformed worksheet element QName {element_name:?}"),
         );
     }
-    Ok(())
-}
-
-fn validate_generic_attrs(attrs_raw: &str) -> Result<()> {
-    for attr in AttrIter::new(attrs_raw) {
-        let attr = attr?;
-        check_attr_namespace(attr.name)?;
+    if let Some((prefix, local)) = element_name.split_once(':') {
+        if prefix.is_empty() || local.is_empty() || local.contains(':') {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("malformed prefixed worksheet element {element_name:?}"),
+            );
+        }
+        used_prefixes.push(prefix.to_owned());
     }
-    Ok(())
-}
 
-fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
-    let mut saw_default = false;
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
-        check_attr_namespace(attr.name)?;
+        if attr.name == "xmlns" {
+            if matches!(
+                attr.value.as_ref(),
+                "http://www.w3.org/XML/1998/namespace" | "http://www.w3.org/2000/xmlns/"
+            ) {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the default namespace cannot use a reserved XML namespace URI",
+                );
+            }
+            continue;
+        }
+        if let Some(prefix) = attr.name.strip_prefix("xmlns:") {
+            if !is_valid_ncname(prefix) || attr.value.is_empty() {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "worksheet extension namespace declaration is empty",
+                );
+            }
+            if prefix == "xmlns" || attr.value.as_ref() == "http://www.w3.org/2000/xmlns/" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the xmlns prefix and namespace URI are reserved",
+                );
+            }
+            if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the xml prefix has an invalid namespace binding",
+                );
+            }
+            if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the XML namespace URI may only be bound to the xml prefix",
+                );
+            }
+            if prefix == "r" && attr.value.as_ref() != REL_NS {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the r prefix has an invalid relationships namespace binding",
+                );
+            }
+            if !scope.iter().any(|existing| existing == prefix) {
+                scope.push(prefix.to_owned());
+            }
+        } else if let Some((prefix, local)) = attr.name.split_once(':') {
+            if !is_valid_qname(attr.name)
+                || prefix.is_empty()
+                || local.is_empty()
+                || local.contains(':')
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("malformed namespaced worksheet attribute {:?}", attr.name),
+                );
+            }
+            if attr.name == "mc:Ignorable" {
+                ignorable_values.push(attr.value.into_owned());
+            }
+            used_prefixes.push(prefix.to_owned());
+        }
+    }
+
+    if let Some(prefix) = used_prefixes.iter().find(|prefix| !scope.contains(prefix)) {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("worksheet markup uses undeclared namespace prefix {prefix:?}"),
+        );
+    }
+    for value in ignorable_values {
+        validate_ignorable_prefixes(&value, &scope)?;
+    }
+    Ok(scope)
+}
+
+fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
+    let mut saw_default = false;
+    let mut declared_prefixes = vec!["xml".to_owned()];
+    let mut used_prefixes = Vec::new();
+    let mut ignorable_values = Vec::new();
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
         match attr.name {
             "xmlns" => {
                 if attr.value.as_ref() != MAIN_NS {
@@ -1013,11 +1182,60 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
                         "worksheet relationships namespace is not recognized",
                     );
                 }
+                declared_prefixes.push("r".to_owned());
+            }
+            name if name.starts_with("xmlns:") => {
+                let prefix = &name["xmlns:".len()..];
+                if !is_valid_ncname(prefix) || attr.value.is_empty() {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "worksheet contains an empty extension namespace declaration",
+                    );
+                }
+                if prefix == "xmlns" || attr.value.as_ref() == "http://www.w3.org/2000/xmlns/" {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the xmlns prefix and namespace URI are reserved",
+                    );
+                }
+                if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace"
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the xml prefix has an invalid namespace binding",
+                    );
+                }
+                if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace"
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the XML namespace URI may only be bound to the xml prefix",
+                    );
+                }
+                declared_prefixes.push(prefix.to_owned());
+            }
+            name if name.contains(':') => {
+                if !is_valid_qname(name) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "malformed namespaced worksheet root attribute QName",
+                    );
+                }
+                let (prefix, _) = name.split_once(':').ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "malformed namespaced worksheet root attribute",
+                    )
+                })?;
+                used_prefixes.push(prefix.to_owned());
+                if name == "mc:Ignorable" {
+                    ignorable_values.push(attr.value.into_owned());
+                }
             }
             other => {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
-                    format!("unsupported attribute {other:?} on worksheet root"),
+                    format!("unsupported unqualified attribute {other:?} on worksheet root"),
                 );
             }
         }
@@ -1028,7 +1246,19 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
             "worksheet root is missing the SpreadsheetML namespace",
         );
     }
-    Ok(())
+    if let Some(prefix) = used_prefixes
+        .iter()
+        .find(|prefix| !declared_prefixes.contains(prefix))
+    {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("worksheet root uses undeclared namespace prefix {prefix:?}"),
+        );
+    }
+    for value in ignorable_values {
+        validate_ignorable_prefixes(&value, &declared_prefixes)?;
+    }
+    Ok(declared_prefixes)
 }
 
 fn validate_t_attrs(attrs_raw: &str) -> Result<()> {
@@ -1064,7 +1294,6 @@ fn parse_cell_attrs<'a>(attrs_raw: &'a str) -> Result<CellAttrSummary<'a>> {
     };
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
-        check_attr_namespace(attr.name)?;
         match attr.name {
             "r" => summary.r = Some(attr.value),
             "s" => summary.s = Some(attr.value),
@@ -1264,25 +1493,95 @@ mod tests {
     }
 
     #[test]
-    fn refuses_alternate_content_and_extension_lists() {
+    fn preserves_opaque_extensions_outside_sheet_data_but_refuses_data_subtrees() {
         let alt = minimal_sheet(
-            r#"<row r="1"><mc:AlternateContent><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
+            r#"<row r="1"><mc:AlternateContent xmlns:mc="urn:mc"><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
         );
-        assert!(patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default()).is_err());
+        assert_eq!(
+            patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default())
+                .unwrap_err()
+                .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
         let ext = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
         let ext = String::from_utf8(ext)
             .unwrap()
-            .replace("</worksheet>", "<extLst/></worksheet>");
+            .replace(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:markup-compatibility" xmlns:x14ac="urn:excel-extension" mc:Ignorable="x14ac">"#,
+            )
+            .replace(
+                "</worksheet>",
+                r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst></worksheet>"#,
+            );
+        let patch = patch_worksheet(
+            ext.as_bytes(),
+            "A1",
+            &CellValue::Number(3.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(patch.new_xml).unwrap();
+        assert!(
+            output.contains(
+                r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst>"#
+            )
+        );
+        assert!(output.contains(r#"mc:Ignorable="x14ac""#));
+
+        let undeclared_prefix = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
+        let undeclared_prefix = String::from_utf8(undeclared_prefix)
+            .unwrap()
+            .replace("</worksheet>", "<x14:future/></worksheet>");
         assert_eq!(
             patch_worksheet(
-                ext.as_bytes(),
+                undeclared_prefix.as_bytes(),
                 "A1",
                 &CellValue::Number(3.0),
-                &Limits::default()
+                &Limits::default(),
             )
             .unwrap_err()
             .code(),
             ErrorCode::UnsupportedWorksheet
         );
+
+        let target_markup = minimal_sheet(r#"<row r="1"><c r="A1"><extLst/></c></row>"#);
+        assert_eq!(
+            patch_worksheet(
+                &target_markup,
+                "A1",
+                &CellValue::Number(3.0),
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let sheet_data_markup =
+            minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row><unknownData/>"#);
+        assert_eq!(
+            patch_worksheet(
+                &sheet_data_markup,
+                "A1",
+                &CellValue::Number(3.0),
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn preserves_rich_text_runs_in_non_target_cells() {
+        let xml = minimal_sheet(
+            r#"<row r="1"><c r="A1"><v>1</v></c><c r="B1" t="inlineStr"><is><r><t>rich</t></r></is></c></row>"#,
+        );
+        let patch =
+            patch_worksheet(&xml, "A1", &CellValue::Number(2.0), &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml).unwrap();
+        assert!(output.contains(r#"<r><t>rich</t></r>"#));
     }
 }

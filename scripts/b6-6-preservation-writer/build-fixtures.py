@@ -1601,7 +1601,7 @@ def build_refuse_worksheet_alternate_content() -> bytes:
     return build_simple_workbook(simple_sheet(inner))
 
 
-def build_refuse_worksheet_extension_list() -> bytes:
+def build_positive_worksheet_extension_list() -> bytes:
     return build_simple_workbook(
         simple_sheet(
             '<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>'
@@ -2078,11 +2078,10 @@ FIXTURES: list[Fixture] = [
         build_refuse_worksheet_alternate_content,
         cell="A1",
     ),
-    edit_refusal(
-        "refuse-worksheet-extension-list",
-        ["worksheet-extension-list"],
-        "unsupported-worksheet",
-        build_refuse_worksheet_extension_list,
+    positive(
+        "positive-worksheet-extension-list",
+        ["worksheet-extension-list-preserved", "opaque-extension-markup"],
+        build_positive_worksheet_extension_list,
         cell="A1",
     ),
     edit_refusal(
