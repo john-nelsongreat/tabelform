@@ -162,7 +162,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       continue
     }
     const sourceMappings: readonly AppendColumnMapping[] = source.mappings
-    const sourceKinds = new Map(view.kinds.map(kind => [kind.columnId, kind] as const))
+    const sourceKinds = new Map<string, ColumnKind>(view.kinds.map((kind: ColumnKind) => [kind.columnId, kind] as const))
     const mapping = new Map<string, string>()
     const mappedTargets = new Set<string>()
     const seenSources = new Set<string>()
@@ -183,7 +183,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
         const sourceKind = sourceKinds.get(item.sourceColumnId)!.kind
         const targetKind = outputById.get(item.targetColumnId)!.kind
         if (!compatibleKind(sourceKind, targetKind)) {
-          errors.push(error('incompatible-kind', 'Column "' + view.columns[view.kinds.findIndex(kind => kind.columnId === item.sourceColumnId)] + '" has kind ' + sourceKind + ' and cannot map to output kind ' + targetKind + ' without an explicit conversion.'))
+          errors.push(error('incompatible-kind', 'Column "' + view.columns[view.kinds.findIndex((kind: ColumnKind) => kind.columnId === item.sourceColumnId)] + '" has kind ' + sourceKind + ' and cannot map to output kind ' + targetKind + ' without an explicit conversion.'))
         }
       }
     }
