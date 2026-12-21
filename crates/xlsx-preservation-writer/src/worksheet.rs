@@ -933,6 +933,7 @@ impl Analyzer {
                 "unexpected worksheet end tag",
             );
         };
+        self.namespace_stack.pop();
         match kind {
             NodeKind::Cell => {
                 if let Some(cell_ref) = self.current_cell.take()
