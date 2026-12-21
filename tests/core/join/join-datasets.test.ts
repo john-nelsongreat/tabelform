@@ -222,6 +222,23 @@ describe('B8.5 relational joins', () => {
     expect(result.dataset.columns.map((item) => item.name)).toEqual(['Customer ID', 'name', 'Account ID', 'city'])
   })
 
+  it('rejects empty-header join keys and invalid runtime join options', () => {
+    const emptyHeaderLeft = dataset([column('empty-header', '')], [['A']])
+    const namedRight = dataset([column('right-id', 'id')], [['A']])
+    expect(analyzeJoin(emptyHeaderLeft, namedRight, options('inner', 'empty-header', 'right-id'))).toMatchObject({
+      ok: false,
+      errors: [expect.objectContaining({ code: 'synthetic-key-column' })],
+    })
+    expect(analyzeJoin(left, right, { ...options('inner'), joinType: 'cross' } as unknown as JoinOptions)).toMatchObject({
+      ok: false,
+      errors: [expect.objectContaining({ code: 'invalid-join-type' })],
+    })
+    expect(analyzeJoin(left, right, { ...options('inner'), keyNormalization: 'lower' } as unknown as JoinOptions)).toMatchObject({
+      ok: false,
+      errors: [expect.objectContaining({ code: 'invalid-key-normalization' })],
+    })
+  })
+
   it('rejects missing, duplicate and synthetic key mappings', () => {
     expect(analyzeJoin(left, right, { joinType: 'inner', keyMappings: [] })).toMatchObject({
       ok: false,
