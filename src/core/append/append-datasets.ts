@@ -117,8 +117,8 @@ function inferColumnTypeAt(dataset: Dataset, index: number): AppendColumnType {
   let allNumber = true
   let allDate = true
   for (const row of dataset.rows) {
-    const value = row[index] ?? ''
-    if (value.trim() === '') continue
+    const value = (row[index] ?? '').trim()
+    if (value === '') continue
     presentCount += 1
     if (!isBooleanValue(value)) allBoolean = false
     if (!isNumberValue(value)) allNumber = false
