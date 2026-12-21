@@ -80,6 +80,8 @@ test.describe('projects keyboard operation', () => {
       'Switch to dark theme',
       'Home',
       'Cleaning',
+      'Compare',
+      'Append',
       'Recipes',
       'Projects',
       'Back to home',
@@ -176,8 +178,8 @@ test.describe('projects keyboard operation', () => {
     // AppShell moves focus to the first navigation link on the next animation frame.
     // Wait for that intentional focus move before testing the subsequent tab sequence.
     await expect.poll(() => activeName(page)).toBe('Home')
-    const navOrder = await tabTimes(page, 3)
-    expect(navOrder).toEqual(['Cleaning', 'Recipes', 'Projects'])
+    const navOrder = await tabTimes(page, 5)
+    expect(navOrder).toEqual(['Cleaning', 'Compare', 'Append', 'Recipes', 'Projects'])
 
     // Tabbing past the last navigation link enters the page content instead of
     // looping inside the open navigation.
