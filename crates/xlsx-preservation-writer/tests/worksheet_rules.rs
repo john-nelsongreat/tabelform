@@ -663,7 +663,7 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
     let source = feature_workbook();
     let duplicate = [
         EditRequest::new("Data", "B2", CellValue::Number(1.0)),
-        EditRequest::new("data", "b2", CellValue::Number(2.0)),
+        EditRequest::new("data", "b02", CellValue::Number(2.0)),
     ];
     assert_eq!(
         edit_workbook_cells(&source, &duplicate, &Limits::default(), &NeverCancelled)
