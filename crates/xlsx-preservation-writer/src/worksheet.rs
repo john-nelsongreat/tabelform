@@ -2230,6 +2230,90 @@ mod tests {
     }
 
     #[test]
+    fn inserts_into_self_closing_sheet_data_when_dimension_contains_target() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData/></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Text("new".to_owned());
+        let patch = patch_worksheet(&original, "A1", &value, &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml.clone()).unwrap();
+        assert!(output.contains(
+            "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>new</t></is></c></row></sheetData>"
+        ));
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("A1"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn refuses_unsafe_self_closing_sheet_data_replacements() {
+        let with_attributes = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData custom=\"1\"/></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                with_attributes.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"B1:B2\"/><sheetData/></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                outside_dimension.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let styled_column = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><cols><col min=\"1\" max=\"1\" style=\"2\"/></cols><sheetData/></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                styled_column.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let merged_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData/><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                merged_anchor.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
     fn batch_verification_refuses_multiple_created_rows_atomically() {
         let original = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"5\"><c r=\"A5\"><v>5</v></c></row></sheetData></worksheet>"
