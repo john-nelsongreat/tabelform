@@ -72,7 +72,7 @@ describe('JoinPage', () => {
     render(<JoinPage />)
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
-        target: { files: [csvFile('left.csv', 'id,name\\n1,Ada\\n')] },
+        target: { files: [csvFile('left.csv', 'id,name\n1,Ada\n')] },
       })
     })
     await waitFor(() => expect(screen.getByText('left.csv · 1 row')).toBeInTheDocument())
