@@ -970,7 +970,7 @@ fn worksheets_with_chart_drawings_are_refused_for_cell_edits() {
         ));
         entries.push(EntrySpec::deflated(
             "xl/drawings/drawing1.xml",
-            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"/>"#,
+            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:row>1</xdr:row></xdr:from><xdr:ext cx="1" cy="1"/></xdr:oneCellAnchor></xdr:wsDr>"#,
         ));
         entries.push(EntrySpec::deflated(
             "xl/drawings/_rels/drawing1.xml.rels",
@@ -985,4 +985,43 @@ fn worksheets_with_chart_drawings_are_refused_for_cell_edits() {
     let error = edit_error(&source, "Data", "A1", CellValue::Number(2.0));
     assert_eq!(error.code(), ErrorCode::UnsupportedWorksheet);
     assert!(error.to_string().contains("chart drawings"));
+}
+
+
+#[test]
+fn worksheets_with_two_cell_chart_anchors_remain_eligible() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><drawing r:id="rId1"/>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/drawing1.xml",
+            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"><xdr:twoCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:row>4</xdr:row></xdr:from><xdr:to><xdr:col>5</xdr:col><xdr:row>10</xdr:row></xdr:to></xdr:twoCellAnchor></xdr:wsDr>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/_rels/drawing1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/charts/chart1.xml",
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>"#,
+        ));
+    });
+
+    let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
+    assert_eq!(
+        inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
+            .expect("two-cell chart anchor output remains valid")
+            .sheets[0]
+            .name,
+        "Data"
+    );
 }
