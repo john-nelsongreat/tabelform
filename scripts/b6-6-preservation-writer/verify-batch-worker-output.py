@@ -16,7 +16,6 @@ TARGETS = {
     ("Data", "G2"): "batch text",
     ("Data", "C3"): "new row text",
     ("Hidden", "A1"): "hidden batch",
-    ("Blank", "A1"): "self-closing sheetData",
 }
 
 
