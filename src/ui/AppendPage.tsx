@@ -1,10 +1,12 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 
 import { appendDatasets, type AppendSource } from '../core/shared/append.ts'
 import { sharedDatasetViewFromCsv } from '../core/shared/dataset-view.ts'
 import { columnDisplayNames } from '../core/import/dataset.ts'
 import { createExportFile } from '../core/export/result.ts'
-import { importCsv } from '../core/import/import-csv.ts'
+import { readFileBytes } from '../core/import/read-file.ts'
+import { nextRevision } from '../compute/revisions.ts'
+import { useComputeEngine } from './compute/compute-engine-context'
 import type { DatasetView } from '../core/types.ts'
 import { downloadBytes } from './download'
 import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
@@ -15,6 +17,7 @@ const MAX_APPEND_TOTAL_BYTES = 100 * 1024 * 1024
 interface LoadedSource {
   dataset: AppendSource['dataset']
   mappings: AppendSource['mappings']
+  warnings: string[]
 }
 
 export function AppendPage() {
@@ -24,6 +27,12 @@ export function AppendPage() {
   const [preview, setPreview] = useState<ReturnType<typeof appendDatasets> | null>(null)
   const [reading, setReading] = useState(false)
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null)
+  const requestRef = useRef(0)
+  const engine = useComputeEngine()
+
+  useEffect(() => () => {
+    requestRef.current += 1
+  }, [])
 
   const outputColumns = useMemo(() => {
     const names: string[] = []
@@ -39,37 +48,50 @@ export function AppendPage() {
   async function loadFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? [])
     event.currentTarget.value = ''
+    const request = ++requestRef.current
     if (files.length < 2) {
       setSources([])
       setPreview(null)
+      setDownloadMessage(null)
       setError('Choose at least two CSV files to append.')
       return
     }
     if (files.length > MAX_APPEND_FILES) {
       setSources([])
       setPreview(null)
+      setDownloadMessage(null)
       setError('Choose no more than 20 CSV files per append operation.')
       return
     }
     if (files.reduce((total, file) => total + file.size, 0) > MAX_APPEND_TOTAL_BYTES) {
       setSources([])
       setPreview(null)
+      setDownloadMessage(null)
       setError('The selected files exceed the 100 MiB combined append limit. Split them into smaller groups.')
       return
     }
     if (files.some(file => !file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv')) {
       setSources([])
       setPreview(null)
+      setDownloadMessage(null)
       setError('Append currently accepts CSV files only. Choose two or more CSV files.')
       return
     }
     setReading(true)
     setError(null)
     setPreview(null)
+    setDownloadMessage(null)
     try {
-      const loaded: { dataset: AppendSource['dataset']; displayNames: string[] }[] = []
+      const loaded: { dataset: AppendSource['dataset']; displayNames: string[]; warnings: string[] }[] = []
       for (const [index, file] of files.entries()) {
-        const imported = importCsv(new Uint8Array(await file.arrayBuffer()))
+        const bytes = await readFileBytes(file)
+        if (request !== requestRef.current) return
+        const imported = await engine.import({
+          revision: nextRevision(),
+          bytes,
+          settings: { encoding: 'utf-8', headerRecordIndex: 1 },
+        })
+        if (request !== requestRef.current) return
         if (!imported.ok) {
           throw new Error(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
         }
@@ -88,8 +110,13 @@ export function AppendPage() {
           rowCount: imported.dataset.rows.length,
           provenance: { workspace: 'csv', fileName: file.name, revision: 1 },
         }
-        loaded.push({ dataset: sharedDatasetViewFromCsv(view), displayNames })
+        loaded.push({
+          dataset: sharedDatasetViewFromCsv(view),
+          displayNames,
+          warnings: imported.warnings.map(warning => warning.message),
+        })
       }
+      if (request !== requestRef.current) return
       const unionNames: string[] = []
       const seenNames = new Set<string>()
       for (const source of loaded) {
@@ -101,19 +128,21 @@ export function AppendPage() {
       const columnIdByName = new Map(columns.map(column => [column.name, column.id] as const))
       setSources(loaded.map(source => ({
         dataset: source.dataset,
+        warnings: source.warnings,
         mappings: source.displayNames.map((name, index) => ({
           sourceColumnId: source.dataset.view.kinds[index]!.columnId,
           targetColumnId: columnIdByName.get(name)!,
         })),
       })))
     } catch (cause) {
-      setSources([])
-      setError(cause instanceof Error ? cause.message : 'The selected files could not be imported.')
+      if (request === requestRef.current) {
+        setSources([])
+        setError(cause instanceof Error ? cause.message : 'The selected files could not be imported.')
+      }
     } finally {
-      setReading(false)
+      if (request === requestRef.current) setReading(false)
     }
   }
-
   function updateMapping(sourceIndex: number, sourceColumnId: string, targetColumnId: string | null) {
     setSources(current => current.map((source, index) => index !== sourceIndex ? source : ({
       ...source,
@@ -187,6 +216,7 @@ export function AppendPage() {
               {sources.map((source, sourceIndex) => (
                 <section key={source.dataset.view.id} className="flex flex-col gap-2">
                   <h3 className="font-semibold text-ink">{source.dataset.view.provenance.fileName} · {source.dataset.view.rowCount.toLocaleString('en-US')} {source.dataset.view.rowCount === 1 ? 'row' : 'rows'}</h3>
+                  {source.warnings.map((warning, warningIndex) => <p key={warningIndex} role="status" className={PROSE_SMALL}>{warning}</p>)}
                   {source.dataset.view.kinds.map((kind, columnIndex) => (
                     <label key={kind.columnId} className={FIELD}>
                       <span>{source.dataset.view.columns[columnIndex]}</span>
