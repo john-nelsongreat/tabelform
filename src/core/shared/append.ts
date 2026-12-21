@@ -64,6 +64,7 @@ export type AppendErrorCode =
   | 'missing-column'
   | 'incompatible-kind'
   | 'row-limit-exceeded'
+  | 'cell-limit-exceeded'
   | 'column-limit-exceeded'
 
 export interface AppendError {
@@ -78,6 +79,7 @@ export type AppendResult =
 // CSV has no Excel worksheet-width ceiling; this is a separate bounded union-service limit.
 const MAX_APPEND_SOURCES = 20
 const MAX_APPEND_COLUMNS = 100_000
+const MAX_APPEND_CELLS = 10_000_000
 const MAX_KIND_SAMPLES = 10
 
 function error(code: AppendErrorCode, message: string): AppendError {
@@ -189,6 +191,11 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       errors.push(error('missing-column', 'This source does not provide every output column and the plan rejects missing columns.'))
     }
     sourcePlans.push({ source, mapping })
+  }
+
+  const projectedCells = totalRows * plan.columns.length
+  if (!Number.isSafeInteger(projectedCells) || projectedCells > MAX_APPEND_CELLS) {
+    errors.push(error('cell-limit-exceeded', 'The appended result would exceed the 10,000,000-cell memory budget. Reduce the row or column count and try again.'))
   }
 
   const mappedOutputIds = new Set(sourcePlans.flatMap(({ mapping }) => [...mapping.values()]))
