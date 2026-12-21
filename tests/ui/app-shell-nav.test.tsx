@@ -46,6 +46,7 @@ describe('application shell navigation', () => {
   it('provides one Import action in the Cleaning workspace', () => {
     renderApp('/clean')
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Append datasets' })).toHaveAttribute('href', '/append')
     expect(screen.queryByRole('link', { name: 'Import CSV' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
   })
