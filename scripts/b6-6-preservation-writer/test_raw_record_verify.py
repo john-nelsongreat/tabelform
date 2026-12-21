@@ -61,6 +61,15 @@ class RemoveCellTests(unittest.TestCase):
         self.assertTrue(found)
         self.assertEqual(result, source)
 
+    def preserves_a_preexisting_empty_row_when_removing_an_inserted_cell(self) -> None:
+        source = b'<worksheet><sheetData><row r="3"></row></sheetData></worksheet>'
+        output = b'<worksheet><sheetData><row r="3"><c r="C3"/></row></sheetData></worksheet>'
+        result, found = remove_cell_if_present(
+            output, "C3", remove_empty_row=not row_present(source, "C3")
+        )
+        self.assertTrue(found)
+        self.assertEqual(result, source)
+
     def test_inserted_target_can_be_removed_for_outside_cell_comparison(self) -> None:
         source = b'<worksheet><sheetData><row r="2"><c r="C2"/></row></sheetData></worksheet>'
         output = b'<worksheet><sheetData><row r="2"><c r="B2"/><c r="C2"/></row></sheetData></worksheet>'
