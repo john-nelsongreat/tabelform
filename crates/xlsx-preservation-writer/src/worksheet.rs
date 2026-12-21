@@ -2947,5 +2947,4 @@ mod tests {
         assert!(expand_replaced_row_span(xml, 1, &cell_span, b"<row r=\"01\"/>").is_ok());
         assert!(expand_replaced_row_span(xml, 2, &cell_span, b"<row r=\"01\"/>").is_err());
     }
-
 }
