@@ -144,7 +144,7 @@ def zip_record_fingerprints(path: Path, edited_part: str):
                 continue
             raw.seek(info.header_offset)
             local_fixed = raw.read(30)
-            if len(local_fixed) != 30 or local_fixed[:4] != b"PK\\x03\\x04":
+            if len(local_fixed) != 30 or local_fixed[:4] != b"PK\x03\x04":
                 raise ValueError(f"invalid local ZIP header for {info.filename}")
             filename_len, extra_len = struct.unpack_from("<HH", local_fixed, 26)
             local_name_and_extra = raw.read(filename_len + extra_len)
