@@ -166,7 +166,7 @@ def main() -> int:
         "Review every workbook. If Excel displays a repair/recovery dialog, do not accept it as a pass; record the workbook ID and stop that sample. "
         "The script writes results/excel-desktop-report.json and round-trip copies under results/roundtrip/.\n\n"
         "Do not edit the supplied source/ or output/ files. This is a desktop interoperability check, not approval to enable production write-back. "
-        "Targets that intersect pivot-cache source ranges or pivot-table output ranges are refused. A workbook may contain a pivot table and still appear in this pack when its edited target is proven unrelated to every pivot dependency.\n"
+        "Targets that intersect pivot-cache source ranges, pivot-table output ranges, or Excel table header rows are refused. Edits to chart objects represented by one-cell chart anchors are also refused; two-cell chart anchors remain eligible when all other checks pass. A workbook may contain a pivot table and still appear in this pack when its edited target is proven unrelated to every pivot dependency.\n"
     )
     (args.output_dir / "README.md").write_text(readme, encoding="utf-8")
     print(json.dumps({
