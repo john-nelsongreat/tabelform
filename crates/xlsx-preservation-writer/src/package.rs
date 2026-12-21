@@ -80,6 +80,7 @@ pub struct EditReport {
     pub edited_sheet_id: u32,
     pub edited_sheet_state: String,
     pub edited_part: String,
+    pub shared_strings_part: Option<String>,
     pub edited_cell: String,
     pub value_kind: &'static str,
     pub untouched_local_records_byte_identical: usize,
@@ -97,7 +98,7 @@ pub struct EditOutput {
 impl EditReport {
     pub fn to_json(&self) -> String {
         format!(
-            "{{\"ok\":true,\"sourceBytes\":{},\"outputBytes\":{},\"sourceEntries\":{},\"outputEntries\":{},\"sourceZip64\":{},\"outputZip64\":{},\"archiveCommentPreserved\":{},\"editedSheet\":\"{}\",\"editedSheetId\":{},\"editedSheetState\":\"{}\",\"editedPart\":\"{}\",\"editedCell\":\"{}\",\"valueKind\":\"{}\",\"untouchedLocalRecordsByteIdentical\":{},\"untouchedCentralRecordsPreservedExceptOffsets\":{},\"editedWorksheetOutsideCellByteIdentical\":{},\"patchedWorksheetExpandedBytes\":{}}}",
+            "{{\"ok\":true,\"sourceBytes\":{},\"outputBytes\":{},\"sourceEntries\":{},\"outputEntries\":{},\"sourceZip64\":{},\"outputZip64\":{},\"archiveCommentPreserved\":{},\"editedSheet\":\"{}\",\"editedSheetId\":{},\"editedSheetState\":\"{}\",\"editedPart\":\"{}\",\"sharedStringsPart\":\"{}\",\"editedCell\":\"{}\",\"valueKind\":\"{}\",\"untouchedLocalRecordsByteIdentical\":{},\"untouchedCentralRecordsPreservedExceptOffsets\":{},\"editedWorksheetOutsideCellByteIdentical\":{},\"patchedWorksheetExpandedBytes\":{}}}",
             self.source_bytes,
             self.output_bytes,
             self.source_entries,
@@ -109,6 +110,7 @@ impl EditReport {
             self.edited_sheet_id,
             json_escape(&self.edited_sheet_state),
             json_escape(&self.edited_part),
+            json_escape(self.shared_strings_part.as_deref().unwrap_or("")),
             json_escape(&self.edited_cell),
             json_escape(self.value_kind),
             self.untouched_local_records_byte_identical,
@@ -229,13 +231,60 @@ pub fn edit_workbook_cell(
         );
     }
     let replacement_canonical = sheet.part.clone();
-    let output = zip::rebuild_with_replacement(
+    let mut output = zip::rebuild_with_replacement(
         &archive,
         &replacement_canonical,
         &patch.new_xml,
         limits,
         cancel,
     )?;
+
+    let updated_shared_strings = if let Some(shared_index) = patch.shared_string_index {
+        let shared_part = package_before.shared_strings_part.as_ref().ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::SharedStringCell,
+                "shared-string target has no workbook sharedStrings relationship",
+            )
+        })?;
+        let shared_entry = archive
+            .entry_by_canonical_name(shared_part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::SharedStringCell,
+                    "sharedStrings relationship points to a missing package part",
+                )
+            })?;
+        let shared_xml = zip::expand_entry(&archive, shared_entry, limits, cancel)?;
+        let updated_xml = crate::shared_strings::decrement_reference_count(&shared_xml, shared_index)?;
+        if updated_xml.len() as u64 > limits.max_part_expanded_bytes {
+            return err(
+                ErrorCode::LimitExceeded,
+                "updated sharedStrings part exceeds the expanded-part limit",
+            );
+        }
+
+        // Rebuild the worksheet first, then patch the sharedStrings part in that
+        // validated intermediate archive. Neither intermediate byte buffer is
+        // exposed; the final two-part package is returned only after full reopen.
+        let intermediate = zip::parse_and_validate(&output, limits, cancel)?;
+        let intermediate_package = opc::validate_package(&intermediate, limits, cancel)?;
+        if intermediate_package.shared_strings_part.as_deref() != Some(shared_part.as_str()) {
+            return err(
+                ErrorCode::ReopenValidation,
+                "sharedStrings relationship changed during worksheet rebuild",
+            );
+        }
+        output = zip::rebuild_with_replacement(
+            &intermediate,
+            shared_part,
+            &updated_xml,
+            limits,
+            cancel,
+        )?;
+        Some((shared_part.clone(), updated_xml))
+    } else {
+        None
+    };
 
     let reopened = zip::parse_and_validate(&output, limits, cancel)?;
     let package_after = opc::validate_package(&reopened, limits, cancel)?;
@@ -248,6 +297,9 @@ pub fn edit_workbook_cell(
         &patch,
         request,
         &original_sheet_xml,
+        updated_shared_strings
+            .as_ref()
+            .map(|(part, bytes)| (part.as_str(), bytes.as_slice())),
         limits,
         cancel,
     )?;
@@ -263,6 +315,7 @@ pub fn edit_workbook_cell(
         edited_sheet_id: sheet.sheet_id,
         edited_sheet_state: sheet.state.clone(),
         edited_part: sheet.part.clone(),
+        shared_strings_part: updated_shared_strings.as_ref().map(|(part, _)| part.clone()),
         edited_cell: request.cell_ref.to_ascii_uppercase(),
         value_kind: request.value.kind(),
         untouched_local_records_byte_identical: verified.untouched_local_records,
