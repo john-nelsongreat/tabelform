@@ -15,7 +15,7 @@ const MAX_JOIN_INPUT_BYTES = 100 * 1024 * 1024
 const KEY_OPTION_LIMIT = 500
 const PREVIEW_COLUMN_LIMIT = 50
 
-function sourceView(fileName: string, datasetId: string, rows: readonly (readonly string[])[], columns: readonly string[], columnIds: readonly string[]): SharedDatasetView {
+function sourceView(fileName: string, datasetId: string, revision: number, rows: readonly (readonly string[])[], columns: readonly string[], columnIds: readonly string[]): SharedDatasetView {
   const view: DatasetView = {
     id: datasetId,
     columns,
@@ -28,7 +28,7 @@ function sourceView(fileName: string, datasetId: string, rows: readonly (readonl
       sampleUnparsed: [],
     })),
     rowCount: rows.length,
-    provenance: { workspace: 'csv', fileName, revision: 1 },
+    provenance: { workspace: 'csv', fileName, revision },
   }
   return sharedDatasetViewFromCsv(view)
 }
@@ -154,8 +154,9 @@ export function JoinPage() {
     try {
       const bytes = await readFileBytes(file)
       if (request !== requestRef.current) return
+      const revision = nextRevision()
       const imported = await engine.import({
-        revision: nextRevision(),
+        revision,
         bytes,
         settings: { encoding: 'utf-8', headerRecordIndex: 1 },
       })
@@ -166,7 +167,7 @@ export function JoinPage() {
       }
       const columns = columnDisplayNames(imported.dataset.columns)
       const columnIds = imported.dataset.columns.map(column => column.id)
-      const dataset = sourceView(file.name, 'join-' + side + '-' + file.name, imported.dataset.rows, columns, columnIds)
+      const dataset = sourceView(file.name, 'join-' + side + '-' + file.name, revision, imported.dataset.rows, columns, columnIds)
       const warningMessages = imported.warnings.map(warning => warning.message)
       if (side === 'left') {
         setLeft(dataset)
