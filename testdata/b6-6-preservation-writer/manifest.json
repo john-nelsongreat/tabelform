@@ -1174,24 +1174,26 @@
       }
     },
     {
-      "id": "refuse-worksheet-extension-list",
-      "path": "fixtures/refuse-worksheet-extension-list.xlsx",
+      "id": "positive-worksheet-extension-list",
+      "path": "fixtures/positive-worksheet-extension-list.xlsx",
       "provenance": "Tabelform-owned deterministic generated fixture produced by scripts/b6-6-preservation-writer/build-fixtures.py; contains no third-party or customer workbook data.",
       "license": "MIT",
       "bytes": 2268,
       "sha256": "9992093314aa862368c429f2ac80d92d29473127e03da4957207f68c2a5a4cb2",
       "features": [
-        "worksheet-extension-list"
+        "worksheet-extension-list-preserved",
+        "opaque-extension-markup"
       ],
       "expectedInspection": "inspect",
       "expectedInspectionError": null,
       "edit": {
-        "outcome": "refuse",
+        "outcome": "accept",
         "sheet": "Data",
         "cell": "A1",
         "valueType": "text",
-        "value": "replacement",
-        "expectedErrorCode": "unsupported-worksheet"
+        "value": "Tabelform edited value",
+        "expectedErrorCode": null,
+        "expectedEditedPart": "xl/worksheets/sheet1.xml"
       }
     },
     {
