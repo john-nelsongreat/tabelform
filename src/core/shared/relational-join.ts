@@ -406,7 +406,6 @@ function prepareJoin(
 
   const leftIndex = indexKeys(left, leftKeyIndexes, normalization)
   const rightIndex = indexKeys(right, rightKeyIndexes, normalization)
-  const matchedRight = new Set<number>()
   let matchedPairs = 0
   let leftUnmatchedRows = leftIndex.missing.length
   let rightUnmatchedRows = rightIndex.missing.length
@@ -424,7 +423,6 @@ function prepareJoin(
       leftUnmatchedRows += leftRows.length
       continue
     }
-    for (const rowIndex of rightRows) matchedRight.add(rowIndex)
     const pairs = leftRows.length * rightRows.length
     matchedPairs += pairs
     maxFanOut = Math.max(maxFanOut, pairs)
@@ -448,8 +446,6 @@ function prepareJoin(
       }
     }
   }
-  const rightMatchedCount = matchedRight.size
-  rightUnmatchedRows += right.view.rowCount - rightMatchedCount - rightIndex.missing.length
   const outputRows =
     options.type === 'inner' ? matchedPairs :
     options.type === 'left' ? matchedPairs + leftUnmatchedRows :
