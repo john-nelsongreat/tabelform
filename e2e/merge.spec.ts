@@ -19,7 +19,7 @@ test.describe('B8.6 merge preview and conflict resolution', () => {
     await expect(page.getByText('right.csv · 2 rows')).toBeVisible()
     await page.getByLabel('Conflicting value policy').selectOption('prefer-right')
     await page.getByRole('button', { name: 'Preview merge' }).click()
-    await expect(page.getByText('Conflicting values')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Conflicting values' })).toBeVisible()
     await expect(page.getByText('Unmatched row samples')).toBeVisible()
     await expect(page.getByText('Projected output schema')).toBeVisible()
 
@@ -56,6 +56,9 @@ test.describe('B8.6 merge preview and conflict resolution', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('id,value\n1,C\n'),
     })
+    await expect(page.getByText('left.csv · 2 rows')).toBeVisible()
+    await expect(page.getByText('right.csv · 1 rows')).toBeVisible()
+    await expect(page.getByLabel('Conflicting value policy')).toBeVisible()
     await page.getByLabel('Conflicting value policy').selectOption('prefer-left')
     await page.getByRole('button', { name: 'Preview merge' }).click()
     await expect(page.getByText('Duplicate-key conflicts')).toBeVisible()
