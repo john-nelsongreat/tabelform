@@ -64,6 +64,17 @@ export interface ProjectRepository {
   createSourceFile(input: Omit<ProjectSourceFile, 'createdAt' | 'contentHash' | 'hashAlgorithm' | 'detectedFormat'> & { createdAt?: string; detectedFormat: 'csv' | 'xlsx' }): Promise<ProjectSourceFile>
   getSourceFile(projectId: string, sourceFileId: string): Promise<ProjectSourceFile | null>
   addImportedDataset(input: { projectId: string; fileName: string; bytes: Blob; mediaType?: string; detectedFormat: 'csv' | 'xlsx'; importSettings: ProjectImportSettings; rowCount: number; columnCount: number }): Promise<{ sourceFile: ProjectSourceFile; dataset: ProjectDataset }>
+  addBatchProcessedDatasets(input: {
+    projectId: string
+    items: Array<{
+      name: string
+      payload: Blob
+      importSettings: ProjectImportSettings
+      rowCount: number
+      columnCount: number
+      operationLog: Array<{ type: string; parametersJson: string; softwareVersion: string; schemaVersion: number }>
+    }>
+  }): Promise<{ datasets: ProjectDataset[]; versions: ProjectDatasetVersion[] }>
   createDataset(input: Omit<ProjectDataset, 'createdAt' | 'updatedAt'> & { createdAt?: string }): Promise<ProjectDataset>
   listDatasets(projectId: string): Promise<ProjectDataset[]>
   listDatasetVersions(projectId: string, datasetId: string): Promise<ProjectDatasetVersion[]>
@@ -966,6 +977,109 @@ export function createProjectRepository(
         })
         await done
         return { sourceFile, dataset }
+      })
+    },
+
+    async addBatchProcessedDatasets(input) {
+      if (!Array.isArray(input.items) || input.items.length === 0 || input.items.length > 20) {
+        throw new ProjectRepositoryError('invalid-record', 'A batch project save must contain between 1 and 20 successful outputs.')
+      }
+      const prepared = input.items.map((item) => {
+        if (!(item.payload instanceof Blob)) {
+          throw new ProjectRepositoryError('invalid-record', 'Every batch output must be an immutable Blob snapshot.')
+        }
+        if (typeof item.name !== 'string' || item.name.trim().length === 0 || item.name.length > 255) {
+          throw new ProjectRepositoryError('invalid-record', 'Every batch output must have a valid dataset name of at most 255 characters.')
+        }
+        if (!Number.isInteger(item.rowCount) || item.rowCount < 0 || !Number.isInteger(item.columnCount) || item.columnCount < 0) {
+          throw new ProjectRepositoryError('invalid-record', 'Batch output row and column counts must be non-negative integers.')
+        }
+        return {
+          ...item,
+          name: item.name.trim(),
+          operationLog: normalizeOperationLog(item.operationLog),
+        }
+      })
+      const hashes = await Promise.all(prepared.map((item) => calculateSourceHash(item.payload)))
+      return withDatabase(async (database) => {
+        const transaction = database.transaction([PROJECTS, DATASETS, VERSIONS, ACTIVITY], 'readwrite')
+        const done = transactionResult(transaction)
+        const projects = transaction.objectStore(PROJECTS)
+        const project = await getProjectInTransaction(projects, input.projectId)
+        if (project.archivedAt !== null) {
+          throw new ProjectRepositoryError('conflict', 'Archived projects cannot receive batch outputs.')
+        }
+        const datasets: ProjectDataset[] = []
+        const versions: ProjectDatasetVersion[] = []
+        const datasetStore = transaction.objectStore(DATASETS)
+        const versionStore = transaction.objectStore(VERSIONS)
+        const activityStore = transaction.objectStore(ACTIVITY)
+        const timestamp = now().toISOString()
+        const firstSequence = await nextActivitySequence(activityStore, project.id)
+
+        for (const [index, item] of prepared.entries()) {
+          const datasetId = id()
+          const versionId = id()
+          const dataset = projectDatasetSchema.parse({
+            id: datasetId,
+            projectId: project.id,
+            name: item.name,
+            sourceFileId: null,
+            parentDatasetId: null,
+            version: 1,
+            currentVersionId: versionId,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          })
+          const version = projectDatasetVersionSchema.parse({
+            id: versionId,
+            projectId: project.id,
+            datasetId,
+            version: 1,
+            parentVersionId: null,
+            sourceFileId: null,
+            engine: 'csv',
+            storageKind: 'snapshot',
+            contentHash: hashes[index],
+            payload: item.payload,
+            importSettings: item.importSettings,
+            rowCount: item.rowCount,
+            columnCount: item.columnCount,
+            operationLog: item.operationLog,
+            restoredFromVersionId: null,
+            createdAt: timestamp,
+          })
+          datasetStore.add(dataset)
+          versionStore.add(version)
+          activityStore.add(projectActivitySchema.parse({
+            id: id(),
+            projectId: project.id,
+            kind: 'dataset-created',
+            summary: ACTIVITY_SUMMARIES['dataset-created'],
+            createdAt: timestamp,
+            sequence: firstSequence + index,
+            datasetId,
+          }))
+          datasets.push(dataset)
+          versions.push(version)
+        }
+
+        projects.put(projectSchema.parse({
+          ...project,
+          datasetIds: [...new Set([...project.datasetIds, ...datasets.map((dataset) => dataset.id)])],
+          updatedAt: timestamp,
+        }))
+        activityStore.add(projectActivitySchema.parse({
+          id: id(),
+          projectId: project.id,
+          kind: 'workflow-run',
+          summary: 'Batch recipe saved ' + datasets.length + ' datasets',
+          createdAt: timestamp,
+          sequence: firstSequence + datasets.length,
+          datasetId: null,
+        }))
+        await done
+        return { datasets, versions }
       })
     },
 
