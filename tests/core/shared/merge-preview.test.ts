@@ -190,6 +190,30 @@ describe('merge preview and conflict resolution', () => {
     }
   })
 
+  test('precomputes fallback duplicate-header occurrences when raw identities are absent', () => {
+    const left = view('left', 'left.csv', ['id', 'Name', 'Name'], [
+      ['1', 'left first', 'left second'],
+    ], ['identifier', 'text', 'text'])
+    const right = view('right', 'right.csv', ['id', 'Name', 'Name (2)'], [
+      ['1', 'right first', 'literal second'],
+    ], ['identifier', 'text', 'text'])
+    const preview = analyzeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left' }))
+    expect(preview.ok).toBe(true)
+    if (preview.ok) {
+      expect(preview.columns.filter(column => column.name === 'Name').map(column => ({
+        occurrence: column.occurrence,
+        sourceSide: column.sourceSide,
+      }))).toEqual([
+        { occurrence: 1, sourceSide: 'both' },
+        { occurrence: 2, sourceSide: 'left' },
+      ])
+      expect(preview.columns.find(column => column.name === 'Name (2)')).toMatchObject({
+        occurrence: 1,
+        sourceSide: 'right',
+      })
+    }
+  })
+
   test('keeps empty raw headers side-specific without rejecting the source', () => {
     const left = view('left', 'left.csv', ['id', 'Extra 1'], [['1', 'left']], ['identifier', 'text'], [
       { name: 'id', occurrence: 1 }, { name: '', occurrence: 1 },
