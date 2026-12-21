@@ -1147,16 +1147,15 @@ struct PivotCacheWorksheetSource {
     attributes: Option<Vec<(String, String)>>,
 }
 
-fn pivot_cache_worksheet_source(
-    xml: &[u8],
-    part: &str,
-) -> Result<PivotCacheWorksheetSource> {
+fn pivot_cache_worksheet_source(xml: &[u8], part: &str) -> Result<PivotCacheWorksheetSource> {
     let mut scanner = XmlScanner::new(xml)?;
     let mut cache_source_type = None;
     while let Some(event) = scanner.next_event()? {
         match event {
             XmlEvent::StartTag {
-                name: "cacheSource", attrs_raw, ..
+                name: "cacheSource",
+                attrs_raw,
+                ..
             } => {
                 let attributes = parse_attrs(attrs_raw)?
                     .into_iter()
@@ -1165,7 +1164,9 @@ fn pivot_cache_worksheet_source(
                 cache_source_type = attr_value(&attributes, "type");
             }
             XmlEvent::StartTag {
-                name: "worksheetSource", attrs_raw, ..
+                name: "worksheetSource",
+                attrs_raw,
+                ..
             } => {
                 let attributes = parse_attrs(attrs_raw)?
                     .into_iter()
