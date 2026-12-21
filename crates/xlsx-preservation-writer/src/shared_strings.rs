@@ -126,6 +126,12 @@ pub(crate) fn decrement_reference_count(xml: &[u8], index: u32) -> Result<Vec<u8
             "sharedStrings count value span is missing",
         )
     })?;
+    if !xml[span.clone()].iter().all(u8::is_ascii_digit) {
+        return err(
+            ErrorCode::SharedStringCell,
+            "sharedStrings count must use literal decimal digits",
+        );
+    }
     let replacement = (count - 1).to_string();
     let mut output = Vec::with_capacity(xml.len() - (span.end - span.start) + replacement.len());
     output.extend_from_slice(&xml[..span.start]);
