@@ -196,7 +196,12 @@ pub(crate) fn cell_ref_in_range(cell_ref: &str, range_ref: &str) -> Result<bool>
         .rsplit_once('!')
         .map(|(_, reference)| reference)
         .unwrap_or(range_ref);
-    let normalized = without_sheet.replace('
+    let normalized = without_sheet.replace(char::from(36), "");
+    let range = parse_range(&normalized)?;
+    Ok(range.contains(cell))
+}
+
+fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
         PreservationError::new(ErrorCode::InvalidArgument, "empty range reference")
