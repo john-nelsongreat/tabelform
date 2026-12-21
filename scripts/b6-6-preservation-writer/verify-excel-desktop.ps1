@@ -9,11 +9,13 @@ $ErrorActionPreference = "Stop"
 if (-not $Interactive) {
     throw "Owner visual/recovery confirmation is required. Rerun with -Interactive; a non-interactive run cannot be accepted."
 }
+$PackDirectory = [System.IO.Path]::GetFullPath($PackDirectory)
+$ResultsDirectory = [System.IO.Path]::GetFullPath($ResultsDirectory)
 $manifestPath = Join-Path $PackDirectory "manifest.json"
 if (-not (Test-Path -LiteralPath $manifestPath)) {
     throw "Desktop pack manifest not found: $manifestPath"
 }
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+$manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $manifest.workbooks -or $manifest.workbooks.Count -eq 0) {
     throw "Desktop pack contains no workbook pairs."
 }
@@ -58,9 +60,11 @@ function Assert-WorkbookPair($Workbook, $Entry, [string]$Label, [bool]$ExpectEdi
 }
 
 function Open-Xlsx([string]$Path, [bool]$ReadOnly) {
+    # Excel COM is more reliable with a canonical absolute path.
+    $absolutePath = [System.IO.Path]::GetFullPath($Path)
     # CorruptLoad=0 is xlNormalLoad. Do not request Excel's repair or data-extraction modes.
     return $excel.Workbooks.Open(
-        $Path,
+        $absolutePath,
         0,
         $ReadOnly,
         5,
@@ -116,6 +120,8 @@ try {
             roundTripCheck = $null
             ownerVisualReview = "not-requested"
             error = $null
+            errorType = $null
+            errorHResult = $null
         }
 
         try {
@@ -191,6 +197,8 @@ try {
         }
         catch {
             $record.error = $_.Exception.Message
+            $record.errorType = $_.Exception.GetType().FullName
+            $record.errorHResult = ("0x{0:X8}" -f ($_.Exception.HResult -band 0xffffffff))
             $record.status = "failed"
         }
         finally {
