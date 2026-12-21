@@ -1291,6 +1291,39 @@ impl Analyzer {
                 "unterminated worksheet cell",
             );
         }
+        if self
+            .target_info
+            .as_ref()
+            .is_some_and(|info| info.row_replaced)
+        {
+            if !self.sheet_data_rows_ordered {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row when row references are not unique and ascending",
+                );
+            }
+            if self.target_column_has_explicit_style {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row when the target column has explicit formatting",
+                );
+            }
+            if self.target_in_merged_range {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row inside a merged range",
+                );
+            }
+            if !self
+                .dimension
+                .is_some_and(|range| range.contains(self.target))
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert into a self-closing row outside the declared worksheet dimension",
+                );
+            }
+        }
         if self.target_info.is_none() && self.target_row_count == 0 {
             if self.sheet_data_self_closing {
                 if self.sheet_data_has_attributes || !self.sheet_data_tag_supported {
