@@ -139,6 +139,7 @@ describe('appendDatasets', () => {
       errorValues: 'blank',
       emptyCells: 'preserved',
       trailingEmptyCells: 'omitted-by-reader',
+      displayedValues: 'not-available',
     })
     const csv = view('csv', 'people.csv', ['Name'], [['Grace']], ['text'])
     const result = appendDatasets({
