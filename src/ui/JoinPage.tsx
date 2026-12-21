@@ -10,6 +10,8 @@ import { downloadBytes } from './download'
 import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
 
 const MAX_JOIN_INPUT_BYTES = 100 * 1024 * 1024
+const KEY_OPTION_LIMIT = 500
+const PREVIEW_COLUMN_LIMIT = 50
 
 function sourceView(fileName: string, datasetId: string, rows: readonly (readonly string[])[], columns: readonly string[], columnIds: readonly string[]): SharedDatasetView {
   const view: DatasetView = {
@@ -41,6 +43,10 @@ export function JoinPage() {
   const [leftSuffix, setLeftSuffix] = useState('_left')
   const [rightSuffix, setRightSuffix] = useState('_right')
   const [renames, setRenames] = useState<Record<string, string>>({})
+  const [renameTarget, setRenameTarget] = useState('')
+  const [renameName, setRenameName] = useState('')
+  const [leftKeySearch, setLeftKeySearch] = useState('')
+  const [rightKeySearch, setRightKeySearch] = useState('')
   const [analysis, setAnalysis] = useState<JoinAnalysisResult | null>(null)
   const [joined, setJoined] = useState<JoinExecutionResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -66,6 +72,10 @@ export function JoinPage() {
       return left.view.columns[index]!
     }))
     setRenames({})
+    setRenameTarget('')
+    setRenameName('')
+    setLeftKeySearch('')
+    setRightKeySearch('')
     setAnalysis(null)
     setJoined(null)
   }, [left, right])
@@ -89,6 +99,18 @@ export function JoinPage() {
   const rightKeyIds = useMemo(() => new Set(keyMappings.map(mapping => mapping.rightColumnId)), [keyMappings])
   const leftNonKeyColumns = left?.view.kinds.filter(kind => !leftKeyIds.has(kind.columnId)) ?? []
   const rightNonKeyColumns = right?.view.kinds.filter(kind => !rightKeyIds.has(kind.columnId)) ?? []
+  const leftKeyOptions = left === null ? [] : left.view.kinds
+    .map((kind, index) => ({ id: kind.columnId, name: left.view.columns[index]! }))
+    .filter(item => keyMappings.some(mapping => mapping.leftColumnId === item.id) || item.name.toLocaleLowerCase('en-US').includes(leftKeySearch.toLocaleLowerCase('en-US')))
+    .slice(0, KEY_OPTION_LIMIT)
+  const rightKeyOptions = right === null ? [] : right.view.kinds
+    .map((kind, index) => ({ id: kind.columnId, name: right.view.columns[index]! }))
+    .filter(item => keyMappings.some(mapping => mapping.rightColumnId === item.id) || item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')))
+    .slice(0, KEY_OPTION_LIMIT)
+  const renameOptions = [
+    ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + left.view.columns[left.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
+    ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + right.view.columns[right.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
+  ]
 
   async function loadFile(event: ChangeEvent<HTMLInputElement>, side: 'left' | 'right') {
     const file = event.currentTarget.files?.[0]
@@ -136,6 +158,8 @@ export function JoinPage() {
       const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === columnId)
       setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? left.view.columns[leftIndex] ?? name : name))
     }
+    setRenames(current => { const next = { ...current }; delete next[side + ':' + columnId]; return next })
+    setRenameTarget('')
     setAnalysis(null)
     setJoined(null)
   }
@@ -155,6 +179,20 @@ export function JoinPage() {
   function removeKeyMapping(index: number) {
     setKeyMappings(current => current.filter((_, mappingIndex) => mappingIndex !== index))
     setKeyColumnNames(current => current.filter((_, nameIndex) => nameIndex !== index))
+    setAnalysis(null)
+    setJoined(null)
+  }
+
+  function applyRename() {
+    if (renameTarget === '' || renameName.trim() === '') return
+    setRenames(current => ({ ...current, [renameTarget]: renameName.trim() }))
+    setRenameName('')
+    setAnalysis(null)
+    setJoined(null)
+  }
+
+  function removeRename(target: string) {
+    setRenames(current => { const next = { ...current }; delete next[target]; return next })
     setAnalysis(null)
     setJoined(null)
   }
@@ -254,18 +292,22 @@ export function JoinPage() {
             </label>
             <div className="flex flex-col gap-3">
               <h3 className="font-semibold text-ink">Key-column pairs</h3>
+              <div className="grid gap-3 md:grid-cols-2">
+                <label className={FIELD}><span>Find left key columns</span><input value={leftKeySearch} onChange={event => setLeftKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
+                <label className={FIELD}><span>Find right key columns</span><input value={rightKeySearch} onChange={event => setRightKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
+              </div>
               {keyMappings.map((mapping, index) => (
                 <div key={index} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
                   <label className={FIELD}>
                     <span>Left key {index + 1}</span>
                     <select value={mapping.leftColumnId} onChange={event => updateKeyMapping(index, 'left', event.currentTarget.value)}>
-                      {left.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.leftColumnId === kind.columnId)}>{left.view.columns[columnIndex]}</option>)}
+                      {leftKeyOptions.map(option => <option key={option.id} value={option.id} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.leftColumnId === option.id)}>{option.name}</option>)}
                     </select>
                   </label>
                   <label className={FIELD}>
                     <span>Right key {index + 1}</span>
                     <select value={mapping.rightColumnId} onChange={event => updateKeyMapping(index, 'right', event.currentTarget.value)}>
-                      {right.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.rightColumnId === kind.columnId)}>{right.view.columns[columnIndex]}</option>)}
+                      {rightKeyOptions.map(option => <option key={option.id} value={option.id} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.rightColumnId === option.id)}>{option.name}</option>)}
                     </select>
                   </label>
                   <button type="button" className={BTN_SECONDARY} onClick={() => removeKeyMapping(index)} disabled={keyMappings.length <= 1}>Remove</button>
@@ -283,25 +325,24 @@ export function JoinPage() {
               <label className={FIELD}><span>Left conflict suffix</span><input value={leftSuffix} onChange={event => { setLeftSuffix(event.currentTarget.value); setAnalysis(null); setJoined(null) }} /></label>
               <label className={FIELD}><span>Right conflict suffix</span><input value={rightSuffix} onChange={event => { setRightSuffix(event.currentTarget.value); setAnalysis(null); setJoined(null) }} /></label>
             </div>
-            <div className="grid gap-3 md:grid-cols-2">
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold text-ink">Rename left non-key columns (optional)</h3>
-                {leftNonKeyColumns.map(kind => (
-                  <label key={kind.columnId} className={FIELD}>
-                    <span>{left.view.columns[left.view.kinds.findIndex(item => item.columnId === kind.columnId)]}</span>
-                    <input value={renames['left:' + kind.columnId] ?? ''} placeholder="Use default / suffix" onChange={event => { setRenames(current => ({ ...current, ['left:' + kind.columnId]: event.currentTarget.value })); setAnalysis(null); setJoined(null) }} />
-                  </label>
-                ))}
-              </section>
-              <section className="flex flex-col gap-2">
-                <h3 className="font-semibold text-ink">Rename right non-key columns (optional)</h3>
-                {rightNonKeyColumns.map(kind => (
-                  <label key={kind.columnId} className={FIELD}>
-                    <span>{right.view.columns[right.view.kinds.findIndex(item => item.columnId === kind.columnId)]}</span>
-                    <input value={renames['right:' + kind.columnId] ?? ''} placeholder="Use default / suffix" onChange={event => { setRenames(current => ({ ...current, ['right:' + kind.columnId]: event.currentTarget.value })); setAnalysis(null); setJoined(null) }} />
-                  </label>
-                ))}
-              </section>
+            <div className="flex flex-col gap-3">
+              <h3 className="font-semibold text-ink">Rename non-key output columns (optional)</h3>
+              <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+                <label className={FIELD}>
+                  <span>Source column</span>
+                  <select value={renameTarget} onChange={event => setRenameTarget(event.currentTarget.value)}>
+                    <option value="">Choose a non-key column</option>
+                    {renameOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  </select>
+                </label>
+                <label className={FIELD}><span>New output name</span><input value={renameName} onChange={event => setRenameName(event.currentTarget.value)} placeholder="Enter a unique name" /></label>
+                <button type="button" className={BTN_SECONDARY} onClick={applyRename} disabled={renameTarget === '' || renameName.trim() === ''}>Apply rename</button>
+              </div>
+              {Object.entries(renames).length > 0 && (
+                <ul className="flex flex-col gap-1 text-sm">
+                  {Object.entries(renames).map(([target, name]) => <li key={target} className="flex items-center justify-between gap-2"><span>{renameOptions.find(option => option.value === target)?.label ?? target}: {name}</span><button type="button" className={BTN_SECONDARY} onClick={() => removeRename(target)}>Remove</button></li>)}
+                </ul>
+              )}
             </div>
             <button type="button" className={BTN_PRIMARY} onClick={runAnalysis}>Analyze join cardinality</button>
           </div>
@@ -345,11 +386,11 @@ export function JoinPage() {
               <p className={PROSE}>{joined.dataset.rowCount.toLocaleString('en-US')} rows · {joined.dataset.columns.length.toLocaleString('en-US')} columns. Both source datasets remain unchanged.</p>
               <div className="overflow-x-auto">
                 <table className="min-w-full border-collapse text-sm">
-                  <thead><tr>{joined.dataset.columns.map(column => <th key={column.id} scope="col" className="border-b border-line px-3 py-2 text-left">{column.name}</th>)}</tr></thead>
-                  <tbody>{joined.dataset.rows.slice(0, 10).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border-b border-line px-3 py-2">{cell || '—'}</td>)}</tr>)}</tbody>
+                  <thead><tr>{joined.dataset.columns.slice(0, PREVIEW_COLUMN_LIMIT).map(column => <th key={column.id} scope="col" className="border-b border-line px-3 py-2 text-left">{column.name}</th>)}</tr></thead>
+                  <tbody>{joined.dataset.rows.slice(0, 10).map((row, rowIndex) => <tr key={rowIndex}>{row.slice(0, PREVIEW_COLUMN_LIMIT).map((cell, columnIndex) => <td key={columnIndex} className="border-b border-line px-3 py-2">{cell || '—'}</td>)}</tr>)}</tbody>
                 </table>
               </div>
-              <p className={PROSE_SMALL}>Showing up to 10 rows. The companion lineage JSON retains both source row references for every output row.</p>
+              <p className={PROSE_SMALL}>Showing up to 10 rows and the first 50 columns. The companion lineage JSON retains both source row references for every output row.</p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={BTN_PRIMARY} onClick={downloadJoinedCsv}>Download joined CSV</button>
                 <button type="button" className={BTN_SECONDARY} onClick={downloadJoinLineage}>Download join lineage JSON</button>
