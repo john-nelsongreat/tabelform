@@ -173,4 +173,25 @@ describe('B8.3 deterministic dataset comparison', () => {
     expect(result.addedRecords[0]).toMatchObject({ rowSource: 25_000, keyValues: ['25001'] })
     expect(result.removedRecords[0]).toMatchObject({ rowSource: 25_000, keyValues: ['25000'] })
   })
+
+  it('validates composite-key and sample bounds and keeps totals when samples are disabled', () => {
+    const left = dataset([column('left-id', 'id'), column('left-value', 'value')], [['1', 'old']])
+    const right = dataset([column('right-id', 'id'), column('right-value', 'value')], [['1', 'new']])
+    expect(compareDatasets(left, right, {
+      keyMappings: Array.from({ length: 17 }, () => ({ leftColumnId: 'left-id', rightColumnId: 'right-id' })),
+    })).toMatchObject({ ok: false, errors: expect.arrayContaining([{ code: 'too-many-key-columns' }]) })
+    expect(compareDatasets(left, right, { keyMappings: idKey, sampleLimit: 1001 }))
+      .toMatchObject({ ok: false, errors: [{ code: 'invalid-sample-limit' }] })
+    expect(compareDatasets(left, right, { keyMappings: idKey, cellChangeLimit: 5001 }))
+      .toMatchObject({ ok: false, errors: [{ code: 'invalid-cell-change-limit' }] })
+
+    const bounded = compareDatasets(left, right, { keyMappings: idKey, sampleLimit: 0, cellChangeLimit: 0 })
+    expect(bounded.ok).toBe(true)
+    if (!bounded.ok) throw new Error('Expected a valid bounded comparison.')
+    expect(bounded.counts.changedCells).toBe(1)
+    expect(bounded.changedCells).toEqual([])
+    expect(bounded.changedRecords).toEqual([])
+    expect(bounded.truncated.changedCells).toBe(true)
+    expect(bounded.truncated.changedRecords).toBe(true)
+  })
 })
