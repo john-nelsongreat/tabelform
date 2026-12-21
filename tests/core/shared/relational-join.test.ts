@@ -86,7 +86,7 @@ describe('relational join analysis and execution', () => {
     expect(rightJoin.ok).toBe(true)
     if (rightJoin.ok) {
       expect(rightJoin.dataset.rows).toContainEqual(['3', '', '30'])
-      expect(rightJoin.dataset.rowOrigins.find(origin => origin.right?.sourceRow === 5)).toMatchObject({ left: null, right: { datasetId: 'right' } })
+      expect(rightJoin.dataset.rowOrigins.find(origin => origin.right?.sourceRow === 5)).toMatchObject({ left: null, right: { sourceIndex: 1, sourceRow: 5 } })
     }
     const fullJoin = executeJoin(left, right, baseOptions('full'))
     expect(fullJoin.ok).toBe(true)
@@ -265,10 +265,12 @@ describe('relational join analysis and execution', () => {
     })
     expect(result.ok).toBe(true)
     if (result.ok) {
+      expect(result.dataset.sources[0]).toMatchObject({ sourceIndex: 0, datasetId: 'workbook-sheet', workbookId: 'workbook-1', worksheetId: 'sheet-1', worksheetName: 'People' })
+      expect(result.dataset.sources[1]).toMatchObject({ sourceIndex: 1, datasetId: 'csv', workbookId: null })
       expect(result.dataset.rowOrigins[0]).toMatchObject({
         outputRow: 1,
-        left: { datasetId: 'workbook-sheet', sourceRow: 8, workbookId: 'workbook-1', worksheetId: 'sheet-1', worksheetName: 'People' },
-        right: { datasetId: 'csv', sourceRow: 1, workbookId: null, workspace: 'csv' },
+        left: { sourceIndex: 0, sourceRow: 8 },
+        right: { sourceIndex: 1, sourceRow: 1 },
       })
     }
   })
