@@ -769,20 +769,20 @@ PR #104 merged into main as `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Exact-he
 CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the independent worksheet projection engine. Both share only the bounded tokenizer/parser/type-checker/evaluator. The closed expression language uses explicit `COL("Header", occurrence)` references and has source/token/nesting limits; it does not use `eval`, `new Function`, property access or arbitrary code execution. Preview/apply, recipe preflight, null/date/type handling and Excel formula policies are covered. Source workbook bytes remain unchanged and production write-back is not integrated. Owner verification is deferred to the combined Batch 8 walkthrough.
 
 ### B8.3 — Implement dataset comparison
-[~] **IMPLEMENTATION COMPLETE; EXACT-HEAD E2E CORRECTION AND REBASE REQUIRED**
+[~] **IMPLEMENTATION REBASED; EXACT-HEAD CI IN PROGRESS**
 
-PR #105 is open on `batch8-3-dataset-comparison-v2`, head `fd579f3e3aee0ce4d066adf142ed4eefd4f73939`. Core/unit tests, typecheck, lint, build, scope/dist guards and dev smoke passed in CI run `50701322372`; the Chromium job failed only at `e2e/projects-keyboard.spec.ts` because the expected final `Show archived` tab stop was absent from the captured sequence (200 other E2E tests passed). A failed-job rerun was requested but its second attempt was cancelled; the failure is not yet cleared.
-
-**Integration blocker:** PR #105 was created from B8.1 merge base `23a5e340be72a3f7f6259c7550988b78322399f4`, before B8.2 merged. Rebase/synchronize it onto current main `872e5d4b6220336b260bf1cbc693fdd4a6607246`, inspect the combined diff, then rerun exact-head CI. Do not merge until the E2E failure is resolved and all required checks pass.
+The stale PR #105 was closed as superseded. Current PR #106 is open on `batch8-3-dataset-comparison-v3`, based directly on main `872e5d4b6220336b260bf1cbc693fdd4a6607246`; head `c4285adfbe08d6da29974c04c44f72c2085af32e`. Exact-head CI run `50702072509` is currently running its Chromium E2E job. The prior stale-branch run `50701322372` passed unit tests, typecheck, lint, build, scope/dist guards and dev smoke, but failed the projects keyboard E2E tab-order assertion; its rerun was cancelled. The new branch carries the same implementation on current main and is being checked again. Do not merge until all required exact-head checks pass.
 
 The implementation adds a deterministic core comparison engine and dedicated Compare workspace with explicit single/composite key mapping, duplicate/missing-key ambiguity handling, schema/cell differences, bounded samples and source-row references. No source dataset is mutated.
 
 ### B8.4 — Implement dataset append/union
-[~] **IMPLEMENTATION IN PROGRESS — CORE ENGINE AND CSV PREVIEW WORKSPACE**
+[~] **IMPLEMENTATION IN PROGRESS — VALIDATED CORE, CSV WORKSPACE, EXPORT AND LINEAGE**
 
-Branch `batch8-4-dataset-append-union-v1` is based on current main `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Initial implementation adds a pure append engine over validated `SharedDatasetView` inputs, explicit source-column mapping/exclusion, compatible logical-kind checks, configurable missing-column behavior, the existing 500,000-row ceiling, immutable output rows and per-row source-file/source-row lineage. A CSV multi-file workspace suggests exact-header mappings and previews the resulting schema and rows; Excel SharedDatasetView inputs are supported by the core boundary but are not yet exposed by this first UI pass.
+Branch `batch8-4-dataset-append-union-v1` is based on current main `872e5d4b6220336b260bf1cbc693fdd4a6607246`. The pure append engine accepts validated CSV or Excel `SharedDatasetView` inputs, requires an explicit mapping or exclusion for every source column, rejects incompatible logical kinds, supports fill-empty or reject behavior for missing columns, caps input at 20 datasets and output width at 100,000 columns, and keeps the existing 500,000-row ceiling. Column projection uses indexed mappings rather than repeated linear header searches. It creates immutable output rows and a per-row lineage record including output row, source dataset/file/workspace, original row, and Excel workbook/worksheet identity where present. CSV width is not incorrectly constrained by Excel's 16,384-column worksheet limit.
 
-Focused core tests and Chromium coverage have been added but have **not** been run yet. Remaining work includes code/test inspection, mapping and lineage edge cases, UI integration hardening and exact-head CI. Do not mark implemented or merge until all required checks pass.
+The CSV workspace accepts up to 20 files / 100 MiB combined, suggests exact-header mappings for review, previews output schema/rows, downloads the appended CSV with formula-like value mitigation, and provides a companion lineage JSON download. Excel SharedDatasetView inputs are supported by the core boundary but are not yet exposed by this first UI pass.
+
+Focused core tests and Chromium coverage include reordered columns, explicit exclusions, type conflicts, missing-column policy, empty inputs, immutable sources, wide CSV compatibility, Excel row lineage, file limits and download behavior. They have **not** been run yet. Remaining work is final code/test inspection and exact-head CI; do not mark implemented or merge until all required checks pass.
 
 ### B8.5 — Implement relational joins
 [ ] **NOT STARTED**
