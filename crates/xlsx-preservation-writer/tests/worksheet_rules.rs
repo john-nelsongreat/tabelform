@@ -10,7 +10,7 @@ use tabelform_xlsx_preservation_writer::{
 };
 
 const DATA_SHEET_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G2"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="4" width="12" customWidth="1"/></cols><sheetData><row r="1" spans="1:7"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c><c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c><c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c><c r="E1" t="b"><v>1</v></c><c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c><c r="G1"><v>5</v></c></row><row r="2" spans="1:7"><c r="A2" t="inlineStr"><is><t>00123</t></is></c><c r="B2" s="2"><v>123.45</v></c><c r="D2"><f t="shared" si="0"/><v>134.78</v></c><c r="F2"><v>0</v></c><c r="G2" s="1"/></row></sheetData><autoFilter ref="A1:D2"/><mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells><conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="A2" r:id="rId2"/></hyperlinks><tableParts count="1"><tablePart r:id="rId3"/></tableParts><legacyDrawing r:id="rId5"/></worksheet>"#;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G2"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="4" width="12" customWidth="1"/></cols><sheetData><row r="1" spans="1:7"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c><c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c><c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c><c r="E1" t="b"><v>1</v></c><c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c><c r="G1"><v>5</v></c></row><row r="2" spans="1:7"><c r="A2" t="inlineStr"><is><t>00123</t></is></c><c r="B2" s="2"><v>123.45</v></c><c r="D2"><f t="shared" si="0"/><v>134.78</v></c><c r="F2"><v>0</v></c><c r="G2" s="1"/></row></sheetData><autoFilter ref="B1:D2"/><mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells><conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="A2" r:id="rId2"/></hyperlinks><tableParts count="1"><tablePart r:id="rId3"/></tableParts><legacyDrawing r:id="rId5"/></worksheet>"#;
 
 fn simple_sheet(inner: &str) -> String {
     format!(
@@ -74,7 +74,7 @@ fn feature_workbook() -> Vec<u8> {
         EntrySpec::deflated(
             "xl/tables/table1.xml",
             format!(
-                "<table xmlns=\"{MAIN_NS}\" id=\"1\" name=\"SalesTable\" displayName=\"SalesTable\" ref=\"A1:D2\"/>"
+                "<table xmlns=\"{MAIN_NS}\" id=\"1\" name=\"SalesTable\" displayName=\"SalesTable\" ref=\"B1:D2\"/>"
             ),
         ),
         EntrySpec::deflated(
@@ -175,7 +175,7 @@ fn positive_edits_preserve_feature_parts_formulas_and_hidden_sheets() {
         "<f t=\"array\" ref=\"F1:F2\">B2:B3</f><v>0</v>",
         "<c r=\"A1\" t=\"s\"><v>0</v></c>",
         "<mergeCell ref=\"A5:B5\"/>",
-        "<autoFilter ref=\"A1:D2\"/>",
+        "<autoFilter ref=\"B1:D2\"/>",
         "<dataValidation type=\"whole\" operator=\"greaterThan\" allowBlank=\"1\" sqref=\"B2\"><formula1>0</formula1></dataValidation>",
         "<hyperlink ref=\"A2\" r:id=\"rId2\"/>",
         "<tablePart r:id=\"rId3\"/>",
@@ -715,7 +715,7 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
     // the entire call. No intermediate workbook bytes are returned to the caller.
     let failing = [
         EditRequest::new("Data", "B2", CellValue::Number(55.0)),
-        EditRequest::new("Data", "C1", CellValue::Number(66.0)),
+        EditRequest::new("Data", "D2", CellValue::Number(66.0)),
     ];
     assert_eq!(
         edit_workbook_cells(&source, &failing, &Limits::default(), &NeverCancelled)
