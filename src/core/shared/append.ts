@@ -27,6 +27,8 @@ export interface AppendPlan {
 }
 
 export interface AppendRowOrigin {
+  /** 1-based row position in the appended output. */
+  outputRow: number
   sourceDatasetId: string
   sourceFileName: string
   sourceWorkspace: 'csv' | 'excel'
@@ -228,6 +230,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       rows.push(outputRow)
       const origin = source.dataset.lineage
       rowOrigins.push({
+        outputRow: rows.length,
         sourceDatasetId: view.id,
         sourceFileName: view.provenance.fileName,
         sourceWorkspace: view.provenance.workspace,
