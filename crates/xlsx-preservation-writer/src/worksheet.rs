@@ -189,6 +189,8 @@ enum NodeKind {
     Worksheet,
     SheetData,
     Dimension,
+    Cols,
+    Col,
     Row,
     Cell,
     Is,
@@ -216,6 +218,8 @@ fn map_element(name: &str) -> Option<NodeKind> {
         "mergeCells" => NodeKind::MergeCells,
         "mergeCell" => NodeKind::MergeCell,
         "dimension" => NodeKind::Dimension,
+        "cols" => NodeKind::Cols,
+        "col" => NodeKind::Col,
         "sheetPr"
         | "tabColor"
         | "outlinePr"
@@ -226,8 +230,6 @@ fn map_element(name: &str) -> Option<NodeKind> {
         | "selection"
         | "pivotSelection"
         | "sheetFormatPr"
-        | "cols"
-        | "col"
         | "sheetCalcPr"
         | "sheetProtection"
         | "protectedRanges"
@@ -395,6 +397,7 @@ struct Analyzer {
     current_row_insert_allowed: bool,
     target_row_count: usize,
     dimension: Option<CellRange>,
+    target_column_has_explicit_style: bool,
     current_cell: Option<CellRef>,
     target_state: Option<TargetState>,
     target_info: Option<TargetInfo>,
@@ -421,6 +424,7 @@ impl Analyzer {
             current_row_insert_allowed: true,
             target_row_count: 0,
             dimension: None,
+            target_column_has_explicit_style: false,
             current_cell: None,
             target_state: None,
             target_info: None,
@@ -626,6 +630,65 @@ impl Analyzer {
                     )
                 })?;
                 self.dimension = Some(parse_range(&reference)?);
+            }
+            NodeKind::Cols => {
+                if parent != Some(NodeKind::Worksheet) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cols is not a worksheet child",
+                    );
+                }
+            }
+            NodeKind::Col => {
+                if parent != Some(NodeKind::Cols) || !self_closing {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "column definitions must be empty children of cols",
+                    );
+                }
+                if let Some(style_raw) = find_attr_owned(attrs_raw, "style")? {
+                    let style = style_raw.parse::<u32>().map_err(|_| {
+                        PreservationError::new(
+                            ErrorCode::UnsupportedWorksheet,
+                            "column style index is invalid",
+                        )
+                    })?;
+                    if style > 0 {
+                        let min_raw = find_attr_owned(attrs_raw, "min")?.ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column definition is missing min",
+                            )
+                        })?;
+                        let max_raw = find_attr_owned(attrs_raw, "max")?.ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column definition is missing max",
+                            )
+                        })?;
+                        let min = min_raw.parse::<u32>().map_err(|_| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column min is invalid",
+                            )
+                        })?;
+                        let max = max_raw.parse::<u32>().map_err(|_| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column max is invalid",
+                            )
+                        })?;
+                        if min == 0 || min > max || max > 16_384 {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                "styled column range is invalid",
+                            );
+                        }
+                        if self.target.col >= min && self.target.col <= max {
+                            self.target_column_has_explicit_style = true;
+                        }
+                    }
+                }
             }
             NodeKind::SheetData => {
                 if parent != Some(NodeKind::Worksheet) {
@@ -1043,6 +1106,12 @@ impl Analyzer {
                         return err(
                             ErrorCode::UnsupportedWorksheet,
                             "cannot insert a missing target cell into a row with non-ascending cell references",
+                        );
+                    }
+                    if self.target_column_has_explicit_style {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing target cell into a column with explicit column formatting",
                         );
                     }
                     if self.target_row_count != 1 {
@@ -1767,6 +1836,19 @@ mod tests {
             )
             .unwrap_err()
             .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn refuses_missing_cell_in_column_with_explicit_style() {
+        let xml = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><cols><col min=\"1\" max=\"1\" width=\"10\" style=\"1\"/></cols><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(&xml.into_bytes(), "A1", &CellValue::Text("new".to_owned()), &Limits::default())
+                .unwrap_err()
+                .code(),
             ErrorCode::UnsupportedWorksheet
         );
     }
