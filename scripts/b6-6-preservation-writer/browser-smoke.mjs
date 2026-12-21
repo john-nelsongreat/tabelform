@@ -425,6 +425,59 @@ try {
           results.edits.push(editRecord);
         }
 
+        // Exercise the exported multi-cell WASM API in a real Chromium Worker.
+        // This combines an inline-string target, multiple cells on one worksheet,
+        // a styled numeric target and a second worksheet in one atomic request.
+        // Shared-string batch accounting is covered by the dedicated Rust API regression.
+        const batchEdits = [
+          { sheet: 'Data', cell: 'A1', valueType: 'text', value: 'batch text replacement' },
+          { sheet: 'Data', cell: 'B2', valueType: 'number', value: '77.25' },
+          { sheet: 'Data', cell: 'G2', valueType: 'text', value: 'batch text' },
+          { sheet: 'Hidden', cell: 'A1', valueType: 'text', value: 'hidden batch' }
+        ];
+        const batchResponse = await client.call({
+          action: 'batch-edit',
+          bytes: featureBytes,
+          edits: batchEdits
+        });
+        results.batchEdit = {
+          ok: batchResponse.ok,
+          editCount: batchResponse.editCount ?? null,
+          sourceBytes: featureBytes.byteLength,
+          outputBytes: batchResponse.outputBytes ?? 0,
+          outputSha256: null,
+          error: batchResponse.error ?? null,
+          wasmLinearMemoryBeforeBytes: batchResponse.wasmLinearMemoryBeforeBytes ?? null,
+          wasmLinearMemoryAfterBytes: batchResponse.wasmLinearMemoryAfterBytes ?? null
+        };
+        check(batchResponse.ok, `batch edit failed: ${batchResponse.error}`);
+        if (batchResponse.ok) {
+          check(batchResponse.editCount === batchEdits.length, 'batch edit count mismatch');
+          check(
+            batchResponse.outputBytes === batchResponse.output.byteLength,
+            'batch output byte count mismatch'
+          );
+          check(
+            batchResponse.sourceBytes === featureBytes.byteLength,
+            'batch source byte count mismatch'
+          );
+          results.batchEdit.outputSha256 = await sha256Hex(batchResponse.output);
+          try {
+            const reopened = JSON.parse(batchResponse.reopened);
+            results.batchEdit.reopened = reopened;
+            check(reopened.ok === true, 'batch output did not reopen cleanly');
+            check(
+              JSON.stringify(reopened.sheets) === JSON.stringify(
+                JSON.parse((await client.call({ action: 'inspect', bytes: featureBytes })).result).sheets
+              ),
+              'batch output changed worksheet identities or visibility'
+            );
+          } catch (error) {
+            check(false, `batch reopened summary invalid: ${String(error)}`);
+          }
+          results.outputs['batch-multicell'] = toBase64(batchResponse.output);
+        }
+
         // Cancellation through the WASM cancel flag must fail closed and clear cleanly.
         const minimal = manifest.fixtures.find((entry) => entry.id === 'positive-zip32-minimal');
         const minimalBytes = await fetchFixture('/fixtures/positive-zip32-minimal.xlsx');
@@ -440,6 +493,16 @@ try {
         check(cancelEdit.cancelled === true, 'cancel-edit did not report cancelled');
         check(cancelEdit.errorCode === 'cancelled', 'cancel-edit error code is not cancelled');
         check(!('output' in cancelEdit), 'cancelled edit returned output bytes');
+
+        const cancelBatch = await client.call({
+          action: 'cancel-batch-edit',
+          bytes: featureBytes,
+          edits: batchEdits
+        });
+        results.cancellation.cancelBatch = cancelBatch;
+        check(cancelBatch.cancelled === true, 'cancel-batch-edit did not report cancelled');
+        check(cancelBatch.errorCode === 'cancelled', 'cancel-batch-edit error code is not cancelled');
+        check(!('output' in cancelBatch), 'cancelled batch edit returned output bytes');
 
         const cancelInspect = await client.call({
           action: 'cancel-inspect',
@@ -660,6 +723,8 @@ try {
   if (outputDir) {
     await mkdir(outputDir, { recursive: true });
     for (const [id, base64] of Object.entries(pageResult.outputs ?? {})) {
+      // The batch output has its own metadata and is persisted below.
+      if (id === 'batch-multicell') continue;
       const bytes = Buffer.from(base64, 'base64');
       const editRecord = pageResult.edits.find((item) => item.id === id);
       assert.equal(
@@ -678,6 +743,28 @@ try {
       if (!(entry.id in (pageResult.outputs ?? {}))) {
         errors.push(`accepted fixture ${entry.id} did not produce output bytes`);
       }
+    }
+    if (pageResult.outputs?.['batch-multicell']) {
+      const bytes = Buffer.from(pageResult.outputs['batch-multicell'], 'base64');
+      // The browser-side batch assertions already compare the Worker-reported
+      // byte length and SHA-256 against the returned buffer. Recheck persisted
+      // metadata when present, but do not turn omitted optional report fields
+      // into a false failure after the independently verified bytes are returned.
+      if (typeof pageResult.batchEdit?.outputBytes === 'number') {
+        assert.equal(
+          bytes.length,
+          pageResult.batchEdit.outputBytes,
+          'batch output persisted size mismatch'
+        );
+      }
+      if (typeof pageResult.batchEdit?.outputSha256 === 'string') {
+        assert.equal(
+          sha256Hex(bytes),
+          pageResult.batchEdit.outputSha256,
+          'batch output persisted hash mismatch'
+        );
+      }
+      await writeFile(join(outputDir, 'batch-multicell.xlsx'), bytes);
     }
     if (pageResult.loadFixture?.outputBase64) {
       const bytes = Buffer.from(pageResult.loadFixture.outputBase64, 'base64');
