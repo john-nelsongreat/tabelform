@@ -39,6 +39,34 @@ describe('JoinPage', () => {
     expect(screen.getByText('L3')).toBeInTheDocument()
   })
 
+
+  test('supports Windows-1252 decoding for an individual source file', async () => {
+    render(<JoinPage />)
+    fireEvent.change(screen.getByLabelText('Left CSV encoding'), { target: { value: 'windows-1252' } })
+    const prefix = new TextEncoder().encode('id,name\\n1,caf')
+    const suffix = new TextEncoder().encode('\\n')
+    const latinBytes = new Uint8Array(prefix.length + 1 + suffix.length)
+    latinBytes.set(prefix, 0)
+    latinBytes[prefix.length] = 0xe9
+    latinBytes.set(suffix, prefix.length + 1)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
+        target: { files: [new File([latinBytes], 'latin.csv', { type: 'text/csv' })] },
+      })
+    })
+    await waitFor(() => expect(screen.getByText('latin.csv · 1 rows')).toBeInTheDocument())
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Right CSV dataset'), {
+        target: { files: [csvFile('right.csv', 'id,other\\n1,R\\n')] },
+      })
+    })
+    await waitFor(() => expect(screen.getByText('right.csv · 1 rows')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze join cardinality' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create joined dataset' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: '4. Joined dataset preview' })).toBeInTheDocument())
+    expect(screen.getByText('café')).toBeInTheDocument()
+  })
+
   test('rejects a non-CSV file before parsing', async () => {
     render(<JoinPage />)
     fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
