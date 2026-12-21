@@ -403,9 +403,8 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
         ),
         ErrorCode::UnsupportedWorksheet
     );
-    for markup in [r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#] {
-        assert_eq!(sheet_refusal(markup, "A1"), ErrorCode::UnsupportedWorksheet);
-    }
+    let markup = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#;
+    assert_eq!(sheet_refusal(markup, "A1"), ErrorCode::UnsupportedWorksheet);
 
     // Unknown unqualified root attributes and undeclared prefixes remain refusals.
     let unknown_root = simple_sheet(
