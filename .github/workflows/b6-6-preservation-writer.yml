@@ -651,3 +651,25 @@ jobs:
           path: evidence/app/
           if-no-files-found: error
           retention-days: 30
+  excel-desktop-script:
+    name: Windows PowerShell parser validation for owner Excel verifier
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Parse owner-side Excel desktop verifier
+        shell: pwsh
+        run: |
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE "scripts/b6-6-preservation-writer/verify-excel-desktop.ps1"
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | Format-List *
+            exit 1
+          }
+          Write-Host "Owner-side Excel desktop verifier parses successfully."
