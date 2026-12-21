@@ -2,6 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 
 import { compareDatasets, type ComparisonKeyMapping, type DatasetComparisonResult, type KeyNormalization } from '../core/compare/compare-datasets.ts'
 import { importCsv } from '../core/import/import-csv.ts'
+import { MAX_FILE_BYTES } from '../core/import/limits.ts'
 import type { Column, Dataset } from '../core/types.ts'
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, LINK } from './styles'
 
@@ -48,6 +49,11 @@ export function ComparePage() {
     setKeyMappings([])
     if (side === 'left') setLeft(null)
     else setRight(null)
+    if (file.size > MAX_FILE_BYTES) {
+      setError(file.name + ': The file is larger than the 50 MiB limit. Split it and try again; nothing was imported.')
+      setLoadingSide(null)
+      return
+    }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
       const imported = importCsv(bytes)
