@@ -949,7 +949,7 @@ export function applyExcelWorksheetOperation(
   let convertedCells = 0
   let conversionFailures = 0
   let conversionSamples: { rowSource: number; value: string }[] = []
-  let calculationErrors: { rowSource: number; columnName: string; code: string; message: string }[] = []
+  const calculationErrors: { rowSource: number; columnName: string; code: string; message: string }[] = []
   let calculationErrorCount = 0
 
   if (
