@@ -779,7 +779,8 @@ def build_positive_feature_rich() -> bytes:
     Covers: formulas, shared-formulas, array-formulas, styles,
     data-validations, conditional-formatting, merged-cells, hyperlinks, comments,
     legacy-vml-drawing (via comments VML), hidden-worksheet, very-hidden-worksheet,
-    defined-names, opaque-binary-part (printerSettings), opaque-part.
+    defined-names, opaque-binary-part (printerSettings), opaque-part,
+    and a self-closing sheetData worksheet for guarded row creation.
     Tables are excluded because they consistently fail to open in this Excel
     desktop build even when produced by openpyxl itself.
 
@@ -799,6 +800,7 @@ def build_positive_feature_rich() -> bytes:
         '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         '<Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+        '<Override PartName="/xl/worksheets/sheet4.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
         '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
         '<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'
         '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
@@ -891,6 +893,7 @@ def build_positive_feature_rich() -> bytes:
         '<sheet name="Data" sheetId="1" state="visible" r:id="rId1"/>'
         '<sheet name="Hidden" sheetId="2" state="hidden" r:id="rId2"/>'
         '<sheet name="VeryHidden" sheetId="3" state="veryHidden" r:id="rId3"/>'
+        '<sheet name="Blank" sheetId="4" state="visible" r:id="rId4"/>'
         '</sheets>'
         '<definedNames>'
         '<definedName name="DataRange">\'Data\'!$A$1:$D$3</definedName>'
@@ -905,6 +908,7 @@ def build_positive_feature_rich() -> bytes:
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
         '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>'
         '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>'
+        '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet4.xml"/>'
         '</Relationships>'
     )
 
@@ -986,6 +990,15 @@ def build_positive_feature_rich() -> bytes:
         '</worksheet>'
     )
 
+    # xl/worksheets/sheet4.xml: intentionally self-closing sheetData.
+    sheet4 = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<worksheet xmlns="{MAIN_NS}">'
+        '<dimension ref="A1"/>'
+        '<sheetData/>'
+        '</worksheet>'
+    )
+
     # xl/styles.xml
     styles = (
         f'<styleSheet xmlns="{MAIN_NS}">'
@@ -1030,6 +1043,7 @@ def build_positive_feature_rich() -> bytes:
         deflated("xl/comments/comment1.xml", comments),
         deflated("xl/worksheets/sheet2.xml", sheet2),
         deflated("xl/worksheets/sheet3.xml", sheet3),
+        deflated("xl/worksheets/sheet4.xml", sheet4),
         stored("xl/drawings/commentsDrawing1.vml", vml),
         stored("xl/printerSettings/printerSettings1.bin", b"P\x00r\x00i\x00n\x00t\x00e\x00r\xff\xfe\x00binary-settings"),
     ]
@@ -1766,6 +1780,7 @@ FIXTURES: list[Fixture] = [
             "opaque-binary-part",
             "hidden-worksheet",
             "very-hidden-worksheet",
+            "self-closing-sheet-data",
             "defined-names",
             "opaque-part",
         ],
