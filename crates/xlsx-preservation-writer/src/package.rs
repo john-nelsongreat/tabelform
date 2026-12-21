@@ -294,6 +294,7 @@ pub fn edit_workbook_cells(
     limits: &Limits,
     cancel: &dyn Cancellation,
 ) -> Result<BatchEditOutput> {
+    limits.check_input(source.len(), cancel)?;
     if requests.is_empty() {
         return err(
             ErrorCode::InvalidArgument,
