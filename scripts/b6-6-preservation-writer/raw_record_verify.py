@@ -480,6 +480,14 @@ def resolve_entry_name(entries: list[dict], requested: str) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
+def self_closing_sheet_data_tag(xml_bytes: bytes) -> bytes | None:
+    """Return the exact unprefixed self-closing sheetData tag, if present."""
+    matches = list(re.finditer(rb"<sheetData\\b[^>]*/>", xml_bytes))
+    if len(matches) > 1:
+        raise ValueError("worksheet contains more than one self-closing sheetData tag")
+    return matches[0].group(0) if matches else None
+
+
 def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
     """Return whether the worksheet contains the explicit row for a cell reference."""
     row_number = re.search(r"([0-9]+)$", cell_ref)
@@ -498,6 +506,7 @@ def remove_cell_if_present(
     cell_ref: str,
     *,
     remove_empty_row: bool = False,
+    restore_empty_sheet_data: bytes | None = None,
 ) -> tuple[bytes, bool]:
     """Remove a target cell and optionally its newly created, now-empty row.
 
@@ -533,6 +542,13 @@ def remove_cell_if_present(
         if rows and not rows[0].group("body").strip():
             row = rows[0]
             result = result[: row.start()] + result[row.end() :]
+    if restore_empty_sheet_data is not None:
+        empty_sheet_data = re.compile(rb"<sheetData\\b[^>]*>\\s*</sheetData>")
+        matches = list(empty_sheet_data.finditer(result))
+        if len(matches) != 1:
+            raise ValueError("created sheetData did not reduce to exactly one empty element")
+        match = matches[0]
+        result = result[: match.start()] + restore_empty_sheet_data + result[match.end() :]
     return result, True
 
 
@@ -783,6 +799,7 @@ def verify_raw_preservation(
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             try:
                 source_row_was_present = row_present(source_sheet, cell_ref)
+                source_sheet_data_tag = self_closing_sheet_data_tag(source_sheet)
                 source_without_target, source_target_present = remove_cell_if_present(
                     source_sheet, cell_ref
                 )
@@ -790,6 +807,7 @@ def verify_raw_preservation(
                     output_sheet,
                     cell_ref,
                     remove_empty_row=not source_row_was_present,
+                    restore_empty_sheet_data=source_sheet_data_tag,
                 )
                 if not output_target_present:
                     raise ValueError(f"target cell {cell_ref} is missing from output worksheet")
@@ -875,6 +893,7 @@ def verify_raw_preservation(
         "editedCell": cell_ref,
         "sourceTargetCellPresent": source_target_present if source_edited is not None and output_edited is not None else None,
         "sourceTargetRowPresent": source_row_was_present if source_edited is not None and output_edited is not None else None,
+        "sourceSheetDataSelfClosing": source_sheet_data_tag is not None if source_edited is not None and output_edited is not None else None,
         "additionalEditedParts": sorted(additional_actual),
         "additionalEditedPartIssues": additional_part_issues,
         "additionalEditedPartsValid": additional_entries_ok,
