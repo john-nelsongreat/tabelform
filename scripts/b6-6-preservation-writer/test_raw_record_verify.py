@@ -18,7 +18,7 @@ class ResolveEntryNameTests(unittest.TestCase):
             {"name": "xl/worksheets/Sheet1.xml"},
             {"name": "xl/worksheets/sheet1.xml"},
         ]
-        self.assertIsNone(resolve_entry_name(entries, "xl/worksheets/sheet1.xml"))
+        self.assertIsNone(resolve_entry_name(entries, "XL/WORKSHEETS/SHEET1.XML"))
 
 
 class RemoveCellTests(unittest.TestCase):
