@@ -201,6 +201,22 @@ pub(crate) fn cell_ref_in_range(cell_ref: &str, range_ref: &str) -> Result<bool>
     Ok(range.contains(cell))
 }
 
+pub(crate) fn first_row_range(range_ref: &str) -> Result<String> {
+    let without_sheet = range_ref
+        .rsplit_once('!')
+        .map(|(_, reference)| reference)
+        .unwrap_or(range_ref);
+    let normalized = without_sheet.replace(char::from(36), "");
+    let range = parse_range(&normalized)?;
+    let start = range.start.canonical();
+    let end = CellRef {
+        row: range.start.row,
+        col: range.end.col,
+    }
+    .canonical();
+    Ok(format!("{start}:{end}"))
+}
+
 fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
