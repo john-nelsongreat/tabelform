@@ -337,7 +337,7 @@ function impactWarnings(
   operation: ExcelWorksheetOperation,
   workbook: ExcelWorkbook,
   worksheet: ExcelWorksheet,
-  projection: ExcelWorksheetProjection,
+  projection: ExcelWorksheetDatasetProjection,
 ): string[] {
   const warnings = [IMMUTABLE_SOURCE_WARNING]
   const structural = operation.type === 'selectRows'
