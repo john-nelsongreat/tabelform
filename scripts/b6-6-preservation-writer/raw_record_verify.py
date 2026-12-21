@@ -489,23 +489,24 @@ def normalize_shared_strings_count(data: bytes) -> bytes:
         return data
     tag = bytearray(data[root_start : root_end + 1])
     position = len(b"<sst")
+    whitespace = (32, 9, 13, 10)
     while position < len(tag):
-        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+        while position < len(tag) and tag[position] in whitespace:
             position += 1
         if position >= len(tag) or tag[position] in (ord(">"), ord("/")):
             break
         name_start = position
-        while position < len(tag) and tag[position] not in b" =\\t\\r\\n/>":
+        while position < len(tag) and tag[position] not in (32, 61, 9, 13, 10, 47, 62):
             position += 1
         name = bytes(tag[name_start:position])
-        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+        while position < len(tag) and tag[position] in whitespace:
             position += 1
-        if position >= len(tag) or tag[position] != ord("="):
+        if position >= len(tag) or tag[position] != 61:
             return data
         position += 1
-        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+        while position < len(tag) and tag[position] in whitespace:
             position += 1
-        if position >= len(tag) or tag[position] not in (ord("\\\""), ord("'")):
+        if position >= len(tag) or tag[position] not in (34, 39):
             return data
         quote = tag[position]
         position += 1
