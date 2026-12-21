@@ -14,30 +14,70 @@ pub(crate) fn rebuild_with_replacement(
     limits: &Limits,
     cancel: &dyn Cancellation,
 ) -> Result<Vec<u8>> {
+    rebuild_with_replacements(
+        archive,
+        &[(replacement_canonical, new_part_bytes)],
+        limits,
+        cancel,
+    )
+}
+
+pub(crate) fn rebuild_with_replacements(
+    archive: &ParsedArchive<'_>,
+    replacements: &[(&str, &[u8])],
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<Vec<u8>> {
     check_cancel(cancel)?;
-    let changed_index = archive
-        .entries
-        .iter()
-        .position(|entry| entry.canonical_name == replacement_canonical)
-        .ok_or_else(|| {
-            PreservationError::new(
-                ErrorCode::OpcValidation,
-                format!("requested package part not found: {replacement_canonical}"),
-            )
-        })?;
-    if new_part_bytes.len() as u64 > limits.max_part_expanded_bytes {
+    if replacements.is_empty() {
         return err(
-            ErrorCode::LimitExceeded,
-            format!(
-                "edited part expands to {} bytes; limit is {} bytes",
-                new_part_bytes.len(),
-                limits.max_part_expanded_bytes
-            ),
+            ErrorCode::InvalidArgument,
+            "package rebuild requires at least one replacement part",
         );
     }
 
-    let changed_entry = &archive.entries[changed_index];
-    let changed_local = build_changed_local_record(changed_entry, new_part_bytes, limits)?;
+    let mut replacement_by_index: Vec<Option<&[u8]>> = vec![None; archive.entries.len()];
+    for (canonical, bytes) in replacements {
+        let index = archive
+            .entries
+            .iter()
+            .position(|entry| entry.canonical_name == *canonical)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::OpcValidation,
+                    format!("requested package part not found: {canonical}"),
+                )
+            })?;
+        if replacement_by_index[index].is_some() {
+            return err(
+                ErrorCode::InvalidArgument,
+                format!("package part appears more than once in replacement set: {canonical}"),
+            );
+        }
+        if bytes.len() as u64 > limits.max_part_expanded_bytes {
+            return err(
+                ErrorCode::LimitExceeded,
+                format!(
+                    "edited part expands to {} bytes; limit is {} bytes",
+                    bytes.len(),
+                    limits.max_part_expanded_bytes
+                ),
+            );
+        }
+        replacement_by_index[index] = Some(bytes);
+    }
+
+    let mut changed_locals: Vec<Option<Vec<u8>>> =
+        (0..archive.entries.len()).map(|_| None).collect();
+    for (index, new_part_bytes) in replacement_by_index.iter().enumerate() {
+        if let Some(new_part_bytes) = new_part_bytes {
+            changed_locals[index] = Some(build_changed_local_record(
+                &archive.entries[index],
+                new_part_bytes,
+                limits,
+            )?);
+        }
+    }
 
     let mut physical_order: Vec<usize> = (0..archive.entries.len()).collect();
     physical_order.sort_unstable_by_key(|&index| archive.entries[index].local.offset);
@@ -46,7 +86,7 @@ pub(crate) fn rebuild_with_replacement(
     let mut local_total = 0_u64;
     for &index in &physical_order {
         new_offsets[index] = local_total;
-        let record_len = if index == changed_index {
+        let record_len = if let Some(changed_local) = &changed_locals[index] {
             changed_local.len() as u64
         } else {
             let local = &archive.entries[index].local;
@@ -71,8 +111,7 @@ pub(crate) fn rebuild_with_replacement(
             archive,
             index,
             entry,
-            index == changed_index,
-            new_part_bytes,
+            replacement_by_index[index],
             new_offsets[index],
             limits,
         )?;
@@ -125,8 +164,8 @@ pub(crate) fn rebuild_with_replacement(
     let mut output = Vec::with_capacity(total_usize);
     for &index in &physical_order {
         check_cancel(cancel)?;
-        if index == changed_index {
-            output.extend_from_slice(&changed_local);
+        if let Some(changed_local) = &changed_locals[index] {
+            output.extend_from_slice(changed_local);
         } else {
             let local = &archive.entries[index].local;
             output.extend_from_slice(&archive.source[local.offset..local.record_end]);
@@ -325,14 +364,13 @@ fn build_central_record(
     archive: &ParsedArchive<'_>,
     index: usize,
     entry: &CentralEntry,
-    changed: bool,
-    new_part_bytes: &[u8],
+    replacement: Option<&[u8]>,
     new_offset: u64,
     _limits: &Limits,
 ) -> Result<Vec<u8>> {
     let raw = &archive.source[entry.record_offset..entry.record_offset + entry.record_len];
     let mut record = raw.to_vec();
-    if changed {
+    if let Some(new_part_bytes) = replacement {
         let new_len = new_part_bytes.len() as u64;
         let new_crc = crc32(new_part_bytes);
         let flags = entry.flags & 0x0800;
