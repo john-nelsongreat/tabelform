@@ -184,7 +184,7 @@ jobs:
           set -euo pipefail
           # The hosted image may include an unrelated Microsoft package feed that intermittently returns 403.
           # Remove only that feed from this ephemeral runner before installing the LibreOffice oracle.
-          sudo find /etc/apt -type f \\( -name '*.list' -o -name '*.sources' \\) -exec sh -c 'grep -q "packages.microsoft.com" "$1" && rm -f "$1"' _ {} \\;
+          sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec sh -c 'grep -q "packages.microsoft.com" "$1" && rm -f "$1"' _ {} \;
           sudo apt-get update
           sudo apt-get install -y libreoffice-calc
           soffice --version | tee "$EVIDENCE/libreoffice-version.txt"
