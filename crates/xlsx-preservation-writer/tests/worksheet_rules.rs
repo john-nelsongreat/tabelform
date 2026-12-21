@@ -606,7 +606,6 @@ fn worksheet_feature_fixture_round_trips_through_public_helpers() {
     assert!(sheet_after.contains(r#"<c r="C1"><f>B1*2</f><v>20</v></c>"#));
 }
 
-
 #[test]
 fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     let source = feature_workbook();
