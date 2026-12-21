@@ -231,7 +231,14 @@ describe('relational join analysis and execution', () => {
     const left = view('left', 'left.csv', ['id', 'value'], new Array(250_001).fill(['1', 'L']), ['identifier', 'text'])
     const right = view('right', 'right.csv', ['id', 'value'], new Array(250_000).fill(['1', 'R']), ['identifier', 'text'])
     const result = analyzeJoin(left, right, baseOptions('inner'))
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.errors[0]?.code).toBe('too-many-rows')
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.summary.outputRows).toBeGreaterThan(500_000)
+      expect(result.canExecute).toBe(false)
+      expect(result.executionBlockers[0]?.code).toBe('too-many-rows')
+    }
+    const execution = executeJoin(left, right, baseOptions('inner'))
+    expect(execution.ok).toBe(false)
+    if (!execution.ok) expect(execution.errors[0]?.code).toBe('too-many-rows')
   })
 })
