@@ -2,7 +2,7 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 
 import {
   appendDatasets,
-  inferAppendColumnType,
+  inferAppendColumnTypes,
   suggestAppendPlan,
   type AppendColumnPlan,
   type AppendColumnType,
@@ -50,11 +50,11 @@ export function AppendPage() {
   const leftColumns = left?.dataset.columns ?? []
   const rightColumns = right?.dataset.columns ?? []
   const leftTypes = useMemo(
-    () => new Map(leftColumns.map((column) => [column.id, inferAppendColumnType(left!.dataset, column.id)])),
+    () => left === null ? new Map<string, AppendColumnType>() : inferAppendColumnTypes(left.dataset),
     [left],
   )
   const rightTypes = useMemo(
-    () => new Map(rightColumns.map((column) => [column.id, inferAppendColumnType(right!.dataset, column.id)])),
+    () => right === null ? new Map<string, AppendColumnType>() : inferAppendColumnTypes(right.dataset),
     [right],
   )
 
