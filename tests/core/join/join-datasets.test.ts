@@ -102,6 +102,11 @@ describe('B8.5 relational joins', () => {
     })
 
     const manyLeft = dataset([column('left-id', 'id')], [['A'], ['A']])
+    const oneRight = dataset([column('right-id', 'id')], [['A']])
+    expect(analyzeJoin(manyLeft, oneRight, options('inner'))).toMatchObject({
+      ok: true,
+      preview: { cardinality: 'many-to-one', matchedRowPairs: 2, rowMultiplicationGroups: 1 },
+    })
     const manyRight = dataset([column('right-id', 'id')], [['A'], ['A'], ['A']])
     const manyToMany = joinDatasets(manyLeft, manyRight, options('inner'))
     expect(manyToMany).toMatchObject({
