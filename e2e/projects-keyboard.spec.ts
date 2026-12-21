@@ -72,7 +72,7 @@ test.describe('projects keyboard operation', () => {
     await setLightTheme(page)
     await openProjects(page)
 
-    const sequence = await tabTimes(page, 12)
+    const sequence = await tabTimes(page, 14)
     expect(sequence).toEqual([
       'Skip to main content',
       'Tabelform',
