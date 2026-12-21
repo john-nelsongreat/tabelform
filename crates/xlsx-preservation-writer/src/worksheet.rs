@@ -190,6 +190,17 @@ fn row_has_only_reference_and_spans(attrs_raw: &str) -> bool {
     true
 }
 
+pub(crate) fn cell_ref_in_range(cell_ref: &str, range_ref: &str) -> Result<bool> {
+    let cell = parse_cell_ref(cell_ref)?;
+    let without_sheet = range_ref
+        .rsplit_once('!')
+        .map(|(_, reference)| reference)
+        .unwrap_or(range_ref);
+    let normalized = without_sheet.replace(char::from(36), "");
+    let range = parse_range(&normalized)?;
+    Ok(range.contains(cell))
+}
+
 fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
@@ -1960,17 +1971,10 @@ fn expand_replaced_row_span(
                 "replaced row attributes are not valid UTF-8",
             )
         })?;
-    let parsed_row = find_attr_owned(attributes, "r")?
-        .as_deref()
-        .map(parse_row_index)
-        .transpose()
-        .map_err(|_| {
-            PreservationError::new(
-                ErrorCode::ReopenValidation,
-                "replaced row has an invalid row reference",
-            )
-        })?;
-    if !row_has_only_reference_and_spans(attributes) || parsed_row != Some(row) {
+    let expected_row = row.to_string();
+    if !row_has_only_reference_and_spans(attributes)
+        || find_attr_owned(attributes, "r")?.as_deref() != Some(expected_row.as_str())
+    {
         return err(
             ErrorCode::ReopenValidation,
             "replaced row attributes differ from the validated source row",
@@ -2235,6 +2239,14 @@ mod tests {
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"{MAIN_NS}\"><sheetData>{sheet_data}</sheetData></worksheet>"
         )
         .into_bytes()
+    }
+
+    #[test]
+    fn checks_cell_membership_in_absolute_and_relative_ranges() {
+        assert!(cell_ref_in_range("A1", "$A$1:$C$3").unwrap());
+        assert!(cell_ref_in_range("C3", "A1:C3").unwrap());
+        assert!(!cell_ref_in_range("D3", "A1:C3").unwrap());
+        assert!(!cell_ref_in_range("A4", "A1:C3").unwrap());
     }
 
     #[test]
@@ -2929,22 +2941,5 @@ mod tests {
             patch_worksheet(&xml, "A1", &CellValue::Number(2.0), &Limits::default()).unwrap();
         let output = String::from_utf8(patch.new_xml).unwrap();
         assert!(output.contains(r#"<r><t>rich</t></r>"#));
-    }
-    #[test]
-    fn accepts_zero_padded_row_index_in_replaced_row_verification() {
-        let xml = b"<row r=\"01\"><c r=\"A1\"><v>1</v></c></row>";
-        let cell_start = xml
-            .windows(b"<c r=\"A1\">".len())
-            .position(|window| window == b"<c r=\"A1\">")
-            .unwrap();
-        let cell_end = xml[cell_start..]
-            .windows(b"</c>".len())
-            .position(|window| window == b"</c>")
-            .map(|offset| cell_start + offset + b"</c>".len())
-            .unwrap();
-        let cell_span = cell_start..cell_end;
-
-        assert!(expand_replaced_row_span(xml, 1, &cell_span, b"<row r=\"01\"/>").is_ok());
-        assert!(expand_replaced_row_span(xml, 2, &cell_span, b"<row r=\"01\"/>").is_err());
     }
 }
