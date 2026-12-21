@@ -24,7 +24,11 @@ describe('B8.3 deterministic dataset comparison', () => {
       [['1', 'Ada', '11', 'N'], ['2', 'Bob', '20', 'N'], ['4', 'Dee', '40', 'N']],
     )
 
+    const leftBefore = structuredClone(left)
+    const rightBefore = structuredClone(right)
     const result = compareDatasets(left, right, { keyMappings: idKey })
+    expect(left).toEqual(leftBefore)
+    expect(right).toEqual(rightBefore)
     expect(result.ok).toBe(true)
     if (!result.ok) throw new Error('Expected a valid comparison.')
     expect(result.counts).toMatchObject({
