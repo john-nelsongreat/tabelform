@@ -89,7 +89,12 @@ export interface JoinAnalysisSuccess {
   duplicateKeySamples: readonly JoinDuplicateKeySample[]
 }
 
-export type JoinAnalysisResult = JoinAnalysisSuccess | { ok: false; errors: readonly JoinError[] }
+export interface JoinFailure {
+  ok: false
+  errors: readonly JoinError[]
+}
+
+export type JoinAnalysisResult = JoinAnalysisSuccess | JoinFailure
 
 export interface JoinSourceOrigin {
   datasetId: string
@@ -124,7 +129,7 @@ export interface JoinedDataset {
 
 export type JoinExecutionResult =
   | { ok: true; summary: JoinSummary; dataset: JoinedDataset }
-  | { ok: false; errors: readonly JoinError[] }
+  | JoinFailure
 
 interface IndexedKeys {
   byKey: Map<string, number[]>
@@ -153,7 +158,7 @@ const MAX_JOIN_CELLS = 10_000_000
 const MAX_DUPLICATE_SAMPLES = 100
 const MAX_KIND_SAMPLES = 10
 
-function failure(code: JoinError['code'], message: string): JoinAnalysisResult {
+function failure(code: JoinError['code'], message: string): JoinFailure {
   return { ok: false, errors: [{ code, message }] }
 }
 
@@ -232,7 +237,7 @@ function prepareJoin(
   left: SharedDatasetView,
   right: SharedDatasetView,
   options: JoinOptions,
-): PreparedJoin | JoinAnalysisResult {
+): PreparedJoin | JoinFailure {
   const leftAccepted = acceptDatasetView(left)
   const rightAccepted = acceptDatasetView(right)
   if (!leftAccepted.ok || !rightAccepted.ok) {
