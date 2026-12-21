@@ -35,6 +35,10 @@ const BANNED_IN_BUNDLE = [
   { name: 'sendBeacon', pattern: /\bsendBeacon\b/g },
   { name: 'WebSocket', pattern: /\bWebSocket\b/g },
   { name: 'analytics', pattern: /\banalytics\b/gi },
+  {
+    name: 'B6.6 existing-workbook writer',
+    pattern: /preserveEditCells?|preservation_writer|existing-workbook-writer|xlsx-preservation-writer/gi,
+  },
 ]
 
 // Vendor code legitimately inlines these, so failing on them would be a lie. They are summed
@@ -212,6 +216,16 @@ async function main() {
   }
   if (files.length === 0) {
     console.error(`check-dist: no text files under ${relative(ROOT, target)} — nothing to guard.`)
+    return 1
+  }
+
+  const writerAssets = [...files, ...skipped]
+    .map((file) => relative(target, file).split(sep).join('/'))
+    .filter((file) => /preservation_writer|existing-workbook-writer|xlsx-preservation-writer/i.test(file))
+  if (writerAssets.length > 0) {
+    console.error(
+      `check-dist: B6.6 writer asset(s) must not ship in the default build: ${writerAssets.join(', ')}`,
+    )
     return 1
   }
 
