@@ -392,6 +392,8 @@ struct Analyzer {
     is_state: Option<u8>,
     saw_worksheet: bool,
     opaque_depth: usize,
+    namespace_stack: Vec<Vec<String>>,
+    opaque_namespace_stack: Vec<Vec<String>>,
 }
 
 impl Analyzer {
@@ -408,6 +410,8 @@ impl Analyzer {
             is_state: None,
             saw_worksheet: false,
             opaque_depth: 0,
+            namespace_stack: Vec::new(),
+            opaque_namespace_stack: Vec::new(),
         }
     }
 
