@@ -250,6 +250,7 @@ function outputColumns(
   right.view.kinds.forEach((kind, index) => {
     if (keyIdsRight.has(kind.columnId)) return
     const identity = rawColumnIdentity(right, index)
+    if (identity.name === '') return
     const name = identity.name
     const occurrence = identity.occurrence
     rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, occurrence })
@@ -261,7 +262,8 @@ function outputColumns(
     const identity = rawColumnIdentity(left, index)
     const name = identity.name
     const occurrence = identity.occurrence
-    const match = rightByKey.get(columnKey(name, occurrence))
+    const match = name === '' ? undefined : rightByKey.get(columnKey(name, occurrence))
+    const displayName = left.view.columns[index] ?? ''
     const leftRename = renameFor('left', kind.columnId)
     if (match !== undefined) {
       const rightRename = renameFor('right', match.id)
@@ -292,7 +294,7 @@ function outputColumns(
     } else {
       columns.push({
         id: 'merge-left-' + kind.columnId,
-        name: leftRename?.trim() || name,
+        name: leftRename?.trim() || (name === '' ? displayName : name),
         occurrence,
         kind: kind.kind,
         sourceSide: 'left',
