@@ -229,11 +229,17 @@ def verify_entry(
                             f"{inspect_payload.get(key)!r} -> {reopen_payload.get(key)!r}"
                         )
             try:
+                additional_parts = (
+                    [edit_payload["sharedStringsPart"]]
+                    if edit_payload.get("sharedStringsPart")
+                    else []
+                )
                 raw = verify_raw_preservation(
                     path,
                     output,
                     edit_payload.get("editedPart", ""),
                     edit_cell,
+                    additional_parts,
                 )
                 record["rawRecord"] = {
                     "pass": raw["pass"],
@@ -242,6 +248,9 @@ def verify_entry(
                     "zip64Preserved": raw["zip64Preserved"],
                     "editedEntryValid": raw["editedEntryValid"],
                     "editedEntryIssues": raw["editedEntryIssues"],
+                    "additionalEditedParts": raw["additionalEditedParts"],
+                    "additionalEditedPartIssues": raw["additionalEditedPartIssues"],
+                    "additionalEditedPartsValid": raw["additionalEditedPartsValid"],
                     "worksheetOutsideEditedCellByteForByte": raw[
                         "worksheetOutsideEditedCellByteForByte"
                     ],
