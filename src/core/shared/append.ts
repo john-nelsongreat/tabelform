@@ -274,7 +274,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
     dataset: {
       id: 'append-' + sourcePlans.map(({ source }) => source.dataset.view.id).join('-'),
       columns: plan.columns.map(column => ({ ...column })),
-      rows: rows.map(row => [...row]),
+      rows,
       kinds,
       rowCount: rows.length,
       sources,
