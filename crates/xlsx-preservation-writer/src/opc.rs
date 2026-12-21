@@ -288,10 +288,9 @@ pub(crate) fn validate_package(
                 format!("sharedStrings relationship points to missing part /{part}"),
             );
         }
-        if content_types
-            .for_part(&part)
-            .is_none_or(|content_type| !content_type.eq_ignore_ascii_case(SHARED_STRINGS_CONTENT_TYPE))
-        {
+        if content_types.for_part(&part).is_none_or(|content_type| {
+            !content_type.eq_ignore_ascii_case(SHARED_STRINGS_CONTENT_TYPE)
+        }) {
             return err(
                 ErrorCode::OpcValidation,
                 format!("sharedStrings part /{part} has an unexpected content type"),
