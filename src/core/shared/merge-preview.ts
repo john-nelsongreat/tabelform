@@ -215,6 +215,17 @@ function mapJoinErrors(errors: readonly JoinError[]): MergeError[] {
   return errors.map(error => ({ code: error.code, message: error.message }))
 }
 
+function rawColumnIdentity(source: SharedDatasetView, index: number): { name: string; occurrence: number } {
+  const provided = source.columnIdentities?.[index]
+  if (provided !== undefined) return provided
+  const name = source.view.columns[index] ?? ''
+  let occurrence = 1
+  for (let previous = 0; previous < index; previous += 1) {
+    if (source.view.columns[previous] === name) occurrence += 1
+  }
+  return { name, occurrence }
+}
+
 function outputColumns(
   left: SharedDatasetView,
   right: SharedDatasetView,
@@ -229,12 +240,10 @@ function outputColumns(
 
   const columns: MergeOutputColumn[] = []
   const common: CommonColumn[] = []
-  const leftOccurrences = columnOccurrences(left.view.columns)
-  const rightOccurrences = columnOccurrences(right.view.columns)
   const keyColumns = joinColumns.filter(column => column.sourceSide === 'key')
   for (const column of keyColumns) {
     const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === column.leftColumnId)
-    const occurrence = leftOccurrences[leftIndex] ?? 1
+    const occurrence = rawColumnIdentity(left, leftIndex).occurrence
     columns.push({
       id: 'merge-key-' + columns.length,
       name: column.name,
@@ -249,16 +258,18 @@ function outputColumns(
   const rightByKey = new Map<string, { id: string; index: number; name: string; occurrence: number }>()
   right.view.kinds.forEach((kind, index) => {
     if (keyIdsRight.has(kind.columnId)) return
-    const name = right.view.columns[index] ?? ''
-    const occurrence = rightOccurrences[index] ?? 1
+    const identity = rawColumnIdentity(right, index)
+    const name = identity.name
+    const occurrence = identity.occurrence
     rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, occurrence })
   })
 
   let conflictingRenames = false
   left.view.kinds.forEach((kind, index) => {
     if (keyIdsLeft.has(kind.columnId)) return
-    const name = left.view.columns[index] ?? ''
-    const occurrence = leftOccurrences[index] ?? 1
+    const identity = rawColumnIdentity(left, index)
+    const name = identity.name
+    const occurrence = identity.occurrence
     const match = rightByKey.get(columnKey(name, occurrence))
     const leftRename = renameFor('left', kind.columnId)
     if (match !== undefined) {
