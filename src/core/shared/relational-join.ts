@@ -143,7 +143,6 @@ interface PreparedJoin extends JoinAnalysisSuccess {
   right: SharedDatasetView
   leftKeyIndexes: readonly number[]
   rightKeyIndexes: readonly number[]
-  leftIndex: IndexedKeys
   rightIndex: IndexedKeys
   plannedColumns: readonly PlannedColumn[]
 }
@@ -302,6 +301,7 @@ function prepareJoin(
     const exists = source.view.kinds.some(kind => kind.columnId === rename.columnId)
     const renameKey = rename.side + ':' + rename.columnId
     if (
+      (rename.side !== 'left' && rename.side !== 'right') ||
       !exists || renames.has(renameKey) ||
       typeof rename.name !== 'string' || rename.name.trim() === '' || rename.name.length > 255
     ) {
@@ -491,7 +491,6 @@ function prepareJoin(
     right,
     leftKeyIndexes,
     rightKeyIndexes,
-    leftIndex,
     rightIndex,
     plannedColumns,
   }
