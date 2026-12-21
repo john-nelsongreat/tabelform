@@ -542,10 +542,19 @@ impl Analyzer {
                     format!("unsupported markup <{name}> inside worksheet data or edited cell"),
                 );
             }
+            let parent_scope = self.namespace_stack.last().cloned().unwrap_or_default();
+            let scope = extend_namespace_scope(&parent_scope, name, attrs_raw)?;
             if !self_closing {
                 self.opaque_depth = 1;
+                self.opaque_namespace_stack.push(scope);
             }
             return Ok(());
+        };
+        let namespace_scope = if kind == NodeKind::Worksheet {
+            validate_root_attrs(attrs_raw)?
+        } else {
+            let parent_scope = self.namespace_stack.last().cloned().unwrap_or_default();
+            extend_namespace_scope(&parent_scope, name, attrs_raw)?
         };
         if kind == NodeKind::Other
             && (self.current_cell == Some(self.target)
@@ -581,7 +590,6 @@ impl Analyzer {
                     "multiple or nested worksheet roots",
                 );
             }
-            validate_root_attrs(attrs_raw)?;
             self.saw_worksheet = true;
         }
 
@@ -843,6 +851,7 @@ impl Analyzer {
         }
         if !self_closing {
             self.stack.push(kind);
+            self.namespace_stack.push(namespace_scope);
         }
         Ok(())
     }
