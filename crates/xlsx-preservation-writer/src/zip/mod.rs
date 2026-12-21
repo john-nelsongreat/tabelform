@@ -4,7 +4,7 @@ mod write;
 
 pub(crate) use extra::Zip64Layout;
 pub(crate) use parse::{expand_entry, parse_and_validate};
-pub(crate) use write::rebuild_with_replacement;
+pub(crate) use write::rebuild_with_replacements;
 
 use crate::error::{ErrorCode, PreservationError, Result, err};
 
