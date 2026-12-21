@@ -16,7 +16,11 @@ const MAX_MERGE_INPUT_BYTES = 100 * 1024 * 1024
 const KEY_OPTION_LIMIT = 500
 const PREVIEW_COLUMN_LIMIT = 50
 
-function sourceView(fileName: string, datasetId: string, revision: number, rows: readonly (readonly string[])[], columns: readonly string[], columnIds: readonly string[]): SharedDatasetView {
+interface MergeSourceView extends SharedDatasetView {
+  displayColumns: readonly string[]
+}
+
+function sourceView(fileName: string, datasetId: string, revision: number, rows: readonly (readonly string[])[], columns: readonly string[], displayColumns: readonly string[], columnIds: readonly string[]): MergeSourceView {
   const view: DatasetView = {
     id: datasetId,
     columns,
@@ -31,12 +35,12 @@ function sourceView(fileName: string, datasetId: string, revision: number, rows:
     rowCount: rows.length,
     provenance: { workspace: 'csv', fileName, revision },
   }
-  return sharedDatasetViewFromCsv(view)
+  return { ...sharedDatasetViewFromCsv(view), displayColumns }
 }
 
 export function MergePage() {
-  const [left, setLeft] = useState<SharedDatasetView | null>(null)
-  const [right, setRight] = useState<SharedDatasetView | null>(null)
+  const [left, setLeft] = useState<MergeSourceView | null>(null)
+  const [right, setRight] = useState<MergeSourceView | null>(null)
   const [leftSize, setLeftSize] = useState(0)
   const [rightSize, setRightSize] = useState(0)
   const [leftEncoding, setLeftEncoding] = useState<Encoding>('utf-8')
@@ -67,7 +71,7 @@ export function MergePage() {
 
   useEffect(() => () => { requestRef.current += 1 }, [])
 
-  function resetMergeOptionsForSources(nextLeft: SharedDatasetView | null, nextRight: SharedDatasetView | null) {
+  function resetMergeOptionsForSources(nextLeft: MergeSourceView | null, nextRight: MergeSourceView | null) {
     const rightIndexByName = new Map<string, number>()
     nextRight?.view.columns.forEach((name, index) => { if (!rightIndexByName.has(name)) rightIndexByName.set(name, index) })
     const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.columns.flatMap((name, leftIndex) => {
@@ -115,21 +119,21 @@ export function MergePage() {
   const leftNonKeyColumns = left?.view.kinds.filter(kind => !leftKeyIds.has(kind.columnId)) ?? []
   const rightNonKeyColumns = right?.view.kinds.filter(kind => !rightKeyIds.has(kind.columnId)) ?? []
   const leftKeyOptions = left === null ? [] : (() => {
-    const all = left.view.kinds.map((kind, index) => ({ id: kind.columnId, name: left.view.columns[index]! }))
+    const all = left.view.kinds.map((kind, index) => ({ id: kind.columnId, name: left.displayColumns[index] ?? left.view.columns[index]! }))
     const selected = all.filter(item => keyMappings.some(mapping => mapping.leftColumnId === item.id))
     const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(leftKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
     return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
   })()
   const rightKeyOptions = right === null ? [] : (() => {
-    const all = right.view.kinds.map((kind, index) => ({ id: kind.columnId, name: right.view.columns[index]! }))
+    const all = right.view.kinds.map((kind, index) => ({ id: kind.columnId, name: right.displayColumns[index] ?? right.view.columns[index]! }))
     const selected = all.filter(item => keyMappings.some(mapping => mapping.rightColumnId === item.id))
     const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
     return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
   })()
   const leftNamesById = new Map<string, string>()
-  left?.view.kinds.forEach((kind, index) => leftNamesById.set(kind.columnId, left.view.columns[index] ?? ''))
+  left?.view.kinds.forEach((kind, index) => leftNamesById.set(kind.columnId, left.displayColumns[index] ?? left.view.columns[index] ?? ''))
   const rightNamesById = new Map<string, string>()
-  right?.view.kinds.forEach((kind, index) => rightNamesById.set(kind.columnId, right.view.columns[index] ?? ''))
+  right?.view.kinds.forEach((kind, index) => rightNamesById.set(kind.columnId, right.displayColumns[index] ?? right.view.columns[index] ?? ''))
   const renameOptions = [
     ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + (leftNamesById.get(kind.columnId) ?? '') }))),
     ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + (rightNamesById.get(kind.columnId) ?? '') }))),
