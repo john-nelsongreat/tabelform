@@ -367,7 +367,7 @@ export function BatchReplayPage() {
       const usedNames = new Set<string>()
       const items = unsaved.map(file => ({
         name: uniqueOutputName(file.file.name, usedNames),
-        payload: new Blob([file.outputBytes!], { type: 'text/csv;charset=utf-8' }),
+        payload: new Blob([file.outputBytes!.buffer.slice(file.outputBytes!.byteOffset, file.outputBytes!.byteOffset + file.outputBytes!.byteLength) as ArrayBuffer], { type: 'text/csv;charset=utf-8' }),
         importSettings: OUTPUT_IMPORT_SETTINGS,
         rowCount: file.rowCount ?? 0,
         columnCount: file.columnCount ?? 0,
@@ -417,7 +417,7 @@ export function BatchReplayPage() {
             <button type="button" className={BTN_PRIMARY} onClick={() => void runPreflight()} disabled={running || queuedCount === 0}>
               {phase === 'cancelled' && queuedCount > 0 ? 'Resume preflight' : 'Preflight remaining files'}
             </button>
-            {running && <button type="button" className={BTN_SECONDARY} onClick={cancelBatch}>Cancel after current file</button>}
+            {(phase === 'preflighting' || (phase === 'cancelling' && !preflightComplete)) && <button type="button" className={BTN_SECONDARY} onClick={cancelBatch}>Cancel after current file</button>}
           </div>
           {phase === 'preflighting' || phase === 'cancelling' ? (
             <div aria-live="polite" className="flex flex-col gap-2">
@@ -439,7 +439,7 @@ export function BatchReplayPage() {
           <p className={PROSE}>Compatibility preflight is complete. Only compatible files will be transformed. A failure in one file does not discard other successful results.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className={BTN_PRIMARY} onClick={() => void runCompatible()} disabled={running}>{phase === 'cancelled' ? 'Resume compatible files' : 'Run compatible files'}</button>
-            {running && <button type="button" className={BTN_SECONDARY} onClick={cancelBatch}>Cancel after current file</button>}
+            {(phase === 'processing' || (phase === 'cancelling' && preflightComplete)) && <button type="button" className={BTN_SECONDARY} onClick={cancelBatch}>Cancel after current file</button>}
           </div>
           {phase === 'processing' || phase === 'cancelling' ? (
             <div aria-live="polite" className="flex flex-col gap-2">
