@@ -52,6 +52,30 @@ def style_signature(cell):
         cell.alignment.wrap_text, cell.protection.locked, cell.protection.hidden,
     )
 
+def data_validation_signature(ws):
+    container = ws.data_validations
+    rules = []
+    for rule in container.dataValidation:
+        rules.append((
+            rule.type, rule.operator, str(rule.formula1), str(rule.formula2),
+            bool(rule.allow_blank), bool(rule.showErrorMessage), bool(rule.showInputMessage),
+            rule.errorTitle, rule.error, rule.promptTitle, rule.prompt,
+            rule.errorStyle, rule.imeMode, bool(rule.showDropDown), str(rule.sqref),
+        ))
+    return (
+        container.disablePrompts, container.xWindow, container.yWindow,
+        tuple(sorted(rules, key=repr)),
+    )
+
+
+def conditional_formatting_signature(ws):
+    rules = []
+    for conditional_format in ws.conditional_formatting:
+        sqref = str(conditional_format.sqref)
+        for rule in ws.conditional_formatting[conditional_format]:
+            rules.append((sqref, ET.tostring(rule.to_tree(), encoding="unicode")))
+    return tuple(sorted(rules))
+
 
 
 def worksheet_part_for(workbook_path: Path, sheet_name: str) -> str:
@@ -99,6 +123,10 @@ def compare_semantics(source_path: Path, output_path: Path, sheet_name: str, tar
             errors.append(f"{name}: auto-filter changed")
         if left.freeze_panes != right.freeze_panes:
             errors.append(f"{name}: freeze panes changed")
+        if data_validation_signature(left) != data_validation_signature(right):
+            errors.append(f"{name}: data-validation rules changed")
+        if conditional_formatting_signature(left) != conditional_formatting_signature(right):
+            errors.append(f"{name}: conditional-formatting rules changed")
         coords = set(left._cells) | set(right._cells)
         for coord in coords:
             a, b = left._cells.get(coord), right._cells.get(coord)
@@ -162,7 +190,7 @@ def zip_record_fingerprints(path: Path, edited_part: str):
             descriptor = b""
             if info.flag_bits & 0x08:
                 descriptor_head = raw.read(4)
-                if descriptor_head == b"PK\\x07\\x08":
+                if descriptor_head == b"PK\x07\x08":
                     descriptor = descriptor_head + raw.read(20 if zip64_local else 12)
                 else:
                     descriptor = descriptor_head + raw.read(16 if zip64_local else 8)
