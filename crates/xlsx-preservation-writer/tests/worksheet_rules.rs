@@ -710,27 +710,24 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
         CellValue::Text("replacement shared value".to_owned()),
     );
 
-    assert_eq!(source, original, "shared-string edit must not mutate source");
+    assert_eq!(
+        source, original,
+        "shared-string edit must not mutate source"
+    );
     assert_eq!(
         output.report.shared_strings_part.as_deref(),
         Some("xl/sharedStrings.xml")
     );
     assert_eq!(output.report.untouched_local_records_byte_identical, 11);
 
-    let worksheet = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/worksheets/sheet1.xml",
-    ))
-    .unwrap();
+    let worksheet =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(worksheet.contains(
         r#"<c r="A1" t="inlineStr"><is><t xml:space="preserve">replacement shared value</t></is></c>"#
     ));
 
-    let shared_strings = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/sharedStrings.xml",
-    ))
-    .unwrap();
+    let shared_strings =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/sharedStrings.xml")).unwrap();
     assert!(shared_strings.contains(r#"count="0" uniqueCount="1""#));
     assert!(shared_strings.contains("WRAPPED_ONLY_SHARED_STRING"));
 
@@ -757,9 +754,10 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
 
     let reopened = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
         .expect("shared-string output reopens");
-    assert_eq!(reopened.sheets, inspect_workbook(
-        &source,
-        &Limits::default(),
-        &NeverCancelled
-    ).unwrap().sheets);
+    assert_eq!(
+        reopened.sheets,
+        inspect_workbook(&source, &Limits::default(), &NeverCancelled)
+            .unwrap()
+            .sheets
+    );
 }
