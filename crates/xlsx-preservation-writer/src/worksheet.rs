@@ -1034,7 +1034,8 @@ impl Analyzer {
                         ErrorCode::UnsupportedWorksheet,
                         "cannot insert a missing worksheet row inside a merged range",
                     );
-                }            }
+                }
+            }
             NodeKind::Other => {}
         }
         if !self_closing {
