@@ -23,13 +23,13 @@ test.describe('B8.6 merge preview and conflict resolution', () => {
     await expect(page.getByText('Unmatched row samples')).toBeVisible()
     await expect(page.getByText('Projected output schema')).toBeVisible()
 
-    await page.getByRole('button', { name: 'Review merge' }).click()
+    await page.getByRole('button', { name: 'Review merge', exact: true }).click()
     await expect(page.getByRole('dialog', { name: 'Confirm merge creation' })).toBeVisible()
     await page.getByRole('button', { name: 'Cancel' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('heading', { name: '4. Merged dataset preview' })).toHaveCount(0)
 
-    await page.getByRole('button', { name: 'Review merge' }).click()
+    await page.getByRole('button', { name: 'Review merge', exact: true }).click()
     await page.getByRole('button', { name: 'Confirm and create merged dataset' }).click()
     await expect(page.getByRole('heading', { name: '4. Merged dataset preview' })).toBeVisible()
     await expect(page.getByText(/3 rows · 5 columns/)).toBeVisible()
@@ -51,17 +51,17 @@ test.describe('B8.6 merge preview and conflict resolution', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('id,value\n1,A\n1,B\n'),
     })
+    await expect(page.getByText('left.csv · 2 rows')).toBeVisible()
     await page.getByLabel('Right CSV dataset').setInputFiles({
       name: 'right.csv',
       mimeType: 'text/csv',
       buffer: Buffer.from('id,value\n1,C\n'),
     })
-    await expect(page.getByText('left.csv · 2 rows')).toBeVisible()
     await expect(page.getByText('right.csv · 1 row')).toBeVisible()
     await expect(page.getByLabel('Conflicting value policy')).toBeVisible()
     await page.getByLabel('Conflicting value policy').selectOption('prefer-left')
     await page.getByRole('button', { name: 'Preview merge' }).click()
     await expect(page.getByText('Duplicate-key conflicts')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Review merge' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Review merge', exact: true })).toBeDisabled()
   })
 })
