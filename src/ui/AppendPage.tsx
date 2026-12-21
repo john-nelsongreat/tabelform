@@ -3,9 +3,11 @@ import { useMemo, useState, type ChangeEvent } from 'react'
 import { appendDatasets, type AppendSource } from '../core/shared/append.ts'
 import { sharedDatasetViewFromCsv } from '../core/shared/dataset-view.ts'
 import { columnDisplayNames } from '../core/import/dataset.ts'
+import { createExportFile } from '../core/export/result.ts'
 import { importCsv } from '../core/import/import-csv.ts'
 import type { DatasetView } from '../core/types.ts'
-import { ALERT_CARD, BTN_PRIMARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
+import { downloadBytes } from './download'
+import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
 
 interface LoadedSource {
   dataset: AppendSource['dataset']
@@ -18,6 +20,7 @@ export function AppendPage() {
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<ReturnType<typeof appendDatasets> | null>(null)
   const [reading, setReading] = useState(false)
+  const [downloadMessage, setDownloadMessage] = useState<string | null>(null)
 
   const outputColumns = useMemo(() => {
     const names: string[] = []
@@ -107,6 +110,39 @@ export function AppendPage() {
     const result = appendDatasets({ sources, columns: outputColumns, missingColumnPolicy })
     setPreview(result)
     setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
+    setDownloadMessage(null)
+  }
+
+  function downloadResult() {
+    if (preview === null || !preview.ok) return
+    const dataset = {
+      columns: preview.dataset.columns.map(column => ({
+        id: column.id,
+        name: column.name,
+        occurrence: 1,
+        rawHeader: column.name,
+        synthetic: false,
+      })),
+      rows: preview.dataset.rows.map(row => [...row]),
+    }
+    const exported = createExportFile(dataset, undefined, {
+      bom: true,
+      newline: 'crlf',
+      mitigateFormulaLike: true,
+      delimiter: ',',
+    })
+    downloadBytes(exported.bytes, 'appended-dataset.csv', 'text/csv;charset=utf-8')
+    setDownloadMessage('Downloaded appended-dataset.csv. Formula-like values were safely prefixed where needed.')
+  }
+
+  function downloadLineage() {
+    if (preview === null || !preview.ok) return
+    const bytes = new TextEncoder().encode(JSON.stringify({
+      sources: preview.dataset.sources,
+      rowOrigins: preview.dataset.rowOrigins,
+    }, null, 2))
+    downloadBytes(bytes, 'appended-dataset-lineage.json', 'application/json;charset=utf-8')
+    setDownloadMessage('Downloaded appended-dataset-lineage.json with source and original-row references.')
   }
 
   return (
@@ -167,7 +203,12 @@ export function AppendPage() {
                   <tbody>{preview.dataset.rows.slice(0, 10).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border-b border-line px-3 py-2">{cell || '—'}</td>)}</tr>)}</tbody>
                 </table>
               </div>
-              <p className={PROSE_SMALL}>Showing up to 10 rows. Source-file and original-row lineage is retained for every output row. The preview is a derived in-memory result; it does not overwrite or persist the inputs.</p>
+              <p className={PROSE_SMALL}>Showing up to 10 rows. Source-file and original-row lineage is retained for every output row in the companion lineage file. The preview is a derived result; it does not overwrite or persist the inputs.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={BTN_PRIMARY} onClick={downloadResult}>Download appended CSV</button>
+                <button type="button" className={BTN_SECONDARY} onClick={downloadLineage}>Download row lineage JSON</button>
+              </div>
+              {downloadMessage !== null && <p role="status" className={PROSE_SMALL}>{downloadMessage}</p>}
             </div>
           )}
         </>
