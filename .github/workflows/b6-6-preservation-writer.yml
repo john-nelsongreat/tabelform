@@ -10,6 +10,15 @@ on:
       - "testdata/b6-6-corpus/**"
       - "docs/B6.6-EXISTING-WORKBOOK-PRESERVATION-*.md"
       - ".github/workflows/b6-6-preservation-writer.yml"
+      # Re-run the post-build writer-isolation guard whenever app/build inputs change.
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "index.html"
+      - "public/**"
+      - "tsconfig*.json"
+      - "scripts/check-dist.mjs"
 
 permissions:
   contents: read
