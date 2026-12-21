@@ -1179,7 +1179,7 @@ pub(crate) fn verify_batch_patch(
             );
         }
         let idempotent = patch_worksheet(patched_xml, cell_ref, value, limits)?;
-        if idempotent.new_xml != patched_xml {
+        if idempotent.new_xml.as_slice() != patched_xml {
             return err(
                 ErrorCode::ReopenValidation,
                 format!("batch output does not contain the requested value at {cell_ref}"),
