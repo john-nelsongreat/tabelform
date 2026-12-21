@@ -311,7 +311,7 @@ export function JoinPage() {
               </div>
               {(left.view.columns.length > KEY_OPTION_LIMIT || right.view.columns.length > KEY_OPTION_LIMIT) && <p className={PROSE_SMALL}>Search to find key columns; at most 500 matching options are listed at once.</p>}
               {keyMappings.map((mapping, index) => (
-                <div key={index} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+                <div key={index} className="grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto]">
                   <label className={FIELD}>
                     <span>Left key {index + 1}</span>
                     <select value={mapping.leftColumnId} onChange={event => updateKeyMapping(index, 'left', event.currentTarget.value)}>
@@ -331,7 +331,7 @@ export function JoinPage() {
               {keyMappings.map((mapping, index) => (
                 <label key={'key-name-' + index} className={FIELD}>
                   <span>Output name for key {index + 1}</span>
-                  <input value={keyColumnNames[index] ?? ''} onChange={event => { setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? event.currentTarget.value : name)); setAnalysis(null); setJoined(null) }} />
+                  <input value={keyColumnNames[index] ?? ''} onChange={event => { const value = event.currentTarget.value; setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? value : name)); setAnalysis(null); setJoined(null) }} />
                 </label>
               ))}
             </div>
