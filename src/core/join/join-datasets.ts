@@ -194,12 +194,15 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
     ...left.columns.map((column) => 'left:' + column.id),
     ...right.columns.map((column) => 'right:' + column.id),
   ])
+  if (options.columnNameOverrides !== undefined && (typeof options.columnNameOverrides !== 'object' || options.columnNameOverrides === null || Array.isArray(options.columnNameOverrides))) {
+    errors.push({ code: 'invalid-column-rename', message: 'Column name overrides must be a mapping of output column ids to names.' })
+  }
   for (const [columnId, value] of Object.entries(options.columnNameOverrides ?? {})) {
     if (!allowedRenameIds.has(columnId)) errors.push({
       code: 'unknown-column-rename',
       message: 'A column rename refers to a column that no longer exists.',
     })
-    if (value.trim() === '' || value.length > 256 || /[\\u0000-\\u001f]/.test(value)) errors.push({
+    if (typeof value !== 'string' || value.trim() === '' || value.length > 256 || /[\\u0000-\\u001f]/.test(value)) errors.push({
       code: 'invalid-column-rename',
       message: 'Renamed output headers must contain visible text, be 256 characters or fewer, and contain no control characters.',
     })
@@ -208,6 +211,10 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
   const usedLeft = new Set<string>()
   const usedRight = new Set<string>()
   for (const [mappingIndex, mapping] of mappings.entries()) {
+    if (mapping === null || typeof mapping !== 'object' || typeof mapping.leftColumnId !== 'string' || typeof mapping.rightColumnId !== 'string') {
+      errors.push({ code: 'invalid-key-mappings', message: 'Every join key must contain a left and right column id.', mappingIndex })
+      continue
+    }
     const leftIndex = left.columns.findIndex((column) => column.id === mapping.leftColumnId)
     const rightIndex = right.columns.findIndex((column) => column.id === mapping.rightColumnId)
     if (leftIndex < 0) errors.push({
