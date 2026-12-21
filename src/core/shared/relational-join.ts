@@ -99,20 +99,26 @@ export interface JoinFailure {
 
 export type JoinAnalysisResult = JoinAnalysisSuccess | JoinFailure
 
-export interface JoinSourceOrigin {
+export interface JoinSourceMetadata {
+  sourceIndex: 0 | 1
   datasetId: string
   fileName: string
   workspace: 'csv' | 'excel'
-  sourceRow: number
+  revision: number
   workbookId: string | null
   worksheetId: string | null
   worksheetName: string | null
 }
 
+export interface JoinSourceRowReference {
+  sourceIndex: 0 | 1
+  sourceRow: number
+}
+
 export interface JoinedRowOrigin {
   outputRow: number
-  left: JoinSourceOrigin | null
-  right: JoinSourceOrigin | null
+  left: JoinSourceRowReference | null
+  right: JoinSourceRowReference | null
 }
 
 export interface JoinedDataset {
@@ -121,12 +127,7 @@ export interface JoinedDataset {
   rows: readonly (readonly string[])[]
   kinds: readonly ColumnKind[]
   rowCount: number
-  sources: readonly {
-    datasetId: string
-    fileName: string
-    workspace: 'csv' | 'excel'
-    revision: number
-  }[]
+  sources: readonly JoinSourceMetadata[]
   rowOrigins: readonly JoinedRowOrigin[]
 }
 
@@ -239,17 +240,10 @@ function uniqueName(candidate: string, used: Set<string>): string {
   return name
 }
 
-function sourceOrigin(source: SharedDatasetView, rowIndex: number): JoinSourceOrigin {
-  const view = source.view
-  const lineage = source.lineage
+function sourceOrigin(source: SharedDatasetView, rowIndex: number, sourceIndex: 0 | 1): JoinSourceRowReference {
   return {
-    datasetId: view.id,
-    fileName: view.provenance.fileName,
-    workspace: view.provenance.workspace,
-    sourceRow: lineage?.rowOrigins[rowIndex]?.row ?? rowIndex + 1,
-    workbookId: lineage?.workbookId ?? null,
-    worksheetId: lineage?.worksheetId ?? null,
-    worksheetName: lineage?.worksheetName ?? null,
+    sourceIndex,
+    sourceRow: source.lineage?.rowOrigins[rowIndex]?.row ?? rowIndex + 1,
   }
 }
 
@@ -561,8 +555,8 @@ export function executeJoin(
     rows.push(output)
     rowOrigins.push({
       outputRow: rows.length,
-      left: leftRowIndex === null ? null : sourceOrigin(left, leftRowIndex),
-      right: rightRowIndex === null ? null : sourceOrigin(right, rightRowIndex),
+      left: leftRowIndex === null ? null : sourceOrigin(left, leftRowIndex, 0),
+      right: rightRowIndex === null ? null : sourceOrigin(right, rightRowIndex, 1),
     })
   }
 
@@ -607,8 +601,26 @@ export function executeJoin(
       kinds,
       rowCount: rows.length,
       sources: [
-        { datasetId: left.view.id, fileName: left.view.provenance.fileName, workspace: left.view.provenance.workspace, revision: left.view.provenance.revision },
-        { datasetId: right.view.id, fileName: right.view.provenance.fileName, workspace: right.view.provenance.workspace, revision: right.view.provenance.revision },
+        {
+          sourceIndex: 0,
+          datasetId: left.view.id,
+          fileName: left.view.provenance.fileName,
+          workspace: left.view.provenance.workspace,
+          revision: left.view.provenance.revision,
+          workbookId: left.lineage?.workbookId ?? null,
+          worksheetId: left.lineage?.worksheetId ?? null,
+          worksheetName: left.lineage?.worksheetName ?? null,
+        },
+        {
+          sourceIndex: 1,
+          datasetId: right.view.id,
+          fileName: right.view.provenance.fileName,
+          workspace: right.view.provenance.workspace,
+          revision: right.view.provenance.revision,
+          workbookId: right.lineage?.workbookId ?? null,
+          worksheetId: right.lineage?.worksheetId ?? null,
+          worksheetName: right.lineage?.worksheetName ?? null,
+        },
       ],
       rowOrigins,
     },
