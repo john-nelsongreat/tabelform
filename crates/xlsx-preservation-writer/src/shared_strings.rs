@@ -192,7 +192,7 @@ mod tests {
         assert!(text.contains(r#"count="1" uniqueCount="1""#));
         assert!(text.contains("<si><t>same</t></si>"));
         assert_eq!(
-            text.replace(" count=\\"1\\"", " count=\\"2\\""),
+            text.replace(r#" count="1""#, r#" count="2""#),
             std::str::from_utf8(TABLE).unwrap()
         );
     }
