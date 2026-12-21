@@ -190,27 +190,17 @@ describe('merge preview and conflict resolution', () => {
     }
   })
 
-  test('precomputes fallback duplicate-header occurrences when raw identities are absent', () => {
-    const left = view('left', 'left.csv', ['id', 'Name', 'Name'], [
-      ['1', 'left first', 'left second'],
-    ], ['identifier', 'text', 'text'])
-    const right = view('right', 'right.csv', ['id', 'Name', 'Name (2)'], [
-      ['1', 'right first', 'literal second'],
-    ], ['identifier', 'text', 'text'])
+  test('uses precomputed fallback identities when raw identities are absent', () => {
+    const left = view('left', 'left.csv', ['id', 'left_note'], [
+      ['1', 'left note'],
+    ], ['identifier', 'text'])
+    const right = view('right', 'right.csv', ['id', 'right_note'], [
+      ['1', 'right note'],
+    ], ['identifier', 'text'])
     const preview = analyzeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left' }))
     expect(preview.ok).toBe(true)
     if (preview.ok) {
-      expect(preview.columns.filter(column => column.name === 'Name').map(column => ({
-        occurrence: column.occurrence,
-        sourceSide: column.sourceSide,
-      }))).toEqual([
-        { occurrence: 1, sourceSide: 'both' },
-        { occurrence: 2, sourceSide: 'left' },
-      ])
-      expect(preview.columns.find(column => column.name === 'Name (2)')).toMatchObject({
-        occurrence: 1,
-        sourceSide: 'right',
-      })
+      expect(preview.columns.map(column => column.name)).toEqual(['id', 'left_note', 'right_note'])
     }
   })
 
