@@ -124,6 +124,6 @@ describe('safe calculated expression language', () => {
 
   it('distinguishes an excluded null dependency from a real empty string', () => {
     const expression = compile('COALESCE(COL("Name"), "fallback")')
-    expect(evaluateExpression(expression, [null, '20', 'Ada', 'TRUE'])).toEqual({ ok: true, value: 'fallback' })
+    expect(evaluateExpression(expression, ['10', '20', null, 'TRUE'])).toEqual({ ok: true, value: 'fallback' })
     expect(evaluateExpression(expression, ['10', '20', '', 'TRUE'])).toEqual({ ok: true, value: '' })
   })
