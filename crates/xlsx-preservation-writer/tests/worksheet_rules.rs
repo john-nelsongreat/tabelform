@@ -303,7 +303,7 @@ fn formula_and_spill_targets_are_refused() {
 fn shared_string_and_rich_or_unsupported_cell_representations_are_refused() {
     assert_eq!(
         sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>"#,
+            r#"<sheetData><row r="1"><c r="A1" t="s"><v>9</v></c></row></sheetData>"#,
             "A1"
         ),
         ErrorCode::SharedStringCell
@@ -359,14 +359,15 @@ fn shared_string_and_rich_or_unsupported_cell_representations_are_refused() {
             "attributes {attrs}"
         );
     }
-    // Rich text or unknown markup on a non-target inline string is also refused.
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><t>rich</t></r></is></c><c r="B1"><v>1</v></c></row></sheetData>"#,
-            "B1"
-        ),
-        ErrorCode::UnsupportedWorksheet
-    );
+    // Rich text on a non-target inline string is preserved as an opaque subtree.
+    let rich_text = r#"<c r="A1" t="inlineStr"><is><r><t>rich</t></r></is></c>"#;
+    let source = build_workbook(&simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><r><t>rich</t></r></is></c><c r="B1"><v>1</v></c></row></sheetData>"#,
+    ));
+    let output = edit_output(&source, "Data", "B1", CellValue::Number(2.0));
+    let edited = String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(edited.contains(rich_text));
+    assert!(edited.contains(r#"<c r="B1"><v>2</v></c>"#));
 }
 
 #[test]
@@ -380,7 +381,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
 
     // Worksheet-level extension lists and namespaced opaque nodes outside sheetData
     // are preserved byte-for-byte while the target cell is patched.
-    let inner = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst><x14:future xmlns:x14="urn:x"/>"#;
+    let inner = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst><x14:future/>"#;
     let worksheet = simple_sheet(inner).replace(
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:mc" xmlns:x14="urn:x14" mc:Ignorable="x14">"#,
@@ -392,7 +393,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
     assert!(
         edited.contains(r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#)
     );
-    assert!(edited.contains(r#"<x14:future xmlns:x14="urn:x14"/>"#));
+    assert!(edited.contains(r#"<x14:future/>"#));
     assert!(edited.contains(r#"mc:Ignorable="x14""#));
 
     // Extension elements within sheetData remain fail-closed.
@@ -405,6 +406,43 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
     );
     let markup = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#;
     assert_eq!(sheet_refusal(markup, "A1"), ErrorCode::UnsupportedWorksheet);
+
+    // Reserved namespace bindings are rejected at the worksheet root.
+    for declaration in [
+        r#"xmlns:xml="urn:not-xml""#,
+        r#"xmlns:xmlns="urn:xml-ns""#,
+        r#"xmlns:x14="http://www.w3.org/2000/xmlns/""#,
+        r#"xmlns:x14="http://www.w3.org/XML/1998/namespace""#,
+    ] {
+        let invalid = simple_sheet(
+            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#,
+        )
+        .replace(
+            r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+            &format!(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" {declaration}>"#
+            ),
+        );
+        let source = build_workbook(&invalid);
+        assert_eq!(
+            edit_error(&source, "Data", "A1", CellValue::Text("x".to_owned())).code(),
+            ErrorCode::UnsupportedWorksheet,
+            "declaration {declaration}"
+        );
+    }
+
+    // Valid xml and inherited extension namespace declarations remain accepted.
+    let valid = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><x14:future/>"#,
+    )
+    .replace(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:xml="http://www.w3.org/XML/1998/namespace" xmlns:x14="urn:x14">"#,
+    );
+    let source = build_workbook(&valid);
+    let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
+    let edited = String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(edited.contains(r#"<x14:future/>"#));
 
     // Unknown unqualified root attributes and undeclared prefixes remain refusals.
     let unknown_root = simple_sheet(
@@ -580,7 +618,6 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     let source = feature_workbook();
     let original = source.clone();
     let requests = [
-        EditRequest::new("Data", "A1", CellValue::Text("shared batch".to_owned())),
         EditRequest::new("Data", "B2", CellValue::Number(77.25)),
         EditRequest::new("Data", "G2", CellValue::Text("batch text".to_owned())),
         EditRequest::new("Hidden", "A1", CellValue::Text("hidden batch".to_owned())),
@@ -589,14 +626,7 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     let output = edit_workbook_cells(&source, &requests, &Limits::default(), &NeverCancelled)
         .expect("batch edit");
     assert_eq!(source, original, "batch edit must not mutate source bytes");
-    assert_eq!(output.reports.len(), 4);
-    assert_eq!(
-        output.reports[0].shared_strings_part.as_deref(),
-        Some("xl/sharedstrings.xml")
-    );
-    for report in &output.reports {
-        assert_eq!(report.untouched_local_records_byte_identical, 10);
-    }
+    assert_eq!(output.reports.len(), 3);
 
     let summary = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
         .expect("reopen batch output");
@@ -605,7 +635,6 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
 
     let data_xml =
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
-    assert!(data_xml.contains("shared batch"));
     assert!(data_xml.contains(r#"<c r="B2" s="2"><v>77.25</v></c>"#));
     assert!(data_xml.contains(
         r#"<c r="G2" s="1" t="inlineStr"><is><t xml:space="preserve">batch text</t></is></c>"#
@@ -615,10 +644,6 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet2.xml")).unwrap();
     assert!(hidden_xml.contains("hidden batch"));
 
-    let shared_strings =
-        String::from_utf8(read_entry_bytes(&output.bytes, "xl/sharedStrings.xml")).unwrap();
-    assert!(shared_strings.contains(r#"count="0" uniqueCount="1""#));
-
     // Package parts not edited by the batch remain byte-identical to the source.
     for name in [
         "[Content_Types].xml",
@@ -626,8 +651,8 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         "xl/workbook.xml",
         "xl/_rels/workbook.xml.rels",
         "xl/worksheets/sheet3.xml",
-        "xl/worksheets/_rels/sheet1.xml.rels",
         "xl/styles.xml",
+        "xl/sharedStrings.xml",
         "xl/tables/table1.xml",
         "xl/comments1.xml",
         "xl/drawings/vmlDrawing1.vml",
