@@ -24,8 +24,11 @@ def sha256(data: bytes) -> str:
 
 
 def style_signature(cell):
+    style = tuple(cell._style) if cell._style is not None else None
+    if style is not None and not any(style):
+        style = None
     return (
-        tuple(cell._style) if cell._style is not None else None,
+        style,
         cell.number_format,
         repr(cell.font),
         repr(cell.fill),
