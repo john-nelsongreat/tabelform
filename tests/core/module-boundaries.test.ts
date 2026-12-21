@@ -70,11 +70,12 @@ describe('application module boundaries', () => {
     expect(violations).toEqual([])
   })
 
-  test('Excel engine imports only its own modules, shared types, and the approved file-detection utilities', () => {
+  test('Excel engine imports only its own modules, shared types/expression primitives, and the approved file-detection utilities', () => {
     const allowedExternal = new Set(['fflate', 'saxen', 'zod'])
     const allowedInternal = [
       'core/excel',
       'core/types',
+      'core/shared/expression.ts',
       'core/import/detect-format',
       'core/import/limits',
     ]

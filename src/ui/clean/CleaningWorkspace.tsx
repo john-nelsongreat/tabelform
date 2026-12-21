@@ -114,11 +114,10 @@ export function CleaningWorkspace() {
     return { quality: quality.quality, profile: profile.profile, issues: issues.report, recommendations: recommendations.recommendations }
   }, [fileName, importRevision, imported])
 
-  const displayNames = imported === null ? [] : columnDisplayNames(imported.columns)
+  const workspaceColumns = result !== null && result.ok ? result.dataset.columns : (imported?.columns ?? [])
+  const workspaceDisplayNames = columnDisplayNames(workspaceColumns)
   const displayById = new Map(
-    imported === null
-      ? []
-      : imported.columns.map((column, index) => [column.id, displayNames[index] ?? column.name]),
+    workspaceColumns.map((column, index) => [column.id, workspaceDisplayNames[index] ?? column.name]),
   )
 
   if (imported === null) {
@@ -383,8 +382,8 @@ export function CleaningWorkspace() {
         className="flex min-w-0 flex-col gap-4 wide:col-start-2 wide:row-start-2 wide:max-h-[calc(100dvh_-_8.75rem)] wide:overflow-y-auto"
       >
         <OperationBuilder
-          columns={imported.columns}
-          displayNames={displayNames}
+          columns={workspaceColumns}
+          displayNames={workspaceDisplayNames}
           choice={choice}
           onChoiceChange={(nextChoice) => {
             setChoice(nextChoice)
@@ -458,8 +457,8 @@ export function CleaningWorkspace() {
         />
 
         <AdvancedOperationsPanel
-          columns={imported.columns}
-          displayNames={displayNames}
+          columns={workspaceColumns}
+          displayNames={workspaceDisplayNames}
           onFormChange={markFormChanged}
           onPreview={(operation) => {
             showPreview(operation)
