@@ -110,7 +110,7 @@ result.benchmarks.profile = timed(() => {
       const value = row[column];
       if (value === '') missing++;
       if (value.trim() === '' && value !== '') whitespace++;
-      if (/^[=+@-]/.test(value)) formulaLike++;
+      if (/^[=+@]/.test(value)) formulaLike++;
       if (/^-?\\d+(?:\\.\\d+)?$/.test(value)) numericCount++;
       maxLength = Math.max(maxLength, value.length);
       distinct.add(value);
