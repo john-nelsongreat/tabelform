@@ -170,13 +170,13 @@ describe('merge preview and conflict resolution', () => {
     }
   })
 
-  test('rejects conflicting output renames instead of silently overwriting a column', () => {
+  test('rejects different output names for the two sides of a shared column', () => {
     const { left, right } = pairedViews()
     const conflict = analyzeMerge(left, right, baseOptions({
       conflictPolicy: 'prefer-left',
       columnRenames: [
-        { side: 'left', columnId: 'left-column-3', name: 'combined_note' },
-        { side: 'right', columnId: 'right-column-3', name: 'combined_note' },
+        { side: 'left', columnId: 'left-column-1', name: 'Display' },
+        { side: 'right', columnId: 'right-column-1', name: 'Other' },
       ],
     }))
     expect(conflict.ok).toBe(false)
