@@ -294,6 +294,23 @@ describe('relational join analysis and execution', () => {
   })
 
 
+
+  test('executes a deterministic 20,000-row one-to-one join using indexed keys', () => {
+    const rowCount = 20_000
+    const leftRows = Array.from({ length: rowCount }, (_, index) => [String(index), 'left-' + index])
+    const rightRows = Array.from({ length: rowCount }, (_, index) => [String(index), 'right-' + index])
+    const left = view('left', 'left.csv', ['id', 'leftValue'], leftRows, ['identifier', 'text'])
+    const right = view('right', 'right.csv', ['id', 'rightValue'], rightRows, ['identifier', 'text'])
+    const result = executeJoin(left, right, baseOptions('inner'))
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.dataset.rowCount).toBe(rowCount)
+      expect(result.dataset.rows[0]).toEqual(['0', 'left-0', 'right-0'])
+      expect(result.dataset.rows[rowCount - 1]).toEqual([String(rowCount - 1), 'left-' + (rowCount - 1), 'right-' + (rowCount - 1)])
+      expect(result.summary.maxFanOut).toBe(1)
+    }
+  })
+
   test('reports column, row and cell limits without allocating an output dataset', () => {
     expect(getJoinExecutionBlockers(1, 100_001).map(item => item.code)).toContain('too-many-columns')
     expect(getJoinExecutionBlockers(500_001, 1).map(item => item.code)).toContain('too-many-rows')
