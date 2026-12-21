@@ -246,14 +246,14 @@ function outputColumns(
     })
   }
 
-  const rightByKey = new Map<string, { id: string; index: number; name: string; occurrence: number }>()
+  const rightByKey = new Map<string, { id: string; index: number; name: string; displayName: string; occurrence: number }>()
   right.view.kinds.forEach((kind, index) => {
     if (keyIdsRight.has(kind.columnId)) return
     const identity = rawColumnIdentity(right, index)
-    if (identity.name === '') return
     const name = identity.name
     const occurrence = identity.occurrence
-    rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, occurrence })
+    const displayName = right.view.columns[index] ?? ''
+    rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, displayName, occurrence })
   })
 
   let conflictingRenames = false
@@ -310,7 +310,7 @@ function outputColumns(
     const rename = renameFor('right', item.id)
     columns.push({
       id: 'merge-right-' + item.id,
-      name: rename?.trim() || item.name,
+      name: rename?.trim() || (item.name === '' ? item.displayName : item.name),
       occurrence: item.occurrence,
       kind: right.view.kinds[item.index]!.kind,
       sourceSide: 'right',
