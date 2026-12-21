@@ -126,8 +126,10 @@ export function MergePage() {
     const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
     return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
   })()
-  const leftNamesById = new Map(left?.view.kinds.map((kind, index) => [kind.columnId, left.view.columns[index] ?? '']) ?? [])
-  const rightNamesById = new Map(right?.view.kinds.map((kind, index) => [kind.columnId, right.view.columns[index] ?? '']) ?? [])
+  const leftNamesById = new Map<string, string>()
+  left?.view.kinds.forEach((kind, index) => leftNamesById.set(kind.columnId, left.view.columns[index] ?? ''))
+  const rightNamesById = new Map<string, string>()
+  right?.view.kinds.forEach((kind, index) => rightNamesById.set(kind.columnId, right.view.columns[index] ?? ''))
   const renameOptions = [
     ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + (leftNamesById.get(kind.columnId) ?? '') }))),
     ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + (rightNamesById.get(kind.columnId) ?? '') }))),
