@@ -141,7 +141,7 @@ def main() -> int:
             "acceptedA1Candidates": len(pack_entries),
             "openpyxlVersion": openpyxl_report.get("openpyxlVersion"),
             "libreOfficeVersion": libreoffice_report.get("libreOfficeVersion"),
-            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache sources, pivot outputs, Excel table header rows, or chart-bearing worksheets are refused until their dependent workbook metadata is safely updated and independently verified.",
+            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache sources, pivot outputs, Excel table header rows, or unverified one-cell chart anchors are refused until their dependent workbook metadata is safely updated and independently verified.",
         },
         "expectedValue": EXPECTED_VALUE,
         "workbooks": pack_entries,
