@@ -407,7 +407,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
           node --version | tee "$EVIDENCE/node-version.txt"
           python --version | tee "$EVIDENCE/python-version.txt"
