@@ -273,6 +273,7 @@ pub fn edit_workbook_cells(
 
     let archive = zip::parse_and_validate(source, limits, cancel)?;
     let package_before = opc::validate_package(&archive, limits, cancel)?;
+    opc::reject_pivot_workbook_edits(&archive, limits, cancel)?;
     let mut worksheets: Vec<WorksheetBatch> = Vec::new();
     let mut cell_metadata = Vec::with_capacity(requests.len());
     let mut shared_string_indices = Vec::new();
