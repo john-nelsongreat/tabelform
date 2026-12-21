@@ -88,6 +88,8 @@ interface ResolvedPlanEntry {
   leftIndex: number | null
   rightIndex: number | null
   outputName: string
+  rawHeader: string
+  synthetic: boolean
   resultType: AppendColumnType
   leftType: AppendColumnType | null
   rightType: AppendColumnType | null
@@ -109,19 +111,30 @@ function isIsoDateValue(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}(?:[Tt ].*)?$/.test(value) && Number.isFinite(Date.parse(value))
 }
 
-function inferValuesType(values: readonly Cell[]): AppendColumnType {
-  const present = values.filter((value) => value.trim() !== '')
-  if (present.length === 0) return 'unknown'
-  if (present.every(isBooleanValue)) return 'boolean'
-  if (present.every(isNumberValue)) return 'number'
-  if (present.every(isIsoDateValue)) return 'date'
+function inferColumnTypeAt(dataset: Dataset, index: number): AppendColumnType {
+  let presentCount = 0
+  let allBoolean = true
+  let allNumber = true
+  let allDate = true
+  for (const row of dataset.rows) {
+    const value = row[index] ?? ''
+    if (value.trim() === '') continue
+    presentCount += 1
+    if (!isBooleanValue(value)) allBoolean = false
+    if (!isNumberValue(value)) allNumber = false
+    if (!isIsoDateValue(value)) allDate = false
+  }
+  if (presentCount === 0) return 'unknown'
+  if (allBoolean) return 'boolean'
+  if (allNumber) return 'number'
+  if (allDate) return 'date'
   return 'text'
 }
 
 export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
   const index = dataset.columns.findIndex((column) => column.id === columnId)
   if (index < 0) return 'unknown'
-  return inferValuesType(dataset.rows.map((row) => row[index] ?? ''))
+  return inferColumnTypeAt(dataset, index)
 }
 
 function compatibleType(
@@ -183,9 +196,14 @@ export function appendDatasets(
     code: 'too-many-cells',
     message: `The append would process more than ${MAX_APPEND_CELLS.toLocaleString('en-US')} cells. Reduce the row or column count and try again.`,
   })
+  if (errors.some((error) => error.code === 'too-many-rows' || error.code === 'too-many-columns' || error.code === 'too-many-cells')) {
+    return { ok: false, errors }
+  }
 
-  const leftIndexes = new Map(left.columns.map((column, index) => [column.id, index]))
-  const rightIndexes = new Map(right.columns.map((column, index) => [column.id, index]))
+  const leftIndexes = new Map<string, number>()
+  const rightIndexes = new Map<string, number>()
+  left.columns.forEach((column, index) => leftIndexes.set(column.id, index))
+  right.columns.forEach((column, index) => rightIndexes.set(column.id, index))
   const usedLeft = new Set<string>()
   const usedRight = new Set<string>()
   const resolved: ResolvedPlanEntry[] = []
@@ -238,7 +256,7 @@ export function appendDatasets(
     const leftColumn = leftIndex === undefined ? null : left.columns[leftIndex]!
     const rightColumn = rightIndex === undefined ? null : right.columns[rightIndex]!
     const outputName = entry.outputName.trim()
-    if (outputName === '' && ((leftColumn !== null && !leftColumn.synthetic) || (rightColumn !== null && !rightColumn.synthetic))) {
+    if (outputName === '' && ((leftColumn !== null && leftColumn.name.trim() !== '') || (rightColumn !== null && rightColumn.name.trim() !== ''))) {
       errors.push({
         code: 'empty-output-name',
         message: 'A named input column cannot be renamed to an empty output header.',
@@ -248,8 +266,8 @@ export function appendDatasets(
       })
     }
 
-    const leftType = leftColumn === null ? null : inferValuesType(left.rows.map((row) => row[leftIndex!] ?? ''))
-    const rightType = rightColumn === null ? null : inferValuesType(right.rows.map((row) => row[rightIndex!] ?? ''))
+    const leftType = leftIndex === undefined ? null : inferColumnTypeAt(left, leftIndex)
+    const rightType = rightIndex === undefined ? null : inferColumnTypeAt(right, rightIndex)
     let resultType: AppendColumnType
     if (leftType === null) resultType = rightType ?? 'unknown'
     else if (rightType === null) resultType = leftType
@@ -274,6 +292,8 @@ export function appendDatasets(
       leftIndex: leftIndex ?? null,
       rightIndex: rightIndex ?? null,
       outputName,
+      rawHeader: outputName !== '' ? outputName : (leftColumn !== null && !leftColumn.synthetic ? leftColumn.rawHeader : rightColumn !== null && !rightColumn.synthetic ? rightColumn.rawHeader : ''),
+      synthetic: outputName === '' && (leftColumn === null || leftColumn.synthetic) && (rightColumn === null || rightColumn.synthetic),
       resultType,
       leftType,
       rightType,
@@ -305,8 +325,8 @@ export function appendDatasets(
       id: `append-column-${index + 1}`,
       name: entry.outputName,
       occurrence,
-      rawHeader: entry.outputName,
-      synthetic: entry.outputName === '',
+      rawHeader: entry.rawHeader,
+      synthetic: entry.synthetic,
     }
   })
 
