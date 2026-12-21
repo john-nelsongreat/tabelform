@@ -16,7 +16,8 @@ test.describe('B8.7 multi-file recipe replay', () => {
   test('preflights all files, isolates incompatible and malformed inputs, and downloads successful outputs as a ZIP', async ({ page }) => {
     await page.goto(at('/recipes'))
     await page.evaluate(value => {
-      localStorage.setItem('tabelform.recipes.v1', JSON.stringify([value]))
+      localStorage.setItem('tabelform:recipes:v1:index', JSON.stringify([value.id]))
+      localStorage.setItem('tabelform:recipes:v1:item:' + value.id, JSON.stringify(value))
     }, recipe)
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Recipes' })).toBeVisible()
