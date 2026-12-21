@@ -61,8 +61,13 @@ def verify_entry(entry: dict, fixtures_dir: Path, edited_dir: Path) -> dict:
     except Exception as exc:  # noqa: BLE001
         errors.append(f"output ZIP reopen failed: {exc}")
     try:
+        additional_parts = (
+            [edit["expectedAdditionalEditedPart"]]
+            if edit.get("expectedAdditionalEditedPart")
+            else []
+        )
         raw = verify_raw_preservation(
-            source, output, edit["expectedEditedPart"], edit["cell"]
+            source, output, edit["expectedEditedPart"], edit["cell"], additional_parts
         )
         record["rawRecord"] = {
             key: raw[key]
@@ -77,6 +82,9 @@ def verify_entry(entry: dict, fixtures_dir: Path, edited_dir: Path) -> dict:
                 "zip64Preserved",
                 "editedEntryValid",
                 "editedEntryIssues",
+                "additionalEditedParts",
+                "additionalEditedPartIssues",
+                "additionalEditedPartsValid",
                 "worksheetOutsideEditedCellByteForByte",
                 "independentZipCrcAndDecompressionPass",
             )
