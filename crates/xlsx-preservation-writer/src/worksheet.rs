@@ -1001,32 +1001,12 @@ fn parse_row_index(raw: &str) -> Result<u32> {
     Ok(row)
 }
 
-fn check_attr_namespace(name: &str) -> Result<()> {
-    if name == "xmlns" || name == "xmlns:r" || name == "xml:space" || name.starts_with("r:") {
-        return Ok(());
-    }
-    if name.contains(':') {
-        return err(
-            ErrorCode::UnsupportedWorksheet,
-            format!("unsupported extension or namespace attribute {name:?}"),
-        );
-    }
-    Ok(())
-}
-
-fn validate_generic_attrs(attrs_raw: &str) -> Result<()> {
-    for attr in AttrIter::new(attrs_raw) {
-        let attr = attr?;
-        check_attr_namespace(attr.name)?;
-    }
-    Ok(())
-}
-
 fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
     let mut saw_default = false;
+    let mut declared_prefixes = vec!["xml".to_owned()];
+    let mut used_prefixes = Vec::new();
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
-        check_attr_namespace(attr.name)?;
         match attr.name {
             "xmlns" => {
                 if attr.value.as_ref() != MAIN_NS {
@@ -1044,11 +1024,31 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
                         "worksheet relationships namespace is not recognized",
                     );
                 }
+                declared_prefixes.push("r".to_owned());
+            }
+            name if name.starts_with("xmlns:") => {
+                let prefix = &name["xmlns:".len()..];
+                if prefix.is_empty() || attr.value.is_empty() {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "worksheet contains an empty extension namespace declaration",
+                    );
+                }
+                declared_prefixes.push(prefix.to_owned());
+            }
+            name if name.contains(':') => {
+                let (prefix, _) = name.split_once(':').ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "malformed namespaced worksheet root attribute",
+                    )
+                })?;
+                used_prefixes.push(prefix.to_owned());
             }
             other => {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
-                    format!("unsupported attribute {other:?} on worksheet root"),
+                    format!("unsupported unqualified attribute {other:?} on worksheet root"),
                 );
             }
         }
@@ -1057,6 +1057,15 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<()> {
         return err(
             ErrorCode::UnsupportedWorksheet,
             "worksheet root is missing the SpreadsheetML namespace",
+        );
+    }
+    if let Some(prefix) = used_prefixes
+        .iter()
+        .find(|prefix| !declared_prefixes.contains(prefix))
+    {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("worksheet root uses undeclared namespace prefix {prefix:?}"),
         );
     }
     Ok(())
