@@ -17,6 +17,7 @@ import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD } from './styles'
 interface LoadedDataset {
   name: string
   dataset: Dataset
+  warnings: string[]
 }
 
 function columnLabel(column: Column): string {
@@ -96,7 +97,7 @@ export function AppendPage() {
         setError(file.name + ': ' + imported.errors.map((item) => item.message).join(' '))
         return
       }
-      const loaded = { name: file.name, dataset: imported.dataset }
+      const loaded = { name: file.name, dataset: imported.dataset, warnings: imported.warnings.map((warning) => warning.message) }
       if (side === 'left') {
         setLeft(loaded)
         if (right !== null) setPlan(suggestAppendPlan(loaded.dataset, right.dataset))
@@ -191,6 +192,7 @@ export function AppendPage() {
             {left === null ? <span className="text-xs font-normal text-ink-muted">Choose the first CSV file.</span> : (
               <span className="text-xs font-normal text-ink-muted">{left.name} · {formatCount(left.dataset.rows.length)} rows · {formatCount(left.dataset.columns.length)} columns</span>
             )}
+            {left?.warnings.map((warning, index) => <span key={index} className="text-xs font-normal text-warning">{warning}</span>)}
           </label>
           <label className="flex flex-col gap-2 text-sm font-medium text-ink">
             Right dataset (rows appended after left)
@@ -198,6 +200,7 @@ export function AppendPage() {
             {right === null ? <span className="text-xs font-normal text-ink-muted">Choose the second CSV file.</span> : (
               <span className="text-xs font-normal text-ink-muted">{right.name} · {formatCount(right.dataset.rows.length)} rows · {formatCount(right.dataset.columns.length)} columns</span>
             )}
+            {right?.warnings.map((warning, index) => <span key={index} className="text-xs font-normal text-warning">{warning}</span>)}
           </label>
         </div>
         {loadingSide !== null && <p role="status" className="mt-3 text-sm text-ink-muted">Reading the {loadingSide} dataset…</p>}
