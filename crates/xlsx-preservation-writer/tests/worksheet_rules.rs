@@ -772,6 +772,7 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
     );
 }
 
+
 #[test]
 fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     let root = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#;
@@ -793,10 +794,8 @@ fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     );
     let source = build_workbook(&bound_root);
     let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
-    let worksheet = String::from_utf8(
-        read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml"),
-    )
-    .unwrap();
+    let worksheet =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(worksheet.contains(r#"mc:Ignorable="x14""#));
 
     let unbound_nested = simple_sheet(data).replace(
