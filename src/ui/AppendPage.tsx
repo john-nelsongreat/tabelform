@@ -86,8 +86,9 @@ export function AppendPage() {
       for (const [index, file] of files.entries()) {
         const bytes = await readFileBytes(file)
         if (request !== requestRef.current) return
+        const revision = nextRevision()
         const imported = await engine.import({
-          revision: nextRevision(),
+          revision,
           bytes,
           settings: { encoding: 'utf-8', headerRecordIndex: 1 },
         })
@@ -108,7 +109,7 @@ export function AppendPage() {
             sampleUnparsed: [],
           })),
           rowCount: imported.dataset.rows.length,
-          provenance: { workspace: 'csv', fileName: file.name, revision: 1 },
+          provenance: { workspace: 'csv', fileName: file.name, revision },
         }
         loaded.push({
           dataset: sharedDatasetViewFromCsv(view),
@@ -170,7 +171,7 @@ export function AppendPage() {
         rawHeader: column.name,
         synthetic: false,
       })),
-      rows: preview.dataset.rows.map(row => [...row]),
+      rows: preview.dataset.rows.map(row => row as string[]),
     }
     const exported = createExportFile(dataset, undefined, {
       bom: true,
