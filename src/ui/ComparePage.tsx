@@ -94,6 +94,7 @@ export function ComparePage() {
     if (leftKey === undefined || rightKey === undefined) return
     setKeyMappings((current) => [...current, { leftColumnId: leftKey.id, rightColumnId: rightKey.id }])
     setComparison(null)
+    setError(null)
   }
 
   function runComparison() {
@@ -185,7 +186,7 @@ export function ComparePage() {
                       type="button"
                       className={BTN_SECONDARY}
                       disabled={keyMappings.length === 1}
-                      onClick={() => { setKeyMappings((current) => current.filter((_, itemIndex) => itemIndex !== index)); setComparison(null) }}
+                      onClick={() => { setKeyMappings((current) => current.filter((_, itemIndex) => itemIndex !== index)); setComparison(null); setError(null) }}
                     >Remove pair</button>
                   </div>
                 </fieldset>
@@ -195,7 +196,7 @@ export function ComparePage() {
               <button type="button" className={BTN_SECONDARY} disabled={!canAddKeyPair} onClick={addKeyPair}>Add key pair</button>
               {keyMappings.length === 16 && <span className="text-xs text-ink-muted">Maximum 16 key pairs.</span>}
               <label className="flex min-w-56 flex-col gap-1 text-sm">Key normalization
-                <select className={FIELD} value={normalization} onChange={(event) => { setNormalization(event.target.value as KeyNormalization); setComparison(null) }}>
+                <select className={FIELD} value={normalization} onChange={(event) => { setNormalization(event.target.value as KeyNormalization); setComparison(null); setError(null) }}>
                   <option value="exact">Exact (case-sensitive)</option>
                   <option value="trim">Trim surrounding whitespace</option>
                   <option value="trim-case-insensitive">Trim + case-insensitive (en-US)</option>
