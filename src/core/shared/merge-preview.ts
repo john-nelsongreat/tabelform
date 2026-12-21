@@ -290,10 +290,9 @@ function outputColumns(
       })
       rightByKey.delete(columnKey(name, occurrence))
     } else {
-      const joinColumn = joinColumns.find(column => column.sourceSide === 'left' && column.leftColumnId === kind.columnId)
       columns.push({
         id: 'merge-left-' + kind.columnId,
-        name: leftRename?.trim() || joinColumn?.name || name,
+        name: leftRename?.trim() || name,
         occurrence,
         kind: kind.kind,
         sourceSide: 'left',
@@ -307,10 +306,9 @@ function outputColumns(
 
   for (const item of rightByKey.values()) {
     const rename = renameFor('right', item.id)
-    const joinColumn = joinColumns.find(column => column.sourceSide === 'right' && column.rightColumnId === item.id)
     columns.push({
       id: 'merge-right-' + item.id,
-      name: rename?.trim() || joinColumn?.name || item.name,
+      name: rename?.trim() || item.name,
       occurrence: item.occurrence,
       kind: right.view.kinds[item.index]!.kind,
       sourceSide: 'right',
