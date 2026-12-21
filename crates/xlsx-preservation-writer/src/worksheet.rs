@@ -663,8 +663,8 @@ impl Analyzer {
                 self.current_row_last_col = None;
                 self.current_row_ordered = true;
                 let row_style = find_attr_owned(attrs_raw, "s")?.is_some();
-                let custom_format = find_attr_owned(attrs_raw, "customFormat")?
-                    .is_some_and(|value| value != "0");
+                let custom_format =
+                    find_attr_owned(attrs_raw, "customFormat")?.is_some_and(|value| value != "0");
                 self.current_row_insert_allowed = !row_style && !custom_format && !self_closing;
                 if self.current_row == Some(self.target.row) {
                     self.target_row_count += 1;
@@ -1007,8 +1007,7 @@ impl Analyzer {
         match kind {
             NodeKind::Cell => {
                 if let Some(cell_ref) = self.current_cell.take() {
-                    if self.current_row == Some(self.target.row)
-                        && cell_ref.row == self.target.row
+                    if self.current_row == Some(self.target.row) && cell_ref.row == self.target.row
                     {
                         if let Some(previous_col) = self.current_row_last_col
                             && cell_ref.col <= previous_col
@@ -1052,7 +1051,10 @@ impl Analyzer {
                             "cannot insert a target cell into an ambiguous worksheet row",
                         );
                     }
-                    if !self.dimension.is_some_and(|range| range.contains(self.target)) {
+                    if !self
+                        .dimension
+                        .is_some_and(|range| range.contains(self.target))
+                    {
                         return err(
                             ErrorCode::UnsupportedWorksheet,
                             "cannot insert a missing target cell outside the declared worksheet dimension",
@@ -1672,9 +1674,11 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
-        assert!(String::from_utf8(inserted.new_xml)
-            .unwrap()
-            .contains("<row r=\"1\"><c r=\"A1\" t=\"b\"><v>1</v></c></row>"));
+        assert!(
+            String::from_utf8(inserted.new_xml)
+                .unwrap()
+                .contains("<row r=\"1\"><c r=\"A1\" t=\"b\"><v>1</v></c></row>")
+        );
     }
 
     #[test]
@@ -1683,17 +1687,27 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B2\"/><sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c></row></sheetData></worksheet>"
         );
         assert_eq!(
-            patch_worksheet(&missing_row.into_bytes(), "A1", &CellValue::Number(1.0), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &missing_row.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
 
         let no_dimension = minimal_sheet(r#"<row r="1"><c r="B1"><v>2</v></c></row>"#);
         assert_eq!(
-            patch_worksheet(&no_dimension, "A1", &CellValue::Number(1.0), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &no_dimension,
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
 
@@ -1701,9 +1715,14 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" s=\"2\" customFormat=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
         );
         assert_eq!(
-            patch_worksheet(&styled_row.into_bytes(), "A1", &CellValue::Number(1.0), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &styled_row.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
 
@@ -1711,9 +1730,14 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
         );
         assert_eq!(
-            patch_worksheet(&unordered_row.into_bytes(), "C1", &CellValue::Number(3.0), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &unordered_row.into_bytes(),
+                "C1",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
 
@@ -1721,9 +1745,14 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"B1:C1\"/><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
         );
         assert_eq!(
-            patch_worksheet(&outside_dimension.into_bytes(), "A1", &CellValue::Number(1.0), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &outside_dimension.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
     }
