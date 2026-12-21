@@ -38,6 +38,10 @@ test.describe('B8.5 relational joins', () => {
     await page.getByRole('button', { name: 'Download joined CSV' }).click()
     const download = await downloadPromise
     expect(download.suggestedFilename()).toBe('joined-dataset.csv')
+    const lineagePromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download row lineage JSON' }).click()
+    expect((await lineagePromise).suggestedFilename()).toBe('joined-dataset-lineage.json')
+    await expect(page.getByRole('status')).toContainText('joined-dataset-lineage.json')
   })
 
   test('allows a user to choose key normalization and rename conflicting headers', async ({ page }) => {
