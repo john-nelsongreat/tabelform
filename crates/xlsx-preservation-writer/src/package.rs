@@ -280,6 +280,14 @@ pub fn edit_workbook_cells(
     for (request_index, request) in requests.iter().enumerate() {
         check_cancel(cancel)?;
         let sheet = package_before.find_sheet(&request.sheet_name)?.clone();
+        opc::validate_edit_target_pivot_dependencies(
+            &archive,
+            &package_before,
+            &sheet,
+            &canonical_cells[request_index],
+            limits,
+            cancel,
+        )?;
         let worksheet_index = if let Some(index) = worksheets
             .iter()
             .position(|batch| batch.sheet.part == sheet.part)
