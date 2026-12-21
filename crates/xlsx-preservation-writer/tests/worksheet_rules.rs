@@ -789,6 +789,72 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
 }
 
 #[test]
+fn batch_shared_string_edits_decrement_repeated_and_distinct_indices_atomically() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row></sheetData>"#,
+    );
+    let source = common::build_workbook_with(&sheet, |entries, _| {
+        common::replace_entry_data(
+            entries,
+            "xl/_rels/workbook.xml.rels",
+            format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#
+            ),
+        );
+        common::patch_content_types(entries, |xml| {
+            xml.replace(
+                "</Types>",
+                r#"<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>"#,
+            )
+        });
+        entries.push(EntrySpec::deflated(
+            "xl/sharedStrings.xml",
+            format!(
+                r#"<sst xmlns="{MAIN_NS}" count="3" uniqueCount="2"><si><t>shared-zero</t></si><si><t>shared-one</t></si></sst>"#
+            ),
+        ));
+    });
+
+    let original = source.clone();
+    let requests = [
+        EditRequest::new("Data", "A1", CellValue::Text("first replacement".to_owned())),
+        EditRequest::new("Data", "B1", CellValue::Text("second replacement".to_owned())),
+        EditRequest::new("Data", "C1", CellValue::Text("third replacement".to_owned())),
+    ];
+    let output = edit_workbook_cells(&source, &requests, &Limits::default(), &NeverCancelled)
+        .expect("atomic multi-cell shared-string edit");
+
+    assert_eq!(source, original, "batch shared-string edit mutated source");
+    assert_eq!(output.reports.len(), 3);
+    assert!(output.reports.iter().all(|report| {
+        report.shared_strings_part.as_deref() == Some("xl/sharedstrings.xml")
+    }));
+
+    let worksheet =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    for (cell, value) in [
+        ("A1", "first replacement"),
+        ("B1", "second replacement"),
+        ("C1", "third replacement"),
+    ] {
+        assert!(worksheet.contains(&format!(
+            r#"<c r="{cell}" t="inlineStr"><is><t xml:space="preserve">{value}</t></is></c>"#
+        )));
+    }
+
+    let shared_strings =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/sharedStrings.xml")).unwrap();
+    assert!(shared_strings.contains(r#"count="0" uniqueCount="2""#));
+    assert!(shared_strings.contains("<t>shared-zero</t>"));
+    assert!(shared_strings.contains("<t>shared-one</t>"));
+
+    let reopened = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
+        .expect("reopen multi-cell shared-string output");
+    assert_eq!(reopened.sheets.len(), 1);
+    assert_eq!(reopened.sheets[0].name, "Data");
+}
+
+#[test]
 fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     let root = r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#;
     let data = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#;
