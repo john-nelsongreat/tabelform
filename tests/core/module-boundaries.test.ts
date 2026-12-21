@@ -75,7 +75,7 @@ describe('application module boundaries', () => {
     const allowedInternal = [
       'core/excel',
       'core/types',
-      'core/shared/expression',
+      'core/shared/expression.ts',
       'core/import/detect-format',
       'core/import/limits',
     ]
