@@ -254,6 +254,9 @@ def verify_entry(
                     "worksheetOutsideEditedCellByteForByte": raw[
                         "worksheetOutsideEditedCellByteForByte"
                     ],
+                    "worksheetOutsideCellFirstDifference": raw[
+                        "worksheetOutsideCellFirstDifference"
+                    ],
                     "independentZipCrcAndDecompressionPass": raw[
                         "independentZipCrcAndDecompressionPass"
                     ],
