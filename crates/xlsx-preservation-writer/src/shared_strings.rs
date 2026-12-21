@@ -87,12 +87,18 @@ pub(crate) fn decrement_reference_count(xml: &[u8], index: u32) -> Result<Vec<u8
             XmlEvent::EndTag { .. } => {
                 stack.pop();
             }
-            XmlEvent::XmlDecl | XmlEvent::Comment | XmlEvent::Text { .. } | XmlEvent::CData { .. } => {}
+            XmlEvent::XmlDecl
+            | XmlEvent::Comment
+            | XmlEvent::Text { .. }
+            | XmlEvent::CData { .. } => {}
         }
     }
 
     if !root_seen {
-        return err(ErrorCode::SharedStringCell, "sharedStrings root was not found");
+        return err(
+            ErrorCode::SharedStringCell,
+            "sharedStrings root was not found",
+        );
     }
     let index = usize::try_from(index).map_err(|_| {
         PreservationError::new(ErrorCode::SharedStringCell, "shared-string index overflow")
@@ -143,24 +149,36 @@ fn attribute_value_range(raw: &str, wanted: &str) -> Result<Option<Range<usize>>
             pos += 1;
         }
         if pos == name_start {
-            return err(ErrorCode::SharedStringCell, "malformed sharedStrings root attributes");
+            return err(
+                ErrorCode::SharedStringCell,
+                "malformed sharedStrings root attributes",
+            );
         }
         let name = &raw[name_start..pos];
         while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
             pos += 1;
         }
         if bytes.get(pos) != Some(&b'=') {
-            return err(ErrorCode::SharedStringCell, "sharedStrings attribute is missing '='");
+            return err(
+                ErrorCode::SharedStringCell,
+                "sharedStrings attribute is missing '='",
+            );
         }
         pos += 1;
         while pos < bytes.len() && bytes[pos].is_ascii_whitespace() {
             pos += 1;
         }
         let Some(&quote) = bytes.get(pos) else {
-            return err(ErrorCode::SharedStringCell, "truncated sharedStrings attribute");
+            return err(
+                ErrorCode::SharedStringCell,
+                "truncated sharedStrings attribute",
+            );
         };
         if quote != b'\'' && quote != b'"' {
-            return err(ErrorCode::SharedStringCell, "sharedStrings attribute is not quoted");
+            return err(
+                ErrorCode::SharedStringCell,
+                "sharedStrings attribute is not quoted",
+            );
         }
         pos += 1;
         let value_start = pos;
@@ -168,7 +186,10 @@ fn attribute_value_range(raw: &str, wanted: &str) -> Result<Option<Range<usize>>
             pos += 1;
         }
         if pos >= bytes.len() {
-            return err(ErrorCode::SharedStringCell, "unterminated sharedStrings attribute");
+            return err(
+                ErrorCode::SharedStringCell,
+                "unterminated sharedStrings attribute",
+            );
         }
         if name == wanted {
             return Ok(Some(value_start..pos));
@@ -177,7 +198,6 @@ fn attribute_value_range(raw: &str, wanted: &str) -> Result<Option<Range<usize>>
     }
     Ok(None)
 }
-
 
 #[cfg(test)]
 mod tests {
