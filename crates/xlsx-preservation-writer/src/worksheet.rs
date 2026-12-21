@@ -1046,6 +1046,12 @@ fn extend_namespace_scope(
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
         if attr.name == "xmlns" {
+            if matches!(attr.value.as_ref(), "http://www.w3.org/XML/1998/namespace" | "http://www.w3.org/2000/xmlns/") {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the default namespace cannot use a reserved XML namespace URI",
+                );
+            }
             continue;
         }
         if let Some(prefix) = attr.name.strip_prefix("xmlns:") {
@@ -1055,10 +1061,22 @@ fn extend_namespace_scope(
                     "worksheet extension namespace declaration is empty",
                 );
             }
+            if prefix == "xmlns" || attr.value.as_ref() == "http://www.w3.org/2000/xmlns/" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the xmlns prefix and namespace URI are reserved",
+                );
+            }
             if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace" {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     "the xml prefix has an invalid namespace binding",
+                );
+            }
+            if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the XML namespace URI may only be bound to the xml prefix",
                 );
             }
             if prefix == "r" && attr.value.as_ref() != REL_NS {
@@ -1121,6 +1139,24 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
                         "worksheet contains an empty extension namespace declaration",
+                    );
+                }
+                if prefix == "xmlns" || attr.value.as_ref() == "http://www.w3.org/2000/xmlns/" {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the xmlns prefix and namespace URI are reserved",
+                    );
+                }
+                if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace" {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the xml prefix has an invalid namespace binding",
+                    );
+                }
+                if prefix != "xml" && attr.value.as_ref() == "http://www.w3.org/XML/1998/namespace" {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "the XML namespace URI may only be bound to the xml prefix",
                     );
                 }
                 declared_prefixes.push(prefix.to_owned());
