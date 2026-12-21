@@ -6,7 +6,7 @@ import { nextRevision } from '../compute/revisions.ts'
 import { createExportFile } from '../core/export/result.ts'
 import { analyzeJoin, executeJoin, type JoinColumnRename, type JoinKeyMapping, type JoinKeyNormalization, type JoinOptions, type JoinType, type JoinAnalysisResult, type JoinExecutionResult } from '../core/shared/relational-join.ts'
 import { sharedDatasetViewFromCsv, type SharedDatasetView } from '../core/shared/dataset-view.ts'
-import type { DatasetView } from '../core/types.ts'
+import type { DatasetView, Encoding } from '../core/types.ts'
 import { useComputeEngine } from './compute/compute-engine-context'
 import { downloadBytes } from './download'
 import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
@@ -38,6 +38,8 @@ export function JoinPage() {
   const [right, setRight] = useState<SharedDatasetView | null>(null)
   const [leftSize, setLeftSize] = useState(0)
   const [rightSize, setRightSize] = useState(0)
+  const [leftEncoding, setLeftEncoding] = useState<Encoding>('utf-8')
+  const [rightEncoding, setRightEncoding] = useState<Encoding>('utf-8')
   const [leftWarnings, setLeftWarnings] = useState<string[]>([])
   const [rightWarnings, setRightWarnings] = useState<string[]>([])
   const [keyMappings, setKeyMappings] = useState<JoinKeyMapping[]>([])
@@ -154,7 +156,7 @@ export function JoinPage() {
       const imported = await engine.import({
         revision,
         bytes,
-        settings: { encoding: 'utf-8', headerRecordIndex: 1 },
+        settings: { encoding: side === 'left' ? leftEncoding : rightEncoding, headerRecordIndex: 1 },
       })
       if (request !== requestRef.current) return
       if (!imported.ok) {
@@ -181,6 +183,31 @@ export function JoinPage() {
     } finally {
       if (request === requestRef.current) setReading(false)
     }
+  }
+
+
+  function changeEncoding(side: 'left' | 'right', encoding: Encoding) {
+    const hadSource = side === 'left' ? left !== null : right !== null
+    if (side === 'left') {
+      setLeftEncoding(encoding)
+      setLeft(null)
+      setLeftSize(0)
+      setLeftWarnings([])
+    } else {
+      setRightEncoding(encoding)
+      setRight(null)
+      setRightSize(0)
+      setRightWarnings([])
+    }
+    setKeyMappings([])
+    setKeyColumnNames([])
+    setRenames({})
+    setRenameTarget('')
+    setRenameName('')
+    setAnalysis(null)
+    setJoined(null)
+    setDownloadMessage(null)
+    setError(hadSource ? 'The ' + side + ' source was cleared because its encoding changed. Select the file again to decode it with the new encoding.' : null)
   }
 
   function updateKeyMapping(index: number, side: 'left' | 'right', columnId: string) {
@@ -291,20 +318,40 @@ export function JoinPage() {
       <div className={CARD}>
         <h2 className={SECTION_TITLE}>1. Choose source datasets</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          <label className={FIELD}>
-            <span>Left CSV dataset</span>
-            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} disabled={reading} />
-            {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
-            {leftWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
-          </label>
-          <label className={FIELD}>
-            <span>Right CSV dataset</span>
-            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} disabled={reading} />
-            {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
-            {rightWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
-          </label>
+          <div className="flex flex-col gap-2">
+            <label className={FIELD}>
+              <span>Left CSV encoding</span>
+              <select value={leftEncoding} onChange={event => changeEncoding('left', event.currentTarget.value as Encoding)} disabled={reading}>
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+                <option value="iso-8859-1">ISO-8859-1</option>
+              </select>
+            </label>
+            <label className={FIELD}>
+              <span>Left CSV dataset</span>
+              <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} disabled={reading} />
+              {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
+              {leftWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
+            </label>
+          </div>
+          <div className="flex flex-col gap-2">
+            <label className={FIELD}>
+              <span>Right CSV encoding</span>
+              <select value={rightEncoding} onChange={event => changeEncoding('right', event.currentTarget.value as Encoding)} disabled={reading}>
+                <option value="utf-8">UTF-8</option>
+                <option value="windows-1252">Windows-1252</option>
+                <option value="iso-8859-1">ISO-8859-1</option>
+              </select>
+            </label>
+            <label className={FIELD}>
+              <span>Right CSV dataset</span>
+              <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} disabled={reading} />
+              {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
+              {rightWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
+            </label>
+          </div>
         </div>
-        <p className={PROSE_SMALL}>Each source uses Tabelform's existing worker-backed CSV parser and 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
+        <p className={PROSE_SMALL}>Each source uses Tabelform's worker-backed CSV parser with an independent UTF-8, Windows-1252 or ISO-8859-1 encoding choice and a 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
         {reading && <p role="status" className={PROSE}>Reading selected file…</p>}
       </div>
       {left !== null && right !== null && (
