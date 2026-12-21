@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { analyzeMerge, executeMerge, type MergeOptions } from '../../../src/core/shared/merge-preview.ts'
-import { sharedDatasetViewFromCsv, sharedDatasetViewFromExcelProjection } from '../../../src/core/shared/dataset-view.ts'
+import { sharedDatasetViewFromCsv, sharedDatasetViewFromExcelProjection, type DatasetViewColumnIdentity } from '../../../src/core/shared/dataset-view.ts'
 import type { DatasetView, LogicalKind } from '../../../src/core/types.ts'
 
 function view(
@@ -10,6 +10,7 @@ function view(
   columns: readonly string[],
   rows: readonly (readonly string[])[],
   kinds: readonly LogicalKind[],
+  columnIdentities?: readonly DatasetViewColumnIdentity[],
 ) {
   const dataset: DatasetView = {
     id,
@@ -25,7 +26,7 @@ function view(
     rowCount: rows.length,
     provenance: { workspace: 'csv', fileName, revision: 1 },
   }
-  return sharedDatasetViewFromCsv(dataset)
+  return sharedDatasetViewFromCsv(dataset, columnIdentities)
 }
 
 const baseOptions = (overrides: Partial<MergeOptions> = {}): MergeOptions => ({
@@ -162,12 +163,16 @@ describe('merge preview and conflict resolution', () => {
   })
 
   test('matches duplicate headers by raw name and occurrence, not display-name collisions', () => {
-    const left = view('left', 'left.csv', ['id', 'Name', 'Name'], [
+    const left = view('left', 'left.csv', ['id', 'Name', 'Name (2)'], [
       ['1', 'left first', 'left second'],
-    ], ['identifier', 'text', 'text'])
+    ], ['identifier', 'text', 'text'], [
+      { name: 'id', occurrence: 1 }, { name: 'Name', occurrence: 1 }, { name: 'Name', occurrence: 2 },
+    ])
     const right = view('right', 'right.csv', ['id', 'Name', 'Name (2)'], [
       ['1', 'right first', 'literal second'],
-    ], ['identifier', 'text', 'text'])
+    ], ['identifier', 'text', 'text'], [
+      { name: 'id', occurrence: 1 }, { name: 'Name', occurrence: 1 }, { name: 'Name (2)', occurrence: 1 },
+    ])
     const preview = analyzeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left' }))
     expect(preview.ok).toBe(true)
     if (preview.ok) {
