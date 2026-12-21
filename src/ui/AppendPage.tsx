@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 
 import {
   appendDatasets,
@@ -9,8 +9,9 @@ import {
   type AppendResult,
 } from '../core/append/append-datasets.ts'
 import { createExportFile } from '../core/export/result.ts'
-import { importCsv } from '../core/import/import-csv.ts'
+import { nextRevision } from '../compute/revisions.ts'
 import { MAX_FILE_BYTES } from '../core/import/limits.ts'
+import { useComputeEngine } from './compute-engine-context'
 import type { Column, Dataset } from '../core/types.ts'
 import { BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD } from './styles'
 
@@ -47,6 +48,12 @@ export function AppendPage() {
   const [loadingSide, setLoadingSide] = useState<'left' | 'right' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [downloadNotice, setDownloadNotice] = useState<string | null>(null)
+  const requestRef = useRef(0)
+  const engine = useComputeEngine()
+
+  useEffect(() => () => {
+    requestRef.current += 1
+  }, [])
 
   const leftColumns = left?.dataset.columns ?? []
   const rightColumns = right?.dataset.columns ?? []
@@ -78,6 +85,7 @@ export function AppendPage() {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (file === undefined) return
+    const request = ++requestRef.current
     setLoadingSide(side)
     setError(null)
     setDownloadNotice(null)
@@ -92,7 +100,13 @@ export function AppendPage() {
     }
     try {
       const bytes = new Uint8Array(await file.arrayBuffer())
-      const imported = importCsv(bytes)
+      if (request !== requestRef.current) return
+      const imported = await engine.import({
+        revision: nextRevision(),
+        bytes,
+        settings: { encoding: 'utf-8', headerRecordIndex: 1 },
+      })
+      if (request !== requestRef.current) return
       if (!imported.ok) {
         setError(file.name + ': ' + imported.errors.map((item) => item.message).join(' '))
         return
@@ -106,9 +120,11 @@ export function AppendPage() {
         if (left !== null) setPlan(suggestAppendPlan(left.dataset, loaded.dataset))
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
+      if (request === requestRef.current) {
+        setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
+      }
     } finally {
-      setLoadingSide(null)
+      if (request === requestRef.current) setLoadingSide(null)
     }
   }
 
