@@ -182,8 +182,7 @@ jobs:
       - name: Install LibreOffice
         run: |
           set -euo pipefail
-          # The hosted image may include an unrelated Microsoft package feed that intermittently returns 403.
-          # Remove only that feed from this ephemeral runner before installing the LibreOffice oracle.
+          # Ignore the hosted image's unrelated Microsoft feed when it returns 403.
           sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -exec sh -c 'grep -q "packages.microsoft.com" "$1" && rm -f "$1"' _ {} \;
           sudo apt-get update
           sudo apt-get install -y libreoffice-calc
@@ -302,17 +301,16 @@ jobs:
               )
           PY
 
-      - name: Assert pivot cache/source/output dependencies are refused
-        run: |
-          set -euo pipefail
-          python scripts/b6-6-preservation-writer/verify-pivot-dependency-refusals.py \
-            --report "$EVIDENCE/corpus-report.json" \
-            | tee "$EVIDENCE/pivot-dependency-refusals.json"
-
       - name: Prepare default A1 corpus report for independent verification
         run: |
           set -euo pipefail
           cp "$EVIDENCE/corpus-report.json" "$EVIDENCE/corpus/report.json"
+
+      - name: Verify pivot-dependent public samples are refused
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-pivot-dependency-refusals.py \
+            --report "$EVIDENCE/corpus-report.json"
 
       - name: Probe alternate ordinary cell targets in public workbooks
         run: |
@@ -407,12 +405,35 @@ jobs:
             --report "$EVIDENCE/libreoffice-corpus-report.json" \
             | tee "$EVIDENCE/libreoffice-corpus-summary.json"
 
+      - name: Prepare owner-side Microsoft Excel desktop revalidation pack
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/prepare-excel-desktop-pack.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus" \
+            --openpyxl-report "$EVIDENCE/corpus/openpyxl-report.json" \
+            --libreoffice-report "$EVIDENCE/libreoffice-corpus-report.json" \
+            --script scripts/b6-6-preservation-writer/verify-excel-desktop.ps1 \
+            --output-dir "$EVIDENCE/excel-desktop-pack" \
+            --expected-accepted 20 \
+            | tee "$EVIDENCE/excel-desktop-pack-summary.json"
+
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
           set -euo pipefail
           git diff --exit-code -- testdata/b6-6-preservation-writer testdata/b6-6-corpus
           test -z "$(git status --porcelain -- testdata/b6-6-preservation-writer testdata/b6-6-corpus)"
           python scripts/b6-6-preservation-writer/build-fixtures.py --check > "$EVIDENCE/fixture-check-after.json"
+
+      - name: Upload owner-side Excel desktop revalidation pack
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-excel-desktop-revalidation-pack
+          path: evidence/fixtures-oracles/excel-desktop-pack/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload fixture/oracle evidence
         if: always()
