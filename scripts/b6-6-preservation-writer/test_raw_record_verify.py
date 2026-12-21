@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import unittest
 
-from raw_record_verify import remove_cell, remove_cell_if_present, resolve_entry_name, row_present
+from raw_record_verify import (
+    remove_cell,
+    remove_cell_if_present,
+    resolve_entry_name,
+    row_present,
+ )
 
 
 class ResolveEntryNameTests(unittest.TestCase):
