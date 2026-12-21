@@ -580,6 +580,7 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     let source = feature_workbook();
     let original = source.clone();
     let requests = [
+        EditRequest::new("Data", "A1", CellValue::Text("shared batch".to_owned())),
         EditRequest::new("Data", "B2", CellValue::Number(77.25)),
         EditRequest::new("Data", "G2", CellValue::Text("batch text".to_owned())),
         EditRequest::new("Hidden", "A1", CellValue::Text("hidden batch".to_owned())),
@@ -588,7 +589,11 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     let output = edit_workbook_cells(&source, &requests, &Limits::default(), &NeverCancelled)
         .expect("batch edit");
     assert_eq!(source, original, "batch edit must not mutate source bytes");
-    assert_eq!(output.reports.len(), 3);
+    assert_eq!(output.reports.len(), 4);
+    assert_eq!(output.reports[0].shared_strings_part.as_deref(), Some("xl/sharedstrings.xml"));
+    for report in &output.reports {
+        assert_eq!(report.untouched_local_records_byte_identical, 10);
+    }
 
     let summary = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
         .expect("reopen batch output");
@@ -597,6 +602,7 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
 
     let data_xml =
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(data_xml.contains("shared batch"));
     assert!(data_xml.contains(r#"<c r="B2" s="2"><v>77.25</v></c>"#));
     assert!(data_xml.contains(
         r#"<c r="G2" s="1" t="inlineStr"><is><t xml:space="preserve">batch text</t></is></c>"#
@@ -606,6 +612,13 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet2.xml")).unwrap();
     assert!(hidden_xml.contains("hidden batch"));
 
+    let shared_strings = String::from_utf8(read_entry_bytes(
+        &output.bytes,
+        "xl/sharedStrings.xml",
+    ))
+    .unwrap();
+    assert!(shared_strings.contains(r#"count="0" uniqueCount="1""#));
+
     // Package parts not edited by the batch remain byte-identical to the source.
     for name in [
         "[Content_Types].xml",
@@ -613,8 +626,8 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         "xl/workbook.xml",
         "xl/_rels/workbook.xml.rels",
         "xl/worksheets/sheet3.xml",
+        "xl/worksheets/_rels/sheet1.xml.rels",
         "xl/styles.xml",
-        "xl/sharedStrings.xml",
         "xl/tables/table1.xml",
         "xl/comments1.xml",
         "xl/drawings/vmlDrawing1.vml",
