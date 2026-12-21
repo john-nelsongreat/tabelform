@@ -30,7 +30,7 @@ test.describe('B8.3 dataset comparison', () => {
   })
 
   test('reports duplicate keys as ambiguous instead of pairing rows', async ({ page }) => {
-    await page.goto('/compare')
+    await page.goto(at('/compare'))
     await page.getByLabel('Left dataset (baseline)').setInputFiles({
       name: 'duplicate-baseline.csv',
       mimeType: 'text/csv',
