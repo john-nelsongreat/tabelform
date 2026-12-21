@@ -160,7 +160,7 @@ export function AppendPage() {
     document.body.appendChild(anchor)
     anchor.click()
     anchor.remove()
-    URL.revokeObjectURL(url)
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     setDownloadNotice(
       exported.mitigatedCount > 0
         ? 'CSV exported. ' + formatCount(exported.mitigatedCount) + ' formula-like values were protected.'
