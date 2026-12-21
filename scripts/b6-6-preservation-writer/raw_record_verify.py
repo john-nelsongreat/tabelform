@@ -467,6 +467,15 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
             raise ValueError(f"local/central size mismatch for {entry['name']}")
 
 
+def resolve_entry_name(entries: list[dict], requested: str) -> str | None:
+    """Resolve an OPC part name case-insensitively, but reject ambiguous matches."""
+    exact = [entry["name"] for entry in entries if entry["name"] == requested]
+    if len(exact) == 1:
+        return exact[0]
+    matches = [entry["name"] for entry in entries if entry["name"].lower() == requested.lower()]
+    return matches[0] if len(matches) == 1 else None
+
+
 def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
     """Return whether the worksheet contains the explicit row for a cell reference."""
     row_number = re.search(r"([0-9]+)$", cell_ref)
@@ -654,6 +663,10 @@ def verify_raw_preservation(
     output_entries = output["entries"]
     source_by_name = {entry["name"]: entry for entry in source_entries}
     output_by_name = {entry["name"]: entry for entry in output_entries}
+    source_edited_name = resolve_entry_name(source_entries, edited_part)
+    output_edited_name = resolve_entry_name(output_entries, edited_part)
+    if source_edited_name is not None and output_edited_name is not None and source_edited_name == output_edited_name:
+        edited_part = source_edited_name
     additional_actual: set[str] = set()
     additional_part_issues: list[str] = []
     for requested in additional_edited_parts or []:
