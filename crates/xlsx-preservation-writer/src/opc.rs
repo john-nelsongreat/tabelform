@@ -1032,6 +1032,7 @@ struct PivotTableRange {
     table_name: String,
     display_name: String,
     reference: String,
+    header_range: Option<String>,
 }
 
 fn pivot_dependency(message: impl Into<String>) -> PreservationError {
@@ -1131,11 +1132,37 @@ fn table_ranges_for_package(
             let reference = attr_value(&attributes, "ref").ok_or_else(|| {
                 pivot_dependency(format!("table definition {part} has no ref range"))
             })?;
+            let header_row_count = attr_value(&attributes, "headerRowCount")
+                .unwrap_or_else(|| "1".to_owned())
+                .parse::<u32>()
+                .map_err(|_| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        format!("table definition {part} has an invalid headerRowCount"),
+                    )
+                })?;
+            if header_row_count > 1 {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("table definition {part} uses unsupported headerRowCount={header_row_count}"),
+                );
+            }
+            let header_range = if header_row_count == 1 {
+                Some(worksheet::first_row_range(&reference).map_err(|error| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        format!("table definition {part} has an unsupported header range: {error}"),
+                    )
+                })?)
+            } else {
+                None
+            };
             tables.push(PivotTableRange {
                 sheet_name: sheet.name.clone(),
                 table_name,
                 display_name,
                 reference,
+                header_range,
             });
         }
     }
@@ -1195,6 +1222,8 @@ fn pivot_cache_worksheet_source(xml: &[u8], part: &str) -> Result<PivotCacheWork
 pub(crate) struct PivotDependencyIndex {
     source_ranges: Vec<(String, String, String)>,
     output_ranges: Vec<(String, String, String)>,
+    table_header_ranges: Vec<(String, String, String)>,
+    chart_sheets: Vec<(String, String)>,
     unresolved_global: Vec<String>,
     unresolved_sheets: Vec<(String, String)>,
 }
@@ -1208,6 +1237,48 @@ impl PivotDependencyIndex {
     ) -> Result<Self> {
         let mut index = Self::default();
         let tables = table_ranges_for_package(archive, package, limits, cancel)?;
+        for table in &tables {
+            if let Some(header_range) = &table.header_range {
+                index.table_header_ranges.push((
+                    table.sheet_name.clone(),
+                    header_range.clone(),
+                    table.display_name.clone(),
+                ));
+            }
+        }
+
+        // A worksheet with chart drawings has additional workbook semantics that this
+        // cell patcher does not update. Refuse edits on that worksheet until its chart
+        // anchor/reference interaction is covered by a dedicated compatibility proof.
+        for sheet in &package.sheets {
+            check_cancel(cancel)?;
+            for relationship in relationships_for_part(archive, &sheet.part, limits, cancel)? {
+                if !relationship.rel_type.ends_with("/drawing") {
+                    continue;
+                }
+                if relationship.external {
+                    index.unresolved_sheets.push((
+                        sheet.name.clone(),
+                        format!("worksheet {} has an external drawing relationship; refusing edits because drawing dependencies cannot be resolved", sheet.name),
+                    ));
+                    continue;
+                }
+                let drawing_part = resolve_part_target(
+                    Some(&sheet.part),
+                    &relationship.target,
+                    "worksheet drawing relationship",
+                )?;
+                let drawing_relationships = relationships_for_part(
+                    archive,
+                    &drawing_part,
+                    limits,
+                    cancel,
+                )?;
+                if drawing_relationships.iter().any(|item| item.rel_type.ends_with("/chart")) {
+                    index.chart_sheets.push((sheet.part.clone(), sheet.name.clone()));
+                }
+            }
+        }
 
         // A pivot cache is a snapshot of its source. Build the dependency index
         // once per edit batch, then test each requested target against the
@@ -1378,6 +1449,30 @@ impl PivotDependencyIndex {
             .find(|(sheet_name, _)| sheet_name.eq_ignore_ascii_case(&target_sheet.name))
         {
             return Err(pivot_dependency(reason.clone()));
+        }
+        for (sheet_name, reference, table_name) in &self.table_header_ranges {
+            if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
+                && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        format!("table {table_name:?} header range {reference:?} could not be evaluated: {error}"),
+                    )
+                })?
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!(
+                        "target {}!{} is in table {table_name:?} header range {reference}; tableColumn metadata is not updated by this writer",
+                        target_sheet.name, target_cell
+                    ),
+                );
+            }
+        }
+        if let Some((_, sheet_name)) = self.chart_sheets.iter().find(|(part, _)| part == &target_sheet.part) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("worksheet {sheet_name:?} contains chart drawings; edits are refused until chart dependencies are independently verified"),
+            );
         }
         for (sheet_name, reference, context) in &self.source_ranges {
             if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
