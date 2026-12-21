@@ -1142,17 +1142,22 @@ fn table_ranges_for_package(
     Ok(tables)
 }
 
+struct PivotCacheWorksheetSource {
+    source_type: String,
+    attributes: Option<Vec<(String, String)>>,
+}
+
 fn pivot_cache_worksheet_source(
     xml: &[u8],
     part: &str,
-) -> Result<(String, Option<Vec<(String, String)>>)> {
+) -> Result<PivotCacheWorksheetSource> {
     let mut scanner = XmlScanner::new(xml)?;
     let mut cache_source_type = None;
     while let Some(event) = scanner.next_event()? {
         match event {
             XmlEvent::StartTag {
-                name, attrs_raw, ..
-            } if name == "cacheSource" => {
+                name: "cacheSource", attrs_raw, ..
+            } => {
                 let attributes = parse_attrs(attrs_raw)?
                     .into_iter()
                     .map(|attribute| (attribute.name.to_owned(), attribute.value.into_owned()))
@@ -1160,16 +1165,16 @@ fn pivot_cache_worksheet_source(
                 cache_source_type = attr_value(&attributes, "type");
             }
             XmlEvent::StartTag {
-                name, attrs_raw, ..
-            } if name == "worksheetSource" => {
+                name: "worksheetSource", attrs_raw, ..
+            } => {
                 let attributes = parse_attrs(attrs_raw)?
                     .into_iter()
                     .map(|attribute| (attribute.name.to_owned(), attribute.value.into_owned()))
                     .collect();
-                return Ok((
-                    cache_source_type.unwrap_or_else(|| "unknown".to_owned()),
-                    Some(attributes),
-                ));
+                return Ok(PivotCacheWorksheetSource {
+                    source_type: cache_source_type.unwrap_or_else(|| "unknown".to_owned()),
+                    attributes: Some(attributes),
+                });
             }
             _ => {}
         }
@@ -1179,7 +1184,10 @@ fn pivot_cache_worksheet_source(
             "pivot cache definition {part} has no cacheSource"
         )));
     }
-    Ok((cache_source_type.unwrap(), None))
+    Ok(PivotCacheWorksheetSource {
+        source_type: cache_source_type.unwrap(),
+        attributes: None,
+    })
 }
 
 pub(crate) fn validate_edit_target_pivot_dependencies(
@@ -1218,16 +1226,16 @@ pub(crate) fn validate_edit_target_pivot_dependencies(
             "pivot cache definition relationship",
         )?;
         let xml = part_xml(archive, &part, limits, cancel, "pivot cache definition")?;
-        let (source_type, source) = pivot_cache_worksheet_source(&xml, &part)?;
-        if source_type == "external" {
+        let source = pivot_cache_worksheet_source(&xml, &part)?;
+        if source.source_type == "external" {
             continue;
         }
-        if source_type != "worksheet" {
+        if source.source_type != "worksheet" {
             return Err(pivot_dependency(format!(
                 "pivot cache {part} uses unsupported source type {source_type:?}; refusing an edit whose dependency cannot be proven unrelated"
             )));
         }
-        let attributes = source.ok_or_else(|| {
+        let attributes = source.attributes.ok_or_else(|| {
             pivot_dependency(format!(
                 "worksheet pivot cache {part} has no worksheetSource; refusing an edit"
             ))
