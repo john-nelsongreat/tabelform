@@ -117,24 +117,41 @@ function isIsoDateValue(value: string): boolean {
   }
 }
 
-function inferColumnTypeAt(dataset: Dataset, index: number): AppendColumnType {
-  let presentCount = 0
-  let allBoolean = true
-  let allNumber = true
-  let allDate = true
+function inferColumnTypes(dataset: Dataset): AppendColumnType[] {
+  const summaries = dataset.columns.map(() => ({
+    presentCount: 0,
+    allBoolean: true,
+    allNumber: true,
+    allDate: true,
+  }))
   for (const row of dataset.rows) {
-    const value = (row[index] ?? '').trim()
-    if (value === '') continue
-    presentCount += 1
-    if (!isBooleanValue(value)) allBoolean = false
-    if (!isNumberValue(value)) allNumber = false
-    if (!isIsoDateValue(value)) allDate = false
+    for (let index = 0; index < dataset.columns.length; index += 1) {
+      const value = (row[index] ?? '').trim()
+      if (value === '') continue
+      const summary = summaries[index]!
+      summary.presentCount += 1
+      if (!isBooleanValue(value)) summary.allBoolean = false
+      if (!isNumberValue(value)) summary.allNumber = false
+      if (!isIsoDateValue(value)) summary.allDate = false
+    }
   }
-  if (presentCount === 0) return 'unknown'
-  if (allBoolean) return 'boolean'
-  if (allNumber) return 'number'
-  if (allDate) return 'date'
-  return 'text'
+  return summaries.map((summary) => {
+    if (summary.presentCount === 0) return 'unknown'
+    if (summary.allBoolean) return 'boolean'
+    if (summary.allNumber) return 'number'
+    if (summary.allDate) return 'date'
+    return 'text'
+  })
+}
+
+export function inferAppendColumnTypes(dataset: Dataset): ReadonlyMap<string, AppendColumnType> {
+  return new Map(dataset.columns.map((column, index) => [column.id, inferColumnTypes(dataset)[index] ?? 'unknown']))
+}
+
+export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
+  const index = dataset.columns.findIndex((column) => column.id === columnId)
+  if (index < 0) return 'unknown'
+  return inferColumnTypes(dataset)[index] ?? 'unknown'
 }
 
 export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
@@ -206,6 +223,8 @@ export function appendDatasets(
     return { ok: false, errors }
   }
 
+  const leftTypes = inferColumnTypes(left)
+  const rightTypes = inferColumnTypes(right)
   const leftIndexes = new Map<string, number>()
   const rightIndexes = new Map<string, number>()
   left.columns.forEach((column, index) => leftIndexes.set(column.id, index))
@@ -272,8 +291,8 @@ export function appendDatasets(
       })
     }
 
-    const leftType = leftIndex === undefined ? null : inferColumnTypeAt(left, leftIndex)
-    const rightType = rightIndex === undefined ? null : inferColumnTypeAt(right, rightIndex)
+    const leftType = leftIndex === undefined ? null : leftTypes[leftIndex] ?? 'unknown'
+    const rightType = rightIndex === undefined ? null : rightTypes[rightIndex] ?? 'unknown'
     let resultType: AppendColumnType
     if (leftType === null) resultType = rightType ?? 'unknown'
     else if (rightType === null) resultType = leftType
