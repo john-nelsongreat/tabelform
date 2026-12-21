@@ -414,6 +414,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
         r#"xmlns:xmlns="urn:xml-ns""#,
         r#"xmlns:x14="http://www.w3.org/2000/xmlns/""#,
         r#"xmlns:x14="http://www.w3.org/XML/1998/namespace""#,
+        r#"xmlns:x14:future="urn:malformed-prefix""#,
     ] {
         let invalid = simple_sheet(
             r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#,
