@@ -76,11 +76,14 @@ export function MergePage() {
       const identity = source.columnIdentities?.[index]
       return JSON.stringify([identity?.name ?? source.view.columns[index] ?? '', identity?.occurrence ?? 1])
     }
+    const isUnnamed = (source: MergeSourceView, index: number) =>
+      (source.columnIdentities?.[index]?.name ?? source.view.columns[index] ?? '') === ''
     const rightIndexByIdentity = new Map<string, number>()
     nextRight?.view.kinds.forEach((_kind, index) => {
-      if (!rightIndexByIdentity.has(identityKey(nextRight, index))) rightIndexByIdentity.set(identityKey(nextRight, index), index)
+      if (!isUnnamed(nextRight, index) && !rightIndexByIdentity.has(identityKey(nextRight, index))) rightIndexByIdentity.set(identityKey(nextRight, index), index)
     })
     const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.kinds.flatMap((kind, leftIndex) => {
+      if (isUnnamed(nextLeft, leftIndex)) return []
       const rightIndex = rightIndexByIdentity.get(identityKey(nextLeft, leftIndex))
       if (rightIndex === undefined) return []
       return [{
