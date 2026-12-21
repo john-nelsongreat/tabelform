@@ -1144,7 +1144,9 @@ fn table_ranges_for_package(
             if header_row_count > 1 {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
-                    format!("table definition {part} uses unsupported headerRowCount={header_row_count}"),
+                    format!(
+                        "table definition {part} uses unsupported headerRowCount={header_row_count}"
+                    ),
                 );
             }
             let header_range = if header_row_count == 1 {
@@ -1268,14 +1270,15 @@ impl PivotDependencyIndex {
                     &relationship.target,
                     "worksheet drawing relationship",
                 )?;
-                let drawing_relationships = relationships_for_part(
-                    archive,
-                    &drawing_part,
-                    limits,
-                    cancel,
-                )?;
-                if drawing_relationships.iter().any(|item| item.rel_type.ends_with("/chart")) {
-                    index.chart_sheets.push((sheet.part.clone(), sheet.name.clone()));
+                let drawing_relationships =
+                    relationships_for_part(archive, &drawing_part, limits, cancel)?;
+                if drawing_relationships
+                    .iter()
+                    .any(|item| item.rel_type.ends_with("/chart"))
+                {
+                    index
+                        .chart_sheets
+                        .push((sheet.part.clone(), sheet.name.clone()));
                 }
             }
         }
@@ -1468,10 +1471,16 @@ impl PivotDependencyIndex {
                 );
             }
         }
-        if let Some((_, sheet_name)) = self.chart_sheets.iter().find(|(part, _)| part == &target_sheet.part) {
+        if let Some((_, sheet_name)) = self
+            .chart_sheets
+            .iter()
+            .find(|(part, _)| part == &target_sheet.part)
+        {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                format!("worksheet {sheet_name:?} contains chart drawings; edits are refused until chart dependencies are independently verified"),
+                format!(
+                    "worksheet {sheet_name:?} contains chart drawings; edits are refused until chart dependencies are independently verified"
+                ),
             );
         }
         for (sheet_name, reference, context) in &self.source_ranges {
