@@ -3,6 +3,7 @@ import {
   BookOpen,
   FolderOpen,
   GitCompareArrows,
+  GitMerge,
   House,
   ListChecks,
   Menu,
@@ -93,6 +94,7 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[]
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/compare', label: 'Compare', icon: GitCompareArrows, end: false },
+  { to: '/join', label: 'Join', icon: GitMerge, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
