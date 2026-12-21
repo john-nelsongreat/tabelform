@@ -392,7 +392,6 @@ struct Analyzer {
     sheet_data_depth: usize,
     sheet_data_open_end: Option<usize>,
     sheet_data_self_closing: bool,
-    sheet_data_row_count: usize,
     sheet_data_last_row_index: Option<u32>,
     sheet_data_last_row_end: Option<usize>,
     sheet_data_insert_before: Option<usize>,
@@ -426,7 +425,6 @@ impl Analyzer {
             sheet_data_depth: 0,
             sheet_data_open_end: None,
             sheet_data_self_closing: false,
-            sheet_data_row_count: 0,
             sheet_data_last_row_index: None,
             sheet_data_last_row_end: None,
             sheet_data_insert_before: None,
@@ -738,7 +736,6 @@ impl Analyzer {
                     Some(value) => Some(parse_row_index(value)?),
                     None => None,
                 };
-                self.sheet_data_row_count += 1;
                 match self.current_row {
                     Some(row) => {
                         if self.sheet_data_last_row_index.is_some_and(|previous| row <= previous) {
