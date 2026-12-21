@@ -53,8 +53,17 @@ export interface DatasetViewValueSemantics {
   displayedValues: 'not-available'
 }
 
+export interface DatasetViewColumnIdentity {
+  /** Original parser-neutral header name used for matching, not display. */
+  name: string
+  /** One-based occurrence of this raw header name in source order. */
+  occurrence: number
+}
+
 export interface SharedDatasetView {
   view: DatasetView
+  /** Optional raw header identities; view.columns remains unique and display-safe. */
+  columnIdentities?: readonly DatasetViewColumnIdentity[]
   /** Required for Excel views; null for CSV views. */
   lineage: DatasetViewLineage | null
   /** Required for Excel views; null for CSV views. */
@@ -545,6 +554,26 @@ export function acceptDatasetView(input: SharedDatasetView): SharedDatasetViewRe
     }
   }
 
+  if (input.columnIdentities !== undefined) {
+    if (!Array.isArray(input.columnIdentities) || input.columnIdentities.length !== view.columns.length) {
+      errors.push(serviceError('invalid-shape', 'Raw column identities must provide one entry per display column.'))
+    } else {
+      const occurrences = new Map<string, number>()
+      for (const [index, identity] of input.columnIdentities.entries()) {
+        if (!isRecord(identity) || typeof identity.name !== 'string' || identity.name.trim() === ''
+          || !Number.isInteger(identity.occurrence) || identity.occurrence < 1) {
+          errors.push(serviceError('invalid-shape', `Raw column identity ${index + 1} is invalid.`))
+          continue
+        }
+        const expected = (occurrences.get(identity.name) ?? 0) + 1
+        if (identity.occurrence !== expected) {
+          errors.push(serviceError('invalid-shape', `Raw column identity ${index + 1} has a non-sequential occurrence.`))
+        }
+        occurrences.set(identity.name, expected)
+      }
+    }
+  }
+
   if (lineage !== null) {
     if (!isRecord(lineage)) errors.push(serviceError('invalid-lineage', 'Excel lineage must be an object.'))
     else validateLineage(lineage as unknown as DatasetViewLineage, view, errors)
@@ -601,6 +630,14 @@ export function sharedDatasetViewFromExcelProjection(
 }
 
 /** CSV views carry no Excel lineage or workbook-format value semantics. */
-export function sharedDatasetViewFromCsv(view: DatasetView): SharedDatasetView {
-  return { view, lineage: null, valueSemantics: null }
+export function sharedDatasetViewFromCsv(
+  view: DatasetView,
+  columnIdentities?: readonly DatasetViewColumnIdentity[],
+): SharedDatasetView {
+  return {
+    view,
+    ...(columnIdentities === undefined ? {} : { columnIdentities }),
+    lineage: null,
+    valueSemantics: null,
+  }
 }
