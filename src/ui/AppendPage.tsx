@@ -219,7 +219,7 @@ export function AppendPage() {
         <>
           <div className={CARD}>
             <h2 className={SECTION_TITLE}>2. Map source columns</h2>
-            <p className={PROSE_SMALL}>Matching header names are suggested. Review every mapping; choose Exclude when a source column should not be included.</p>
+            <p className={PROSE_SMALL}>Matching header names are suggested. Search for each source column to review or change its output mapping; choose Exclude when a column should not be included.</p>
             <div className="flex flex-col gap-4">
               {sources.map((source, sourceIndex) => {
                 const sourceKinds = source.dataset.view.kinds
@@ -282,8 +282,7 @@ export function AppendPage() {
                     )}
                   </section>
                 )
-              })}                </section>
-              ))}
+              })}
             </div>
             <label className={FIELD}>
               <span>Columns missing from a source</span>
