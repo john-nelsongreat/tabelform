@@ -805,9 +805,9 @@ The one-to-one merge engine uses explicit composite keys, B8.5 normalization, du
 Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. **B8.6: CLOSED — MERGED AND CI VERIFIED.**
 
 ### B8.7 — Implement multi-file batch processing
-[~] **IMPLEMENTATION COMPLETE — CLEAN MAIN-BASED BRANCH; FINAL EXACT-HEAD CI/REVIEW IN PROGRESS**
+[P] **IMPLEMENTED AND MERGED — REVIEW FOLLOW-UP IN PR #124; AWAITING COMBINED OWNER WALKTHROUGH**
 
-Branch `batch8-7-multi-file-batch-processing-v2` has been rebuilt directly on the merged main commit after PR #112 closed, so the B8.7 comparison no longer carries duplicated B8.6 changes. The saved Recipe schema and replay compatibility engine are CSV-specific, so B8.7 runs saved CSV recipes across multiple CSV files; Excel worksheet operations remain a separate workflow and are not silently routed through CSV replay.
+PR #113 merged B8.7 into main as `b20dc7b3e00e1117bf3ff897f780ac03bb9c87fb`. Exact-head ordinary CI run `50758694310` passed on implementation head `ca5049503679a1fcd64e842ea3d7cb961f04f869`. The exact-head Codex review identified one P2 export-allocation optimization; the focused correction and regression test are in PR #124 and must pass exact-head CI/review before this follow-up is closed. The saved Recipe schema and replay compatibility engine are CSV-specific, so B8.7 runs saved CSV recipes across multiple CSV files; Excel worksheet operations remain a separate workflow and are not silently routed through CSV replay.
 
 The new `preflightRecipeBatch` validates every selected file before any transformations start. `runRecipeBatch` re-imports and revalidates compatible files, then processes them sequentially through the compute Worker. Each file has independent status, warnings and errors. The UI supports progress, cooperative cancellation at file boundaries, resuming unfinished work, retrying only failed/import-failed files, and a ZIP of successful CSV outputs plus a per-file manifest. Limits: 20 files, 50 MiB per file, 250 MiB combined input and 250 MiB combined output.
 
@@ -819,7 +819,7 @@ Boundary and acceptance plan: `docs/verification/B8.7-MULTI-FILE-BATCH-BOUNDARY.
 
 **Batch 7 closure (2026-12-21):** Owner accepted Batch 7 after the actual Chromium walkthrough. B7.1–B7.7 and integrated scenarios A–D passed. Report and 55 evidence files are published at `docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md` and `docs/verification/batch-7-owner-walkthrough/`; manifest verification: 54 entries, zero mismatches. Acceptance evidence commit: `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`. The monolithic Vitest/jsdom navigation issue remains documented as an environment limitation; targeted Batch 7 tests passed 81/81. **Batch 7: CLOSED — OWNER ACCEPTED.**
 
-**Batch 8 start (2026-12-21):** Batch 8 is the active implementation workstream. Complete B8.1 through B8.7 and the combined owner walkthrough before resuming B6.6. B6.6 remains separately gated and must not silently alter Batch 8 scope or activate production write-back.
+**Batch 8 start (2026-12-21):** Batch 8 is the active implementation workstream. B8.1–B8.7 implementation is merged; complete the B8.7 review follow-up and combined owner walkthrough. Continue B6.6 non-device compatibility engineering in parallel rather than deferring it. The B6.6 writer remains isolated and production write-back disabled until all compatibility, independent verification, desktop/device evidence and owner-approval gates pass.
 
 **Batch exit criteria:** Users can compare, append, join and batch-process datasets with transparent previews and provenance.
 
