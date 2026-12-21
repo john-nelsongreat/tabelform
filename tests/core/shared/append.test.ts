@@ -37,7 +37,6 @@ function plan(
     columns: [
       { id: 'name', name: 'Name', kind: 'text' },
       { id: 'amount', name: 'Amount', kind: 'numeric' },
-      { id: 'note', name: 'Note', kind: 'text' },
     ],
     missingColumnPolicy,
   }
@@ -96,6 +95,22 @@ describe('appendDatasets', () => {
     })
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.errors.some(item => item.code === 'missing-column')).toBe(true)
+  })
+
+
+  test('allows a source column to be explicitly excluded', () => {
+    const left = view('left', 'left.csv', ['Name', 'Unused'], [['Ada', 'x']], ['text', 'text'])
+    const right = view('right', 'right.csv', ['Name'], [['Grace']], ['text'])
+    const result = appendDatasets({
+      sources: [
+        { dataset: left, mappings: [{ sourceColumnId: 'left-column-0', targetColumnId: 'name' }, { sourceColumnId: 'left-column-1', targetColumnId: null }] },
+        { dataset: right, mappings: [{ sourceColumnId: 'right-column-0', targetColumnId: 'name' }] },
+      ],
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.dataset.rows).toEqual([['Ada'], ['Grace']])
   })
 
   test('does not mutate source rows and keeps empty datasets in the source list', () => {
