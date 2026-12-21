@@ -114,7 +114,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   if (plan.columns.length > MAX_APPEND_COLUMNS) {
     return { ok: false, errors: [error('column-limit-exceeded', 'The output schema exceeds the 100,000-column append-service limit.')] }
   }
-  const sources: readonly AppendSource[] = plan.sources
+  const sourceInputs: readonly AppendSource[] = plan.sources
   const outputColumns: readonly AppendOutputColumn[] = plan.columns
   if (plan.missingColumnPolicy !== 'fill-empty' && plan.missingColumnPolicy !== 'reject') {
     return { ok: false, errors: [error('invalid-output-schema', 'Choose an explicit missing-column policy.')] }
@@ -139,7 +139,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   const sourceIds = new Set<string>()
   const sourcePlans: { source: AppendSource; mapping: Map<string, string> }[] = []
   let totalRows = 0
-  for (const source of sources) {
+  for (const source of sourceInputs) {
     const view = source?.dataset?.view
     if (!view || typeof view.id !== 'string' || sourceIds.has(view.id)) {
       errors.push(error('duplicate-source', 'Each source dataset must have a unique, non-empty dataset id.'))
