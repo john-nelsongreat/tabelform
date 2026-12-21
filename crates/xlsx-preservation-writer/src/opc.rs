@@ -1324,12 +1324,9 @@ impl PivotDependencyIndex {
                 .filter(|item| item.rel_type.ends_with("/pivotTable"))
             {
                 if relationship.external {
-                    index.unresolved_sheets.push((
-                        sheet.name.clone(),
-                        format!(
-                            "worksheet {} has an external pivotTable relationship",
-                            sheet.name
-                        ),
+                    index.unresolved_global.push(format!(
+                        "worksheet {} has an external pivotTable relationship; refusing an edit whose dependency cannot be proven unrelated",
+                        sheet.name
                     ));
                     continue;
                 }
@@ -1342,16 +1339,14 @@ impl PivotDependencyIndex {
                 let Some(attributes) =
                     element_attributes(&xml, "location", "pivot table location")?
                 else {
-                    index.unresolved_sheets.push((
-                        sheet.name.clone(),
-                        format!("pivot table {part} has no location"),
+                    index.unresolved_global.push(format!(
+                        "pivot table {part} has no location; refusing an edit whose dependency cannot be proven unrelated"
                     ));
                     continue;
                 };
                 let Some(reference) = attr_value(&attributes, "ref") else {
-                    index.unresolved_sheets.push((
-                        sheet.name.clone(),
-                        format!("pivot table {part} location has no ref"),
+                    index.unresolved_global.push(format!(
+                        "pivot table {part} location has no ref; refusing an edit whose dependency cannot be proven unrelated"
                     ));
                     continue;
                 };
