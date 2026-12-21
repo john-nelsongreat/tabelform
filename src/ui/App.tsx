@@ -87,7 +87,6 @@ const NAV_LINK_IDLE = 'text-ink-muted hover:bg-surface-muted hover:text-ink'
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[] = [
   { to: '/', label: 'Home', icon: House, end: true },
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
-  { to: '/append', label: 'Append', icon: Layers, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
