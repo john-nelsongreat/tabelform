@@ -299,6 +299,13 @@ jobs:
               )
           PY
 
+      - name: Assert pivot cache/source/output dependencies are refused
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-pivot-dependency-refusals.py \
+            --report "$EVIDENCE/corpus-report.json" \
+            | tee "$EVIDENCE/pivot-dependency-refusals.json"
+
       - name: Prepare default A1 corpus report for independent verification
         run: |
           set -euo pipefail
