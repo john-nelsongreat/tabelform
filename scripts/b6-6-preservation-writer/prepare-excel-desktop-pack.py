@@ -33,7 +33,7 @@ def main() -> int:
     parser.add_argument("--libreoffice-report", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--expected-accepted", type=int, default=20, help="minimum accepted A1 outputs required; the pack includes every accepted output")
+    parser.add_argument("--expected-accepted", type=int, default=18, help="minimum accepted A1 outputs required; the pack includes every accepted output")
     args = parser.parse_args()
 
     manifest = load(args.manifest)
@@ -141,7 +141,7 @@ def main() -> int:
             "acceptedA1Candidates": len(pack_entries),
             "openpyxlVersion": openpyxl_report.get("openpyxlVersion"),
             "libreOfficeVersion": libreoffice_report.get("libreOfficeVersion"),
-            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache source ranges or pivot-table output ranges are refused; a pivot-containing workbook may be included when the specific target is proven unrelated.",
+            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache sources, pivot outputs, Excel table header rows, or chart-bearing worksheets are refused until their dependent workbook metadata is safely updated and independently verified.",
         },
         "expectedValue": EXPECTED_VALUE,
         "workbooks": pack_entries,
