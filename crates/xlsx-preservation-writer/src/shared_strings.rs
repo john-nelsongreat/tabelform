@@ -223,6 +223,15 @@ mod tests {
     }
 
     #[test]
+    fn preserves_rich_text_items_byte_for_byte() {
+        let xml = br#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="4" uniqueCount="1"><si><r><t>rich</t></r><r><t> text</t></r></si></sst>"#;
+        let updated = decrement_reference_count(xml, 0).unwrap();
+        let text = std::str::from_utf8(&updated).unwrap();
+        assert!(text.contains(r#"count="3" uniqueCount="1""#));
+        assert!(text.contains("<si><r><t>rich</t></r><r><t> text</t></r></si>"));
+    }
+
+    #[test]
     fn accepts_optional_missing_count_without_reformatting_the_table() {
         let xml = br#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" uniqueCount="1"><si><t>same</t></si></sst>"#;
         assert_eq!(decrement_reference_count(xml, 0).unwrap(), xml);
