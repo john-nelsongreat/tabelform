@@ -519,7 +519,7 @@ export function MergePage() {
                     </div>
                   )}
                   {analysis.blockers.length > 0 && <div role="alert" className={ALERT_CARD}>{analysis.blockers.map((item, index) => <p key={index}>{item.message}</p>)}</div>}
-                  <button type="button" className={BTN_PRIMARY} onClick={reviewMerge} disabled={!analysis.canApply}>Review merge</button>
+                  <button type="button" className={BTN_PRIMARY} onClick={reviewMerge} disabled={!analysis.canApply || merged?.ok === true}>Review merge</button>
                 </>
               ) : (
                 <p role="alert" className={ALERT_CARD}>{analysis.errors.map(item => item.message).join(' ')}</p>
