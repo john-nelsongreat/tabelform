@@ -323,7 +323,7 @@ fn opaque_parts_and_external_relationships_are_preserved_on_edit() {
         patch_content_types(entries, |xml| {
             xml.replace(
                 "</Types>",
-                "<Default Extension=\"png\" ContentType=\"image/png\"/><Override PartName=\"/customXml/payload.bin\" ContentType=\"application/octet-stream\"/></Types>",
+                "<Default Extension=\"png\" ContentType=\"image/png\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/customXml/payload.bin\" ContentType=\"application/octet-stream\"/></Types>",
             )
         });
         entries.push(EntrySpec::deflated(
