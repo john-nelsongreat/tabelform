@@ -187,7 +187,7 @@ export function JoinPage() {
     const next = analyzeJoin(left.dataset, right.dataset, options())
     setAnalysis(next)
     setResult(null)
-    setError(next.ok ? null : next.errors.map((item) => item.message).join(' '))
+    setError(null)
     setDownloadNotice(null)
   }
 
@@ -356,6 +356,7 @@ export function JoinPage() {
                   ['Unmatched left rows', analysis.preview.unmatchedLeftRows],
                   ['Unmatched right rows', analysis.preview.unmatchedRightRows],
                   ['Duplicate key groups', analysis.preview.duplicateKeyGroups],
+                  ['Rows multiplied by duplicate keys', analysis.preview.rowMultiplicationGroups],
                   ['Many-to-many groups', analysis.preview.manyToManyKeyGroups],
                   ['Blank-key rows (left)', analysis.preview.missingLeftKeyRows],
                   ['Blank-key rows (right)', analysis.preview.missingRightKeyRows],
