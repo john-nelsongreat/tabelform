@@ -294,6 +294,33 @@ jobs:
               )
           PY
 
+      - name: Probe alternate ordinary cell targets in public workbooks
+        run: |
+          set -euo pipefail
+          for cell in B2 C3 A2 B1; do
+            safe_cell="$(echo "$cell" | tr '[:upper:]' '[:lower:]')"
+            mkdir -p "$EVIDENCE/corpus-probes/$safe_cell"
+            python scripts/b6-6-preservation-writer/corpus-preserve-or-refuse.py \
+              --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
+              --output-dir "$EVIDENCE/corpus-probes/$safe_cell" \
+              --report "$EVIDENCE/corpus-probes/$safe_cell/report.json" \
+              --edit-cell "$cell" | tee "$EVIDENCE/corpus-probes/$safe_cell/summary.json"
+            python - "$EVIDENCE/corpus-probes/$safe_cell/report.json" "$cell" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          print(f"Alternate target {sys.argv[2]} outcomes:")
+          for item in report.get("results", []):
+              edit = item.get("edit", {}).get("result") or {}
+              print(
+                  f"{item.get('id')} | {item.get('outcome', 'failed')} | "
+                  f"edit={edit.get('code', 'not-attempted')}"
+              )
+          PY
+          done
+
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
           set -euo pipefail
