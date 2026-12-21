@@ -40,8 +40,8 @@ interface PendingRequest {
 }
 
 export interface ExistingWorkbookWriterEngineOptions {
-  /** Test seam. Production callers use the hard-disabled release gate. */
-  readonly enabled?: boolean
+  /** Test-only override. It is ignored outside Vitest's test mode. */
+  readonly enableForTests?: boolean
   readonly createWorker?: () => Worker
   readonly wasmModuleUrl?: string
   readonly initializationTimeoutMs?: number
@@ -86,7 +86,9 @@ export class ExistingWorkbookWriterEngine {
   private readonly pending = new Map<number, PendingRequest>()
 
   constructor(options: ExistingWorkbookWriterEngineOptions = {}) {
-    this.enabled = options.enabled ?? isExistingWorkbookWritebackEnabled()
+    this.enabled =
+      isExistingWorkbookWritebackEnabled() ||
+      (import.meta.env.MODE === 'test' && options.enableForTests === true)
     this.createWorker = options.createWorker ?? createModuleWorker
     this.wasmModuleUrl = options.wasmModuleUrl ?? defaultWasmModuleUrl()
     this.initializationTimeoutMs = options.initializationTimeoutMs ?? 30_000
