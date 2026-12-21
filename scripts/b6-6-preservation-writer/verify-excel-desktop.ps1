@@ -35,7 +35,7 @@ function Get-SheetSignature($Workbook) {
     return ,$items
 }
 
-function Assert-WorkbookPair($Workbook, $Entry, [string]$Label) {
+function Assert-WorkbookPair($Workbook, $Entry, [string]$Label, [bool]$ExpectEdited) {
     $signature = Get-SheetSignature $Workbook
     $sheetNames = @($signature | ForEach-Object { $_.name })
     if ($sheetNames -notcontains [string]$Entry.sheet) {
@@ -43,7 +43,7 @@ function Assert-WorkbookPair($Workbook, $Entry, [string]$Label) {
     }
     $sheet = $Workbook.Worksheets.Item([string]$Entry.sheet)
     $actual = [string]$sheet.Range([string]$Entry.cell).Value2
-    if ($actual -cne [string]$Entry.expectedValue) {
+    if ($ExpectEdited -and $actual -cne [string]$Entry.expectedValue) {
         throw "$Label target $($Entry.sheet)!$($Entry.cell) has '$actual', expected '$($Entry.expectedValue)'"
     }
     return [pscustomobject]@{
@@ -129,8 +129,8 @@ try {
 
             $sourceWorkbook = Open-Xlsx $sourcePath $true
             $outputWorkbook = Open-Xlsx $outputPath $false
-            $sourceCheck = Assert-WorkbookPair $sourceWorkbook $entry "Source workbook"
-            $outputCheck = Assert-WorkbookPair $outputWorkbook $entry "Writer output"
+            $sourceCheck = Assert-WorkbookPair $sourceWorkbook $entry "Source workbook" $false
+            $outputCheck = Assert-WorkbookPair $outputWorkbook $entry "Writer output" $true
             if ((ConvertTo-Json -InputObject $sourceCheck.sheetSignature -Compress -Depth 5) -cne
                 (ConvertTo-Json -InputObject $outputCheck.sheetSignature -Compress -Depth 5)) {
                 throw "Worksheet names/order/visibility differ between source and writer output."
@@ -138,7 +138,7 @@ try {
             $record.sourceCheck = $sourceCheck
             $record.outputCheck = $outputCheck
 
-            $excel.Workbooks.Item($outputWorkbook.Name).Activate()
+            $outputWorkbook.Activate()
             $outputWorkbook.Worksheets.Item([string]$entry.sheet).Activate()
             $outputWorkbook.Worksheets.Item([string]$entry.sheet).Range([string]$entry.cell).Select()
             if ($Interactive) {
@@ -159,7 +159,7 @@ try {
             $sourceWorkbook = $null
 
             $roundTripWorkbook = Open-Xlsx $roundTripPath $true
-            $roundTripCheck = Assert-WorkbookPair $roundTripWorkbook $entry "Excel round-trip copy"
+            $roundTripCheck = Assert-WorkbookPair $roundTripWorkbook $entry "Excel round-trip copy" $true
             if ((ConvertTo-Json -InputObject $outputCheck.sheetSignature -Compress -Depth 5) -cne
                 (ConvertTo-Json -InputObject $roundTripCheck.sheetSignature -Compress -Depth 5)) {
                 throw "Worksheet names/order/visibility changed after Excel save/reopen."
