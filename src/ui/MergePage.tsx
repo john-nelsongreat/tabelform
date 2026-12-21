@@ -6,7 +6,7 @@ import { nextRevision } from '../compute/revisions.ts'
 import { createExportFile } from '../core/export/result.ts'
 import { analyzeMerge, executeMerge, type MergeConflictPolicy, type MergeExecutionResult, type MergeOptions, type MergePreviewResult, type MergeUnmatchedPolicy } from '../core/shared/merge-preview.ts'
 import type { JoinColumnRename, JoinKeyMapping, JoinKeyNormalization } from '../core/shared/relational-join.ts'
-import { sharedDatasetViewFromCsv, type SharedDatasetView } from '../core/shared/dataset-view.ts'
+import { sharedDatasetViewFromCsv, type DatasetViewColumnIdentity, type SharedDatasetView } from '../core/shared/dataset-view.ts'
 import type { DatasetView, Encoding } from '../core/types.ts'
 import { useComputeEngine } from './compute/compute-engine-context'
 import { downloadBytes } from './download'
@@ -20,10 +20,10 @@ interface MergeSourceView extends SharedDatasetView {
   displayColumns: readonly string[]
 }
 
-function sourceView(fileName: string, datasetId: string, revision: number, rows: readonly (readonly string[])[], columns: readonly string[], displayColumns: readonly string[], columnIds: readonly string[]): MergeSourceView {
+function sourceView(fileName: string, datasetId: string, revision: number, rows: readonly (readonly string[])[], displayColumns: readonly string[], columnIds: readonly string[], columnIdentities: readonly DatasetViewColumnIdentity[]): MergeSourceView {
   const view: DatasetView = {
     id: datasetId,
-    columns,
+    columns: displayColumns,
     rows,
     kinds: columnIds.map(columnId => ({
       columnId,
@@ -35,7 +35,7 @@ function sourceView(fileName: string, datasetId: string, revision: number, rows:
     rowCount: rows.length,
     provenance: { workspace: 'csv', fileName, revision },
   }
-  return { ...sharedDatasetViewFromCsv(view), displayColumns }
+  return { ...sharedDatasetViewFromCsv(view, columnIdentities), displayColumns }
 }
 
 export function MergePage() {
@@ -72,20 +72,26 @@ export function MergePage() {
   useEffect(() => () => { requestRef.current += 1 }, [])
 
   function resetMergeOptionsForSources(nextLeft: MergeSourceView | null, nextRight: MergeSourceView | null) {
-    const rightIndexByName = new Map<string, number>()
-    nextRight?.view.columns.forEach((name, index) => { if (!rightIndexByName.has(name)) rightIndexByName.set(name, index) })
-    const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.columns.flatMap((name, leftIndex) => {
-      const rightIndex = rightIndexByName.get(name)
+    const identityKey = (source: MergeSourceView, index: number) => {
+      const identity = source.columnIdentities?.[index]
+      return JSON.stringify([identity?.name ?? source.view.columns[index] ?? '', identity?.occurrence ?? 1])
+    }
+    const rightIndexByIdentity = new Map<string, number>()
+    nextRight?.view.kinds.forEach((_kind, index) => {
+      if (!rightIndexByIdentity.has(identityKey(nextRight, index))) rightIndexByIdentity.set(identityKey(nextRight, index), index)
+    })
+    const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.kinds.flatMap((kind, leftIndex) => {
+      const rightIndex = rightIndexByIdentity.get(identityKey(nextLeft, leftIndex))
       if (rightIndex === undefined) return []
       return [{
-        leftColumnId: nextLeft.view.kinds[leftIndex]!.columnId,
+        leftColumnId: kind.columnId,
         rightColumnId: nextRight.view.kinds[rightIndex]!.columnId,
       }]
     }).slice(0, 1)
     setKeyMappings(matches)
     setKeyColumnNames(matches.map(mapping => {
       const index = nextLeft!.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId)
-      return nextLeft!.view.columns[index]!
+      return nextLeft!.displayColumns[index] ?? nextLeft!.view.columns[index]!
     }))
     setRenames({})
     setRenameTarget('')
@@ -180,10 +186,10 @@ export function MergePage() {
         setError(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
         return
       }
-      const columns = imported.dataset.columns.map(column => column.name)
       const displayColumns = columnDisplayNames(imported.dataset.columns)
       const columnIds = imported.dataset.columns.map(column => column.id)
-      const dataset = sourceView(file.name, 'merge-' + side + '-' + file.name, revision, imported.dataset.rows, columns, displayColumns, columnIds)
+      const columnIdentities = imported.dataset.columns.map(column => ({ name: column.name, occurrence: column.occurrence }))
+      const dataset = sourceView(file.name, 'merge-' + side + '-' + file.name, revision, imported.dataset.rows, displayColumns, columnIds, columnIdentities)
       const warningMessages = imported.warnings.map(warning => warning.message)
       if (side === 'left') {
         setLeft(dataset)
