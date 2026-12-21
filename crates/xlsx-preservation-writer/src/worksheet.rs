@@ -2460,6 +2460,90 @@ mod tests {
     }
 
     #[test]
+    fn inserts_target_cell_into_safe_self_closing_row() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" spans=\"1:1\"/></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Text("new".to_owned());
+        let patch = patch_worksheet(&original, "A1", &value, &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml.clone()).unwrap();
+        assert!(output.contains(
+            "<row r=\"1\" spans=\"1:1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">new</t></is></c></row>"
+        ));
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("A1"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn refuses_unsafe_self_closing_row_replacements() {
+        let styled = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" s=\"1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                styled.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let spans_exclude_target = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"2:2\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                spans_exclude_target.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let unknown_attribute = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" hidden=\"1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                unknown_attribute.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"B1:B2\"/><sheetData><row r=\"1\" spans=\"1:1\"/></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                outside_dimension.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
     fn refuses_unsafe_self_closing_sheet_data_replacements() {
         let with_attributes = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData custom=\"1\"/></worksheet>"
