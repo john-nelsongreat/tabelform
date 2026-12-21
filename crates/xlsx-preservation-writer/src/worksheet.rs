@@ -1353,7 +1353,7 @@ pub(crate) fn patch_worksheet(
     })
 }
 
-fn verify_batch_patch(
+pub(crate) fn verify_batch_patch(
     original_xml: &[u8],
     patched_xml: &[u8],
     edits: &[(String, CellValue)],
