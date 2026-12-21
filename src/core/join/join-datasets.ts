@@ -3,7 +3,7 @@ import { MAX_RECORD_COUNT } from '../import/limits.ts'
 
 export type JoinType = 'inner' | 'left' | 'right' | 'full'
 export type JoinKeyNormalization = 'exact' | 'trim' | 'trim-case-insensitive'
-export type JoinCardinality = 'one-to-one' | 'one-to-many' | 'many-to-one' | 'many-to-many'
+export type JoinCardinality = 'one-to-one' | 'one-to-many' | 'many-to-one' | 'many-to-many' | 'mixed'
 
 export interface JoinKeyMapping {
   leftColumnId: string
@@ -16,6 +16,8 @@ export interface JoinOptions {
   keyNormalization?: JoinKeyNormalization
   leftSuffix?: string
   rightSuffix?: string
+  /** Optional output header overrides keyed by `left:<columnId>` or `right:<columnId>`. */
+  columnNameOverrides?: Readonly<Record<string, string>>
 }
 
 export interface JoinPreview {
@@ -51,6 +53,8 @@ export interface JoinError {
     | 'duplicate-right-key-column'
     | 'synthetic-key-column'
     | 'invalid-suffix'
+    | 'unknown-column-rename'
+    | 'invalid-column-rename'
     | 'too-many-columns'
     | 'too-many-rows'
     | 'too-many-cells'
@@ -166,6 +170,21 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
     errors.push({ code: 'invalid-suffix', message: 'Column conflict suffixes must be 32 characters or fewer and contain no control characters.' })
   }
 
+  const allowedRenameIds = new Set([
+    ...left.columns.map((column) => 'left:' + column.id),
+    ...right.columns.map((column) => 'right:' + column.id),
+  ])
+  for (const [columnId, value] of Object.entries(options.columnNameOverrides ?? {})) {
+    if (!allowedRenameIds.has(columnId)) errors.push({
+      code: 'unknown-column-rename',
+      message: 'A column rename refers to a column that no longer exists.',
+    })
+    if (value.trim() === '' || value.length > 256 || /[\\u0000-\\u001f]/.test(value)) errors.push({
+      code: 'invalid-column-rename',
+      message: 'Renamed output headers must contain visible text, be 256 characters or fewer, and contain no control characters.',
+    })
+  }
+
   const usedLeft = new Set<string>()
   const usedRight = new Set<string>()
   for (const [mappingIndex, mapping] of options.keyMappings.entries()) {
@@ -250,8 +269,8 @@ function analyzeInternal(left: Dataset, right: Dataset, options: JoinOptions): I
     }
   }
 
-  const cardinality: JoinCardinality =
-    matchingLeftMultiplicity && matchingRightMultiplicity ? 'many-to-many'
+  const cardinality: JoinCardinality = manyToManyKeyGroups > 0 ? 'many-to-many'
+    : matchingLeftMultiplicity && matchingRightMultiplicity ? 'mixed'
       : matchingLeftMultiplicity ? 'many-to-one'
         : matchingRightMultiplicity ? 'one-to-many'
           : 'one-to-one'
@@ -320,15 +339,17 @@ function buildOutputColumns(left: Dataset, right: Dataset, options: JoinOptions)
     const hasConflict = !column.synthetic && column.name !== '' &&
       (side === 'left' ? rightNames.has(column.name) : leftNames.has(column.name))
     const suffix = side === 'left' ? options.leftSuffix ?? '_left' : options.rightSuffix ?? '_right'
-    const name = hasConflict ? column.name + suffix : column.name
+    const id = side + ':' + column.id
+    const override = options.columnNameOverrides?.[id]
+    const name = override === undefined ? (hasConflict ? column.name + suffix : column.name) : override.trim()
     const occurrence = (occurrences.get(name) ?? 0) + 1
     occurrences.set(name, occurrence)
     columns.push({
-      id: side + ':' + column.id,
+      id,
       name,
       occurrence,
-      rawHeader: hasConflict ? name : column.rawHeader,
-      synthetic: column.synthetic,
+      rawHeader: override !== undefined || hasConflict ? name : column.rawHeader,
+      synthetic: override === undefined ? column.synthetic : false,
     })
   }
   left.columns.forEach((column) => addColumn(column, 'left'))
