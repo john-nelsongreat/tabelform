@@ -1089,6 +1089,18 @@ fn element_attributes(
     Ok(None)
 }
 
+fn has_local_element(xml: &[u8], wanted: &str) -> Result<bool> {
+    let mut scanner = XmlScanner::new(xml)?;
+    while let Some(event) = scanner.next_event()? {
+        if let XmlEvent::StartTag { name, .. } = event
+            && name.rsplit(':').next() == Some(wanted)
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn attr_value(attributes: &[(String, String)], name: &str) -> Option<String> {
     attributes
         .iter()
@@ -1273,9 +1285,13 @@ impl PivotDependencyIndex {
                 )?;
                 let drawing_relationships =
                     relationships_for_part(archive, &drawing_part, limits, cancel)?;
-                if drawing_relationships
-                    .iter()
-                    .any(|item| item.rel_type.ends_with("/chart"))
+                let drawing_xml =
+                    part_xml(archive, &drawing_part, limits, cancel, "drawing")?;
+                let has_one_cell_anchor = has_local_element(&drawing_xml, "oneCellAnchor")?;
+                if has_one_cell_anchor
+                    && drawing_relationships
+                        .iter()
+                        .any(|item| item.rel_type.ends_with("/chart"))
                 {
                     index
                         .chart_sheets
@@ -1515,7 +1531,7 @@ impl PivotDependencyIndex {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 format!(
-                    "worksheet {sheet_name:?} contains chart drawings; edits are refused until chart dependencies are independently verified"
+                    "worksheet {sheet_name:?} contains one-cell chart anchors; edits are refused until this anchor form is independently verified"
                 ),
             );
         }
