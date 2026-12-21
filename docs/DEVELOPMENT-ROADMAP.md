@@ -789,7 +789,9 @@ Allow users to append rows from multiple datasets with explicit column mapping, 
 **Required verification:** Column mapping, reordered columns, extra/missing columns, type conflict, empty dataset and lineage tests.
 
 ### B8.5 — Implement relational joins
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — CORE, PREFLIGHT AND WORKSPACE IMPLEMENTATION**
+
+The deterministic join engine and accessible CSV join workspace are implemented on `batch8-5-relational-joins`, stacked on the B8.4 work branch. It supports inner/left/right/full joins, one-to-eight composite keys, explicit key normalization, blank-key non-matching, duplicate/cardinality and row-multiplication preflight, unmatched-row counts, configurable suffixes and per-column rename overrides, deterministic source lineage, and pre-allocation row/column/cell limits. Core and browser tests are present; exact-head CI has not yet run. Boundary: `docs/verification/B8.5-RELATIONAL-JOINS-BOUNDARY.md`.
 
 Implement inner, left, right and full outer joins with one or multiple key columns. Explain cardinality, duplicate keys, unmatched records and potential row multiplication before execution. Provide conflict suffix/rename controls.
 
