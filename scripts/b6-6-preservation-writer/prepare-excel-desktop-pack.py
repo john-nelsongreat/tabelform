@@ -33,7 +33,7 @@ def main() -> int:
     parser.add_argument("--libreoffice-report", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--expected-accepted", type=int, default=20)
+    parser.add_argument("--expected-accepted", type=int, default=20, help="minimum accepted A1 outputs required; the pack includes every accepted output")
     args = parser.parse_args()
 
     manifest = load(args.manifest)
@@ -52,13 +52,14 @@ def main() -> int:
         if item.get("outcome") == "edit-preserved"
     ]
     expected = args.expected_accepted
-    if len(accepted) != expected:
+    accepted_count = len(accepted)
+    if accepted_count < expected:
         raise SystemExit(
-            f"expected {expected} accepted A1 outputs for this desktop pack, got {len(accepted)}"
+            f"expected at least {expected} accepted A1 outputs for this desktop pack, got {accepted_count}"
         )
-    if openpyxl_report.get("acceptedPublicWorkbooksVerified") != expected:
+    if openpyxl_report.get("acceptedPublicWorkbooksVerified") != accepted_count:
         raise SystemExit("OpenPyXL verification count does not match accepted corpus count")
-    if libreoffice_report.get("acceptedPublicWorkbooksVerified") != expected:
+    if libreoffice_report.get("acceptedPublicWorkbooksVerified") != accepted_count:
         raise SystemExit("LibreOffice verification count does not match accepted corpus count")
     if libreoffice_report.get("acceptedPublicWorkbooksSkipped") != 0:
         raise SystemExit("LibreOffice reported skips; refusing to prepare a complete desktop pack")
@@ -140,7 +141,7 @@ def main() -> int:
             "acceptedA1Candidates": len(pack_entries),
             "openpyxlVersion": openpyxl_report.get("openpyxlVersion"),
             "libreOfficeVersion": libreoffice_report.get("libreOfficeVersion"),
-            "note": "This pack contains only the A1 candidates accepted by the current writer and independently reopened by both oracles. Pivot-table/cache packages are intentionally excluded.",
+            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache source ranges or pivot-table output ranges are refused; a pivot-containing workbook may be included when the specific target is proven unrelated.",
         },
         "expectedValue": EXPECTED_VALUE,
         "workbooks": pack_entries,
@@ -152,7 +153,7 @@ def main() -> int:
     shutil.copy2(args.script, args.output_dir / "verify-excel-desktop.ps1")
     readme = (
         "# B6.6 Microsoft Excel desktop revalidation pack\n\n"
-        "This pack contains the 20 A1 public-corpus source/output pairs accepted by the current B6.6 writer. "
+        "This pack contains every A1 public-corpus source/output pair accepted by the current B6.6 writer. The exact count is recorded in manifest.json. "
         "Every pair has already passed OpenPyXL 3.1.5 and LibreOffice 24.2.7.2 reopen checks. "
         "This is for the separate owner-controlled Microsoft Excel desktop check; Excel verification has not yet happened.\n\n"
         "## Run on Windows with desktop Excel installed\n\n"
@@ -165,7 +166,7 @@ def main() -> int:
         "Review every workbook. If Excel displays a repair/recovery dialog, do not accept it as a pass; record the workbook ID and stop that sample. "
         "The script writes results/excel-desktop-report.json and round-trip copies under results/roundtrip/.\n\n"
         "Do not edit the supplied source/ or output/ files. This is a desktop interoperability check, not approval to enable production write-back. "
-        "Pivot-table/cache workbooks are intentionally excluded and remain inspect-only.\n"
+        "Targets that intersect pivot-cache source ranges or pivot-table output ranges are refused. A workbook may contain a pivot table and still appear in this pack when its edited target is proven unrelated to every pivot dependency.\n"
     )
     (args.output_dir / "README.md").write_text(readme, encoding="utf-8")
     print(json.dumps({
