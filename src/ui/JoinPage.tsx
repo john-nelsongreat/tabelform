@@ -18,8 +18,8 @@ function sourceView(fileName: string, datasetId: string, rows: readonly (readonl
     rows,
     kinds: columnIds.map(columnId => ({
       columnId,
-      kind: 'text',
-      source: 'unspecified',
+      kind: 'text' as const,
+      source: 'unspecified' as const,
       unparsedCount: 0,
       sampleUnparsed: [],
     })),
@@ -95,6 +95,10 @@ export function JoinPage() {
     event.currentTarget.value = ''
     if (file === undefined) return
     const otherSize = side === 'left' ? rightSize : leftSize
+    if (!file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv') {
+      setError('Choose a CSV file for the ' + side + ' source.')
+      return
+    }
     if (file.size + otherSize > MAX_JOIN_INPUT_BYTES) {
       setError('The two selected files exceed the 100 MiB combined join limit.')
       return
@@ -160,6 +164,7 @@ export function JoinPage() {
     const result = analyzeJoin(left, right, options)
     setAnalysis(result)
     setJoined(null)
+    setDownloadMessage(null)
     setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
   }
 
@@ -167,6 +172,7 @@ export function JoinPage() {
     if (left === null || right === null || analysis === null || !analysis.ok || !analysis.canExecute) return
     const result = executeJoin(left, right, options)
     setJoined(result)
+    setDownloadMessage(null)
     setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
   }
 
@@ -253,13 +259,13 @@ export function JoinPage() {
                   <label className={FIELD}>
                     <span>Left key {index + 1}</span>
                     <select value={mapping.leftColumnId} onChange={event => updateKeyMapping(index, 'left', event.currentTarget.value)}>
-                      {left.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId}>{left.view.columns[columnIndex]}</option>)}
+                      {left.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.leftColumnId === kind.columnId)}>{left.view.columns[columnIndex]}</option>)}
                     </select>
                   </label>
                   <label className={FIELD}>
                     <span>Right key {index + 1}</span>
                     <select value={mapping.rightColumnId} onChange={event => updateKeyMapping(index, 'right', event.currentTarget.value)}>
-                      {right.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId}>{right.view.columns[columnIndex]}</option>)}
+                      {right.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId} disabled={keyMappings.some((other, otherIndex) => otherIndex !== index && other.rightColumnId === kind.columnId)}>{right.view.columns[columnIndex]}</option>)}
                     </select>
                   </label>
                   <button type="button" className={BTN_SECONDARY} onClick={() => removeKeyMapping(index)} disabled={keyMappings.length <= 1}>Remove</button>
