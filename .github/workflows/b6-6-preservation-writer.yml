@@ -113,15 +113,8 @@ jobs:
           print("Cargo.lock packages:", packages)
           PY
 
-      - name: Verify crate is not integrated into production
-        run: |
-          set -euo pipefail
-          if git grep -n -E "preservation-writer|preservation_writer|preserveEditCell" -- \
-            src tests e2e package.json; then
-            echo "production application references the isolated preservation writer" >&2
-            exit 1
-          fi
-          echo "production application has no preservation-writer references"
+      - name: Verify isolated default-disabled production adapter boundary
+        run: node scripts/b6-6-preservation-writer/check-production-boundary.mjs
 
       - name: Upload Rust evidence
         if: always()
