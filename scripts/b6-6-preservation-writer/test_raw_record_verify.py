@@ -8,7 +8,29 @@ from raw_record_verify import (
     resolve_entry_name,
     row_present,
     self_closing_sheet_data_tag,
+    self_closing_row_tag,
 )
+
+
+class SelfClosingRowTests(unittest.TestCase):
+    def test_replaced_empty_row_can_be_restored_byte_for_byte(self) -> None:
+        source = (
+            b'<worksheet><dimension ref="A1"/><sheetData>'
+            b'<row r="1" spans="1:1"/></sheetData></worksheet>'
+        )
+        output = (
+            b'<worksheet><dimension ref="A1"/><sheetData>'
+            b'<row r="1" spans="1:1"><c r="A1"/></row></sheetData></worksheet>'
+        )
+        original_tag = self_closing_row_tag(source, "A1")
+        self.assertEqual(original_tag, b'<row r="1" spans="1:1"/>')
+        result, found = remove_cell_if_present(
+            output,
+            "A1",
+            restore_empty_row_tag=original_tag,
+        )
+        self.assertTrue(found)
+        self.assertEqual(result, source)
 
 
 class SelfClosingSheetDataTests(unittest.TestCase):
