@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('application shell navigation', () => {
-  it('exposes exactly one navigation landmark and the six retained workspace links', () => {
+  it('exposes exactly one navigation landmark and the seven retained workspace links', () => {
     renderApp()
 
     const navigation = screen.getAllByRole('navigation')
@@ -40,9 +40,10 @@ describe('application shell navigation', () => {
     expect(within(main).getByRole('link', { name: 'Cleaning' })).toHaveAttribute('href', '/clean')
     expect(within(main).getByRole('link', { name: 'Compare' })).toHaveAttribute('href', '/compare')
     expect(within(main).getByRole('link', { name: 'Append' })).toHaveAttribute('href', '/append')
+    expect(within(main).getByRole('link', { name: 'Join' })).toHaveAttribute('href', '/join')
     expect(within(main).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes')
     expect(within(main).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
-    expect(within(main).getAllByRole('link')).toHaveLength(6)
+    expect(within(main).getAllByRole('link')).toHaveLength(7)
   })
 
   it('provides one Import action in the Cleaning workspace', () => {
@@ -82,7 +83,7 @@ describe('application shell navigation', () => {
   })
 
   it('renders exactly one h1 per route with the shell in place', () => {
-    for (const path of ['/', '/import', '/excel', '/clean', '/compare', '/append', '/recipes', '/replay/missing', '/no-such-page']) {
+    for (const path of ['/', '/import', '/excel', '/clean', '/compare', '/append', '/join', '/recipes', '/replay/missing', '/no-such-page']) {
       const { container, unmount } = renderApp(path)
       expect(container.querySelectorAll('h1')).toHaveLength(1)
       unmount()
