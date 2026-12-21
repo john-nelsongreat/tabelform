@@ -590,7 +590,10 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         .expect("batch edit");
     assert_eq!(source, original, "batch edit must not mutate source bytes");
     assert_eq!(output.reports.len(), 4);
-    assert_eq!(output.reports[0].shared_strings_part.as_deref(), Some("xl/sharedstrings.xml"));
+    assert_eq!(
+        output.reports[0].shared_strings_part.as_deref(),
+        Some("xl/sharedstrings.xml")
+    );
     for report in &output.reports {
         assert_eq!(report.untouched_local_records_byte_identical, 10);
     }
@@ -612,11 +615,8 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet2.xml")).unwrap();
     assert!(hidden_xml.contains("hidden batch"));
 
-    let shared_strings = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/sharedStrings.xml",
-    ))
-    .unwrap();
+    let shared_strings =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/sharedStrings.xml")).unwrap();
     assert!(shared_strings.contains(r#"count="0" uniqueCount="1""#));
 
     // Package parts not edited by the batch remain byte-identical to the source.
