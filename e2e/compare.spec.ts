@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { at } from '../mount-path'
 
 test.describe('B8.3 dataset comparison', () => {
   test('compares changed, added and removed records using an explicit key', async ({ page }) => {
-    await page.goto('/compare')
+    await page.goto(at('/compare'))
     await expect(page.getByRole('heading', { name: 'Compare datasets' })).toBeVisible()
 
     await page.getByLabel('Left dataset (baseline)').setInputFiles({
