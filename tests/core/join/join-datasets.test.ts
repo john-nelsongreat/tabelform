@@ -104,6 +104,20 @@ describe('B8.5 relational joins', () => {
     })
   })
 
+  it('reports mixed one-to-many and many-to-one groups without overstating many-to-many', () => {
+    const mixedLeft = dataset([column('left-id', 'id')], [['A'], ['A'], ['B']])
+    const mixedRight = dataset([column('right-id', 'id')], [['A'], ['B'], ['B']])
+    expect(analyzeJoin(mixedLeft, mixedRight, options('inner'))).toMatchObject({
+      ok: true,
+      preview: {
+        cardinality: 'mixed',
+        manyToManyKeyGroups: 0,
+        rowMultiplicationGroups: 2,
+        matchedRowPairs: 4,
+      },
+    })
+  })
+
   it('treats blank key components as unmatched rather than matching empty strings', () => {
     const leftBlank = dataset([column('left-id', 'id')], [[''], ['A']])
     const rightBlank = dataset([column('right-id', 'id')], [[''], ['A']])
@@ -173,6 +187,19 @@ describe('B8.5 relational joins', () => {
     expect(result.dataset.columns.map((item) => item.id)).toEqual([
       'left:left-id', 'left:left-name', 'right:right-id', 'right:right-city',
     ])
+  })
+
+  it('allows explicit output-header renames in addition to conflict suffixes', () => {
+    const result = joinDatasets(left, right, {
+      ...options('inner'),
+      columnNameOverrides: {
+        'left:left-id': 'Customer ID',
+        'right:right-id': 'Account ID',
+      },
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected a valid renamed join.')
+    expect(result.dataset.columns.map((item) => item.name)).toEqual(['Customer ID', 'name', 'Account ID', 'city'])
   })
 
   it('rejects missing, duplicate and synthetic key mappings', () => {
