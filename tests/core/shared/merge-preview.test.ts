@@ -146,6 +146,21 @@ describe('merge preview and conflict resolution', () => {
     expect(executeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left' })).ok).toBe(false)
   })
 
+  test('marks duplicate-key row-source samples as truncated when a group exceeds the sample limit', () => {
+    const left = view('left', 'left.csv', ['id', 'value'], [
+      ['1', 'A'], ['1', 'B'], ['1', 'C'], ['1', 'D'], ['1', 'E'],
+    ], ['identifier', 'text'])
+    const right = view('right', 'right.csv', ['id', 'value'], [['1', 'R']], ['identifier', 'text'])
+    const preview = analyzeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left', sampleLimit: 3 }))
+    expect(preview.ok).toBe(true)
+    if (preview.ok) {
+      expect(preview.duplicateKeySamples).toHaveLength(1)
+      expect(preview.duplicateKeySamples[0]?.leftRowSources).toHaveLength(3)
+      expect(preview.duplicateKeySamples[0]?.rightRowSources).toHaveLength(1)
+      expect(preview.duplicateKeySamplesTruncated).toBe(true)
+    }
+  })
+
   test('treats missing keys as unmatched and never matches blank values', () => {
     const left = view('left', 'left.csv', ['id', 'value'], [['', 'left blank'], ['1', 'matched']], ['identifier', 'text'])
     const right = view('right', 'right.csv', ['id', 'value'], [[' ', 'right blank'], ['1', 'matched']], ['identifier', 'text'])
