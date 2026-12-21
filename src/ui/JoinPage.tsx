@@ -45,6 +45,7 @@ export function JoinPage() {
   const [renames, setRenames] = useState<Record<string, string>>({})
   const [renameTarget, setRenameTarget] = useState('')
   const [renameName, setRenameName] = useState('')
+  const [renameSearch, setRenameSearch] = useState('')
   const [leftKeySearch, setLeftKeySearch] = useState('')
   const [rightKeySearch, setRightKeySearch] = useState('')
   const [analysis, setAnalysis] = useState<JoinAnalysisResult | null>(null)
@@ -74,6 +75,7 @@ export function JoinPage() {
     setRenames({})
     setRenameTarget('')
     setRenameName('')
+    setRenameSearch('')
     setLeftKeySearch('')
     setRightKeySearch('')
     setAnalysis(null)
@@ -99,18 +101,27 @@ export function JoinPage() {
   const rightKeyIds = useMemo(() => new Set(keyMappings.map(mapping => mapping.rightColumnId)), [keyMappings])
   const leftNonKeyColumns = left?.view.kinds.filter(kind => !leftKeyIds.has(kind.columnId)) ?? []
   const rightNonKeyColumns = right?.view.kinds.filter(kind => !rightKeyIds.has(kind.columnId)) ?? []
-  const leftKeyOptions = left === null ? [] : left.view.kinds
-    .map((kind, index) => ({ id: kind.columnId, name: left.view.columns[index]! }))
-    .filter(item => keyMappings.some(mapping => mapping.leftColumnId === item.id) || item.name.toLocaleLowerCase('en-US').includes(leftKeySearch.toLocaleLowerCase('en-US')))
-    .slice(0, KEY_OPTION_LIMIT)
-  const rightKeyOptions = right === null ? [] : right.view.kinds
-    .map((kind, index) => ({ id: kind.columnId, name: right.view.columns[index]! }))
-    .filter(item => keyMappings.some(mapping => mapping.rightColumnId === item.id) || item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')))
-    .slice(0, KEY_OPTION_LIMIT)
+  const leftKeyOptions = left === null ? [] : (() => {
+    const all = left.view.kinds.map((kind, index) => ({ id: kind.columnId, name: left.view.columns[index]! }))
+    const selected = all.filter(item => keyMappings.some(mapping => mapping.leftColumnId === item.id))
+    const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(leftKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
+    return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
+  })()
+  const rightKeyOptions = right === null ? [] : (() => {
+    const all = right.view.kinds.map((kind, index) => ({ id: kind.columnId, name: right.view.columns[index]! }))
+    const selected = all.filter(item => keyMappings.some(mapping => mapping.rightColumnId === item.id))
+    const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
+    return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
+  })()
   const renameOptions = [
     ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + left.view.columns[left.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
     ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + right.view.columns[right.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
   ]
+  const selectedRenameOption = renameOptions.filter(option => option.value === renameTarget)
+  const visibleRenameOptions = [
+    ...selectedRenameOption,
+    ...renameOptions.filter(option => option.value !== renameTarget && option.label.toLocaleLowerCase('en-US').includes(renameSearch.toLocaleLowerCase('en-US'))),
+  ].slice(0, KEY_OPTION_LIMIT)
 
   async function loadFile(event: ChangeEvent<HTMLInputElement>, side: 'left' | 'right') {
     const file = event.currentTarget.files?.[0]
@@ -172,6 +183,8 @@ export function JoinPage() {
     const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === leftId)
     setKeyMappings(current => [...current, { leftColumnId: leftId, rightColumnId: rightId }])
     setKeyColumnNames(current => [...current, left.view.columns[leftIndex]!])
+    setRenames(current => { const next = { ...current }; delete next['left:' + leftId]; delete next['right:' + rightId]; return next })
+    setRenameTarget('')
     setAnalysis(null)
     setJoined(null)
   }
@@ -328,16 +341,18 @@ export function JoinPage() {
             <div className="flex flex-col gap-3">
               <h3 className="font-semibold text-ink">Rename non-key output columns (optional)</h3>
               <div className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+                <label className={FIELD}><span>Find source column</span><input value={renameSearch} onChange={event => setRenameSearch(event.currentTarget.value)} placeholder="Search left and right columns" /></label>
                 <label className={FIELD}>
                   <span>Source column</span>
                   <select value={renameTarget} onChange={event => setRenameTarget(event.currentTarget.value)}>
                     <option value="">Choose a non-key column</option>
-                    {renameOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    {visibleRenameOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
                 </label>
                 <label className={FIELD}><span>New output name</span><input value={renameName} onChange={event => setRenameName(event.currentTarget.value)} placeholder="Enter a unique name" /></label>
                 <button type="button" className={BTN_SECONDARY} onClick={applyRename} disabled={renameTarget === '' || renameName.trim() === ''}>Apply rename</button>
               </div>
+              {renameOptions.length > KEY_OPTION_LIMIT && <p className={PROSE_SMALL}>Search to find columns; at most 500 matching rename targets are listed at once.</p>}
               {Object.entries(renames).length > 0 && (
                 <ul className="flex flex-col gap-1 text-sm">
                   {Object.entries(renames).map(([target, name]) => <li key={target} className="flex items-center justify-between gap-2"><span>{renameOptions.find(option => option.value === target)?.label ?? target}: {name}</span><button type="button" className={BTN_SECONDARY} onClick={() => removeRename(target)}>Remove</button></li>)}
