@@ -3,7 +3,7 @@ use std::path::Path;
 
 fn run() -> Result<(), String> {
     let args: Vec<String> = env::args().collect();
-    if args.len() != 6 || args[1] != "edit" {
+    if args.len() != 7 || args[1] != "edit" {
         return Err("usage: b66-umya-probe edit INPUT.xlsx OUTPUT.xlsx SHEET CELL VALUE".to_owned());
     }
 
