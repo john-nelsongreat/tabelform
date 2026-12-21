@@ -179,7 +179,7 @@ describe('B8.3 deterministic dataset comparison', () => {
     const right = dataset([column('right-id', 'id'), column('right-value', 'value')], [['1', 'new']])
     expect(compareDatasets(left, right, {
       keyMappings: Array.from({ length: 17 }, () => ({ leftColumnId: 'left-id', rightColumnId: 'right-id' })),
-    })).toMatchObject({ ok: false, errors: expect.arrayContaining([{ code: 'too-many-key-columns' }]) })
+    })).toMatchObject({ ok: false, errors: expect.arrayContaining([expect.objectContaining({ code: 'too-many-key-columns' })]) })
     expect(compareDatasets(left, right, { keyMappings: idKey, sampleLimit: 1001 }))
       .toMatchObject({ ok: false, errors: [{ code: 'invalid-sample-limit' }] })
     expect(compareDatasets(left, right, { keyMappings: idKey, cellChangeLimit: 5001 }))
