@@ -134,21 +134,23 @@ export function JoinPage() {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (file === undefined) return
-    const otherSize = side === 'left' ? rightSize : leftSize
-    if (!file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv') {
-      setError('Choose a CSV file for the ' + side + ' source.')
-      return
-    }
-    if (file.size + otherSize > MAX_JOIN_INPUT_BYTES) {
-      setError('The two selected files exceed the 100 MiB combined join limit.')
-      return
-    }
     const request = ++requestRef.current
-    setReading(true)
     setError(null)
     setAnalysis(null)
     setJoined(null)
     setDownloadMessage(null)
+    const otherSize = side === 'left' ? rightSize : leftSize
+    if (!file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv') {
+      setReading(false)
+      setError('Choose a CSV file for the ' + side + ' source.')
+      return
+    }
+    if (file.size + otherSize > MAX_JOIN_INPUT_BYTES) {
+      setReading(false)
+      setError('The two selected files exceed the 100 MiB combined join limit.')
+      return
+    }
+    setReading(true)
     try {
       const bytes = await readFileBytes(file)
       if (request !== requestRef.current) return
