@@ -29,7 +29,14 @@ async function initialize(wasmModuleUrl) {
   if (wasm) return
   if (initialization) return initialization
   initialization = (async () => {
-    const module = await import(/* @vite-ignore */ new URL(wasmModuleUrl, self.location.origin).href)
+    const moduleUrl = new URL(wasmModuleUrl, self.location.origin)
+    if (
+      moduleUrl.origin !== self.location.origin ||
+      !moduleUrl.pathname.endsWith('/pkg/preservation_writer.js')
+    ) {
+      throw new Error('writer-module-url-invalid: WASM module must be same-origin under /pkg')
+    }
+    const module = await import(/* @vite-ignore */ moduleUrl.href)
     await module.default()
     if (
       typeof module.preserveEditCells !== 'function' ||
