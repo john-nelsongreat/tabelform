@@ -27,7 +27,7 @@ export function AppendPage() {
   const [preview, setPreview] = useState<ReturnType<typeof appendDatasets> | null>(null)
   const [reading, setReading] = useState(false)
   const [downloadMessage, setDownloadMessage] = useState<string | null>(null)
-  const [mappingSourceSearch, setMappingSourceSearch] = useState<Record<number, string>>({})
+  const [mappingSourceSearch, setMappingSourceSearch] = useState<Record<string, string>>({})
   const [mappingOutputSearch, setMappingOutputSearch] = useState<Record<number, string>>({})
   const [mappingSelectedColumn, setMappingSelectedColumn] = useState<Record<number, string>>({})
   const requestRef = useRef(0)
