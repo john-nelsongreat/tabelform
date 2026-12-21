@@ -401,8 +401,6 @@ function prepareJoin(
 
   const leftIndex = indexKeys(left, leftKeyIndexes, normalization)
   const rightIndex = indexKeys(right, rightKeyIndexes, normalization)
-  const leftCounts = new Map<string, number>()
-  for (const [key, rows] of leftIndex.byKey) leftCounts.set(key, rows.length)
   const matchedRight = new Set<number>()
   let matchedPairs = 0
   let leftUnmatchedRows = leftIndex.missing.length
