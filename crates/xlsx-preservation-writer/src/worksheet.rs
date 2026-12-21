@@ -1899,6 +1899,71 @@ fn expand_created_row_span(xml: &[u8], row: u32, cell_span: &Range<usize>) -> Re
     Ok(opening_start..closing_end)
 }
 
+fn expand_replaced_row_span(
+    xml: &[u8],
+    row: u32,
+    cell_span: &Range<usize>,
+) -> Result<Range<usize>> {
+    let row_open_start = xml[..cell_span.start]
+        .windows(b"<row".len())
+        .rposition(|window| window == b"<row")
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced self-closing row opening tag was not found",
+            )
+        })?;
+    let attributes_start = row_open_start + b"<row".len();
+    if !xml
+        .get(attributes_start)
+        .is_some_and(|byte| byte.is_ascii_whitespace() || *byte == b'>')
+    {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row opening tag has an unexpected name",
+        );
+    }
+    let row_open_end = xml[attributes_start..]
+        .iter()
+        .position(|byte| *byte == b'>')
+        .map(|offset| attributes_start + offset + 1)
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced row opening tag is unterminated",
+            )
+        })?;
+    if row_open_end != cell_span.start {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row contains unexpected bytes before its target cell",
+        );
+    }
+    let attributes = std::str::from_utf8(&xml[attributes_start..row_open_end - 1]).map_err(|_| {
+        PreservationError::new(
+            ErrorCode::ReopenValidation,
+            "replaced row attributes are not valid UTF-8",
+        )
+    })?;
+    if !row_has_only_reference_and_spans(attributes)
+        || find_attr_owned(attributes, "r")?.as_deref() != Some(row.to_string().as_str())
+    {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row attributes differ from the validated source row",
+        );
+    }
+    let closing = b"</row>";
+    let closing_end = cell_span.end + closing.len();
+    if xml.get(cell_span.end..closing_end) != Some(closing.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row closing tag was not found after its target cell",
+        );
+    }
+    Ok(row_open_start..closing_end)
+}
+
 fn expand_created_sheet_data_span(
     xml: &[u8],
     row: u32,
@@ -1948,6 +2013,7 @@ pub(crate) fn verify_batch_patch(
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
     let mut created_row: Option<u32> = None;
+    let mut replaced_rows: Vec<u32> = Vec::new();
     for (cell_ref, value) in edits {
         let parsed_ref = parse_cell_ref(cell_ref)?;
         let original = analyze_worksheet(original_xml, parsed_ref)?;
@@ -1974,6 +2040,15 @@ pub(crate) fn verify_batch_patch(
             }
             created_row = Some(parsed_ref.row);
             expand_created_sheet_data_span(patched_xml, parsed_ref.row, &patched.span)?
+        } else if original.row_replaced {
+            if replaced_rows.contains(&parsed_ref.row) {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may edit only one cell in a self-closing row",
+                );
+            }
+            replaced_rows.push(parsed_ref.row);
+            expand_replaced_row_span(patched_xml, parsed_ref.row, &patched.span)?
         } else if original.row_inserted {
             if created_row.is_some() {
                 return err(
