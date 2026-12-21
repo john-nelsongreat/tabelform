@@ -156,7 +156,6 @@ const MAX_JOIN_KEYS = 16
 const MAX_JOIN_COLUMNS = 100_000
 const MAX_JOIN_CELLS = 10_000_000
 const MAX_DUPLICATE_SAMPLES = 100
-const MAX_KIND_SAMPLES = 10
 
 function failure(code: JoinError['code'], message: string): JoinFailure {
   return { ok: false, errors: [{ code, message }] }
@@ -342,7 +341,7 @@ function prepareJoin(
     plannedColumns.push({
       id: 'join-key-' + keyIndex,
       name,
-      kind: leftKind.kind,
+      kind: leftKind.kind === rightKind.kind ? leftKind.kind : 'text',
       sourceSide: 'key',
       leftColumnId: mapping.leftColumnId,
       rightColumnId: mapping.rightColumnId,
@@ -567,13 +566,14 @@ export function executeJoin(
   }
 
   const kinds: ColumnKind[] = prepared.plannedColumns.map(column => {
-    const samples = column.kindSources.flatMap(kind => kind.sampleUnparsed).slice(0, MAX_KIND_SAMPLES)
+    const sourceKinds = new Set(column.kindSources.map(kind => kind.source))
     return {
       columnId: column.id,
       kind: column.kind,
-      source: column.kindSources.every(kind => kind.source === 'user-declared') ? 'user-declared' : 'unspecified',
+      source: sourceKinds.size === 1 ? column.kindSources[0]!.source : 'unspecified',
       unparsedCount: column.kindSources.reduce((sum, kind) => sum + kind.unparsedCount, 0),
-      sampleUnparsed: samples,
+      // Source row numbers are side-specific and cannot safely be copied into joined output samples.
+      sampleUnparsed: [],
     }
   })
 
