@@ -322,6 +322,7 @@ export function JoinPage() {
                 <option value="trim-case-insensitive">Trim and ignore case (en-US)</option>
               </select>
             </label>
+            <p className={PROSE_SMALL}>Blank and whitespace-only key components never match, including other blank keys. Duplicate keys create every matching row pair; review the exact cardinality before execution.</p>
             <div className="flex flex-col gap-3">
               <h3 className="font-semibold text-ink">Key-column pairs</h3>
               <div className="grid gap-3 md:grid-cols-2">
