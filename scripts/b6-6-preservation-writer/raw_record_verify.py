@@ -488,6 +488,15 @@ def remove_cell_if_present(xml_bytes: bytes, cell_ref: str) -> tuple[bytes, bool
     match = matches[0]
     return xml_bytes[: match.start()] + xml_bytes[match.end() :], True
 
+
+def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
+    """Backward-compatible strict helper used by the focused unit tests."""
+    result, found = remove_cell_if_present(xml_bytes, cell_ref)
+    if not found:
+        raise ValueError(f"cell {cell_ref} not found in worksheet XML")
+    return result
+
+
 def normalize_shared_strings_count(data: bytes) -> bytes:
     """Normalize only the SST root count value; all other XML bytes must match."""
     root_start = data.find(b"<sst")
@@ -660,6 +669,7 @@ def verify_raw_preservation(
     worksheet_outside_cell = False
     worksheet_diff = None
     independent_zip_pass = False
+    source_target_present = None
     if source_edited is None:
         edited_entry_issues.append("edited part missing from source")
     if output_edited is None:
