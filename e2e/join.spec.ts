@@ -10,6 +10,7 @@ test.describe('B8.5 relational joins', () => {
       mimeType: 'text/csv',
       buffer: Buffer.from('id,value\n1,L1\n1,L2\n2,L3\n'),
     })
+    await expect(page.getByText('left.csv · 3 rows')).toBeVisible()
     await page.getByLabel('Right CSV dataset').setInputFiles({
       name: 'right.csv',
       mimeType: 'text/csv',
