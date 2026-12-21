@@ -764,7 +764,7 @@ CSV and Excel retain independent operation schemas and engines. The implementati
 ### B8.2 — Implement calculated columns and expression evaluation
 [P] **IMPLEMENTED AND MERGED — AWAITING BATCH OWNER WALKTHROUGH**
 
-PR #104 merged into main as `d25cc3bdf997fa57d9dfcdfa209a7c1d235c99db`. Exact-head ordinary CI run `50699318210` and XLSX candidate evaluation `50699318237` both passed on head `98e11ba74d296577090f7ebf7c48fbd737915c76`.
+PR #104 merged into main as `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Exact-head ordinary CI run `50699318210` and XLSX candidate evaluation `50699318237` both passed on head `98e11ba74d296577090f7ebf7c48fbd737915c76`.
 
 CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the independent worksheet projection engine. Both share only the bounded tokenizer/parser/type-checker/evaluator. The closed expression language uses explicit `COL("Header", occurrence)` references and has source/token/nesting limits; it does not use `eval`, `new Function`, property access or arbitrary code execution. Preview/apply, recipe preflight, null/date/type handling and Excel formula policies are covered. Source workbook bytes remain unchanged and production write-back is not integrated. Owner verification is deferred to the combined Batch 8 walkthrough.
 
@@ -782,7 +782,7 @@ Branch `batch8-4-dataset-append-union-v2` is based on current main `d25cc3bdf997
 
 The CSV workspace accepts up to 20 files / 100 MiB combined, parses each source through the compute Worker with stale-request protection, surfaces parser warnings, suggests exact-header mappings for review, previews output schema/rows, downloads the appended CSV with common formula-like mitigation, and provides a companion lineage JSON download. The core materializes the output matrix once rather than cloning it a second time. Excel SharedDatasetView inputs are supported by the core boundary but are not yet exposed by this first UI pass.
 
-Focused core tests and Chromium coverage include reordered columns, explicit exclusions, type conflicts, missing-column policy, empty inputs, immutable sources, wide CSV compatibility, Excel row lineage, file limits and download behavior. They have **not** been run yet. Remaining work is final code/test inspection and exact-head CI; do not mark implemented or merge until all required checks pass.
+Focused core tests and Chromium coverage include reordered columns, explicit exclusions, type conflicts, missing-column policy, empty inputs, immutable sources, wide CSV compatibility, Excel row lineage, file limits and both downloads. Exact-head CI run `50703412041` passed on head `9ad018d652c2779292b20ac6205465e08bfabb90`, including the 500,000-row independent XLSX verification. Follow-up commit `82a854e025486c9a2cfdd4df1fefe1a79472c2b1` records the actual import revision in lineage and removes a second per-cell export copy; rerun exact-head CI before merge.
 
 ### B8.5 — Implement relational joins
 [ ] **NOT STARTED**
