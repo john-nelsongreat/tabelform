@@ -68,9 +68,11 @@ export function MergePage() {
   useEffect(() => () => { requestRef.current += 1 }, [])
 
   function resetMergeOptionsForSources(nextLeft: SharedDatasetView | null, nextRight: SharedDatasetView | null) {
+    const rightIndexByName = new Map<string, number>()
+    nextRight?.view.columns.forEach((name, index) => { if (!rightIndexByName.has(name)) rightIndexByName.set(name, index) })
     const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.columns.flatMap((name, leftIndex) => {
-      const rightIndex = nextRight.view.columns.indexOf(name)
-      if (rightIndex < 0) return []
+      const rightIndex = rightIndexByName.get(name)
+      if (rightIndex === undefined) return []
       return [{
         leftColumnId: nextLeft.view.kinds[leftIndex]!.columnId,
         rightColumnId: nextRight.view.kinds[rightIndex]!.columnId,
@@ -124,9 +126,11 @@ export function MergePage() {
     const filtered = all.filter(item => item.name.toLocaleLowerCase('en-US').includes(rightKeySearch.toLocaleLowerCase('en-US')) && !selected.some(chosen => chosen.id === item.id))
     return [...selected, ...filtered].slice(0, KEY_OPTION_LIMIT)
   })()
+  const leftNamesById = new Map(left?.view.kinds.map((kind, index) => [kind.columnId, left.view.columns[index] ?? '']) ?? [])
+  const rightNamesById = new Map(right?.view.kinds.map((kind, index) => [kind.columnId, right.view.columns[index] ?? '']) ?? [])
   const renameOptions = [
-    ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + left.view.columns[left.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
-    ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + right.view.columns[right.view.kinds.findIndex(item => item.columnId === kind.columnId)] }))),
+    ...(left === null ? [] : leftNonKeyColumns.map(kind => ({ value: 'left:' + kind.columnId, label: 'Left — ' + (leftNamesById.get(kind.columnId) ?? '') }))),
+    ...(right === null ? [] : rightNonKeyColumns.map(kind => ({ value: 'right:' + kind.columnId, label: 'Right — ' + (rightNamesById.get(kind.columnId) ?? '') }))),
   ]
   const selectedRenameOption = renameOptions.filter(option => option.value === renameTarget)
   const visibleRenameOptions = [
