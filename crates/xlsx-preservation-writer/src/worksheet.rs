@@ -1926,17 +1926,16 @@ mod tests {
         let missing_row = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B2\"/><sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c></row></sheetData></worksheet>"
         );
-        assert_eq!(
-            patch_worksheet(
-                &missing_row.into_bytes(),
-                "A1",
-                &CellValue::Number(1.0),
-                &Limits::default()
-            )
-            .unwrap_err()
-            .code(),
-            ErrorCode::UnsupportedWorksheet
-        );
+        let inserted = patch_worksheet(
+            missing_row.as_bytes(),
+            "A1",
+            &CellValue::Number(1.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert!(String::from_utf8(inserted.new_xml)
+            .unwrap()
+            .contains("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">"));
 
         let no_dimension = minimal_sheet(r#"<row r="1"><c r="B1"><v>2</v></c></row>"#);
         assert_eq!(
@@ -1973,6 +1972,66 @@ mod tests {
             patch_worksheet(
                 &unordered_row.into_bytes(),
                 "C1",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A2:B2\"/><sheetData><row r=\"2\"><c r=\"B2\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_outside_dimension.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_unordered = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B5\"/><sheetData><row r=\"4\"><c r=\"B4\"><v>4</v></c></row><row r=\"2\"><c r=\"B2\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_unordered.into_bytes(),
+                "A3",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_styled_column = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B5\"/><cols><col min=\"1\" max=\"1\" style=\"2\"/></cols><sheetData><row r=\"1\"><c r=\"B1\"><v>1</v></c></row><row r=\"2\"><c r=\"B2\"><v>2</v></c></row><row r=\"4\"><c r=\"B4\"><v>4</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_styled_column.into_bytes(),
+                "A3",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_merged_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\"><v>4</v></c></row></sheetData><mergeCells><mergeCell ref=\"A3:B3\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_merged_anchor.into_bytes(),
+                "A3",
                 &CellValue::Number(3.0),
                 &Limits::default()
             )
@@ -2030,6 +2089,53 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn inserts_missing_row_in_sorted_position_and_verifies_batch_output() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\"><v>4</v></c></row><row r=\"5\"><c r=\"A5\"><v>5</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Number(3.0);
+        let patch = patch_worksheet(&original, "C3", &value, &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml.clone()).unwrap();
+        assert!(output.contains(
+            "<row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"3\"><c r=\"C3\"><v>3</v></c></row><row r=\"4\">"
+        ));
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("C3"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn batch_verification_refuses_multiple_created_rows_atomically() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"5\"><c r=\"A5\"><v>5</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let first_value = CellValue::Number(2.0);
+        let second_value = CellValue::Number(3.0);
+        let first = patch_worksheet(&original, "A2", &first_value, &Limits::default()).unwrap();
+        let second = patch_worksheet(&first.new_xml, "B3", &second_value, &Limits::default()).unwrap();
+        assert_eq!(
+            verify_batch_patch(
+                &original,
+                &second.new_xml,
+                &[
+                    (String::from("A2"), first_value),
+                    (String::from("B3"), second_value),
+                ],
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
     }
 
     #[test]
