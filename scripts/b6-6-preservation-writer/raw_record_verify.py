@@ -482,7 +482,7 @@ def resolve_entry_name(entries: list[dict], requested: str) -> str | None:
 
 def self_closing_sheet_data_tag(xml_bytes: bytes) -> bytes | None:
     """Return the exact unprefixed self-closing sheetData tag, if present."""
-    matches = list(re.finditer(rb"<sheetData\\b[^>]*/>", xml_bytes))
+    matches = list(re.finditer(rb"<sheetData\b[^>]*/>", xml_bytes))
     if len(matches) > 1:
         raise ValueError("worksheet contains more than one self-closing sheetData tag")
     return matches[0].group(0) if matches else None
@@ -543,7 +543,7 @@ def remove_cell_if_present(
             row = rows[0]
             result = result[: row.start()] + result[row.end() :]
     if restore_empty_sheet_data is not None:
-        empty_sheet_data = re.compile(rb"<sheetData\\b[^>]*>\\s*</sheetData>")
+        empty_sheet_data = re.compile(rb"<sheetData\b[^>]*>\s*</sheetData>")
         matches = list(empty_sheet_data.finditer(result))
         if len(matches) != 1:
             raise ValueError("created sheetData did not reduce to exactly one empty element")
