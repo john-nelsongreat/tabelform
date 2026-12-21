@@ -7,21 +7,6 @@ use crate::crc32::crc32;
 use crate::error::{ErrorCode, PreservationError, Result, err};
 use crate::limits::Limits;
 
-pub(crate) fn rebuild_with_replacement(
-    archive: &ParsedArchive<'_>,
-    replacement_canonical: &str,
-    new_part_bytes: &[u8],
-    limits: &Limits,
-    cancel: &dyn Cancellation,
-) -> Result<Vec<u8>> {
-    rebuild_with_replacements(
-        archive,
-        &[(replacement_canonical, new_part_bytes)],
-        limits,
-        cancel,
-    )
-}
-
 pub(crate) fn rebuild_with_replacements(
     archive: &ParsedArchive<'_>,
     replacements: &[(&str, &[u8])],
