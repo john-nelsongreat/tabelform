@@ -90,8 +90,8 @@ describe('batch recipe replay workspace', () => {
 
     const sharedPrefix = 'a'.repeat(245)
     const files = [
-      new File(['id,name\\n4,Ada\\n'], sharedPrefix + 'x.csv', { type: 'text/csv' }),
-      new File(['id,name\\n5,Bob\\n'], sharedPrefix + 'y.csv', { type: 'text/csv' }),
+      new File(['id,name\n4,Ada\n'], sharedPrefix + 'x.csv', { type: 'text/csv' }),
+      new File(['id,name\n5,Bob\n'], sharedPrefix + 'y.csv', { type: 'text/csv' }),
     ]
     await act(async () => {
       fireEvent.change(screen.getByLabelText('CSV files to process'), { target: { files } })
