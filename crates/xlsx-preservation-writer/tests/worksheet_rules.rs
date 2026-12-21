@@ -465,7 +465,12 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
 #[test]
 fn merged_duplicate_and_missing_target_cells_are_refused() {
     let merged = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="B2"><v>2</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells>"#;
-    assert_eq!(sheet_refusal(merged, "A1"), ErrorCode::MergedCell);
+    let merged_source = build_workbook(&simple_sheet(merged));
+    let anchor = edit_output(&merged_source, "Data", "A1", CellValue::Number(5.0));
+    let anchor_sheet =
+        String::from_utf8(read_entry_bytes(&anchor.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(anchor_sheet.contains(r#"<c r="A1"><v>5</v></c>"#));
+    assert!(anchor_sheet.contains(r#"<mergeCell ref="A1:B2"/>"#));
     assert_eq!(sheet_refusal(merged, "B2"), ErrorCode::MergedCell);
     // A merged-range target is refused even when no cell element exists for it yet.
     assert_eq!(
