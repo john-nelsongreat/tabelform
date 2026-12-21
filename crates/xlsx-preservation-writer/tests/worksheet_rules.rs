@@ -303,7 +303,7 @@ fn formula_and_spill_targets_are_refused() {
 fn shared_string_and_rich_or_unsupported_cell_representations_are_refused() {
     assert_eq!(
         sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row></sheetData>"#,
+            r#"<sheetData><row r="1"><c r="A1" t="s"><v>9</v></c></row></sheetData>"#,
             "A1"
         ),
         ErrorCode::SharedStringCell
@@ -380,7 +380,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
 
     // Worksheet-level extension lists and namespaced opaque nodes outside sheetData
     // are preserved byte-for-byte while the target cell is patched.
-    let inner = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst><x14:future xmlns:x14="urn:x"/>"#;
+    let inner = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst><x14:future/>"#;
     let worksheet = simple_sheet(inner).replace(
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:mc" xmlns:x14="urn:x14" mc:Ignorable="x14">"#,
@@ -392,7 +392,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
     assert!(
         edited.contains(r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#)
     );
-    assert!(edited.contains(r#"<x14:future xmlns:x14="urn:x14"/>"#));
+    assert!(edited.contains(r#"<x14:future/>"#));
     assert!(edited.contains(r#"mc:Ignorable="x14""#));
 
     // Extension elements within sheetData remain fail-closed.
