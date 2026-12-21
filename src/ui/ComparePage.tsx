@@ -160,8 +160,7 @@ export function ComparePage() {
         <section className={CARD} aria-labelledby="comparison-keys-heading">
           <h2 id="comparison-keys-heading" className="text-lg font-semibold text-ink">Choose matching key columns</h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Pair columns that identify the same record. Add multiple pairs for a composite key. Columns are
-            matched by their selected mapping, not by position.
+            Pair columns that identify the same record. The first named columns are preselected as a suggestion; verify that they identify records correctly. Add multiple pairs for a composite key. Columns are matched by their selected mapping, not by position.
           </p>
           {(leftColumns.length === 0 || rightColumns.length === 0) && <p role="alert" className="mt-3 text-sm text-danger">Each dataset needs at least one named, non-synthetic column to use as a comparison key.</p>}
           <div className="mt-3 flex flex-col gap-3">
