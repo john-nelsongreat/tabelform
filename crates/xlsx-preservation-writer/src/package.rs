@@ -366,17 +366,13 @@ pub fn edit_workbook_cells(
         Some((shared_part.clone(), shared_xml))
     };
 
-    let mut replacements: Vec<(String, Vec<u8>)> = worksheets
+    let mut replacement_refs: Vec<(&str, &[u8])> = worksheets
         .iter()
-        .map(|batch| (batch.sheet.part.clone(), batch.current_xml.clone()))
+        .map(|batch| (batch.sheet.part.as_str(), batch.current_xml.as_slice()))
         .collect();
     if let Some((part, bytes)) = &updated_shared_strings {
-        replacements.push((part.clone(), bytes.clone()));
+        replacement_refs.push((part.as_str(), bytes.as_slice()));
     }
-    let replacement_refs: Vec<(&str, &[u8])> = replacements
-        .iter()
-        .map(|(part, bytes)| (part.as_str(), bytes.as_slice()))
-        .collect();
     let output = zip::rebuild_with_replacements(&archive, &replacement_refs, limits, cancel)?;
 
     let reopened = zip::parse_and_validate(&output, limits, cancel)?;
@@ -726,7 +722,7 @@ fn verify_reopened_batch(
         }
         if let Some((part, expected_bytes)) = changed_parts
             .iter()
-            .find(|(part, _)| *part == before.canonical_name)
+            .find(|(part, _)| *part == before.canonical_name.as_str())
         {
             let patch = WorksheetPatch {
                 new_xml: expected_bytes.to_vec(),
