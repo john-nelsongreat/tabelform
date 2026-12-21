@@ -64,7 +64,7 @@ pub(crate) fn rebuild_with_replacements(
                 ),
             );
         }
-        replacement_by_index[index] = Some(bytes);
+        replacement_by_index[index] = Some(*bytes);
     }
 
     let mut changed_locals: Vec<Option<Vec<u8>>> =
