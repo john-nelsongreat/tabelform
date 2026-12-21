@@ -769,9 +769,10 @@ fn verify_reopened(
         );
     }
 
+    let changed_part_count = if additional_changed.is_some() { 2 } else { 1 };
     Ok(VerifiedOutput {
-        untouched_local_records: original.entries.len().saturating_sub(1 + usize::from(additional_changed.is_some())),
-        untouched_central_records: original.entries.len().saturating_sub(1 + usize::from(additional_changed.is_some())),
+        untouched_local_records: original.entries.len().saturating_sub(changed_part_count),
+        untouched_central_records: original.entries.len().saturating_sub(changed_part_count),
         archive_comment_preserved,
         worksheet_outside_cell: outside,
     })
