@@ -17,10 +17,14 @@ pub(crate) const OFFICE_DOCUMENT_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
 pub(crate) const WORKSHEET_REL: &str =
     "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+pub(crate) const SHARED_STRINGS_REL: &str =
+    "http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings";
 pub(crate) const WORKBOOK_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
 pub(crate) const WORKSHEET_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml";
+pub(crate) const SHARED_STRINGS_CONTENT_TYPE: &str =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml";
 pub(crate) const CONTENT_TYPES_PART: &str = "[content_types].xml";
 pub(crate) const ROOT_RELS_PART: &str = "_rels/.rels";
 
@@ -37,6 +41,7 @@ pub struct SheetInfo {
 pub(crate) struct PackageInfo {
     pub workbook_part: String,
     pub sheets: Vec<SheetInfo>,
+    pub shared_strings_part: Option<String>,
 }
 
 impl PackageInfo {
@@ -255,6 +260,48 @@ pub(crate) fn validate_package(
         }
     }
 
+    let shared_string_relations = workbook_rels
+        .iter()
+        .filter(|relationship| relationship.rel_type == SHARED_STRINGS_REL)
+        .collect::<Vec<_>>();
+    if shared_string_relations.len() > 1 {
+        return err(
+            ErrorCode::OpcValidation,
+            "workbook has multiple sharedStrings relationships",
+        );
+    }
+    let shared_strings_part = if let Some(relation) = shared_string_relations.first() {
+        if relation.external {
+            return err(
+                ErrorCode::OpcValidation,
+                "sharedStrings relationship must not be external",
+            );
+        }
+        let part = resolve_part_target(
+            Some(&workbook_part),
+            &relation.target,
+            "sharedStrings relationship",
+        )?;
+        if archive.entry_by_canonical_name(&part).is_none() {
+            return err(
+                ErrorCode::OpcValidation,
+                format!("sharedStrings relationship points to missing part /{part}"),
+            );
+        }
+        if content_types
+            .for_part(&part)
+            .is_none_or(|content_type| !content_type.eq_ignore_ascii_case(SHARED_STRINGS_CONTENT_TYPE))
+        {
+            return err(
+                ErrorCode::OpcValidation,
+                format!("sharedStrings part /{part} has an unexpected content type"),
+            );
+        }
+        Some(part)
+    } else {
+        None
+    };
+
     let mut sheets = Vec::with_capacity(raw_sheets.len());
     let mut seen_parts = HashSet::new();
     for raw in raw_sheets {
@@ -323,6 +370,7 @@ pub(crate) fn validate_package(
     Ok(PackageInfo {
         workbook_part,
         sheets,
+        shared_strings_part,
     })
 }
 
