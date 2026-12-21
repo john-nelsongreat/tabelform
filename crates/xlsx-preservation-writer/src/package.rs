@@ -308,7 +308,10 @@ pub fn edit_workbook_cells(
         if !seen.insert(key) {
             return err(
                 ErrorCode::InvalidArgument,
-                format!("duplicate cell target in batch: {}!{cell}", request.sheet_name),
+                format!(
+                    "duplicate cell target in batch: {}!{cell}",
+                    request.sheet_name
+                ),
             );
         }
     }
