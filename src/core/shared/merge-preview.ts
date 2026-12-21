@@ -229,7 +229,6 @@ function outputColumns(
   const common: CommonColumn[] = []
   const keyColumns = joinColumns.filter(column => column.sourceSide === 'key')
   for (const column of keyColumns) {
-    const leftColumn = left.view.kinds.find(kind => kind.columnId === column.leftColumnId)
     const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === column.leftColumnId)
     const original = left.view.columns[leftIndex] ?? column.name
     const occurrence = left.view.kinds[leftIndex] === undefined ? 1 : (left.view.columns.slice(0, leftIndex + 1).filter(name => name === original).length)
@@ -242,7 +241,6 @@ function outputColumns(
       leftColumnId: column.leftColumnId,
       rightColumnId: column.rightColumnId,
     })
-    void leftColumn
   }
 
   const rightByKey = new Map<string, { id: string; index: number; name: string; occurrence: number }>()
@@ -253,6 +251,7 @@ function outputColumns(
     rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, occurrence })
   })
 
+  let conflictingRenames = false
   left.view.kinds.forEach((kind, index) => {
     if (keyIdsLeft.has(kind.columnId)) return
     const name = left.view.columns[index] ?? ''
@@ -262,6 +261,7 @@ function outputColumns(
     if (match !== undefined) {
       const rightRename = renameFor('right', match.id)
       if (leftRename !== undefined && rightRename !== undefined && leftRename.trim() !== rightRename.trim()) {
+        conflictingRenames = true
         return
       }
       const id = 'merge-both-' + kind.columnId + '-' + match.id
@@ -297,6 +297,8 @@ function outputColumns(
       })
     }
   })
+
+  if (conflictingRenames) return fail('conflicting-column-renames', 'A shared column has different rename values on the left and right. Use the same output name for both sides.')
 
   for (const item of rightByKey.values()) {
     const rename = renameFor('right', item.id)
@@ -353,7 +355,7 @@ function prepareMerge(
   }
 
   const projected = outputColumns(left, right, joinAnalysis.columns, options)
-  if (!projected.ok && 'ok' in projected) return projected
+  if ('ok' in projected) return projected
   const columns = projected.columns
   const common = projected.common
   const conflictSamples: MergeConflictSample[] = []
