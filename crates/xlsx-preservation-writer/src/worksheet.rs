@@ -1765,6 +1765,39 @@ fn expand_created_row_span(xml: &[u8], row: u32, cell_span: &Range<usize>) -> Re
     Ok(opening_start..closing_end)
 }
 
+fn expand_created_sheet_data_span(
+    xml: &[u8],
+    row: u32,
+    cell_span: &Range<usize>,
+) -> Result<Range<usize>> {
+    let row_span = expand_created_row_span(xml, row, cell_span)?;
+    let opening = b"<sheetData>";
+    let opening_start = xml[..row_span.start]
+        .windows(opening.len())
+        .rposition(|window| window == opening)
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "created sheetData opening tag was not found",
+            )
+        })?;
+    if opening_start + opening.len() != row_span.start {
+        return err(
+            ErrorCode::ReopenValidation,
+            "created sheetData contains unexpected bytes before its row",
+        );
+    }
+    let closing = b"</sheetData>";
+    let closing_end = row_span.end + closing.len();
+    if xml.get(row_span.end..closing_end) != Some(closing.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            "created sheetData contains unexpected bytes after its row",
+        );
+    }
+    Ok(opening_start..closing_end)
+}
+
 pub(crate) fn verify_batch_patch(
     original_xml: &[u8],
     patched_xml: &[u8],
@@ -1798,7 +1831,16 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
-        let patched_span = if original.row_inserted {
+        let patched_span = if original.sheet_data_replaced {
+            if created_row.is_some() {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may create at most one missing row",
+                );
+            }
+            created_row = Some(parsed_ref.row);
+            expand_created_sheet_data_span(patched_xml, parsed_ref.row, &patched.span)?
+        } else if original.row_inserted {
             if created_row.is_some() {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
