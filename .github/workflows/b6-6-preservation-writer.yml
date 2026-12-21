@@ -277,6 +277,22 @@ jobs:
             --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
             --output-dir "$EVIDENCE/corpus" \
             --report "$EVIDENCE/corpus-report.json" | tee "$EVIDENCE/corpus-summary.json"
+          python - "$EVIDENCE/corpus-report.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          print("Public workbook per-file preserve/refuse outcomes:")
+          for item in report.get("results", []):
+              inspect = item.get("inspect", {}).get("result") or {}
+              edit = item.get("edit", {}).get("result") or {}
+              print(
+                  f"{item.get('id')} | {item.get('outcome', 'failed')} | "
+                  f"inspect={inspect.get('code', 'ok')} | "
+                  f"edit={edit.get('code', 'not-attempted')}"
+              )
+          PY
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
