@@ -780,7 +780,7 @@ PR #106 merged into main as `d25cc3bdf997fa57d9dfcdfa209a7c1d235c99db`. Exact-he
 The implementation adds a deterministic core comparison engine and dedicated Compare workspace with explicit single/composite key mapping, duplicate/missing-key ambiguity handling, schema/cell differences, bounded samples and source-row references. No source dataset is mutated. Owner verification is deferred to the combined Batch 8 walkthrough.
 
 ### B8.4 — Implement dataset append/union
-[x] **COMPLETE — MERGED AND EXACT-HEAD VERIFIED**
+[P] **IMPLEMENTED AND MERGED — AWAITING COMBINED BATCH OWNER WALKTHROUGH**
 
 PR #108 merged to main as `fe89d79b57dff0f0272d1699c334dbe69b536219`. The append engine accepts validated CSV or Excel SharedDatasetView inputs, requires an explicit mapping or exclusion for every source column, rejects incompatible logical kinds, supports fill-empty or reject behavior for missing columns, caps input at 20 datasets and output width at 100,000 columns, keeps the 500,000-row ceiling, and rejects projected output above 10,000,000 cells before materialization. Column projection uses indexed mappings. It creates immutable output rows and per-row source lineage, including Excel workbook/worksheet identity where present.
 
@@ -789,20 +789,20 @@ The CSV workspace parses through the compute Worker with stale-request protectio
 Final exact-head CI run `50704720426` passed on head `0ec414a84c6de0810db570a97002b7dc278ba5e4`, including typecheck, lint, unit tests, build, security/scope checks, Chromium E2E and independent 500,000-row XLSX verification. Earlier Codex findings on parser-warning visibility, wide mapping controls and redundant row copies were addressed before merge. Owner walkthrough remains part of combined Batch 8 acceptance.
 
 ### B8.5 — Implement relational joins
-[x] **COMPLETE — MERGED AND EXACT-HEAD CI VERIFIED**
+[P] **IMPLEMENTED AND MERGED — AWAITING COMBINED BATCH OWNER WALKTHROUGH**
 
 PR #110 merged to main as `b5c8ebddc0a155e1537f79c96cad713cd1fcc1e7`. Final exact-head CI run `50706594689` passed on head `876817aa10ea97923292c9e924d97e2251df8094`, including typecheck, lint, unit tests, build, security/scope checks, Chromium E2E and XLSX compatibility checks. The earlier Codex review on code head `c85a476` completed with no findings; a follow-up review of the final test-only correction commit was requested and remained in progress at merge time.
 
-The parser-neutral core implements inner, left, right and full outer joins with 1–16 composite key pairs, exact matching by default and explicit trim/case-insensitive normalization. Blank keys never match. Duplicate keys expand to all matching pairs and cardinality is analyzed before execution; limits are 500,000 rows, 100,000 columns and 10,000,000 cells. The Join workspace is registered at `/join`, linked from empty and populated Cleaning workspaces, worker-imports two CSV files with independent UTF-8/Windows-1252/ISO-8859-1 decoding, supports composite keys and searchable rename controls, surfaces parser warnings, and provides cardinality/schema preview plus joined CSV and lineage JSON downloads. Core lineage preserves Excel worksheet identity.
+The parser-neutral core implements inner, left, right and full outer joins with 1–16 composite key pairs, exact matching by default and explicit trim/case-insensitive normalization. Blank keys never match. Duplicate keys expand to all matching pairs and cardinality is analyzed before execution; limits are 500,000 rows, 100,000 columns and 10,000,000 cells. The Join workspace is registered at `/join`, linked from empty and populated Cleaning workspaces, worker-imports two CSV files with independent UTF-8/Windows-1252/ISO-8859-1 decoding, supports composite keys and searchable rename controls, surfaces parser warnings, and provides cardinality/schema preview plus joined CSV and lineage JSON downloads. Core lineage preserves Excel worksheet identity. Automated implementation and exact-head CI are complete; owner acceptance remains pending in the combined Batch 8 walkthrough.
 
 ### B8.6 — Build merge preview and conflict resolution UI
-[x] **COMPLETE — MERGED TO MAIN; EXACT-HEAD CI VERIFIED**
+[P] **IMPLEMENTED AND MERGED — AWAITING COMBINED BATCH OWNER WALKTHROUGH**
 
 B8.6 is merged through PR #112 at `d3ef26c8605683d869b2d5f298c1e58a672091b5`. Exact-head CI run `50756195029` passed on the final implementation head, including typecheck, lint, unit tests, build, browser end-to-end coverage and XLSX verification. Review findings were addressed and all review threads resolved.
 
 The one-to-one merge engine uses explicit composite keys, B8.5 normalization, duplicate-key blocking, explicit value-conflict and unmatched-row policies, rename/suffix handling, immutable preview and explicit confirmation. The /merge workspace is Worker-backed and produces a new derived dataset with left/right row lineage and source workbook/worksheet metadata. Raw header identity and occurrence are preserved separately from display labels; fallback identities, source-column indexes and rename lookups are precomputed to keep schema construction linear. Duplicate sample truncation is reported whenever either group or row references exceed the sample limit.
 
-Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. **B8.6: CLOSED — MERGED AND CI VERIFIED.**
+Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. Automated implementation and exact-head CI are complete; owner acceptance remains pending in the combined Batch 8 walkthrough.
 
 ### B8.7 — Implement multi-file batch processing
 [P] **IMPLEMENTED AND MERGED — REVIEW FOLLOW-UP COMPLETE; AWAITING COMBINED BATCH OWNER WALKTHROUGH**
@@ -813,13 +813,13 @@ The new `preflightRecipeBatch` validates every selected file before any transfor
 
 Project persistence is optional and explicit. `addBatchProcessedDatasets` saves successful output snapshots and recipe provenance in one IndexedDB transaction. A transaction failure commits no subset; original project datasets and source files are not overwritten. Failed files are excluded from the save.
 
-Added core orchestration tests, atomic repository transaction tests, React workspace tests, route/recipe-link tests and a Chromium ZIP workflow. Prior stacked-branch checks exposed and fixed TypeScript, lint, retry-state synchronization, delimiter preservation, output-size bounding and filename-limit issues. The UI test verifies saved dataset registration; atomic snapshot persistence is covered by the core repository tests because the jsdom fake-IndexedDB harness does not preserve Blob payloads when reading them back. A fresh exact-head CI run is being triggered on this clean main-based branch.
+Added core orchestration tests, atomic repository transaction tests, React workspace tests, route/recipe-link tests and a Chromium ZIP workflow. Prior stacked-branch checks exposed and fixed TypeScript, lint, retry-state synchronization, delimiter preservation, output-size bounding and filename-limit issues. The UI test verifies saved dataset registration; atomic snapshot persistence is covered by the core repository tests because the jsdom fake-IndexedDB harness does not preserve Blob payloads when reading them back. PR #116 subsequently corrected the order-sensitive batch replay assertion and merged as `c70807ad1a1201d12dafbf7df07cca898ba54114`. PR #124 addressed the exact-head Codex P2 export-allocation finding and merged as `51a8e87faa2af0e24f94943a49ea1b1be6a15931`; its exact-head CI and B6.6 writer workflow passed, and Codex review found no major issues. B8.7 implementation and review follow-up are complete; only combined owner walkthrough remains.
 
 Boundary and acceptance plan: `docs/verification/B8.7-MULTI-FILE-BATCH-BOUNDARY.md`.
 
 **Batch 7 closure (2026-12-21):** Owner accepted Batch 7 after the actual Chromium walkthrough. B7.1–B7.7 and integrated scenarios A–D passed. Report and 55 evidence files are published at `docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md` and `docs/verification/batch-7-owner-walkthrough/`; manifest verification: 54 entries, zero mismatches. Acceptance evidence commit: `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`. The monolithic Vitest/jsdom navigation issue remains documented as an environment limitation; targeted Batch 7 tests passed 81/81. **Batch 7: CLOSED — OWNER ACCEPTED.**
 
-**Batch 8 start (2026-12-21):** Batch 8 is the active implementation workstream. B8.1–B8.7 implementation is merged; complete the B8.7 review follow-up and combined owner walkthrough. Continue B6.6 non-device compatibility engineering in parallel rather than deferring it. The B6.6 writer remains isolated and production write-back disabled until all compatibility, independent verification, desktop/device evidence and owner-approval gates pass.
+**Batch 8 status (2026-12-21):** B8.1–B8.7 implementation and B8.7 review follow-ups (PRs #116 and #124) are merged. Exact-head automated verification is recorded for every task. The only Batch 8 exit item is the combined owner walkthrough documented in `docs/verification/BATCH-8-OWNER-WALKTHROUGH-CHECKLIST.md`; do not mark any B8 task owner-verified or close Batch 8 until the owner accepts that walkthrough. Continue B6.6 non-device compatibility engineering in parallel. The B6.6 writer remains isolated and production write-back disabled until all compatibility, independent verification, desktop/device evidence and owner-approval gates pass.
 
 **Batch exit criteria:** Users can compare, append, join and batch-process datasets with transparent previews and provenance.
 
