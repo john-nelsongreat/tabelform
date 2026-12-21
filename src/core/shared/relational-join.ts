@@ -87,6 +87,7 @@ export interface JoinAnalysisSuccess {
   summary: JoinSummary
   columns: readonly JoinOutputColumn[]
   duplicateKeySamples: readonly JoinDuplicateKeySample[]
+  duplicateKeySamplesTruncated: boolean
 }
 
 export interface JoinFailure {
@@ -487,6 +488,7 @@ function prepareJoin(
       rightColumnId: column.rightColumnId,
     })),
     duplicateKeySamples,
+    duplicateKeySamplesTruncated: duplicateKeyGroups > duplicateKeySamples.length,
     left,
     right,
     leftKeyIndexes,
@@ -509,6 +511,7 @@ export function analyzeJoin(
     summary: prepared.summary,
     columns: prepared.columns,
     duplicateKeySamples: prepared.duplicateKeySamples,
+    duplicateKeySamplesTruncated: prepared.duplicateKeySamplesTruncated,
   }
 }
 
