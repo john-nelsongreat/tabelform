@@ -238,9 +238,10 @@ function outputColumns(
 
   const columns: MergeOutputColumn[] = []
   const common: CommonColumn[] = []
+  const leftIndexById = new Map(left.view.kinds.map((kind, index) => [kind.columnId, index]))
   const keyColumns = joinColumns.filter(column => column.sourceSide === 'key')
   for (const column of keyColumns) {
-    const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === column.leftColumnId)
+    const leftIndex = leftIndexById.get(column.leftColumnId ?? '') ?? -1
     const occurrence = (leftIdentities[leftIndex] ?? { name: '', occurrence: 1 }).occurrence
     columns.push({
       id: 'merge-key-' + columns.length,
