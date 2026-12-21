@@ -31,7 +31,7 @@ type RawNode =
 
 type TypedNode =
   | { kind: 'literal'; value: ExpressionValue; valueType: ValueType }
-  | { kind: 'column'; index: number; dataType: ExpressionDataType }
+  | { kind: 'column'; index: number; dataType: ExpressionDataType; valueType: ExpressionDataType }
   | { kind: 'unary'; operator: '-' | '+' | 'NOT'; operand: TypedNode; valueType: ValueType }
   | { kind: 'binary'; operator: string; left: TypedNode; right: TypedNode; valueType: ValueType }
   | { kind: 'call'; name: string; args: TypedNode[]; valueType: ValueType }
@@ -259,7 +259,7 @@ function typecheck(
     if (index < 0) throw new ExpressionFailure('unknown-column', 'Column "' + columnName + '" occurrence ' + occurrence + ' does not exist.', node.position)
     const column = columns[index]!
     dependencies.set(column.id, { columnId: column.id, name: column.name, occurrence: column.occurrence })
-    return { kind: 'column', index, dataType: column.dataType }
+    return { kind: 'column', index, dataType: column.dataType, valueType: column.dataType }
   }
   const count = args.length
   const requireCount = (minimum: number, maximum = minimum) => {
