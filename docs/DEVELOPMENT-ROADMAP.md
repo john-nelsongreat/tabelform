@@ -805,9 +805,9 @@ The one-to-one merge engine uses explicit composite keys, B8.5 normalization, du
 Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. **B8.6: CLOSED — MERGED AND CI VERIFIED.**
 
 ### B8.7 — Implement multi-file batch processing
-[~] **IMPLEMENTATION COMPLETE — CLEAN MAIN-BASED BRANCH; FINAL EXACT-HEAD CI/REVIEW IN PROGRESS**
+[P] **IMPLEMENTED AND MERGED — REVIEW FOLLOW-UP COMPLETE; AWAITING COMBINED BATCH OWNER WALKTHROUGH**
 
-Branch `batch8-7-multi-file-batch-processing-v2` has been rebuilt directly on the merged main commit after PR #112 closed, so the B8.7 comparison no longer carries duplicated B8.6 changes. The saved Recipe schema and replay compatibility engine are CSV-specific, so B8.7 runs saved CSV recipes across multiple CSV files; Excel worksheet operations remain a separate workflow and are not silently routed through CSV replay.
+PR #113 merged B8.7 into main as `b20dc7b3e00e1117bf3ff897f780ac03bb9c87fb`. Exact-head ordinary CI run `50758694310` passed on implementation head `ca5049503679a1fcd64e842ea3d7cb961f04f869`. The exact-head Codex P2 export-allocation finding was addressed in PR #124, merged as `51a8e87faa2af0e24f94943a49ea1b1be6a15931`; exact-head ordinary CI run `50810884640` and B6.6 writer workflow run `50810884660` both passed, and Codex review of `90893df5c4` found no major issues. The no-ceiling CSV path skips redundant UTF-8 byte counting; the configured `maxBytes` path retains incremental UTF-8 enforcement. The saved Recipe schema and replay compatibility engine are CSV-specific, so B8.7 runs saved CSV recipes across multiple CSV files; Excel worksheet operations remain a separate workflow and are not silently routed through CSV replay.
 
 The new `preflightRecipeBatch` validates every selected file before any transformations start. `runRecipeBatch` re-imports and revalidates compatible files, then processes them sequentially through the compute Worker. Each file has independent status, warnings and errors. The UI supports progress, cooperative cancellation at file boundaries, resuming unfinished work, retrying only failed/import-failed files, and a ZIP of successful CSV outputs plus a per-file manifest. Limits: 20 files, 50 MiB per file, 250 MiB combined input and 250 MiB combined output.
 
