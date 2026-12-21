@@ -21,8 +21,8 @@ test.describe('B8.4 dataset append/union', () => {
     await page.getByRole('button', { name: 'Preview append' }).click()
 
     await expect(page.getByRole('heading', { name: 'Append preview' })).toBeVisible()
-    await expect(page.getByText('baseline.csv', { exact: true })).toBeVisible()
-    await expect(page.getByText('new.csv', { exact: true })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'baseline.csv' })).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'new.csv' })).toBeVisible()
     await expect(page.getByText('North', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Download combined CSV' })).toBeEnabled()
     const downloadPromise = page.waitForEvent('download')
