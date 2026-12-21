@@ -315,8 +315,10 @@ export function compareDatasets(
     }
   }
 
-  const leftColumnsByKey = new Map(left.columns.map((column, index) => [columnKey(column), { column, index }]))
-  const rightColumnsByKey = new Map(right.columns.map((column, index) => [columnKey(column), { column, index }]))
+  const leftColumnsByKey = new Map<string, { column: Column; index: number }>()
+  const rightColumnsByKey = new Map<string, { column: Column; index: number }>()
+  left.columns.forEach((column, index) => leftColumnsByKey.set(columnKey(column), { column, index }))
+  right.columns.forEach((column, index) => rightColumnsByKey.set(columnKey(column), { column, index }))
   const commonColumns: CommonColumn[] = []
   const removedColumns: ComparisonColumnSummary[] = []
   const addedColumns: ComparisonColumnSummary[] = []
