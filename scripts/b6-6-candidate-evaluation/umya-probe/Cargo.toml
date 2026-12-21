@@ -1,0 +1,10 @@
+[package]
+name = "b66-umya-compatibility-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+description = "Isolated B6.6 research-only probe for umya-spreadsheet; never linked to production."
+
+[dependencies]
+umya-spreadsheet = "=3.1.1"
