@@ -1960,10 +1960,17 @@ fn expand_replaced_row_span(
                 "replaced row attributes are not valid UTF-8",
             )
         })?;
-    let expected_row = row.to_string();
-    if !row_has_only_reference_and_spans(attributes)
-        || find_attr_owned(attributes, "r")?.as_deref() != Some(expected_row.as_str())
-    {
+    let parsed_row = find_attr_owned(attributes, "r")?
+        .as_deref()
+        .map(parse_row_index)
+        .transpose()
+        .map_err(|_| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced row has an invalid row reference",
+            )
+        })?;
+    if !row_has_only_reference_and_spans(attributes) || parsed_row != Some(row) {
         return err(
             ErrorCode::ReopenValidation,
             "replaced row attributes differ from the validated source row",
@@ -2923,4 +2930,22 @@ mod tests {
         let output = String::from_utf8(patch.new_xml).unwrap();
         assert!(output.contains(r#"<r><t>rich</t></r>"#));
     }
+    #[test]
+    fn accepts_zero_padded_row_index_in_replaced_row_verification() {
+        let xml = b"<row r=\"01\"><c r=\"A1\"><v>1</v></c></row>";
+        let cell_start = xml
+            .windows(b"<c r=\"A1\">".len())
+            .position(|window| window == b"<c r=\"A1\">")
+            .unwrap();
+        let cell_end = xml[cell_start..]
+            .windows(b"</c>".len())
+            .position(|window| window == b"</c>")
+            .map(|offset| cell_start + offset + b"</c>".len())
+            .unwrap();
+        let cell_span = cell_start..cell_end;
+
+        assert!(expand_replaced_row_span(xml, 1, &cell_span, b"<row r=\"01\"/>").is_ok());
+        assert!(expand_replaced_row_span(xml, 2, &cell_span, b"<row r=\"01\"/>").is_err());
+    }
+
 }
