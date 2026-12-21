@@ -798,7 +798,6 @@ fn batch_shared_string_edits_decrement_repeated_and_distinct_indices_atomically(
             entries,
             "xl/_rels/workbook.xml.rels",
             r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>"#,
-
         );
         common::patch_content_types(entries, |xml| {
             xml.replace(
@@ -816,18 +815,32 @@ fn batch_shared_string_edits_decrement_repeated_and_distinct_indices_atomically(
 
     let original = source.clone();
     let requests = [
-        EditRequest::new("Data", "A1", CellValue::Text("first replacement".to_owned())),
-        EditRequest::new("Data", "B1", CellValue::Text("second replacement".to_owned())),
-        EditRequest::new("Data", "C1", CellValue::Text("third replacement".to_owned())),
+        EditRequest::new(
+            "Data",
+            "A1",
+            CellValue::Text("first replacement".to_owned()),
+        ),
+        EditRequest::new(
+            "Data",
+            "B1",
+            CellValue::Text("second replacement".to_owned()),
+        ),
+        EditRequest::new(
+            "Data",
+            "C1",
+            CellValue::Text("third replacement".to_owned()),
+        ),
     ];
     let output = edit_workbook_cells(&source, &requests, &Limits::default(), &NeverCancelled)
         .expect("atomic multi-cell shared-string edit");
 
     assert_eq!(source, original, "batch shared-string edit mutated source");
     assert_eq!(output.reports.len(), 3);
-    assert!(output.reports.iter().all(|report| {
-        report.shared_strings_part.as_deref() == Some("xl/sharedstrings.xml")
-    }));
+    assert!(
+        output.reports.iter().all(|report| {
+            report.shared_strings_part.as_deref() == Some("xl/sharedstrings.xml")
+        })
+    );
 
     let worksheet =
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
