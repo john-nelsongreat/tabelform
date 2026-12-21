@@ -161,6 +161,35 @@ pub(crate) fn canonical_cell_ref(raw: &str) -> Result<String> {
     Ok(parse_cell_ref(raw)?.canonical())
 }
 
+fn row_has_only_reference_and_spans(attrs_raw: &str) -> bool {
+    let mut remaining = attrs_raw.trim();
+    while !remaining.is_empty() {
+        let name_end = remaining
+            .find(|character: char| character.is_whitespace() || character == '=')
+            .unwrap_or(remaining.len());
+        let name = &remaining[..name_end];
+        if name != "r" && name != "spans" {
+            return false;
+        }
+        remaining = remaining[name_end..].trim_start();
+        let Some(after_equals) = remaining.strip_prefix('=') else {
+            return false;
+        };
+        remaining = after_equals.trim_start();
+        let Some(quote) = remaining.chars().next() else {
+            return false;
+        };
+        if quote != '"' && quote != '\'' {
+            return false;
+        }
+        let Some(value_end) = remaining[quote.len_utf8()..].find(quote) else {
+            return false;
+        };
+        remaining = remaining[quote.len_utf8() + value_end + quote.len_utf8()..].trim_start();
+    }
+    true
+}
+
 fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
@@ -787,10 +816,13 @@ impl Analyzer {
                         );
                     }
                     if self_closing {
-                        if row_style || custom_format {
+                        if !row_has_only_reference_and_spans(attrs_raw)
+                            || row_style
+                            || custom_format
+                        {
                             return err(
                                 ErrorCode::UnsupportedWorksheet,
-                                "cannot insert a target cell into a self-closing row with explicit row formatting",
+                                "cannot insert a target cell into a self-closing row with unsupported attributes or formatting",
                             );
                         }
                         if let Some(spans) = find_attr_owned(attrs_raw, "spans")? {
