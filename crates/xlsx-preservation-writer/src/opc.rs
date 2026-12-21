@@ -112,6 +112,37 @@ fn blocked_part_name(canonical: &str) -> bool {
         || canonical.starts_with("activex/")
 }
 
+fn is_pivot_content_type(content_type: &str) -> bool {
+    let lower = content_type.to_ascii_lowercase();
+    lower.contains("pivottable") || lower.contains("pivotcache")
+}
+
+/// Refuse edits to workbooks with pivot tables or pivot caches until the writer
+/// can update pivot source/cache semantics and prove an independent reopen.
+pub(crate) fn reject_pivot_workbook_edits(
+    archive: &ParsedArchive<'_>,
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<()> {
+    let content_types = read_content_types(archive, limits, cancel)?;
+    for entry in &archive.entries {
+        check_cancel(cancel)?;
+        if content_types
+            .for_part(&entry.canonical_name)
+            .is_some_and(is_pivot_content_type)
+        {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!(
+                    "workbooks containing pivot-table or pivot-cache parts are not editable safely: {:?}",
+                    entry.name_str
+                ),
+            );
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_package(
     archive: &ParsedArchive<'_>,
     limits: &Limits,
@@ -1155,4 +1186,25 @@ fn resolve_part_target(source_part: Option<&str>, target: &str, context: &str) -
 #[allow(dead_code)]
 fn _entry_name(entry: &CentralEntry) -> &str {
     &entry.name_str
+}
+
+#[cfg(test)]
+mod pivot_content_type_tests {
+    use super::is_pivot_content_type;
+
+    #[test]
+    fn identifies_pivot_table_and_cache_content_types_case_insensitively() {
+        assert!(is_pivot_content_type(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"
+        ));
+        assert!(is_pivot_content_type(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"
+        ));
+        assert!(is_pivot_content_type(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml"
+        ));
+        assert!(!is_pivot_content_type(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+        ));
+    }
 }
