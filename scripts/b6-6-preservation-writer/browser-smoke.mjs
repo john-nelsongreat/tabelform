@@ -77,6 +77,10 @@ const routes = new Map([
     '/worker.mjs',
     join(process.cwd(), 'scripts/b6-6-preservation-writer/browser-worker.mjs')
   ],
+  [
+    '/production-worker.mjs',
+    join(process.cwd(), 'src/worker/existing-workbook-writer.worker.mjs')
+  ],
   ...fixtures.map((entry) => [
     `/fixtures/${basename(entry.path)}`,
     join(resolve(fixturesDir), basename(entry.path))
@@ -476,6 +480,93 @@ try {
             check(false, `batch reopened summary invalid: ${String(error)}`);
           }
           results.outputs['batch-multicell'] = toBase64(batchResponse.output);
+        }
+
+        // Exercise the production adapter Worker entry with the same request.
+        // Byte-for-byte equality with the harness Worker output, plus the independent
+        // OpenPyXL verifier below, proves the app Worker uses the same validated path.
+        const productionWorker = new Worker('/production-worker.mjs', { type: 'module' });
+        try {
+          const productionReady = await new Promise((resolve, reject) => {
+            const timer = setTimeout(() => reject(new Error('production adapter Worker init timeout')), 30000);
+            productionWorker.onmessage = (event) => {
+              if (event.data?.type !== 'ready') return;
+              clearTimeout(timer);
+              resolve(event.data);
+            };
+            productionWorker.onerror = (event) => {
+              clearTimeout(timer);
+              reject(new Error(event.message || 'production adapter Worker failed'));
+            };
+            productionWorker.postMessage({
+              type: 'init',
+              wasmModuleUrl: '/pkg/preservation_writer.js'
+            });
+          });
+          check(productionReady.ok === true, 'production adapter Worker did not initialize');
+
+          if (productionReady.ok === true) {
+            const productionSource = featureBytes.slice();
+            const productionResponse = await new Promise((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error('production adapter edit timeout')), 180000);
+              productionWorker.onmessage = (event) => {
+                if (event.data?.type !== 'editResult') return;
+                clearTimeout(timer);
+                resolve(event.data);
+              };
+              productionWorker.onerror = (event) => {
+                clearTimeout(timer);
+                reject(new Error(event.message || 'production adapter edit failed'));
+              };
+              productionWorker.postMessage(
+                {
+                  type: 'editCells',
+                  id: 1,
+                  bytes: productionSource.buffer,
+                  edits: batchEdits
+                },
+                [productionSource.buffer]
+              );
+            });
+            check(productionResponse.ok === true, `production adapter edit failed: ${productionResponse.message ?? ''}`);
+            if (productionResponse.ok === true) {
+              const productionBytes = new Uint8Array(productionResponse.bytes);
+              const productionHash = await sha256Hex(productionBytes);
+              check(
+                productionResponse.sourceBytes === featureBytes.byteLength,
+                'production adapter source byte count mismatch'
+              );
+              check(
+                productionResponse.outputBytes === productionBytes.byteLength,
+                'production adapter output byte count mismatch'
+              );
+              check(
+                productionResponse.editCount === batchEdits.length,
+                'production adapter edit count mismatch'
+              );
+              check(
+                productionResponse.reopened?.ok === true,
+                `production adapter output did not reopen: ${JSON.stringify(productionResponse.reopened)}`
+              );
+              check(
+                productionHash === results.batchEdit.outputSha256,
+                'production adapter output differs from the independently verified browser Worker output'
+              );
+              results.productionAdapter = {
+                ok: true,
+                sourceBytes: productionResponse.sourceBytes,
+                outputBytes: productionResponse.outputBytes,
+                editCount: productionResponse.editCount,
+                outputSha256: productionHash,
+                reopened: productionResponse.reopened
+              };
+            }
+          }
+        } catch (error) {
+          check(false, `production adapter Worker failed: ${String(error?.message || error)}`);
+          results.productionAdapter = { ok: false, error: String(error?.message || error) };
+        } finally {
+          productionWorker.terminate();
         }
 
         // Cancellation through the WASM cancel flag must fail closed and clear cleanly.
