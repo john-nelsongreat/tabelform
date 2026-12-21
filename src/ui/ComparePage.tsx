@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent } from 'react'
 
 import { compareDatasets, type ComparisonKeyMapping, type DatasetComparisonResult, type KeyNormalization } from '../core/compare/compare-datasets.ts'
 import { importCsv } from '../core/import/import-csv.ts'
@@ -38,26 +38,6 @@ export function ComparePage() {
   const leftColumns = selectableColumns(left?.dataset ?? null)
   const rightColumns = selectableColumns(right?.dataset ?? null)
 
-  useEffect(() => {
-    if (left === null || right === null) return
-    const availableLeftColumns = selectableColumns(left.dataset)
-    const availableRightColumns = selectableColumns(right.dataset)
-    setKeyMappings((current) => {
-      const valid = current.filter((mapping, index) => (
-        availableLeftColumns.some((column) => column.id === mapping.leftColumnId)
-        && availableRightColumns.some((column) => column.id === mapping.rightColumnId)
-        && current.findIndex((other) => other.leftColumnId === mapping.leftColumnId) === index
-        && current.findIndex((other) => other.rightColumnId === mapping.rightColumnId) === index
-      ))
-      if (valid.length > 0) return valid
-      const leftKey = availableLeftColumns[0]
-      const rightKey = availableRightColumns[0]
-      return leftKey === undefined || rightKey === undefined
-        ? []
-        : [{ leftColumnId: leftKey.id, rightColumnId: rightKey.id }]
-    })
-  }, [left, right])
-
   async function loadFile(side: 'left' | 'right', event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
@@ -76,8 +56,21 @@ export function ComparePage() {
         return
       }
       const loaded = { name: file.name, dataset: imported.dataset }
-      if (side === 'left') setLeft(loaded)
-      else setRight(loaded)
+      if (side === 'left') {
+        setLeft(loaded)
+        if (right !== null) {
+          const leftKey = selectableColumns(loaded.dataset)[0]
+          const rightKey = selectableColumns(right.dataset)[0]
+          if (leftKey !== undefined && rightKey !== undefined) setKeyMappings([{ leftColumnId: leftKey.id, rightColumnId: rightKey.id }])
+        }
+      } else {
+        setRight(loaded)
+        if (left !== null) {
+          const leftKey = selectableColumns(left.dataset)[0]
+          const rightKey = selectableColumns(loaded.dataset)[0]
+          if (leftKey !== undefined && rightKey !== undefined) setKeyMappings([{ leftColumnId: leftKey.id, rightColumnId: rightKey.id }])
+        }
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
     } finally {
