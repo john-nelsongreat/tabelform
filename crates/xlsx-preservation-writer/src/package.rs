@@ -276,6 +276,63 @@ pub fn edit_workbook_cell(
     })
 }
 
+/// A validated, externally atomic batch of existing-workbook cell edits.
+///
+/// Each edit is run through the same full ZIP/OPC validation and reopen checks as
+/// the single-cell operation. Intermediate byte buffers remain private to this
+/// function; callers receive output only after every edit succeeds. The input
+/// workbook is never mutated.
+#[derive(Clone, Debug)]
+pub struct BatchEditOutput {
+    pub bytes: Vec<u8>,
+    pub reports: Vec<EditReport>,
+}
+
+pub fn edit_workbook_cells(
+    source: &[u8],
+    requests: &[EditRequest],
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<BatchEditOutput> {
+    limits.check_input(source.len(), cancel)?;
+    if requests.is_empty() {
+        return err(
+            ErrorCode::InvalidArgument,
+            "batch edit requires at least one cell request",
+        );
+    }
+
+    let mut seen = std::collections::HashSet::with_capacity(requests.len());
+    for request in requests {
+        let cell = worksheet::canonical_cell_ref(&request.cell_ref)?;
+        let key = (request.sheet_name.to_lowercase(), cell.clone());
+        if !seen.insert(key) {
+            return err(
+                ErrorCode::InvalidArgument,
+                format!(
+                    "duplicate cell target in batch: {}!{cell}",
+                    request.sheet_name
+                ),
+            );
+        }
+    }
+
+    let mut current = source.to_vec();
+    let mut reports = Vec::with_capacity(requests.len());
+    for request in requests {
+        check_cancel(cancel)?;
+        let output = edit_workbook_cell(&current, request, limits, cancel)?;
+        current = output.bytes;
+        reports.push(output.report);
+    }
+
+    check_cancel(cancel)?;
+    Ok(BatchEditOutput {
+        bytes: current,
+        reports,
+    })
+}
+
 pub fn edit_workbook_cell_file(
     source_path: &Path,
     output_path: &Path,

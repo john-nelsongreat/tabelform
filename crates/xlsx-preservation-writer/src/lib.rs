@@ -19,8 +19,9 @@ pub use cancel::{AtomicCancellation, Cancellation, NeverCancelled};
 pub use error::{ErrorCode, PreservationError, Result};
 pub use limits::Limits;
 pub use package::{
-    EditOutput, EditReport, EditRequest, SheetSummary, WorkbookSummary, edit_workbook_cell,
-    edit_workbook_cell_file, inspect_workbook, inspect_workbook_file,
+    BatchEditOutput, EditOutput, EditReport, EditRequest, SheetSummary, WorkbookSummary,
+    edit_workbook_cell, edit_workbook_cell_file, edit_workbook_cells, inspect_workbook,
+    inspect_workbook_file,
 };
 pub use worksheet::CellValue;
 
@@ -31,7 +32,8 @@ mod wasm {
     use wasm_bindgen::prelude::*;
 
     use crate::{
-        CellValue, EditRequest, Limits, NeverCancelled, edit_workbook_cell, inspect_workbook,
+        CellValue, EditRequest, Limits, NeverCancelled, edit_workbook_cell, edit_workbook_cells,
+        inspect_workbook,
     };
 
     static CANCEL_FLAG: AtomicBool = AtomicBool::new(false);
@@ -62,6 +64,37 @@ mod wasm {
         let cancel = || CANCEL_FLAG.load(Ordering::SeqCst);
         let output =
             edit_workbook_cell(bytes, &request, &Limits::default(), &cancel).map_err(js_error)?;
+        Ok(output.bytes)
+    }
+
+    /// Applies a list of edits to a workbook and returns bytes only when all edits validate.
+    /// The four arrays are positional and must have identical lengths.
+    #[wasm_bindgen(js_name = preserveEditCells)]
+    pub fn preserve_edit_cells(
+        bytes: &[u8],
+        sheets: Vec<String>,
+        cells: Vec<String>,
+        value_types: Vec<String>,
+        values: Vec<String>,
+    ) -> Result<Vec<u8>, JsValue> {
+        let count = sheets.len();
+        if cells.len() != count || value_types.len() != count || values.len() != count {
+            return Err(JsValue::from_str(
+                "batch edit arrays must have identical lengths",
+            ));
+        }
+        let mut requests = Vec::with_capacity(count);
+        for index in 0..count {
+            let parsed = CellValue::parse(&value_types[index], &values[index]).map_err(js_error)?;
+            requests.push(EditRequest::new(
+                sheets[index].clone(),
+                cells[index].clone(),
+                parsed,
+            ));
+        }
+        let cancel = || CANCEL_FLAG.load(Ordering::SeqCst);
+        let output =
+            edit_workbook_cells(bytes, &requests, &Limits::default(), &cancel).map_err(js_error)?;
         Ok(output.bytes)
     }
 
