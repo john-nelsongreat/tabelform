@@ -336,6 +336,15 @@ jobs:
             --report "$EVIDENCE/corpus-target-diagnostics.json" \
             | tee "$EVIDENCE/corpus-target-diagnostics-summary.json"
 
+      - name: Independently reopen accepted A1 public corpus edits with OpenPyXL
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-corpus-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus-probes/a1" \
+            --report "$EVIDENCE/corpus-probes/a1/openpyxl-report.json"
+
       - name: Independently reopen accepted public corpus edits with OpenPyXL
         run: |
           set -euo pipefail
