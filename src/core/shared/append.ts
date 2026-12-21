@@ -149,7 +149,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       errors.push(error('invalid-mapping', 'Every source needs an explicit column-mapping list.'))
       continue
     }
-    const sourceKinds = new Map(view.kinds.map(kind => [kind.columnId, kind]))
+    const sourceKinds = new Map(view.kinds.map(kind => [kind.columnId, kind] as const))
     const mapping = new Map<string, string>()
     const mappedTargets = new Set<string>()
     const seenSources = new Set<string>()
@@ -202,7 +202,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
 
   for (const { source, mapping } of sourcePlans) {
     const view = source.dataset.view
-    const sourceIndexById = new Map(view.kinds.map((kind, index) => [kind.columnId, index]))
+    const sourceIndexById = new Map(view.kinds.map((kind, index) => [kind.columnId, index] as const))
     for (const [rowIndex, sourceRow] of view.rows.entries()) {
       const outputRow = plan.columns.map(() => '')
       for (const [sourceColumnId, targetColumnId] of mapping) {
