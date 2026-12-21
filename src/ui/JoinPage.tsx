@@ -237,8 +237,8 @@ export function JoinPage() {
   }
 
   const canConfigure = left !== null && right !== null
-  const availableLeft = leftColumns.filter((column) => !column.synthetic)
-  const availableRight = rightColumns.filter((column) => !column.synthetic)
+  const availableLeft = leftColumns.filter((column) => !column.synthetic && column.name.trim() !== '')
+  const availableRight = rightColumns.filter((column) => !column.synthetic && column.name.trim() !== '')
   const previewColumns = result?.ok ? result.dataset.columns.slice(0, 20) : []
   const previewRows = result?.ok ? result.dataset.rows.slice(0, 100) : []
 
