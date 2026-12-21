@@ -160,7 +160,7 @@ def inspect_target(archive: zipfile.ZipFile, sheet_name: str, cell_ref: str) -> 
         "targetColumn": target_col,
         "rowPresent": target_row_node is not None,
         "targetCellPresent": target_cell_node is not None,
-        "sheetDataSelfClosing": re.search(rb"<sheetData\\b[^>]*/>", worksheet_xml) is not None,
+        "sheetDataSelfClosing": re.search(rb"<sheetData\b[^>]*/>", worksheet_xml) is not None,
         "sheetDataAttributes": dict(sheet_data.attrib),
         "sheetDataHasAttributes": bool(sheet_data.attrib),
         "rowAttributes": dict(target_row_node.attrib) if target_row_node is not None else None,
