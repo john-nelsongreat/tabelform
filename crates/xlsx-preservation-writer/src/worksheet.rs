@@ -415,7 +415,10 @@ impl Analyzer {
             XmlEvent::Text { raw } => {
                 if self.stack.last() == Some(&NodeKind::V)
                     && self.current_cell == Some(self.target)
-                    && self.target_state.as_ref().is_some_and(|state| state.existing_type == TargetType::SharedString)
+                    && self
+                        .target_state
+                        .as_ref()
+                        .is_some_and(|state| state.existing_type == TargetType::SharedString)
                     && !raw.trim().is_empty()
                 {
                     let state = self.target_state.as_mut().ok_or_else(|| {
@@ -1239,9 +1242,11 @@ mod tests {
         )
         .unwrap();
         assert_eq!(shared_patch.shared_string_index, Some(0));
-        assert!(String::from_utf8(shared_patch.new_xml)
-            .unwrap()
-            .contains(r#"<c r="A1" t="inlineStr">"#));
+        assert!(
+            String::from_utf8(shared_patch.new_xml)
+                .unwrap()
+                .contains(r#"<c r="A1" t="inlineStr">"#)
+        );
         let merged = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
         )
