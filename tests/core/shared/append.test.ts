@@ -208,6 +208,62 @@ describe('appendDatasets', () => {
     if (!result.ok) expect(result.errors.some(item => item.code === 'too-many-sources')).toBe(true)
   })
 
+
+  test('rejects output schemas above the append column bound', () => {
+    const left = view('left', 'left.csv', ['Name'], [], ['text'])
+    const right = view('right', 'right.csv', ['Name'], [], ['text'])
+    const columns = Array.from({ length: 100_001 }, (_, index) => ({
+      id: 'column-' + index,
+      name: 'Column ' + index,
+      kind: 'text' as const,
+    }))
+    const result = appendDatasets({
+      sources: [
+        { dataset: left, mappings: [] },
+        { dataset: right, mappings: [] },
+      ],
+      columns,
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'column-limit-exceeded')).toBe(true)
+  })
+
+  test('rejects a projected result that exceeds the cell-allocation budget before copying rows', () => {
+    const width = 21
+    const columnNames = Array.from({ length: width }, (_, index) => 'Column ' + index)
+    const kinds = columnNames.map(() => 'text' as const)
+    const repeatedRow = columnNames.map(() => 'value')
+    const big = view('big', 'big.csv', columnNames, new Array(500_000).fill(repeatedRow), kinds)
+    const empty = view('empty', 'empty.csv', ['Extra'], [], ['text'])
+    const columns = columnNames.map((name, index) => ({ id: 'target-' + index, name, kind: 'text' as const }))
+    const result = appendDatasets({
+      sources: [
+        { dataset: big, mappings: big.view.kinds.map((kind, index) => ({ sourceColumnId: kind.columnId, targetColumnId: 'target-' + index })) },
+        { dataset: empty, mappings: [{ sourceColumnId: 'empty-column-0', targetColumnId: 'target-0' }] },
+      ],
+      columns,
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'cell-limit-exceeded')).toBe(true)
+  })
+
+  test('rejects combined row counts above the existing import ceiling', () => {
+    const left = view('left', 'left.csv', ['Name'], new Array(250_001).fill(['Ada']), ['text'])
+    const right = view('right', 'right.csv', ['Name'], new Array(250_000).fill(['Grace']), ['text'])
+    const result = appendDatasets({
+      sources: [
+        { dataset: left, mappings: [{ sourceColumnId: 'left-column-0', targetColumnId: 'name' }] },
+        { dataset: right, mappings: [{ sourceColumnId: 'right-column-0', targetColumnId: 'name' }] },
+      ],
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'row-limit-exceeded')).toBe(true)
+  })
+
   test('does not mutate source rows and keeps empty datasets in the source list', () => {
     const empty = view('empty', 'empty.csv', ['Name'], [], ['text'])
     const filled = view('filled', 'filled.csv', ['Name'], [['Ada']], ['text'])
