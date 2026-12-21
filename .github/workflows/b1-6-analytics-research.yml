@@ -37,6 +37,10 @@ jobs:
             if (!value || !Number.isFinite(value.milliseconds) || value.milliseconds < 0) throw new Error('invalid benchmark: ' + key);
           }
           if (report.benchmarks.statistics.value.count !== report.dataset.rows) throw new Error('statistics row count mismatch');
+          if (report.benchmarks.classification.value.numericCells < report.dataset.rows) throw new Error('numeric classification returned too few numeric cells')
+          if (!Number.isFinite(report.benchmarks.correlation.value.pearson) || Math.abs(report.benchmarks.correlation.value.pearson) > 1) throw new Error('invalid Pearson correlation')
+          if (!Number.isFinite(report.benchmarks.ols.value.rSquared) || report.benchmarks.ols.value.rSquared < 0 || report.benchmarks.ols.value.rSquared > 1) throw new Error('invalid OLS R-squared')
+          if (report.benchmarks.profile.value.length !== report.dataset.columns || !report.benchmarks.profile.value.some(column => column.numericCount > 0)) throw new Error('column profile is incomplete')
           if (report.benchmarks.aggregateSeries.value.length !== report.dataset.seriesPoints) throw new Error('aggregation length mismatch');
           if (report.benchmarks.kmeans.value.clusterSizes.reduce((sum, size) => sum + size, 0) !== report.dataset.kmeansPoints) throw new Error('k-means point count mismatch');
           console.log('B1.6 benchmark schema and result checks passed');
