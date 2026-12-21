@@ -9,6 +9,9 @@ import type { DatasetView } from '../core/types.ts'
 import { downloadBytes } from './download'
 import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
 
+const MAX_APPEND_FILES = 20
+const MAX_APPEND_TOTAL_BYTES = 100 * 1024 * 1024
+
 interface LoadedSource {
   dataset: AppendSource['dataset']
   mappings: AppendSource['mappings']
@@ -24,9 +27,10 @@ export function AppendPage() {
 
   const outputColumns = useMemo(() => {
     const names: string[] = []
+    const seen = new Set<string>()
     for (const source of sources) {
       for (const name of source.dataset.view.columns) {
-        if (!names.includes(name)) names.push(name)
+        if (!seen.has(name)) { names.push(name); seen.add(name) }
       }
     }
     return names.map((name, index) => ({ id: 'append-column-' + index, name, kind: 'text' as const }))
@@ -39,6 +43,18 @@ export function AppendPage() {
       setSources([])
       setPreview(null)
       setError('Choose at least two CSV files to append.')
+      return
+    }
+    if (files.length > MAX_APPEND_FILES) {
+      setSources([])
+      setPreview(null)
+      setError('Choose no more than 20 CSV files per append operation.')
+      return
+    }
+    if (files.reduce((total, file) => total + file.size, 0) > MAX_APPEND_TOTAL_BYTES) {
+      setSources([])
+      setPreview(null)
+      setError('The selected files exceed the 100 MiB combined append limit. Split them into smaller groups.')
       return
     }
     if (files.some(file => !file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv')) {
@@ -157,7 +173,7 @@ export function AppendPage() {
           <span>CSV files (choose two or more)</span>
           <input type="file" accept=".csv,text/csv,text/plain" multiple onChange={loadFiles} disabled={reading} />
         </label>
-        <p className={PROSE_SMALL}>Each file is parsed independently with Tabelform's existing CSV import limits and delimiter detection.</p>
+        <p className={PROSE_SMALL}>Choose up to 20 CSV files (100 MiB combined). Each file is parsed independently with Tabelform's existing CSV import limits and delimiter detection.</p>
         {reading && <p role="status" className={PROSE}>Reading selected files…</p>}
       </div>
       {sources.length > 0 && (
