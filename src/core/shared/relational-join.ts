@@ -88,6 +88,8 @@ export interface JoinAnalysisSuccess {
   columns: readonly JoinOutputColumn[]
   duplicateKeySamples: readonly JoinDuplicateKeySample[]
   duplicateKeySamplesTruncated: boolean
+  canExecute: boolean
+  executionBlockers: readonly JoinError[]
 }
 
 export interface JoinFailure {
@@ -151,6 +153,7 @@ interface PreparedJoin extends JoinAnalysisSuccess {
   rightKeyIndexes: readonly number[]
   rightIndex: IndexedKeys
   plannedColumns: readonly PlannedColumn[]
+  executionBlockers: readonly JoinError[]
 }
 
 const MAX_JOIN_KEYS = 16
@@ -400,10 +403,6 @@ function prepareJoin(
     })
   }
 
-  if (plannedColumns.length > MAX_JOIN_COLUMNS) {
-    return failure('too-many-columns', 'The joined dataset exceeds the 100,000-column service limit.')
-  }
-
   const leftIndex = indexKeys(left, leftKeyIndexes, normalization)
   const rightIndex = indexKeys(right, rightKeyIndexes, normalization)
   let matchedPairs = 0
@@ -452,11 +451,16 @@ function prepareJoin(
     options.type === 'right' ? matchedPairs + rightUnmatchedRows :
     matchedPairs + leftUnmatchedRows + rightUnmatchedRows
 
-  if (!Number.isSafeInteger(outputRows) || outputRows > MAX_RECORD_COUNT) {
-    return failure('too-many-rows', 'The join would produce more than the existing 500,000-row service limit.')
+  const executionBlockers: JoinError[] = []
+  if (plannedColumns.length > MAX_JOIN_COLUMNS) {
+    executionBlockers.push({ code: 'too-many-columns', message: 'The joined dataset exceeds the 100,000-column service limit.' })
   }
-  if (!Number.isSafeInteger(outputRows * plannedColumns.length) || outputRows * plannedColumns.length > MAX_JOIN_CELLS) {
-    return failure('too-many-cells', 'The join would exceed the 10,000,000-cell output budget. Reduce the key fan-out or selected columns.')
+  if (!Number.isSafeInteger(outputRows) || outputRows > MAX_RECORD_COUNT) {
+    executionBlockers.push({ code: 'too-many-rows', message: 'The join would produce more than the existing 500,000-row service limit.' })
+  }
+  const outputCells = outputRows * plannedColumns.length
+  if (!Number.isSafeInteger(outputCells) || outputCells > MAX_JOIN_CELLS) {
+    executionBlockers.push({ code: 'too-many-cells', message: 'The join would exceed the 10,000,000-cell output budget. Reduce the key fan-out or selected columns.' })
   }
 
   const summary: JoinSummary = {
@@ -489,6 +493,8 @@ function prepareJoin(
     })),
     duplicateKeySamples,
     duplicateKeySamplesTruncated: duplicateKeyGroups > duplicateKeySamples.length,
+    canExecute: executionBlockers.length === 0,
+    executionBlockers,
     left,
     right,
     leftKeyIndexes,
@@ -512,6 +518,8 @@ export function analyzeJoin(
     columns: prepared.columns,
     duplicateKeySamples: prepared.duplicateKeySamples,
     duplicateKeySamplesTruncated: prepared.duplicateKeySamplesTruncated,
+    canExecute: prepared.canExecute,
+    executionBlockers: prepared.executionBlockers,
   }
 }
 
@@ -523,6 +531,7 @@ export function executeJoin(
 ): JoinExecutionResult {
   const prepared = prepareJoin(left, right, options)
   if (!prepared.ok) return prepared
+  if (!prepared.canExecute) return { ok: false, errors: prepared.executionBlockers }
   const rows: string[][] = []
   const rowOrigins: JoinedRowOrigin[] = []
   const matchedRight = new Set<number>()
