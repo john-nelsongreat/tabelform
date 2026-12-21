@@ -186,7 +186,11 @@ def main() -> int:
     }
 
     for target in ("a1", "a2", "b2", "c3", "b1"):
-        report_path = Path(args.probe_dir) / target / "report.json"
+        report_path = (
+            Path(args.probe_dir).parent / "corpus-report.json"
+            if target == "a1"
+            else Path(args.probe_dir) / target / "report.json"
+        )
         report = json.loads(report_path.read_text(encoding="utf-8"))
         target_results = []
         for item in report.get("results", []):
