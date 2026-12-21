@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 describe('application shell navigation', () => {
-  it('exposes exactly one navigation landmark and the five retained workspace links', () => {
+  it('exposes exactly one navigation landmark and the four retained workspace links', () => {
     renderApp()
 
     const navigation = screen.getAllByRole('navigation')
@@ -38,10 +38,9 @@ describe('application shell navigation', () => {
 
     expect(within(main).getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/')
     expect(within(main).getByRole('link', { name: 'Cleaning' })).toHaveAttribute('href', '/clean')
-    expect(within(main).getByRole('link', { name: 'Append' })).toHaveAttribute('href', '/append')
     expect(within(main).getByRole('link', { name: 'Recipes' })).toHaveAttribute('href', '/recipes')
     expect(within(main).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
-    expect(within(main).getAllByRole('link')).toHaveLength(5)
+    expect(within(main).getAllByRole('link')).toHaveLength(4)
   })
 
   it('provides one Import action in the Cleaning workspace', () => {
