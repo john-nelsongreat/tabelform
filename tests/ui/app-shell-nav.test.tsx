@@ -49,6 +49,7 @@ describe('application shell navigation', () => {
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Append datasets' })).toHaveAttribute('href', '/append')
     expect(screen.getByRole('link', { name: 'Join datasets' })).toHaveAttribute('href', '/join')
+    expect(screen.getByRole('link', { name: 'Merge datasets' })).toHaveAttribute('href', '/merge')
     expect(screen.queryByRole('link', { name: 'Import CSV' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
   })
@@ -57,6 +58,12 @@ describe('application shell navigation', () => {
     renderApp('/join')
     expect(screen.getByRole('heading', { level: 1, name: 'Relational joins' })).toBeInTheDocument()
     expect(document.title).toBe('Join datasets - Tabelform')
+  })
+
+  it('routes the merge workspace from its dedicated path', () => {
+    renderApp('/merge')
+    expect(screen.getByRole('heading', { level: 1, name: 'Merge datasets' })).toBeInTheDocument()
+    expect(document.title).toBe('Merge datasets - Tabelform')
   })
 
   it.each(['/import', '/excel', '/import?projectId=legacy', '/excel?projectId=legacy'])('redirects legacy route %s to the unified Cleaning entry', async (path) => {
