@@ -124,7 +124,7 @@ export function AppendPage() {
             <div className="flex flex-col gap-4">
               {sources.map((source, sourceIndex) => (
                 <section key={source.dataset.view.id} className="flex flex-col gap-2">
-                  <h3 className="font-semibold text-ink">{source.dataset.view.provenance.fileName} · {source.dataset.view.rowCount.toLocaleString('en-US')} rows</h3>
+                  <h3 className="font-semibold text-ink">{source.dataset.view.provenance.fileName} · {source.dataset.view.rowCount.toLocaleString('en-US')} {source.dataset.view.rowCount === 1 ? 'row' : 'rows'}</h3>
                   {source.dataset.view.kinds.map((kind, columnIndex) => (
                     <label key={kind.columnId} className={FIELD}>
                       <span>{source.dataset.view.columns[columnIndex]}</span>
