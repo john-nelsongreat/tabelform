@@ -139,12 +139,19 @@ interface CommonColumn {
   occurrence: number
 }
 
+interface PreparedMergeColumn {
+  column: MergeOutputColumn
+  leftIndex: number | null
+  rightIndex: number | null
+}
+
 interface PreparedMerge {
   preview: MergePreviewSuccess
   leftIndex: KeyIndex
   rightIndex: KeyIndex
   leftKeyIndexes: readonly number[]
   rightKeyIndexes: readonly number[]
+  columns: readonly PreparedMergeColumn[]
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25
@@ -330,17 +337,19 @@ function prepareMerge(
   const joinOptions: JoinOptions = {
     type: 'full',
     keyMappings: options.keyMappings,
-    keyNormalization: options.keyNormalization,
-    keyColumnNames: options.keyColumnNames,
-    columnRenames: options.columnRenames,
-    leftSuffix: options.leftSuffix,
-    rightSuffix: options.rightSuffix,
+    ...(options.keyNormalization === undefined ? {} : { keyNormalization: options.keyNormalization }),
+    ...(options.keyColumnNames === undefined ? {} : { keyColumnNames: options.keyColumnNames }),
+    ...(options.columnRenames === undefined ? {} : { columnRenames: options.columnRenames }),
+    ...(options.leftSuffix === undefined ? {} : { leftSuffix: options.leftSuffix }),
+    ...(options.rightSuffix === undefined ? {} : { rightSuffix: options.rightSuffix }),
   }
   const joinAnalysis = analyzeJoin(left, right, joinOptions)
   if (!joinAnalysis.ok) return { ok: false, errors: mapJoinErrors(joinAnalysis.errors) }
 
-  const leftKeyIndexes = options.keyMappings.map(mapping => left.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId))
-  const rightKeyIndexes = options.keyMappings.map(mapping => right.view.kinds.findIndex(kind => kind.columnId === mapping.rightColumnId))
+  const leftColumnIndexesById = new Map(left.view.kinds.map((kind, index) => [kind.columnId, index] as const))
+  const rightColumnIndexesById = new Map(right.view.kinds.map((kind, index) => [kind.columnId, index] as const))
+  const leftKeyIndexes = options.keyMappings.map(mapping => leftColumnIndexesById.get(mapping.leftColumnId) ?? -1)
+  const rightKeyIndexes = options.keyMappings.map(mapping => rightColumnIndexesById.get(mapping.rightColumnId) ?? -1)
   const mode = options.keyNormalization ?? 'exact'
   const leftIndex = buildKeyIndex(left, leftKeyIndexes, mode)
   const rightIndex = buildKeyIndex(right, rightKeyIndexes, mode)
@@ -352,6 +361,15 @@ function prepareMerge(
   const projected = outputColumns(left, right, joinAnalysis.columns, options)
   if ('ok' in projected) return projected
   const columns = projected.columns
+  const executionColumns: PreparedMergeColumn[] = []
+  for (const column of columns) {
+    const leftIndex = column.leftColumnId === null ? null : leftColumnIndexesById.get(column.leftColumnId)
+    const rightIndex = column.rightColumnId === null ? null : rightColumnIndexesById.get(column.rightColumnId)
+    if ((column.leftColumnId !== null && leftIndex === undefined) || (column.rightColumnId !== null && rightIndex === undefined)) {
+      return fail('missing-source-column', 'A projected output column no longer matches its source column. Reload the source files and preview the merge again.')
+    }
+    executionColumns.push({ column, leftIndex: leftIndex ?? null, rightIndex: rightIndex ?? null })
+  }
   const common = projected.common
   const conflictSamples: MergeConflictSample[] = []
   const unmatchedSamples: MergeUnmatchedSample[] = []
@@ -364,6 +382,7 @@ function prepareMerge(
   let conflictingRows = 0
   let conflictingCells = 0
   let unmatchedSampleCount = 0
+  let duplicateKeySamplesTruncated = false
 
   for (const rowIndex of leftIndex.missing) {
     unmatchedSampleCount += 1
@@ -386,6 +405,7 @@ function prepareMerge(
       duplicateKeyGroups += 1
       ambiguousRows += leftRows.length + rightRows.length
       if (duplicateKeySamples.length < sampleLimit) {
+        if (leftRows.length > sampleLimit || rightRows.length > sampleLimit) duplicateKeySamplesTruncated = true
         const sample = leftRows.length > 0
           ? keyValues(left, leftRows[0]!, leftKeyIndexes)
           : keyValues(right, rightRows[0]!, rightKeyIndexes)
@@ -396,6 +416,8 @@ function prepareMerge(
           leftRowSources: leftRows.slice(0, sampleLimit).map(index => sourceRow(left, index)),
           rightRowSources: rightRows.slice(0, sampleLimit).map(index => sourceRow(right, index)),
         })
+      } else {
+        duplicateKeySamplesTruncated = true
       }
       continue
     }
@@ -472,13 +494,13 @@ function prepareMerge(
     unmatchedSamples,
     unmatchedSamplesTruncated: unmatchedSampleCount > unmatchedSamples.length,
     duplicateKeySamples,
-    duplicateKeySamplesTruncated: duplicateKeyGroups > duplicateKeySamples.length,
+    duplicateKeySamplesTruncated,
     blockers,
     canApply: blockers.length === 0,
     conflictPolicy: options.conflictPolicy,
     unmatchedPolicy: options.unmatchedPolicy,
   }
-  return { preview, leftIndex, rightIndex, leftKeyIndexes, rightKeyIndexes }
+  return { preview, leftIndex, rightIndex, leftKeyIndexes, rightKeyIndexes, columns: executionColumns }
 }
 
 export function analyzeMerge(
