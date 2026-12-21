@@ -1226,6 +1226,7 @@ pub(crate) struct PivotDependencyIndex {
     output_ranges: Vec<(String, String, String)>,
     table_header_ranges: Vec<(String, String, String)>,
     chart_sheets: Vec<(String, String)>,
+    unresolved_drawing_sheets: Vec<(String, String)>,
     unresolved_global: Vec<String>,
     unresolved_sheets: Vec<(String, String)>,
 }
@@ -1259,7 +1260,7 @@ impl PivotDependencyIndex {
                     continue;
                 }
                 if relationship.external {
-                    index.unresolved_sheets.push((
+                    index.unresolved_drawing_sheets.push((
                         sheet.name.clone(),
                         format!("worksheet {} has an external drawing relationship; refusing edits because drawing dependencies cannot be resolved", sheet.name),
                     ));
@@ -1453,6 +1454,41 @@ impl PivotDependencyIndex {
         {
             return Err(pivot_dependency(reason.clone()));
         }
+        for (sheet_name, reference, context) in &self.source_ranges {
+            if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
+                && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
+                    pivot_dependency(format!(
+                        "{context} range {reference:?} could not be evaluated: {error}"
+                    ))
+                })?
+            {
+                return Err(pivot_dependency(format!(
+                    "target {}!{} intersects {context} range {reference}; editing it would leave the pivot cache stale",
+                    target_sheet.name, target_cell
+                )));
+            }
+        }
+        for (sheet_part, sheet_name, reference) in &self.output_ranges {
+            if sheet_part == &target_sheet.part
+                && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
+                    pivot_dependency(format!(
+                        "pivot table output range {reference:?} could not be evaluated: {error}"
+                    ))
+                })?
+            {
+                return Err(pivot_dependency(format!(
+                    "target {}!{} is inside pivot-table output range {reference}; pivot output cells cannot be edited as ordinary worksheet cells",
+                    sheet_name, target_cell
+                )));
+            }
+        }
+        if let Some((_, reason)) = self
+            .unresolved_drawing_sheets
+            .iter()
+            .find(|(sheet_name, _)| sheet_name.eq_ignore_ascii_case(&target_sheet.name))
+        {
+            return err(ErrorCode::UnsupportedWorksheet, reason.clone());
+        }
         for (sheet_name, reference, table_name) in &self.table_header_ranges {
             if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
                 && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
@@ -1482,34 +1518,6 @@ impl PivotDependencyIndex {
                     "worksheet {sheet_name:?} contains chart drawings; edits are refused until chart dependencies are independently verified"
                 ),
             );
-        }
-        for (sheet_name, reference, context) in &self.source_ranges {
-            if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
-                && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
-                    pivot_dependency(format!(
-                        "{context} range {reference:?} could not be evaluated: {error}"
-                    ))
-                })?
-            {
-                return Err(pivot_dependency(format!(
-                    "target {}!{} intersects {context} range {reference}; editing it would leave the pivot cache stale",
-                    target_sheet.name, target_cell
-                )));
-            }
-        }
-        for (sheet_part, sheet_name, reference) in &self.output_ranges {
-            if sheet_part == &target_sheet.part
-                && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
-                    pivot_dependency(format!(
-                        "pivot table output range {reference:?} could not be evaluated: {error}"
-                    ))
-                })?
-            {
-                return Err(pivot_dependency(format!(
-                    "target {}!{} is inside pivot-table output range {reference}; pivot output cells cannot be edited as ordinary worksheet cells",
-                    sheet_name, target_cell
-                )));
-            }
         }
         Ok(())
     }
