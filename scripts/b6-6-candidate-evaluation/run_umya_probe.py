@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import posixpath
 import subprocess
 import tempfile
 import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -46,6 +48,29 @@ def style_signature(cell):
         cell.alignment.horizontal, cell.alignment.vertical,
         cell.alignment.wrap_text, cell.protection.locked, cell.protection.hidden,
     )
+
+
+
+def worksheet_part_for(workbook_path: Path, sheet_name: str) -> str:
+    """Resolve a worksheet's real OPC part through workbook.xml relationships."""
+    with zipfile.ZipFile(workbook_path) as archive:
+        workbook_xml = ET.fromstring(archive.read("xl/workbook.xml"))
+        rels_xml = ET.fromstring(archive.read("xl/_rels/workbook.xml.rels"))
+    rel_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+    sheet_ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    office_rel_ns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    relationships = {item.attrib["Id"]: item.attrib["Target"] for item in rels_xml.findall(f"{{{rel_ns}}}Relationship")}
+    for sheet in workbook_xml.findall(f"{{{sheet_ns}}}sheets/{{{sheet_ns}}}sheet"):
+        if sheet.attrib.get("name") != sheet_name:
+            continue
+        rel_id = sheet.attrib.get(f"{{{office_rel_ns}}}id")
+        target = relationships.get(rel_id)
+        if not target:
+            raise ValueError(f"worksheet relationship missing for {sheet_name}")
+        if target.startswith("/"):
+            return target.lstrip("/")
+        return posixpath.normpath(posixpath.join("xl", target))
+    raise ValueError(f"worksheet not found in workbook.xml: {sheet_name}")
 
 
 def compare_semantics(source_path: Path, output_path: Path, sheet_name: str, target: str):
@@ -104,15 +129,20 @@ def compare_package_parts(source_path: Path, output_path: Path, edited_part: str
         right = {name: digest(output.read(name)) for name in output.namelist()}
     names_left, names_right = set(left), set(right)
     common_untouched = (names_left & names_right) - {edited_part}
-    unchanged = sum(left[name] == right[name] for name in common_untouched)
+    unchanged = sorted(name for name in common_untouched if left[name] == right[name])
+    changed = sorted(name for name in common_untouched if left[name] != right[name])
+    missing = sorted(names_left - names_right)
+    added = sorted(names_right - names_left)
     return {
         "sourcePartCount": len(names_left),
         "outputPartCount": len(names_right),
-        "missingParts": sorted(names_left - names_right),
-        "addedParts": sorted(names_right - names_left),
-        "unchangedUntouchedParts": unchanged,
+        "missingParts": missing,
+        "addedParts": added,
+        "unchangedUntouchedParts": len(unchanged),
+        "changedUntouchedParts": changed,
         "comparedUntouchedParts": len(common_untouched),
         "editedWorksheetPart": edited_part,
+        "packagePreservationPass": not missing and not added and not changed,
     }
 
 
@@ -144,7 +174,8 @@ def main():
                     results.append(record)
                     continue
                 sheet = visible[0]
-                sheet_name, edited_part = sheet.title, sheet.path.lstrip("/")
+                sheet_name = sheet.title
+                edited_part = worksheet_part_for(source_path, sheet_name)
                 source_wb.close()
             except Exception as error:
                 record.update(outcome="independent-source-open-failed", error=repr(error))
@@ -165,7 +196,12 @@ def main():
                 try:
                     record["semanticErrors"] = compare_semantics(source_path, output_path, sheet_name, "A2")
                     record["packageParts"] = compare_package_parts(source_path, output_path, edited_part)
-                    record["outcome"] = "independent-reopen-and-semantic-pass" if not record["semanticErrors"] else "semantic-difference"
+                    if record["semanticErrors"]:
+                        record["outcome"] = "semantic-difference"
+                    elif record["packageParts"]["packagePreservationPass"]:
+                        record["outcome"] = "independent-reopen-semantic-and-package-pass"
+                    else:
+                        record["outcome"] = "independent-reopen-semantic-pass-package-drift"
                 except Exception as error:
                     record.update(outcome="independent-reopen-failed", error=repr(error))
             except subprocess.TimeoutExpired:
@@ -182,7 +218,7 @@ def main():
         "selectedFixtures": sorted(TARGETS),
         "summary": summary,
         "results": results,
-        "warning": "Exploratory scratch evidence only; not production acceptance or an exhaustive Excel compatibility claim.",
+        "warning": "Exploratory scratch evidence only. Semantic reopen success is not package-preservation acceptance; package drift is reported separately. This is not production acceptance or an exhaustive Excel compatibility claim.",
     }
     Path(args.report).write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({"status": report["status"], "summary": summary, "report": args.report}, indent=2))
