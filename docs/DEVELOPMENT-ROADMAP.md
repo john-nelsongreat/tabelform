@@ -764,7 +764,7 @@ CSV and Excel retain independent operation schemas and engines. The implementati
 ### B8.2 — Implement calculated columns and expression evaluation
 [P] **IMPLEMENTED AND MERGED — AWAITING BATCH OWNER WALKTHROUGH**
 
-PR #104 merged into main as `d25cc3bdf997fa57d9dfcdfa209a7c1d235c99db`. Exact-head ordinary CI run `50699318210` and XLSX candidate evaluation `50699318237` both passed on head `98e11ba74d296577090f7ebf7c48fbd737915c76`.
+PR #104 merged into main as `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Exact-head ordinary CI run `50699318210` and XLSX candidate evaluation `50699318237` both passed on head `98e11ba74d296577090f7ebf7c48fbd737915c76`.
 
 CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the independent worksheet projection engine. Both share only the bounded tokenizer/parser/type-checker/evaluator. The closed expression language uses explicit `COL("Header", occurrence)` references and has source/token/nesting limits; it does not use `eval`, `new Function`, property access or arbitrary code execution. Preview/apply, recipe preflight, null/date/type handling and Excel formula policies are covered. Source workbook bytes remain unchanged and production write-back is not integrated. Owner verification is deferred to the combined Batch 8 walkthrough.
 
@@ -785,7 +785,9 @@ The CSV workspace accepts up to 20 files / 100 MiB combined, parses each source 
 Focused core tests and Chromium coverage include reordered columns, explicit exclusions, type conflicts, missing-column policy, empty inputs, immutable sources, wide CSV compatibility, Excel row lineage, file limits and download behavior. They have **not** been run yet. Remaining work is final code/test inspection and exact-head CI; do not mark implemented or merge until all required checks pass.
 
 ### B8.5 — Implement relational joins
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — CORE, PREFLIGHT AND WORKSPACE IMPLEMENTATION**
+
+The deterministic join engine and accessible CSV join workspace are implemented on `batch8-5-relational-joins-v2`, stacked on the active B8.4 branch. It supports inner/left/right/full joins, one-to-eight composite keys, explicit key normalization, blank-key non-matching, duplicate/cardinality and row-multiplication preflight, unmatched-row counts, configurable suffixes and per-column rename overrides, deterministic left/right source-row lineage, and pre-allocation row/column/cell limits. The UI provides a read-only analysis step before materializing the join, CSV and lineage JSON downloads, and links from Cleaning. Core and browser tests are present; exact-head CI has not yet run. Boundary: `docs/verification/B8.5-RELATIONAL-JOINS-BOUNDARY.md`.
 
 Implement inner, left, right and full outer joins with one or multiple key columns. Explain cardinality, duplicate keys, unmatched records and potential row multiplication before execution. Provide conflict suffix/rename controls.
 
