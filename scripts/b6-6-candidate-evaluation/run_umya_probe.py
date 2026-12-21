@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import hashlib
 import json
 import posixpath
+import struct
 import subprocess
 import tempfile
 import zipfile
@@ -13,6 +15,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils.cell import coordinate_to_tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = ROOT / "testdata" / "b6-6-corpus" / "manifest.json"
@@ -100,6 +103,8 @@ def compare_semantics(source_path: Path, output_path: Path, sheet_name: str, tar
         for coord in coords:
             a, b = left._cells.get(coord), right._cells.get(coord)
             if a is None or b is None:
+                if name == sheet_name and coord == coordinate_to_tuple(target):
+                    continue
                 errors.append(f"{name}: cell coordinate inventory changed at {coord}")
                 continue
             address = a.coordinate
@@ -115,24 +120,75 @@ def compare_semantics(source_path: Path, output_path: Path, sheet_name: str, tar
             bc = b.comment.text if b.comment else None
             if ac != bc:
                 errors.append(f"{name}!{address}: comment changed")
+    source_target = source[sheet_name][target]
     target_cell = output[sheet_name][target]
     if target_cell.value != PROBE_VALUE:
         errors.append("requested target value missing after reopen")
+    if style_signature(source_target) != style_signature(target_cell):
+        errors.append("requested target cell style changed")
     source.close()
     output.close()
     return errors
 
 
+def zip_record_fingerprints(path: Path, edited_part: str):
+    """Fingerprint untouched local ZIP records and central metadata, preserving duplicate counts."""
+    records = Counter()
+    duplicate_names = []
+    with zipfile.ZipFile(path) as archive, path.open("rb") as raw:
+        infos = archive.infolist()
+        counts = Counter(info.filename for info in infos)
+        duplicate_names = sorted(name for name, count in counts.items() if count > 1)
+        for info in infos:
+            if info.filename == edited_part:
+                continue
+            raw.seek(info.header_offset)
+            local_fixed = raw.read(30)
+            if len(local_fixed) != 30 or local_fixed[:4] != b"PK\\x03\\x04":
+                raise ValueError(f"invalid local ZIP header for {info.filename}")
+            filename_len, extra_len = struct.unpack_from("<HH", local_fixed, 26)
+            local_name_and_extra = raw.read(filename_len + extra_len)
+            compressed_payload = raw.read(info.compress_size)
+            metadata = {
+                "filename": info.filename,
+                "crc": info.CRC,
+                "compress_type": info.compress_type,
+                "flag_bits": info.flag_bits,
+                "compress_size": info.compress_size,
+                "file_size": info.file_size,
+                "date_time": info.date_time,
+                "central_extra": info.extra.hex(),
+                "comment": info.comment.hex(),
+                "create_system": info.create_system,
+                "create_version": info.create_version,
+                "extract_version": info.extract_version,
+                "internal_attr": info.internal_attr,
+                "external_attr": info.external_attr,
+                "volume": info.volume,
+            }
+            payload = local_fixed + local_name_and_extra + compressed_payload
+            fingerprint = hashlib.sha256(payload + json.dumps(metadata, sort_keys=True).encode()).hexdigest()
+            records[(info.filename, fingerprint)] += 1
+    return records, duplicate_names
+
+
 def compare_package_parts(source_path: Path, output_path: Path, edited_part: str):
     with zipfile.ZipFile(source_path) as source, zipfile.ZipFile(output_path) as output:
-        left = {name: digest(source.read(name)) for name in source.namelist()}
-        right = {name: digest(output.read(name)) for name in output.namelist()}
+        left = {info.filename: digest(source.read(info)) for info in source.infolist()}
+        right = {info.filename: digest(output.read(info)) for info in output.infolist()}
     names_left, names_right = set(left), set(right)
     common_untouched = (names_left & names_right) - {edited_part}
     unchanged = sorted(name for name in common_untouched if left[name] == right[name])
     changed = sorted(name for name in common_untouched if left[name] != right[name])
     missing = sorted(names_left - names_right)
     added = sorted(names_right - names_left)
+    source_records, source_duplicates = zip_record_fingerprints(source_path, edited_part)
+    output_records, output_duplicates = zip_record_fingerprints(output_path, edited_part)
+    missing_records = sorted(name for name, fingerprint in source_records - output_records)
+    added_records = sorted(name for name, fingerprint in output_records - source_records)
+    changed_records = sorted(set(missing_records) & set(added_records))
+    duplicate_names = sorted(set(source_duplicates) | set(output_duplicates))
+    raw_record_pass = not missing_records and not added_records and not duplicate_names
     return {
         "sourcePartCount": len(names_left),
         "outputPartCount": len(names_right),
@@ -141,8 +197,13 @@ def compare_package_parts(source_path: Path, output_path: Path, edited_part: str
         "unchangedUntouchedParts": len(unchanged),
         "changedUntouchedParts": changed,
         "comparedUntouchedParts": len(common_untouched),
+        "missingUntouchedZipRecords": missing_records,
+        "addedUntouchedZipRecords": added_records,
+        "changedUntouchedZipRecords": changed_records,
+        "duplicateZipEntryNames": duplicate_names,
+        "rawUntouchedZipRecordPass": raw_record_pass,
         "editedWorksheetPart": edited_part,
-        "packagePreservationPass": not missing and not added and not changed,
+        "packagePreservationPass": not missing and not added and not changed and raw_record_pass,
     }
 
 
