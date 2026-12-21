@@ -596,12 +596,14 @@ fn verify_reopened(
     patch: &WorksheetPatch,
     request: &EditRequest,
     original_sheet_xml: &[u8],
+    additional_changed: Option<(&str, &[u8])>,
     limits: &Limits,
     cancel: &dyn Cancellation,
 ) -> Result<VerifiedOutput> {
     check_cancel(cancel)?;
     if package_before.workbook_part != package_after.workbook_part
         || package_before.sheets != package_after.sheets
+        || package_before.shared_strings_part != package_after.shared_strings_part
     {
         return err(
             ErrorCode::ReopenValidation,
@@ -649,6 +651,7 @@ fn verify_reopened(
     }
 
     let mut edited_index = None;
+    let mut additional_index = None;
     for index in 0..original.entries.len() {
         check_cancel(cancel)?;
         let before = &original.entries[index];
@@ -665,6 +668,26 @@ fn verify_reopened(
         if before.canonical_name == edited_sheet.part {
             edited_index = Some(index);
             verify_changed_entry(original, reopened, before, after, patch, limits, cancel)?;
+        } else if additional_changed
+            .is_some_and(|(part, _)| before.canonical_name == part)
+        {
+            additional_index = Some(index);
+            let (_, expected_bytes) = additional_changed.expect("additional part was matched");
+            let additional_patch = WorksheetPatch {
+                new_xml: expected_bytes.to_vec(),
+                old_span: 0..0,
+                replacement_len: expected_bytes.len(),
+                shared_string_index: None,
+            };
+            verify_changed_entry(
+                original,
+                reopened,
+                before,
+                after,
+                &additional_patch,
+                limits,
+                cancel,
+            )?;
         } else {
             let before_local = &original.source[before.local.offset..before.local.record_end];
             let after_local = &reopened.source[after.local.offset..after.local.record_end];
@@ -700,6 +723,12 @@ fn verify_reopened(
         )
     })?;
     let _ = edited_index;
+    if additional_changed.is_some() && additional_index.is_none() {
+        return err(
+            ErrorCode::ReopenValidation,
+            "additional edited package part disappeared from the reopened archive",
+        );
+    }
 
     // Re-open the edited worksheet XML directly and assert that patching it again is byte-idempotent.
     let edited_after = reopened
@@ -741,8 +770,8 @@ fn verify_reopened(
     }
 
     Ok(VerifiedOutput {
-        untouched_local_records: original.entries.len().saturating_sub(1),
-        untouched_central_records: original.entries.len().saturating_sub(1),
+        untouched_local_records: original.entries.len().saturating_sub(1 + usize::from(additional_changed.is_some())),
+        untouched_central_records: original.entries.len().saturating_sub(1 + usize::from(additional_changed.is_some())),
         archive_comment_preserved,
         worksheet_outside_cell: outside,
     })
