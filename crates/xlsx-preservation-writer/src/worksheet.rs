@@ -157,6 +157,10 @@ fn parse_cell_ref(raw: &str) -> Result<CellRef> {
     Ok(CellRef { row, col })
 }
 
+pub(crate) fn canonical_cell_ref(raw: &str) -> Result<String> {
+    Ok(parse_cell_ref(raw)?.canonical())
+}
+
 fn parse_range(raw: &str) -> Result<CellRange> {
     let mut split = raw.split(':');
     let start = split.next().ok_or_else(|| {
