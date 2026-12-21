@@ -681,13 +681,15 @@ Connect B6.1–B6.4 operations to the worksheet workspace. Users can configure a
 
 **Evidence:** Exact-head [GitHub Actions run #49540551321](https://github.com/john-nelsongreat/tabelform/actions/runs/49540551321) passed: 93 test files passed / 2 skipped, 1,176 tests passed / 21 skipped, typecheck, lint, production build, dependency audit, scope/dist guards, development-server smoke and Chromium E2E. UI tests cover separate candidate preview, stale-preview invalidation after edits, explicit confirmation, undo, redo and redo-branch truncation.
 ### B6.6 — XLSX writer research and isolated preservation prototype
-[P] **ISOLATED IMPLEMENTATION COMPLETE — PRODUCTION INTEGRATION WORK REOPENED**
+[~] **PRODUCTION-READINESS WORK IN PROGRESS — ISOLATED PROTOTYPE MERGED**
 
 The writer research, architecture, new-workbook adapter and isolated existing-workbook preservation writer are merged to `main` through PR #80 as `58976584ea81d0c70b34c1e040529cca8385554c`. Dedicated verification run `50606606211` passed all four jobs; ordinary CI run `50606606212` passed. The writer remains isolated and is not imported, bundled, routed or connected to production import/edit/export/persistence flows.
 
 The owner has directed that B6.6 production-readiness work resume only after B8.1–B8.7 are complete and the combined Batch 8 owner walkthrough is accepted. B6.6 must then be completed before Batch 9 begins. This is not approval to turn on write-back immediately. The B6.6 workstream must audit and implement the production integration boundary, broaden real-workbook compatibility evidence, and establish physical-device Worker memory/cancellation/recovery evidence. Unsupported workbook structures must continue to fail closed; source workbooks remain immutable until an explicitly approved write-back/export workflow is ready.
 
 **Current scope:** B6.6 is the only outstanding Batch 6 workstream. It is tracked independently from Batch 6 closure and is deliberately deferred until Batch 8 is closed; it must be resumed and accepted before Batch 9.
+
+**Production-readiness audit (2026-12-21):** `docs/B6.6-EXISTING-WORKBOOK-PRESERVATION-READINESS-AUDIT.md` records the exact merged prototype evidence and remaining gates. The pinned public corpus currently produces 30 edit refusals and 6 inspection refusals across 36 candidates (2 hostile files quarantined); no public-corpus workbook edit is currently accepted. Physical-device Worker memory/cancellation/recovery has not been performed. A new dedicated-CI post-build guard checks that the isolated writer does not leak into `dist/`. B6.6 remains in progress; production write-back remains disabled.
 ### B6.7 — Implement workbook integrity and regression corpus
 [x] **OWNER VERIFIED / COMPLETED — 2026-12-21**
 
