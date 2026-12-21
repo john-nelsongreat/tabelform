@@ -2508,6 +2508,33 @@ mod tests {
     }
 
     #[test]
+    fn batch_verification_refuses_two_targets_in_one_self_closing_row() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let first_value = CellValue::Text("first".to_owned());
+        let second_value = CellValue::Text("second".to_owned());
+        let first = patch_worksheet(&original, "A1", &first_value, &Limits::default()).unwrap();
+        let second =
+            patch_worksheet(&first.new_xml, "B1", &second_value, &Limits::default()).unwrap();
+        assert_eq!(
+            verify_batch_patch(
+                &original,
+                &second.new_xml,
+                &[
+                    (String::from("A1"), first_value),
+                    (String::from("B1"), second_value),
+                ],
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
     fn refuses_unsafe_self_closing_row_replacements() {
         let styled = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1\"/><sheetData><row r=\"1\" s=\"1\"/></sheetData></worksheet>"
@@ -2552,6 +2579,36 @@ mod tests {
             .unwrap_err()
             .code(),
             ErrorCode::UnsupportedWorksheet
+        );
+
+        let merged_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                merged_anchor.as_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let merged_non_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><sheetData><row r=\"1\" spans=\"1:2\"/></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                merged_non_anchor.as_bytes(),
+                "B1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::MergedCell
         );
 
         let outside_dimension = format!(
