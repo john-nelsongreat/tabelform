@@ -276,7 +276,6 @@ pub fn edit_workbook_cell(
     })
 }
 
-
 /// A validated, externally atomic batch of existing-workbook cell edits.
 ///
 /// Each edit is run through the same full ZIP/OPC validation and reopen checks as
