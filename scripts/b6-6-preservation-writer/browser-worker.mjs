@@ -114,7 +114,7 @@ async function handle(data) {
         workerJsHeapAfter: jsHeap()
       });
     }
-    if (action === 'cancel-edit' || action === 'cancel-inspect') {
+    if (action === 'cancel-edit' || action === 'cancel-batch-edit' || action === 'cancel-inspect') {
       requestCancel();
       try {
         if (action === 'cancel-edit') {
