@@ -2,7 +2,7 @@ mod common;
 
 use common::{
     EntrySpec, MAIN_NS, REL_NS, build_workbook, build_workbook_with, local_record_bytes,
-    minimal_sheet_xml, read_entry_bytes,
+    minimal_sheet_xml, read_entry_bytes, replace_entry_data,
 };
 use tabelform_xlsx_preservation_writer::{
     CellValue, EditOutput, EditRequest, ErrorCode, Limits, NeverCancelled, PreservationError,
@@ -905,4 +905,87 @@ fn mce_ignorable_prefixes_must_be_bound_in_scope() {
         edit_error(&source, "Data", "A1", CellValue::Number(2.0)).code(),
         ErrorCode::UnsupportedWorksheet
     );
+}
+
+
+#[test]
+fn table_header_targets_are_refused_but_table_body_targets_remain_eligible() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Old name</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row><row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c></row></sheetData><tableParts count="1"><tablePart r:id="rId2"/></tableParts>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            format!(
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#
+            ),
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/tables/table1.xml",
+            format!(
+                r#"<table xmlns="{MAIN_NS}" id="1" name="DataTable" displayName="DataTable" ref="A1:B2"><tableColumns count="2"><tableColumn id="1" name="Old name"/><tableColumn id="2" name="Value"/></tableColumns></table>"#
+            ),
+        ));
+        common::patch_content_types(entries, |xml| {
+            xml.replace(
+                "</Types>",
+                r#"<Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/></Types>"#,
+            )
+        });
+    });
+
+    let header_error = edit_error(
+        &source,
+        "Data",
+        "A1",
+        CellValue::Text("Renamed header".to_owned()),
+    );
+    assert_eq!(header_error.code(), ErrorCode::UnsupportedWorksheet);
+    assert!(header_error.to_string().contains("tableColumn metadata"));
+
+    let body_output = edit_output(&source, "Data", "A2", CellValue::Number(3.0));
+    assert_eq!(
+        inspect_workbook(&body_output.bytes, &Limits::default(), &NeverCancelled)
+            .expect("table body edit remains valid")
+            .sheets[0]
+            .name,
+        "Data"
+    );
+}
+
+#[test]
+fn worksheets_with_chart_drawings_are_refused_for_cell_edits() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><drawing r:id="rId1"/>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/drawing1.xml",
+            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"/>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/_rels/drawing1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/charts/chart1.xml",
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>"#,
+        ));
+    });
+
+    let error = edit_error(&source, "Data", "A1", CellValue::Number(2.0));
+    assert_eq!(error.code(), ErrorCode::UnsupportedWorksheet);
+    assert!(error.to_string().contains("chart drawings"));
 }
