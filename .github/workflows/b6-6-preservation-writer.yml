@@ -397,12 +397,35 @@ jobs:
             --report "$EVIDENCE/libreoffice-corpus-report.json" \
             | tee "$EVIDENCE/libreoffice-corpus-summary.json"
 
+      - name: Prepare owner-side Microsoft Excel desktop revalidation pack
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/prepare-excel-desktop-pack.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus" \
+            --openpyxl-report "$EVIDENCE/corpus/openpyxl-report.json" \
+            --libreoffice-report "$EVIDENCE/libreoffice-corpus-report.json" \
+            --script scripts/b6-6-preservation-writer/verify-excel-desktop.ps1 \
+            --output-dir "$EVIDENCE/excel-desktop-pack" \
+            --expected-accepted 20 \
+            | tee "$EVIDENCE/excel-desktop-pack-summary.json"
+
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
           set -euo pipefail
           git diff --exit-code -- testdata/b6-6-preservation-writer testdata/b6-6-corpus
           test -z "$(git status --porcelain -- testdata/b6-6-preservation-writer testdata/b6-6-corpus)"
           python scripts/b6-6-preservation-writer/build-fixtures.py --check > "$EVIDENCE/fixture-check-after.json"
+
+      - name: Upload owner-side Excel desktop revalidation pack
+        if: success()
+        uses: actions/upload-artifact@v6
+        with:
+          name: b6-6-excel-desktop-revalidation-pack
+          path: evidence/fixtures-oracles/excel-desktop-pack/
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Upload fixture/oracle evidence
         if: always()
