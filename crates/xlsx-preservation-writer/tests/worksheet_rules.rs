@@ -617,13 +617,8 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
         EditRequest::new("Hidden", "A1", CellValue::Text("hidden batch".to_owned())),
     ];
 
-    let output = edit_workbook_cells(
-        &source,
-        &requests,
-        &Limits::default(),
-        &NeverCancelled,
-    )
-    .expect("batch edit");
+    let output = edit_workbook_cells(&source, &requests, &Limits::default(), &NeverCancelled)
+        .expect("batch edit");
     assert_eq!(source, original, "batch edit must not mutate source bytes");
     assert_eq!(output.reports.len(), 3);
 
@@ -632,21 +627,15 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
     assert_eq!(summary.sheets[1].state, "hidden");
     assert_eq!(summary.sheets[2].state, "veryHidden");
 
-    let data_xml = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/worksheets/sheet1.xml",
-    ))
-    .unwrap();
+    let data_xml =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(data_xml.contains(r#"<c r="B2" s="2"><v>77.25</v></c>"#));
     assert!(data_xml.contains(
         r#"<c r="G2" s="1" t="inlineStr"><is><t xml:space="preserve">batch text</t></is></c>"#
     ));
 
-    let hidden_xml = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/worksheets/sheet2.xml",
-    ))
-    .unwrap();
+    let hidden_xml =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet2.xml")).unwrap();
     assert!(hidden_xml.contains("hidden batch"));
 
     // Package parts not edited by the batch remain byte-identical to the source.
@@ -704,5 +693,9 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
             .code(),
         ErrorCode::FormulaCell
     );
-    assert_eq!(source, feature_workbook(), "failed batch changed its source");
+    assert_eq!(
+        source,
+        feature_workbook(),
+        "failed batch changed its source"
+    );
 }
