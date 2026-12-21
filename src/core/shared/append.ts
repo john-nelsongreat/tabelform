@@ -72,7 +72,8 @@ export type AppendResult =
   | { ok: true; dataset: AppendedDataset }
   | { ok: false; errors: readonly AppendError[] }
 
-const MAX_APPEND_COLUMNS = 16_384
+// CSV has no Excel worksheet-width ceiling; this is a separate bounded union-service limit.
+const MAX_APPEND_COLUMNS = 100_000
 const MAX_KIND_SAMPLES = 10
 
 function error(code: AppendErrorCode, message: string): AppendError {
@@ -102,7 +103,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
     return { ok: false, errors: [error('invalid-output-schema', 'Define at least one output column.')] }
   }
   if (plan.columns.length > MAX_APPEND_COLUMNS) {
-    return { ok: false, errors: [error('column-limit-exceeded', 'The output schema exceeds the 16,384-column limit.')] }
+    return { ok: false, errors: [error('column-limit-exceeded', 'The output schema exceeds the 100,000-column append-service limit.')] }
   }
   if (plan.missingColumnPolicy !== 'fill-empty' && plan.missingColumnPolicy !== 'reject') {
     return { ok: false, errors: [error('invalid-output-schema', 'Choose an explicit missing-column policy.')] }
@@ -191,6 +192,20 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   }
   if (errors.length > 0) return { ok: false, errors }
 
+  const targetIndexById = new Map(plan.columns.map((column, index) => [column.id, index] as const))
+  const kindsByTarget = new Map<string, ColumnKind[]>()
+  for (const { source } of sourcePlans) {
+    const kindById = new Map(source.dataset.view.kinds.map(kind => [kind.columnId, kind] as const))
+    for (const mapping of source.mappings) {
+      if (mapping.targetColumnId === null) continue
+      const kind = kindById.get(mapping.sourceColumnId)
+      if (kind === undefined) continue
+      const collected = kindsByTarget.get(mapping.targetColumnId)
+      if (collected === undefined) kindsByTarget.set(mapping.targetColumnId, [kind])
+      else collected.push(kind)
+    }
+  }
+
   const rows: string[][] = []
   const rowOrigins: AppendRowOrigin[] = []
   const sources = sourcePlans.map(({ source }) => ({
@@ -207,8 +222,8 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       const outputRow = plan.columns.map(() => '')
       for (const [sourceColumnId, targetColumnId] of mapping) {
         const sourceIndex = sourceIndexById.get(sourceColumnId)
-        const targetIndex = plan.columns.findIndex(column => column.id === targetColumnId)
-        if (sourceIndex !== undefined && targetIndex >= 0) outputRow[targetIndex] = sourceRow[sourceIndex] ?? ''
+        const targetIndex = targetIndexById.get(targetColumnId)
+        if (sourceIndex !== undefined && targetIndex !== undefined) outputRow[targetIndex] = sourceRow[sourceIndex] ?? ''
       }
       rows.push(outputRow)
       const origin = source.dataset.lineage
@@ -225,11 +240,7 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   }
 
   const kinds: ColumnKind[] = plan.columns.map(column => {
-    const sourceKinds = sourcePlans.flatMap(({ source }) =>
-      source.dataset.view.kinds.filter(kind =>
-        source.mappings.some(mapping => mapping.sourceColumnId === kind.columnId && mapping.targetColumnId === column.id),
-      ),
-    )
+    const sourceKinds = kindsByTarget.get(column.id) ?? []
     const samples = sourceKinds.flatMap(kind => kind.sampleUnparsed).slice(0, MAX_KIND_SAMPLES)
     return {
       columnId: column.id,
