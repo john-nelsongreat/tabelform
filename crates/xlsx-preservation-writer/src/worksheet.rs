@@ -407,6 +407,7 @@ struct Analyzer {
     dimension: Option<CellRange>,
     target_column_has_explicit_style: bool,
     target_in_merged_range: bool,
+    target_in_merged_range_non_anchor: bool,
     current_cell: Option<CellRef>,
     target_state: Option<TargetState>,
     target_info: Option<TargetInfo>,
@@ -441,6 +442,7 @@ impl Analyzer {
             dimension: None,
             target_column_has_explicit_style: false,
             target_in_merged_range: false,
+            target_in_merged_range_non_anchor: false,
             current_cell: None,
             target_state: None,
             target_info: None,
@@ -1008,17 +1010,9 @@ impl Analyzer {
                 let range = parse_range(&reference)?;
                 if range.contains(self.target) {
                     self.target_in_merged_range = true;
-                }
-                if self
-                    .target_info
-                    .as_ref()
-                    .is_some_and(|info| info.row_inserted)
-                    && range.contains(self.target)
-                {
-                    return err(
-                        ErrorCode::UnsupportedWorksheet,
-                        "cannot insert a missing worksheet row inside a merged range",
-                    );
+                    if range.start != self.target {
+                        self.target_in_merged_range_non_anchor = true;
+                    }
                 }
                 if range.contains(self.target) && range.start != self.target {
                     return err(
@@ -1029,7 +1023,18 @@ impl Analyzer {
                         ),
                     );
                 }
-            }
+
+                if self
+                    .target_info
+                    .as_ref()
+                    .is_some_and(|info| info.row_inserted)
+                    && range.contains(self.target)
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert a missing worksheet row inside a merged range",
+                    );
+                }            }
             NodeKind::Other => {}
         }
         if !self_closing {
@@ -1225,6 +1230,12 @@ impl Analyzer {
                         return err(
                             ErrorCode::UnsupportedWorksheet,
                             "cannot insert a missing worksheet row into a column with explicit formatting",
+                        );
+                    }
+                    if self.target_in_merged_range_non_anchor {
+                        return err(
+                            ErrorCode::MergedCell,
+                            "cannot edit a non-anchor cell in a merged range",
                         );
                     }
                     if self.target_in_merged_range {
