@@ -1827,9 +1827,8 @@ pub(crate) fn patch_worksheet(
         }
         let mut row_open = original_row_tag[..original_row_tag.len() - 2].to_vec();
         row_open.push(b'>');
-        let mut replacement = Vec::with_capacity(
-            row_open.len() + cell_replacement.len() + row_close.len(),
-        );
+        let mut replacement =
+            Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
         replacement.extend_from_slice(&row_open);
         let cell_start = old_span.start + row_open.len();
         replacement.extend_from_slice(&cell_replacement);
@@ -1954,12 +1953,13 @@ fn expand_replaced_row_span(
             "replaced row opening tag differs from the original row attributes",
         );
     }
-    let attributes = std::str::from_utf8(&xml[attributes_start..row_open_end - 1]).map_err(|_| {
-        PreservationError::new(
-            ErrorCode::ReopenValidation,
-            "replaced row attributes are not valid UTF-8",
-        )
-    })?;
+    let attributes =
+        std::str::from_utf8(&xml[attributes_start..row_open_end - 1]).map_err(|_| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "replaced row attributes are not valid UTF-8",
+            )
+        })?;
     let expected_row = row.to_string();
     if !row_has_only_reference_and_spans(attributes)
         || find_attr_owned(attributes, "r")?.as_deref() != Some(expected_row.as_str())
@@ -2070,12 +2070,7 @@ pub(crate) fn verify_batch_patch(
                     "source self-closing row span is outside worksheet XML",
                 )
             })?;
-            expand_replaced_row_span(
-                patched_xml,
-                parsed_ref.row,
-                &patched.span,
-                original_row_tag,
-            )?
+            expand_replaced_row_span(patched_xml, parsed_ref.row, &patched.span, original_row_tag)?
         } else if original.row_inserted {
             if created_row.is_some() {
                 return err(
