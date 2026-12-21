@@ -5,6 +5,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+if (-not $Interactive) {
+    throw "Owner visual/recovery confirmation is required. Rerun with -Interactive; a non-interactive run cannot be accepted."
+}
 $manifestPath = Join-Path $PackDirectory "manifest.json"
 if (-not (Test-Path -LiteralPath $manifestPath)) {
     throw "Desktop pack manifest not found: $manifestPath"
