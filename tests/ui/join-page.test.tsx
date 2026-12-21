@@ -43,8 +43,8 @@ describe('JoinPage', () => {
   test('supports Windows-1252 decoding for an individual source file', async () => {
     render(<JoinPage />)
     fireEvent.change(screen.getByLabelText('Left CSV encoding'), { target: { value: 'windows-1252' } })
-    const prefix = new TextEncoder().encode('id,name\\n1,caf')
-    const suffix = new TextEncoder().encode('\\n')
+    const prefix = new TextEncoder().encode('id,name\n1,caf')
+    const suffix = new TextEncoder().encode('\n')
     const latinBytes = new Uint8Array(prefix.length + 1 + suffix.length)
     latinBytes.set(prefix, 0)
     latinBytes[prefix.length] = 0xe9
@@ -57,7 +57,7 @@ describe('JoinPage', () => {
     await waitFor(() => expect(screen.getByText('latin.csv · 1 row')).toBeInTheDocument())
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Right CSV dataset'), {
-        target: { files: [csvFile('right.csv', 'id,other\\n1,R\\n')] },
+        target: { files: [csvFile('right.csv', 'id,other\n1,R\n')] },
       })
     })
     await waitFor(() => expect(screen.getByText('right.csv · 1 row')).toBeInTheDocument())
