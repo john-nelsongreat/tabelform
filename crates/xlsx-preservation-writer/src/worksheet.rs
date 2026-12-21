@@ -1081,10 +1081,7 @@ fn extend_namespace_scope(
         }
     }
 
-    if let Some(prefix) = used_prefixes
-        .iter()
-        .find(|prefix| !scope.contains(prefix))
-    {
+    if let Some(prefix) = used_prefixes.iter().find(|prefix| !scope.contains(prefix)) {
         return err(
             ErrorCode::UnsupportedWorksheet,
             format!("worksheet markup uses undeclared namespace prefix {prefix:?}"),
