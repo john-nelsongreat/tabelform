@@ -95,7 +95,7 @@ export type JoinResult = JoinSuccess | JoinFailure
 
 export const MAX_JOIN_KEY_COLUMNS = 8
 export const MAX_JOIN_COLUMNS = 16_384
-export const MAX_JOIN_CELLS = 25_000_000
+export const MAX_JOIN_CELLS = 5_000_000
 
 interface RowIndex {
   byKey: Map<string, number[]>
