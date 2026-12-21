@@ -472,7 +472,11 @@ def resolve_entry_name(entries: list[dict], requested: str) -> str | None:
     exact = [entry["name"] for entry in entries if entry["name"] == requested]
     if len(exact) == 1:
         return exact[0]
-    matches = [entry["name"] for entry in entries if entry["name"].lower() == requested.lower()]
+    matches = [
+        entry["name"]
+        for entry in entries
+        if entry["name"].lower() == requested.lower()
+    ]
     return matches[0] if len(matches) == 1 else None
 
 
