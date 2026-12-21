@@ -253,7 +253,7 @@ export function ComparePage() {
               <div>
                 <h3 className="text-sm font-semibold text-ink">Changed columns ({count(comparison.counts.changedColumns)})</h3>
                 {comparison.changedColumns.length === 0 ? <p className="mt-1 text-sm text-ink-muted">None</p> : (
-                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.changedColumns.map((column) => <li key={column.name + ':' + column.occurrence}>{columnLabel({ ...column, id: String(index), rawHeader: column.name, synthetic: false })} · {count(column.changedCells)} changed cells</li>)}</ul>
+                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.changedColumns.map((column) => <li key={column.name + ':' + column.occurrence}>{columnLabel(column)} · {count(column.changedCells)} changed cells</li>)}</ul>
                 )}
               </div>
             </div>
