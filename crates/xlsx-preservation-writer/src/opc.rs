@@ -1326,7 +1326,10 @@ impl PivotDependencyIndex {
                 if relationship.external {
                     index.unresolved_sheets.push((
                         sheet.name.clone(),
-                        format!("worksheet {} has an external pivotTable relationship", sheet.name),
+                        format!(
+                            "worksheet {} has an external pivotTable relationship",
+                            sheet.name
+                        ),
                     ));
                     continue;
                 }
@@ -1357,11 +1360,9 @@ impl PivotDependencyIndex {
                         "pivot table output range {reference:?} could not be evaluated: {error}"
                     ))
                 })?;
-                index.output_ranges.push((
-                    sheet.part.clone(),
-                    sheet.name.clone(),
-                    reference,
-                ));
+                index
+                    .output_ranges
+                    .push((sheet.part.clone(), sheet.name.clone(), reference));
             }
         }
 
@@ -1386,7 +1387,9 @@ impl PivotDependencyIndex {
         for (sheet_name, reference, context) in &self.source_ranges {
             if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
                 && worksheet::cell_ref_in_range(target_cell, reference).map_err(|error| {
-                    pivot_dependency(format!("{context} range {reference:?} could not be evaluated: {error}"))
+                    pivot_dependency(format!(
+                        "{context} range {reference:?} could not be evaluated: {error}"
+                    ))
                 })?
             {
                 return Err(pivot_dependency(format!(
