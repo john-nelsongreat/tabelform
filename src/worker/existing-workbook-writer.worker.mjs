@@ -79,7 +79,7 @@ async function applyEdits(message) {
         sourceBytes: source.byteLength,
         outputBytes: staged.byteLength,
         editCount: edits.length,
-        reopened
+        reopened: summary
       },
       [staged.buffer]
     )
