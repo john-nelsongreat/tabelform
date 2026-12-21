@@ -386,6 +386,17 @@ jobs:
             --probe-dir "$EVIDENCE/corpus-probes/b1" \
             --report "$EVIDENCE/corpus-probes/b1/openpyxl-report.json"
 
+      - name: Independently reopen accepted public corpus outputs with LibreOffice
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/libreoffice-corpus-reopen-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus" \
+            --work-dir "$EVIDENCE/libreoffice-corpus-work" \
+            --report "$EVIDENCE/libreoffice-corpus-report.json" \
+            | tee "$EVIDENCE/libreoffice-corpus-summary.json"
+
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
           set -euo pipefail
