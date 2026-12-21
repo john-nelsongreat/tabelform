@@ -58,8 +58,13 @@ async function applyEdits(message) {
     )
     const reopened = wasm.validateWorkbook(output)
     const summary = JSON.parse(reopened)
-    if (!summary || typeof summary !== 'object' || Array.isArray(summary)) {
-      throw new Error('reopen-validation: writer returned an invalid workbook summary')
+    if (
+      !summary ||
+      typeof summary !== 'object' ||
+      Array.isArray(summary) ||
+      summary.ok !== true
+    ) {
+      throw new Error('reopen-validation: writer output did not pass independent reopen validation')
     }
 
     // Copy to an exact, independently transferable buffer. No partial bytes are
