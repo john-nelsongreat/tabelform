@@ -466,6 +466,10 @@ jobs:
           python scripts/b6-6-preservation-writer/openpyxl-reopen-verify.py \
             --edited-dir "$EVIDENCE/edited" \
             --report "$EVIDENCE/browser-openpyxl-report.json"
+          python scripts/b6-6-preservation-writer/verify-batch-worker-output.py \
+            --source testdata/b6-6-preservation-writer/fixtures/positive-feature-rich.xlsx \
+            --output "$EVIDENCE/edited/batch-multicell.xlsx" \
+            --report "$EVIDENCE/browser-batch-openpyxl-report.json"
           python scripts/b6-6-preservation-writer/raw_record_verify.py \
             "$EVIDENCE/load-fixture.xlsx" \
             "$EVIDENCE/edited/load-fixture-edited.xlsx" \
