@@ -421,10 +421,11 @@ function evaluateNode(node: TypedNode, row: readonly (string | null)[]): Evaluat
     case 'NUMBER':
       if (typeof first === 'number' || first === null) return { ok: true, value: first }
       return { ok: true, value: parseNumber(String(first)) }
-    case 'BOOLEAN':
+    case 'BOOLEAN': {
       if (typeof first === 'boolean' || first === null) return { ok: true, value: first }
       const booleanValue = String(first).trim().toLocaleLowerCase('en-US')
       return { ok: true, value: booleanValue === 'true' || booleanValue === '1' ? true : booleanValue === 'false' || booleanValue === '0' ? false : null }
+    }
     case 'DATE':
       return { ok: true, value: first === null ? null : parseIsoDate(String(first)) }
     case 'YEAR':
