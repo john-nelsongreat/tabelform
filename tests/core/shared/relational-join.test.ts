@@ -53,6 +53,7 @@ describe('relational join analysis and execution', () => {
       [['1', '10'], ['2', '20'], ['2', '25'], [' ', 'blank key'], ['3', '30']],
       ['identifier', 'numeric'],
     )
+    const before = JSON.stringify([left, right])
     const expectedRows = { inner: 5, left: 7, right: 7, full: 9 } as const
 
     for (const type of ['inner', 'left', 'right', 'full'] as const) {
@@ -81,6 +82,7 @@ describe('relational join analysis and execution', () => {
         expect(result.dataset.rowOrigins).toHaveLength(expectedRows[type])
       }
     }
+    expect(JSON.stringify([left, right])).toBe(before)
   })
 
   test('keeps null and whitespace keys unmatched instead of matching blanks', () => {
