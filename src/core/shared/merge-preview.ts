@@ -562,7 +562,7 @@ export function executeMerge(
     if (matchingRightRows.length === 1) {
       const rightRowIndex = matchingRightRows[0]!
       emittedRightRows.add(rightRowIndex)
-      if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'matched-only' || options.unmatchedPolicy === 'left-only' || options.unmatchedPolicy === 'right-only') emit(leftRowIndex, rightRowIndex)
+      emit(leftRowIndex, rightRowIndex)
     } else if (matchingRightRows.length === 0) {
       if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'left-only') emit(leftRowIndex, null)
     }
