@@ -56,16 +56,17 @@ function safeBaseName(fileName: string): string {
 
 function uniqueOutputName(fileName: string, used: Set<string>): string {
   const base = safeBaseName(fileName)
-  let candidate = base + '-cleaned.csv'
-  let suffix = 2
-  while (used.has(candidate.toLocaleLowerCase('en-US'))) {
-    candidate = base + '-cleaned-' + suffix + '.csv'
+  let suffix = 1
+  while (true) {
+    const suffixText = suffix === 1 ? '-cleaned.csv' : '-cleaned-' + suffix + '.csv'
+    const candidate = base.slice(0, Math.max(0, 255 - suffixText.length)) + suffixText
+    const key = candidate.toLocaleLowerCase('en-US')
+    if (!used.has(key)) {
+      used.add(key)
+      return candidate
+    }
     suffix += 1
   }
-  const suffixText = candidate.slice(base.length)
-  candidate = base.slice(0, Math.max(1, 255 - suffixText.length)) + suffixText
-  used.add(candidate.toLocaleLowerCase('en-US'))
-  return candidate
 }
 
 function statusLabel(status: FileStatus): string {
