@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 use crate::cancel::{Cancellation, check_cancel};
 use crate::error::{ErrorCode, PreservationError, Result, err};
 use crate::limits::Limits;
+use crate::worksheet;
 use crate::xml::{XmlEvent, XmlScanner, parse_attrs, scan_xml};
 use crate::zip::{CentralEntry, ParsedArchive, canonical_part_name, expand_entry};
-use crate::worksheet;
 
 pub(crate) const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 pub(crate) const REL_SECRET_NS: &str =
@@ -1026,7 +1026,6 @@ fn parse_workbook_xml(xml: &[u8]) -> Result<Vec<RawSheet>> {
     Ok(sheets)
 }
 
-
 #[derive(Clone)]
 struct PivotTableRange {
     sheet_name: String,
@@ -1046,9 +1045,9 @@ fn part_xml(
     cancel: &dyn Cancellation,
     context: &str,
 ) -> Result<Vec<u8>> {
-    let entry = archive.entry_by_canonical_name(part).ok_or_else(|| {
-        pivot_dependency(format!("{context} part is missing: {part}"))
-    })?;
+    let entry = archive
+        .entry_by_canonical_name(part)
+        .ok_or_else(|| pivot_dependency(format!("{context} part is missing: {part}")))?;
     expand_entry(archive, entry, limits, cancel)
 }
 
@@ -1121,12 +1120,14 @@ fn table_ranges_for_package(
                 "worksheet table relationship",
             )?;
             let xml = part_xml(archive, &part, limits, cancel, "table")?;
-            let attributes = element_attributes(&xml, "table", "table definition")?
-                .ok_or_else(|| pivot_dependency(format!("table definition {part} has no table root")))?;
-            let table_name = attr_value(&attributes, "name").ok_or_else(|| {
-                pivot_dependency(format!("table definition {part} has no name"))
-            })?;
-            let display_name = attr_value(&attributes, "displayName").unwrap_or_else(|| table_name.clone());
+            let attributes =
+                element_attributes(&xml, "table", "table definition")?.ok_or_else(|| {
+                    pivot_dependency(format!("table definition {part} has no table root"))
+                })?;
+            let table_name = attr_value(&attributes, "name")
+                .ok_or_else(|| pivot_dependency(format!("table definition {part} has no name")))?;
+            let display_name =
+                attr_value(&attributes, "displayName").unwrap_or_else(|| table_name.clone());
             let reference = attr_value(&attributes, "ref").ok_or_else(|| {
                 pivot_dependency(format!("table definition {part} has no ref range"))
             })?;
