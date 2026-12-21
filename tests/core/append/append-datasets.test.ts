@@ -4,6 +4,7 @@ import type { Column, Dataset } from '../../../src/core/types.ts'
 import {
   appendDatasets,
   inferAppendColumnType,
+  inferAppendColumnTypes,
   suggestAppendPlan,
 } from '../../../src/core/append/append-datasets.ts'
 
@@ -97,6 +98,16 @@ describe('B8.4 dataset append/union', () => {
     if (!separate.ok) throw new Error('Expected separate columns to be valid.')
     expect(separate.dataset.rows).toEqual([['10', ''], ['20', ''], ['', 'high']])
     expect(separate.columnTypes.map((item) => item.resultType)).toEqual(['number', 'text'])
+  })
+
+  it('infers every column type in one dataset pass with the same deterministic classifications', () => {
+    const source = dataset(
+      [column('amount', 'amount'), column('active', 'active'), column('date', 'date'), column('note', 'note')],
+      [['10', 'true', '2024-02-29', 'ready'], ['20', 'false', '2025-12-31', ''], ['', '', '', '']],
+    )
+    expect([...inferAppendColumnTypes(source)]).toEqual([
+      ['amount', 'number'], ['active', 'boolean'], ['date', 'date'], ['note', 'text'],
+    ])
   })
 
   it('classifies only real ISO calendar dates as dates', () => {
