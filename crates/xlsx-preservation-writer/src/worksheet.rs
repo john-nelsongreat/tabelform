@@ -1324,12 +1324,14 @@ mod tests {
         )
         .unwrap();
         let output = String::from_utf8(patch.new_xml).unwrap();
-        assert!(output.contains(r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst>"#));
+        assert!(
+            output.contains(
+                r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst>"#
+            )
+        );
         assert!(output.contains(r#"mc:Ignorable="x14ac""#));
 
-        let target_markup = minimal_sheet(
-            r#"<row r="1"><c r="A1"><extLst/></c></row>"#,
-        );
+        let target_markup = minimal_sheet(r#"<row r="1"><c r="A1"><extLst/></c></row>"#);
         assert_eq!(
             patch_worksheet(
                 &target_markup,
@@ -1342,9 +1344,8 @@ mod tests {
             ErrorCode::UnsupportedWorksheet
         );
 
-        let sheet_data_markup = minimal_sheet(
-            r#"<row r="1"><c r="A1"><v>1</v></c></row><unknownData/>"#,
-        );
+        let sheet_data_markup =
+            minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row><unknownData/>"#);
         assert_eq!(
             patch_worksheet(
                 &sheet_data_markup,
@@ -1363,13 +1364,8 @@ mod tests {
         let xml = minimal_sheet(
             r#"<row r="1"><c r="A1"><v>1</v></c><c r="B1" t="inlineStr"><is><r><t>rich</t></r></is></c></row>"#,
         );
-        let patch = patch_worksheet(
-            &xml,
-            "A1",
-            &CellValue::Number(2.0),
-            &Limits::default(),
-        )
-        .unwrap();
+        let patch =
+            patch_worksheet(&xml, "A1", &CellValue::Number(2.0), &Limits::default()).unwrap();
         let output = String::from_utf8(patch.new_xml).unwrap();
         assert!(output.contains(r#"<r><t>rich</t></r>"#));
     }
