@@ -467,16 +467,14 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
             raise ValueError(f"local/central size mismatch for {entry['name']}")
 
 
-def remove_cell(xml_bytes: bytes, cell_ref: str, *, allow_missing: bool = False) -> bytes:
+def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=\"" + escaped + rb"\")[^>]*(?:/>|>.*?</c>)",
+        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'" + escaped + rb"'))[^>]*(?:/>|>.*?</c>)",
         re.DOTALL,
     )
     match = pattern.search(xml_bytes)
     if match is None:
-        if allow_missing:
-            return xml_bytes
         raise ValueError(f"cell {cell_ref} not found in worksheet XML")
     return xml_bytes[: match.start()] + xml_bytes[match.end() :]
 
@@ -710,11 +708,7 @@ def verify_raw_preservation(
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             worksheet_diff = None
             try:
-                # A target may be a previously absent blank cell. In that case
-                # the source remains unchanged while the output target is removed.
-                source_without_target = remove_cell(
-                    source_sheet, cell_ref, allow_missing=True
-                )
+                source_without_target = remove_cell(source_sheet, cell_ref)
                 output_without_target = remove_cell(output_sheet, cell_ref)
                 worksheet_outside_cell = source_without_target == output_without_target
                 if not worksheet_outside_cell:
