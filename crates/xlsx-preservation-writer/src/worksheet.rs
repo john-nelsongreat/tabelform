@@ -2239,7 +2239,7 @@ mod tests {
         let patch = patch_worksheet(&original, "A1", &value, &Limits::default()).unwrap();
         let output = String::from_utf8(patch.new_xml.clone()).unwrap();
         assert!(output.contains(
-            "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>new</t></is></c></row></sheetData>"
+            "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t xml:space=\"preserve\">new</t></is></c></row></sheetData>"
         ));
         verify_batch_patch(
             &original,
