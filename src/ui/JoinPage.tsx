@@ -377,6 +377,11 @@ export function JoinPage() {
                     <div><strong>{analysis.summary.missingKeyRowsLeft.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Missing left keys</p></div>
                     <div><strong>{analysis.summary.missingKeyRowsRight.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Missing right keys</p></div>
                   </div>
+                  <div>
+                    <h3 className="font-semibold text-ink">Projected output schema</h3>
+                    <p className={PROSE_SMALL}>{analysis.columns.slice(0, 50).map(column => column.name).join(' · ')}</p>
+                    {analysis.columns.length > 50 && <p className={PROSE_SMALL}>Showing the first 50 of {analysis.columns.length.toLocaleString('en-US')} output columns.</p>}
+                  </div>
                   {analysis.summary.rowMultiplication && <p role="alert" className={ALERT_CARD}>Duplicate keys will multiply rows. A key group can create up to {analysis.summary.maxFanOut.toLocaleString('en-US')} output pairs. Review the samples before execution.</p>}
                   {analysis.duplicateKeySamples.length > 0 && (
                     <div className="overflow-x-auto">
