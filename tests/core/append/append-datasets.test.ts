@@ -191,6 +191,22 @@ describe('B8.4 dataset append/union', () => {
     })
   })
 
+  it('enforces the combined cell budget before building output rows', () => {
+    const columns = Array.from({ length: 100 }, (_, index) => column('column-' + index, 'column-' + index))
+    const sourceRow = columns.map((_, index) => String(index))
+    const left = dataset(columns.map((item) => ({ ...item, id: 'left-' + item.id })), new Array(250_000).fill(sourceRow))
+    const right = dataset(columns.map((item) => ({ ...item, id: 'right-' + item.id })), new Array(250_000).fill(sourceRow))
+    const plan = columns.map((item, index) => ({
+      leftColumnId: 'left-' + item.id,
+      rightColumnId: 'right-' + item.id,
+      outputName: item.name,
+    }))
+    expect(appendDatasets(left, right, { columnPlan: plan })).toMatchObject({
+      ok: false,
+      errors: [expect.objectContaining({ code: 'too-many-cells' })],
+    })
+  })
+
   it('enforces the combined row limit before building output rows', () => {
     const columns = [column('left-id', 'id')]
     const left = dataset(columns, Array.from({ length: 500_000 }, (_, index) => [String(index)]))
