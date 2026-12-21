@@ -632,15 +632,12 @@ struct VerifiedOutput {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn verify_reopened(
+fn verify_reopened_batch(
     original: &ParsedArchive<'_>,
     reopened: &ParsedArchive<'_>,
     package_before: &PackageInfo,
     package_after: &PackageInfo,
-    edited_sheet: &SheetInfo,
-    patch: &WorksheetPatch,
-    request: &EditRequest,
-    original_sheet_xml: &[u8],
+    worksheets: &[WorksheetBatch],
     additional_changed: Option<(&str, &[u8])>,
     limits: &Limits,
     cancel: &dyn Cancellation,
@@ -695,8 +692,25 @@ fn verify_reopened(
         );
     }
 
-    let mut edited_index = None;
-    let mut additional_index = None;
+    let mut changed_parts: Vec<(&str, &[u8])> = worksheets
+        .iter()
+        .map(|batch| (batch.sheet.part.as_str(), batch.current_xml.as_slice()))
+        .collect();
+    if let Some(additional) = additional_changed {
+        changed_parts.push(additional);
+    }
+    let mut changed_names = std::collections::HashSet::with_capacity(changed_parts.len());
+    for (part, _) in &changed_parts {
+        if !changed_names.insert(*part) {
+            return err(
+                ErrorCode::ReopenValidation,
+                format!("duplicate package replacement in batch: {part}"),
+            );
+        }
+    }
+
+    let mut seen_changed = std::collections::HashSet::with_capacity(changed_parts.len());
+    let mut untouched_count = 0_usize;
     for index in 0..original.entries.len() {
         check_cancel(cancel)?;
         let before = &original.entries[index];
@@ -710,27 +724,18 @@ fn verify_reopened(
                 format!("central-directory entry order or name changed at index {index}"),
             );
         }
-        if before.canonical_name == edited_sheet.part {
-            edited_index = Some(index);
-            verify_changed_entry(original, reopened, before, after, patch, limits, cancel)?;
-        } else if additional_changed.is_some_and(|(part, _)| before.canonical_name == part) {
-            additional_index = Some(index);
-            let (_, expected_bytes) = additional_changed.expect("additional part was matched");
-            let additional_patch = WorksheetPatch {
+        if let Some((part, expected_bytes)) = changed_parts
+            .iter()
+            .find(|(part, _)| *part == before.canonical_name)
+        {
+            let patch = WorksheetPatch {
                 new_xml: expected_bytes.to_vec(),
                 old_span: 0..0,
                 replacement_len: expected_bytes.len(),
                 shared_string_index: None,
             };
-            verify_changed_entry(
-                original,
-                reopened,
-                before,
-                after,
-                &additional_patch,
-                limits,
-                cancel,
-            )?;
+            verify_changed_entry(original, reopened, before, after, &patch, limits, cancel)?;
+            seen_changed.insert(*part);
         } else {
             let before_local = &original.source[before.local.offset..before.local.record_end];
             let after_local = &reopened.source[after.local.offset..after.local.record_end];
@@ -757,67 +762,67 @@ fn verify_reopened(
                     ),
                 );
             }
+            untouched_count += 1;
         }
     }
-    let edited_index = edited_index.ok_or_else(|| {
-        PreservationError::new(
-            ErrorCode::ReopenValidation,
-            "edited worksheet part disappeared from the reopened archive",
-        )
-    })?;
-    let _ = edited_index;
-    if additional_changed.is_some() && additional_index.is_none() {
+    if seen_changed.len() != changed_parts.len() {
         return err(
             ErrorCode::ReopenValidation,
-            "additional edited package part disappeared from the reopened archive",
+            "one or more changed package parts disappeared from the reopened archive",
         );
     }
 
-    // Re-open the edited worksheet XML directly and assert that patching it again is byte-idempotent.
-    let edited_after = reopened
-        .entry_by_canonical_name(&edited_sheet.part)
-        .ok_or_else(|| {
-            PreservationError::new(
+    for batch in worksheets {
+        check_cancel(cancel)?;
+        let entry = reopened
+            .entry_by_canonical_name(&batch.sheet.part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    format!("edited worksheet part disappeared: {}", batch.sheet.part),
+                )
+            })?;
+        let reopened_xml = zip::expand_entry(reopened, entry, limits, cancel)?;
+        if reopened_xml != batch.current_xml {
+            return err(
                 ErrorCode::ReopenValidation,
-                "edited part missing after reopen",
-            )
-        })?;
-    let reopened_xml = zip::expand_entry(reopened, edited_after, limits, cancel)?;
-    if reopened_xml != patch.new_xml {
-        return err(
-            ErrorCode::ReopenValidation,
-            "reopened worksheet XML does not match the validated patched bytes",
-        );
-    }
-    let idempotent =
-        worksheet::patch_worksheet(&reopened_xml, &request.cell_ref, &request.value, limits)?;
-    if idempotent.new_xml != reopened_xml {
-        return err(
-            ErrorCode::ReopenValidation,
-            "reopened worksheet does not contain the requested cell value",
-        );
+                format!(
+                    "reopened worksheet XML differs from the batch output for {}",
+                    batch.sheet.part
+                ),
+            );
+        }
+        worksheet::verify_batch_patch(
+            &batch.original_xml,
+            &reopened_xml,
+            &batch.edits,
+            limits,
+        )?;
     }
 
-    let outside = patch.old_span.start <= original_sheet_xml.len()
-        && patch.old_span.end <= original_sheet_xml.len()
-        && reopened_xml.len()
-            == original_sheet_xml.len() - patch.old_span.len() + patch.replacement_len
-        && reopened_xml[..patch.old_span.start] == original_sheet_xml[..patch.old_span.start]
-        && reopened_xml[patch.old_span.start + patch.replacement_len..]
-            == original_sheet_xml[patch.old_span.end..];
-    if !outside {
-        return err(
-            ErrorCode::ReopenValidation,
-            "edited worksheet bytes outside the replacement span changed",
-        );
+    if let Some((shared_part, expected_xml)) = additional_changed {
+        let entry = reopened
+            .entry_by_canonical_name(shared_part)
+            .ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    "updated sharedStrings part disappeared from the reopened archive",
+                )
+            })?;
+        let reopened_xml = zip::expand_entry(reopened, entry, limits, cancel)?;
+        if reopened_xml != expected_xml {
+            return err(
+                ErrorCode::ReopenValidation,
+                "reopened sharedStrings part differs from the validated count update",
+            );
+        }
     }
 
-    let changed_part_count = if additional_changed.is_some() { 2 } else { 1 };
     Ok(VerifiedOutput {
-        untouched_local_records: original.entries.len().saturating_sub(changed_part_count),
-        untouched_central_records: original.entries.len().saturating_sub(changed_part_count),
+        untouched_local_records: untouched_count,
+        untouched_central_records: untouched_count,
         archive_comment_preserved,
-        worksheet_outside_cell: outside,
+        worksheet_outside_cell: true,
     })
 }
 
