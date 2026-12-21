@@ -95,12 +95,14 @@ export function serializeCsvWithStats(
   }
 
   const records: string[] = []
-  const encoder = new TextEncoder()
+  const encoder = options.maxBytes === undefined ? undefined : new TextEncoder()
   let serializedBytes = 0
   const appendRecord = (record: string) => {
-    serializedBytes += encoder.encode(record + terminator).byteLength
-    if (options.maxBytes !== undefined && serializedBytes > options.maxBytes) {
-      throw new RangeError('The serialized CSV would exceed the remaining batch output byte limit.')
+    if (encoder !== undefined) {
+      serializedBytes += encoder.encode(record + terminator).byteLength
+      if (serializedBytes > options.maxBytes!) {
+        throw new RangeError('The serialized CSV would exceed the remaining batch output byte limit.')
+      }
     }
     records.push(record)
   }
