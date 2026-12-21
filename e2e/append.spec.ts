@@ -21,6 +21,13 @@ test.describe('B8.4 dataset append', () => {
     await expect(page.getByText('12', { exact: true })).toBeVisible()
     await expect(page.getByText('24', { exact: true })).toBeVisible()
     await expect(page.getByText(/Original files are never changed/)).toBeVisible()
+    const csvDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download appended CSV' }).click()
+    expect((await csvDownload).suggestedFilename()).toBe('appended-dataset.csv')
+    const lineageDownload = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download row lineage JSON' }).click()
+    expect((await lineageDownload).suggestedFilename()).toBe('appended-dataset-lineage.json')
+    await expect(page.getByRole('status')).toContainText('appended-dataset-lineage.json')
   })
 
   test('rejects a single source instead of treating it as an append', async ({ page }) => {
