@@ -1303,25 +1303,83 @@ mod tests {
     }
 
     #[test]
-    fn refuses_alternate_content_and_extension_lists() {
+    fn preserves_opaque_extensions_outside_sheet_data_but_refuses_data_subtrees() {
         let alt = minimal_sheet(
             r#"<row r="1"><mc:AlternateContent><mc:Choice Requires="x"><c r="A1"><v>1</v></c></mc:Choice></mc:AlternateContent></row>"#,
         );
-        assert!(patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default()).is_err());
+        assert_eq!(
+            patch_worksheet(&alt, "A1", &CellValue::Number(3.0), &Limits::default())
+                .unwrap_err()
+                .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
         let ext = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
         let ext = String::from_utf8(ext)
             .unwrap()
-            .replace("</worksheet>", "<extLst/></worksheet>");
+            .replace(
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+                r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:markup-compatibility" xmlns:x14ac="urn:excel-extension" mc:Ignorable="x14ac">"#,
+            )
+            .replace(
+                "</worksheet>",
+                r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst></worksheet>"#,
+            );
+        let patch = patch_worksheet(
+            ext.as_bytes(),
+            "A1",
+            &CellValue::Number(3.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(patch.new_xml).unwrap();
+        assert!(output.contains(r#"<extLst><ext uri="urn:example"><mc:AlternateContent/></ext></extLst>"#));
+        assert!(output.contains(r#"mc:Ignorable="x14ac""#));
+
+        let target_markup = minimal_sheet(
+            r#"<row r="1"><c r="A1"><extLst/></c></row>"#,
+        );
         assert_eq!(
             patch_worksheet(
-                ext.as_bytes(),
+                &target_markup,
                 "A1",
                 &CellValue::Number(3.0),
-                &Limits::default()
+                &Limits::default(),
             )
             .unwrap_err()
             .code(),
             ErrorCode::UnsupportedWorksheet
         );
+
+        let sheet_data_markup = minimal_sheet(
+            r#"<row r="1"><c r="A1"><v>1</v></c></row><unknownData/>"#,
+        );
+        assert_eq!(
+            patch_worksheet(
+                &sheet_data_markup,
+                "A1",
+                &CellValue::Number(3.0),
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+    }
+
+    #[test]
+    fn preserves_rich_text_runs_in_non_target_cells() {
+        let xml = minimal_sheet(
+            r#"<row r="1"><c r="A1"><v>1</v></c><c r="B1" t="inlineStr"><is><r><t>rich</t></r></is></c></row>"#,
+        );
+        let patch = patch_worksheet(
+            &xml,
+            "A1",
+            &CellValue::Number(2.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let output = String::from_utf8(patch.new_xml).unwrap();
+        assert!(output.contains(r#"<r><t>rich</t></r>"#));
     }
 }
