@@ -57,7 +57,7 @@ test.describe('B8.6 merge preview and conflict resolution', () => {
       buffer: Buffer.from('id,value\n1,C\n'),
     })
     await expect(page.getByText('left.csv · 2 rows')).toBeVisible()
-    await expect(page.getByText('right.csv · 1 rows')).toBeVisible()
+    await expect(page.getByText('right.csv · 1 row')).toBeVisible()
     await expect(page.getByLabel('Conflicting value policy')).toBeVisible()
     await page.getByLabel('Conflicting value policy').selectOption('prefer-left')
     await page.getByRole('button', { name: 'Preview merge' }).click()
