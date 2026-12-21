@@ -1233,7 +1233,8 @@ pub(crate) fn validate_edit_target_pivot_dependencies(
         }
         if source.source_type != "worksheet" {
             return Err(pivot_dependency(format!(
-                "pivot cache {part} uses unsupported source type {source.source_type:?}; refusing an edit whose dependency cannot be proven unrelated"
+                "pivot cache {part} uses unsupported source type {:?}; refusing an edit whose dependency cannot be proven unrelated",
+                source.source_type
             )));
         }
         let attributes = source.attributes.ok_or_else(|| {
