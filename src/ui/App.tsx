@@ -17,6 +17,7 @@ import {
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 
 import { AppendPage } from './AppendPage'
+import { JoinPage } from './JoinPage'
 import { CleanPage } from './CleanPage'
 import { ComparePage } from './ComparePage'
 import { CleaningSessionProvider } from './cleaning-session'
@@ -49,6 +50,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/excel': 'Import Excel - Tabelform',
   '/clean': 'Cleaning - Tabelform',
   '/append': 'Append datasets - Tabelform',
+  '/join': 'Join datasets - Tabelform',
   '/compare': 'Compare datasets - Tabelform',
   '/recipes': 'Recipes - Tabelform',
   '/projects': 'Projects - Tabelform',
@@ -130,6 +132,7 @@ function RoutedContent() {
         <Route path="/excel" element={<ExcelImportRoute />} />
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/append" element={<AppendPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
