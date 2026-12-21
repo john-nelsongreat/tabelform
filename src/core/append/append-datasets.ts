@@ -108,7 +108,7 @@ function isBooleanValue(value: string): boolean {
 }
 
 function isIsoDateValue(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(value) || !Number.isFinite(Date.parse(value))) return false
+  if (!/^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(value) || !Number.isFinite(Date.parse(value))) return false
   const datePart = value.slice(0, 10)
   try {
     return new Date(datePart + 'T00:00:00.000Z').toISOString().slice(0, 10) === datePart
