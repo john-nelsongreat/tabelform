@@ -46,6 +46,9 @@ export interface JoinPreview {
 export interface JoinError {
   code:
     | 'no-key-columns'
+    | 'invalid-key-mappings'
+    | 'invalid-join-type'
+    | 'invalid-key-normalization'
     | 'too-many-key-columns'
     | 'unknown-left-key-column'
     | 'unknown-right-key-column'
@@ -152,10 +155,10 @@ function buildRowIndex(
 export function suggestJoinKeyMappings(left: Dataset, right: Dataset): JoinKeyMapping[] {
   const rightByKey = new Map<string, Column>()
   for (const column of right.columns) {
-    if (!column.synthetic) rightByKey.set(JSON.stringify([column.name, column.occurrence]), column)
+    if (!column.synthetic && column.name.trim() !== '') rightByKey.set(JSON.stringify([column.name, column.occurrence]), column)
   }
   return left.columns.flatMap((column) => {
-    if (column.synthetic) return []
+    if (column.synthetic || column.name.trim() === '') return []
     const match = rightByKey.get(JSON.stringify([column.name, column.occurrence]))
     return match === undefined ? [] : [{ leftColumnId: column.id, rightColumnId: match.id }]
   }).slice(0, MAX_JOIN_KEY_COLUMNS)
@@ -169,10 +172,14 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
   const errors: JoinError[] = []
   const leftKeyIndexes: number[] = []
   const rightKeyIndexes: number[] = []
-  if (options.keyMappings.length === 0) {
+  const mappings = Array.isArray(options.keyMappings) ? options.keyMappings : []
+  if (!Array.isArray(options.keyMappings)) errors.push({ code: 'invalid-key-mappings', message: 'Join key mappings must be a list of left/right column pairs.' })
+  if (!['inner', 'left', 'right', 'full'].includes(options.joinType)) errors.push({ code: 'invalid-join-type', message: 'Choose an inner, left, right or full outer join.' })
+  if (!['exact', 'trim', 'trim-case-insensitive'].includes(options.keyNormalization ?? 'exact')) errors.push({ code: 'invalid-key-normalization', message: 'Choose exact, trimmed or trimmed case-insensitive key matching.' })
+  if (mappings.length === 0) {
     errors.push({ code: 'no-key-columns', message: 'Choose at least one matching key-column pair.' })
   }
-  if (options.keyMappings.length > MAX_JOIN_KEY_COLUMNS) {
+  if (mappings.length > MAX_JOIN_KEY_COLUMNS) {
     errors.push({
       code: 'too-many-key-columns',
       message: `A join can use at most ${MAX_JOIN_KEY_COLUMNS} key-column pairs.`,
@@ -200,7 +207,7 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
 
   const usedLeft = new Set<string>()
   const usedRight = new Set<string>()
-  for (const [mappingIndex, mapping] of options.keyMappings.entries()) {
+  for (const [mappingIndex, mapping] of mappings.entries()) {
     const leftIndex = left.columns.findIndex((column) => column.id === mapping.leftColumnId)
     const rightIndex = right.columns.findIndex((column) => column.id === mapping.rightColumnId)
     if (leftIndex < 0) errors.push({
@@ -226,17 +233,17 @@ function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
     usedLeft.add(mapping.leftColumnId)
     usedRight.add(mapping.rightColumnId)
     if (leftIndex >= 0) {
-      if (left.columns[leftIndex]!.synthetic) errors.push({
+      if (left.columns[leftIndex]!.synthetic || left.columns[leftIndex]!.name.trim() === '') errors.push({
         code: 'synthetic-key-column',
-        message: 'Unnamed synthetic columns cannot be used as join keys.',
+        message: 'Synthetic or empty-header columns cannot be used as join keys.',
         mappingIndex,
       })
       leftKeyIndexes.push(leftIndex)
     }
     if (rightIndex >= 0) {
-      if (right.columns[rightIndex]!.synthetic) errors.push({
+      if (right.columns[rightIndex]!.synthetic || right.columns[rightIndex]!.name.trim() === '') errors.push({
         code: 'synthetic-key-column',
-        message: 'Unnamed synthetic columns cannot be used as join keys.',
+        message: 'Synthetic or empty-header columns cannot be used as join keys.',
         mappingIndex,
       })
       rightKeyIndexes.push(rightIndex)
