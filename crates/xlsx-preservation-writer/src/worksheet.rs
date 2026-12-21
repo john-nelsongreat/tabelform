@@ -514,8 +514,7 @@ impl Analyzer {
         end: usize,
     ) -> Result<()> {
         let parent = self.stack.last().copied();
-        let kind = map_element(name);
-        if kind.is_none() {
+        let Some(kind) = map_element(name) else {
             let non_target_rich_text_run = parent == Some(NodeKind::Is)
                 && self.current_cell.is_some_and(|cell| cell != self.target);
             if self.current_cell == Some(self.target)
@@ -530,9 +529,11 @@ impl Analyzer {
                 self.opaque_depth = 1;
             }
             return Ok(());
-        }
-        let kind = kind.expect("element kind was checked");
-        if kind == NodeKind::Other && self.current_cell == Some(self.target) {
+        };
+        if kind == NodeKind::Other
+            && (self.current_cell == Some(self.target)
+                || (self.sheet_data_depth > 0 && self.current_cell.is_none()))
+        {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 format!("unsupported worksheet structure <{name}> inside edited cell"),
