@@ -837,11 +837,11 @@ impl Analyzer {
                     )
                 })?;
                 let range = parse_range(&reference)?;
-                if range.contains(self.target) {
+                if range.contains(self.target) && range.start != self.target {
                     return err(
                         ErrorCode::MergedCell,
                         format!(
-                            "target cell {} is inside merged range {reference}",
+                            "target cell {} is a non-anchor cell inside merged range {reference}",
                             self.target.canonical()
                         ),
                     );
@@ -1563,11 +1563,22 @@ mod tests {
                 .contains(r#"<c r="A1" t="inlineStr">"#)
         );
         let merged = format!(
-            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
+            "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\"><v>1</v></c><c r=\"B1\"><v>2</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
         )
         .into_bytes();
+        let anchor = patch_worksheet(
+            &merged,
+            "A1",
+            &CellValue::Number(3.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        let anchor_xml = String::from_utf8(anchor.new_xml).unwrap();
+        assert!(anchor_xml.contains(r#"<c r="A1" s="2"><v>3</v></c>"#));
+        assert!(anchor_xml.contains(r#"<mergeCell ref="A1:B1"/>"#));
+
         assert_eq!(
-            patch_worksheet(&merged, "A1", &CellValue::Number(3.0), &Limits::default())
+            patch_worksheet(&merged, "B1", &CellValue::Number(4.0), &Limits::default())
                 .unwrap_err()
                 .code(),
             ErrorCode::MergedCell
