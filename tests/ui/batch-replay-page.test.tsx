@@ -163,7 +163,10 @@ describe('batch recipe replay workspace', () => {
     expect(datasets).toHaveLength(2)
     expect(datasets.every(dataset => dataset.sourceFileId === null)).toBe(true)
     expect(datasets.map(dataset => dataset.name).sort()).toEqual(['good-cleaned.csv', 'retry-cleaned.csv'])
-    expect(datasets[0].createdAt >= datasets[1].createdAt).toBe(true)
+    const newestDataset = datasets[0]
+    const oldestDataset = datasets[1]
+    if (!newestDataset || !oldestDataset) throw new Error('expected two saved output datasets')
+    expect(newestDataset.createdAt >= oldestDataset.createdAt).toBe(true)
     const projectDatasetIds = (await repository.getProject(project.id))?.datasetIds ?? []
     expect(new Set(projectDatasetIds)).toEqual(new Set(datasets.map(dataset => dataset.id)))
     expect((await repository.getProject(project.id))?.sourceFileIds).toEqual([])
