@@ -31,8 +31,8 @@ test.describe('B8.5 relational joins', () => {
     await page.getByRole('button', { name: 'Build join preview' }).click()
     await expect(page.getByRole('heading', { name: 'Joined dataset preview' })).toBeVisible()
     await expect(page.getByText('8 output rows')).toBeVisible()
-    await expect(page.getByText('A_left')).toBeVisible()
-    await expect(page.getByText('A_right')).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'region_left' })).toBeVisible()
+    await expect(page.getByRole('columnheader', { name: 'region_right' })).toBeVisible()
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download joined CSV' }).click()
