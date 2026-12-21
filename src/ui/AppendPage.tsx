@@ -91,17 +91,19 @@ export function AppendPage() {
         loaded.push({ dataset: sharedDatasetViewFromCsv(view), displayNames })
       }
       const unionNames: string[] = []
+      const seenNames = new Set<string>()
       for (const source of loaded) {
         for (const name of source.displayNames) {
-          if (!unionNames.includes(name)) unionNames.push(name)
+          if (!seenNames.has(name)) { unionNames.push(name); seenNames.add(name) }
         }
       }
       const columns = unionNames.map((name, index) => ({ id: 'append-column-' + index, name }))
+      const columnIdByName = new Map(columns.map(column => [column.name, column.id] as const))
       setSources(loaded.map(source => ({
         dataset: source.dataset,
         mappings: source.displayNames.map((name, index) => ({
           sourceColumnId: source.dataset.view.kinds[index]!.columnId,
-          targetColumnId: columns.find(column => column.name === name)!.id,
+          targetColumnId: columnIdByName.get(name)!,
         })),
       })))
     } catch (cause) {
