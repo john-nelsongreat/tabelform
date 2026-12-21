@@ -294,7 +294,7 @@ function outputColumns(
     } else {
       columns.push({
         id: 'merge-left-' + kind.columnId,
-        name: leftRename?.trim() || (name === '' ? displayName : name),
+        name: leftRename?.trim() || (name === '' ? displayName + (options.leftSuffix ?? '_left') : name),
         occurrence,
         kind: kind.kind,
         sourceSide: 'left',
@@ -310,7 +310,7 @@ function outputColumns(
     const rename = renameFor('right', item.id)
     columns.push({
       id: 'merge-right-' + item.id,
-      name: rename?.trim() || (item.name === '' ? item.displayName : item.name),
+      name: rename?.trim() || (item.name === '' ? item.displayName + (options.rightSuffix ?? '_right') : item.name),
       occurrence: item.occurrence,
       kind: right.view.kinds[item.index]!.kind,
       sourceSide: 'right',
