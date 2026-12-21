@@ -14,7 +14,7 @@ function selectableColumns(dataset: Dataset | null): Column[] {
   return dataset?.columns.filter((column) => !column.synthetic && column.name.trim() !== '') ?? []
 }
 
-function columnLabel(column: Column): string {
+function columnLabel(column: Pick<Column, 'name' | 'occurrence'>): string {
   return column.occurrence > 1 ? column.name + ' (' + column.occurrence + ')' : column.name
 }
 
@@ -235,7 +235,7 @@ export function ComparePage() {
               <div>
                 <h3 className="text-sm font-semibold text-ink">Added columns ({count(comparison.counts.addedColumns)})</h3>
                 {comparison.addedColumns.length === 0 ? <p className="mt-1 text-sm text-ink-muted">None</p> : (
-                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.addedColumns.map((column, index) => <li key={index}>{columnLabel({ ...column, id: String(index), rawHeader: column.name, synthetic: false })}</li>)}</ul>
+                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.addedColumns.map((column, index) => <li key={index}>{columnLabel(column)}</li>)}</ul>
                 )}
               </div>
               <div>
