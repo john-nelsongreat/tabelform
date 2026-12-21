@@ -805,11 +805,17 @@ Core tests cover preview/apply parity, conflict policies, unmatched policies, du
 Boundary and acceptance plan: `docs/verification/B8.6-MERGE-PREVIEW-BOUNDARY.md`. **No B8.6 CI has been triggered yet.** Next: inspect the rebased exact branch, address review findings, run the fix/inspect/test loop, then submit exact-head CI.
 
 ### B8.7 — Implement multi-file batch processing
-[ ] **NOT STARTED**
+[~] **IMPLEMENTATION IN PROGRESS — BOUNDARY DEFINED; ENGINE/UI NOT YET ADDED**
 
-Allow a saved, compatible workflow to run across multiple selected files. Validate compatibility first, isolate per-file errors and provide progress/cancel/retry. One failed file must not corrupt successful outputs or the project.
+Branch `batch8-7-multi-file-batch-processing-v1` is stacked on B8.6 branch `batch8-6-merge-preview-conflict-resolution-v2` while B8.6 exact-head CI runs. The existing saved Recipe schema and replay compatibility engine are CSV-specific, so this task runs saved CSV recipes across multiple CSV files; Excel worksheet operations remain a separate workflow and are not silently routed through CSV replay.
 
-**Required verification:** Mixed-success batches, cancellation, retry, memory limits, partial failure recovery and output lineage tests.
+The batch plan is: preflight every selected file for import and recipe compatibility before any transformation; process compatible files sequentially through the compute Worker; isolate per-file failures; show progress; support cooperative cancellation at Worker/file boundaries; and retry only failed/import-failed files. Cap the batch at 20 files, 50 MiB per file and 250 MiB combined input. Successful outputs remain available when another file fails and are packaged as cleaned CSVs plus a per-file manifest ZIP.
+
+Project persistence is optional and explicit. A new repository batch-save operation will write all successful output snapshots in one IndexedDB transaction, with recipe operation provenance. If the transaction fails, no subset is committed; original project datasets and source files are not overwritten.
+
+Boundary and acceptance plan: `docs/verification/B8.7-MULTI-FILE-BATCH-BOUNDARY.md`. Core/UI implementation and tests have not yet been added; no B8.7 CI has been triggered.
+
+**Required verification:** Mixed compatible/incompatible/malformed files, preflight-before-transform ordering, progress/cancel/resume/retry, isolated errors, ZIP manifest correctness, and all-or-nothing project snapshot persistence.
 
 **Batch 7 closure (2026-12-21):** Owner accepted Batch 7 after the actual Chromium walkthrough. B7.1–B7.7 and integrated scenarios A–D passed. Report and 55 evidence files are published at `docs/verification/BATCH-7-OWNER-WALKTHROUGH-REPORT.md` and `docs/verification/batch-7-owner-walkthrough/`; manifest verification: 54 entries, zero mismatches. Acceptance evidence commit: `f2714e6a08e7125c7d99724bcf783f8bdf385f2a`. The monolithic Vitest/jsdom navigation issue remains documented as an environment limitation; targeted Batch 7 tests passed 81/81. **Batch 7: CLOSED — OWNER ACCEPTED.**
 
