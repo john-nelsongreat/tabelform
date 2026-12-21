@@ -111,7 +111,7 @@ export function AppendPage() {
     }
   }
 
-  function updatePlan(index: number, field: keyof AppendColumnPlan, value: string | null) {
+  function updatePlan<K extends keyof AppendColumnPlan>(index: number, field: K, value: AppendColumnPlan[K]) {
     setPlan((current) => current.map((entry, entryIndex) => (
       entryIndex === index ? { ...entry, [field]: value } : entry
     )))
