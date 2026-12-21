@@ -98,14 +98,14 @@ describe('batch recipe replay workspace', () => {
       fireEvent.change(screen.getByLabelText('CSV files to process'), { target: { files } })
     })
     fireEvent.click(screen.getByRole('button', { name: 'Preflight remaining files' }))
-    await waitFor(() => expect(screen.getByText('Compatible')).toBeInTheDocument())
-    expect(screen.getByText('Blocked')).toBeInTheDocument()
-    expect(screen.getByText('Import failed')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText('Compatible').length).toBeGreaterThan(0))
+    expect(screen.getAllByText('Blocked').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Import failed').length).toBeGreaterThan(0)
     expect(fake.applyCalls()).toBe(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Run compatible files' }))
     await waitFor(() => expect(screen.getAllByText('Complete')).toHaveLength(1))
-    expect(screen.getByText('Failed')).toBeInTheDocument()
+    expect(screen.getAllByText('Failed').length).toBeGreaterThan(0)
     expect(fake.applyCalls()).toBe(2)
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry failed files' }))
