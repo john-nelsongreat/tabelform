@@ -1231,17 +1231,17 @@ mod tests {
             ErrorCode::FormulaCell
         );
         let shared = minimal_sheet(r#"<row r="1"><c r="A1" t="s"><v>0</v></c></row>"#);
-        assert_eq!(
-            patch_worksheet(
-                &shared,
-                "A1",
-                &CellValue::Text("x".to_owned()),
-                &Limits::default()
-            )
-            .unwrap_err()
-            .code(),
-            ErrorCode::SharedStringCell
-        );
+        let shared_patch = patch_worksheet(
+            &shared,
+            "A1",
+            &CellValue::Text("x".to_owned()),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert_eq!(shared_patch.shared_string_index, Some(0));
+        assert!(String::from_utf8(shared_patch.new_xml)
+            .unwrap()
+            .contains(r#"<c r="A1" t="inlineStr">"#));
         let merged = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
         )
