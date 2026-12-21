@@ -93,8 +93,8 @@ mod wasm {
             ));
         }
         let cancel = || CANCEL_FLAG.load(Ordering::SeqCst);
-        let output = edit_workbook_cells(bytes, &requests, &Limits::default(), &cancel)
-            .map_err(js_error)?;
+        let output =
+            edit_workbook_cells(bytes, &requests, &Limits::default(), &cancel).map_err(js_error)?;
         Ok(output.bytes)
     }
 
