@@ -2,7 +2,23 @@ from __future__ import annotations
 
 import unittest
 
-from raw_record_verify import remove_cell, remove_cell_if_present, row_present
+from raw_record_verify import remove_cell, remove_cell_if_present, resolve_entry_name, row_present
+
+
+class ResolveEntryNameTests(unittest.TestCase):
+    def test_resolves_case_preserved_part_name(self) -> None:
+        entries = [{"name": "xl/worksheets/Sheet1.xml"}]
+        self.assertEqual(
+            resolve_entry_name(entries, "xl/worksheets/sheet1.xml"),
+            "xl/worksheets/Sheet1.xml",
+        )
+
+    def test_rejects_ambiguous_case_insensitive_part_names(self) -> None:
+        entries = [
+            {"name": "xl/worksheets/Sheet1.xml"},
+            {"name": "xl/worksheets/sheet1.xml"},
+        ]
+        self.assertIsNone(resolve_entry_name(entries, "xl/worksheets/sheet1.xml"))
 
 
 class RemoveCellTests(unittest.TestCase):
