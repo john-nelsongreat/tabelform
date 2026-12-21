@@ -180,9 +180,10 @@ export function MergePage() {
         setError(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
         return
       }
-      const columns = columnDisplayNames(imported.dataset.columns)
+      const columns = imported.dataset.columns.map(column => column.name)
+      const displayColumns = columnDisplayNames(imported.dataset.columns)
       const columnIds = imported.dataset.columns.map(column => column.id)
-      const dataset = sourceView(file.name, 'merge-' + side + '-' + file.name, revision, imported.dataset.rows, columns, columnIds)
+      const dataset = sourceView(file.name, 'merge-' + side + '-' + file.name, revision, imported.dataset.rows, columns, displayColumns, columnIds)
       const warningMessages = imported.warnings.map(warning => warning.message)
       if (side === 'left') {
         setLeft(dataset)
