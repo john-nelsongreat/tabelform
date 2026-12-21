@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   describeHeaderNotes,
@@ -241,6 +241,27 @@ describe('export delimiter inheritance', () => {
     expect(text).toBe('id;note\n1;"alpha;beta"\n2;"say ""hi"", done"\n')
     if (!second.ok) throw new Error('the exported file must import')
     expect(second.dataset.rows).toEqual(first.dataset.rows)
+  })
+})
+
+describe('CSV export byte accounting', () => {
+  it('does not construct a UTF-8 encoder when no byte ceiling is configured', () => {
+    vi.stubGlobal('TextEncoder', class {
+      constructor() {
+        throw new Error('TextEncoder should not be used without maxBytes')
+      }
+    })
+    try {
+      expect(serializeCsv(dataset(['id'], [['1']]), LF)).toBe('id\\n1\\n')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('enforces maxBytes using UTF-8 output bytes', () => {
+    expect(() =>
+      serializeCsv(dataset(['id'], [['é']]), { ...LF, maxBytes: 4 }),
+    ).toThrow('remaining batch output byte limit')
   })
 })
 
