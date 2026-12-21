@@ -88,6 +88,10 @@ describe('recipes page', () => {
       'href',
       `/replay/${recipe.id}`,
     )
+    expect(within(list).getByRole('link', { name: 'Batch replay' })).toHaveAttribute(
+      'href',
+      `/batch-replay/${recipe.id}`,
+    )
     expect(screen.queryByRole('button', { name: /replay/i })).toBeNull()
     expect(screen.queryByText(/not built yet/)).toBeNull()
   })
