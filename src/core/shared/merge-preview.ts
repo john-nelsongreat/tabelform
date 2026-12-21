@@ -206,15 +206,19 @@ function mapJoinErrors(errors: readonly JoinError[]): MergeError[] {
   return errors.map(error => ({ code: error.code, message: error.message }))
 }
 
-function rawColumnIdentity(source: SharedDatasetView, index: number): { name: string; occurrence: number } {
-  const provided = source.columnIdentities?.[index]
-  if (provided !== undefined) return provided
-  const name = source.view.columns[index] ?? ''
-  let occurrence = 1
-  for (let previous = 0; previous < index; previous += 1) {
-    if (source.view.columns[previous] === name) occurrence += 1
-  }
-  return { name, occurrence }
+function rawColumnIdentities(source: SharedDatasetView): Array<{ name: string; occurrence: number }> {
+  const occurrences = new Map<string, number>()
+  return source.view.columns.map((displayName, index) => {
+    const provided = source.columnIdentities?.[index]
+    if (provided !== undefined) {
+      occurrences.set(provided.name, Math.max(occurrences.get(provided.name) ?? 0, provided.occurrence))
+      return provided
+    }
+    const name = displayName ?? ''
+    const occurrence = (occurrences.get(name) ?? 0) + 1
+    occurrences.set(name, occurrence)
+    return { name, occurrence }
+  })
 }
 
 function outputColumns(
@@ -225,16 +229,19 @@ function outputColumns(
 ): { columns: MergeOutputColumn[]; common: CommonColumn[] } | MergePreviewFailure {
   const keyIdsLeft = new Set(options.keyMappings.map(mapping => mapping.leftColumnId))
   const keyIdsRight = new Set(options.keyMappings.map(mapping => mapping.rightColumnId))
+  const leftIdentities = rawColumnIdentities(left)
+  const rightIdentities = rawColumnIdentities(right)
   const renames = options.columnRenames ?? []
+  const renameByKey = new Map(renames.map(rename => [JSON.stringify([rename.side, rename.columnId]), rename.name]))
   const renameFor = (side: 'left' | 'right', id: string): string | undefined =>
-    renames.find(rename => rename.side === side && rename.columnId === id)?.name
+    renameByKey.get(JSON.stringify([side, id]))
 
   const columns: MergeOutputColumn[] = []
   const common: CommonColumn[] = []
   const keyColumns = joinColumns.filter(column => column.sourceSide === 'key')
   for (const column of keyColumns) {
     const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === column.leftColumnId)
-    const occurrence = rawColumnIdentity(left, leftIndex).occurrence
+    const occurrence = (leftIdentities[leftIndex] ?? { name: '', occurrence: 1 }).occurrence
     columns.push({
       id: 'merge-key-' + columns.length,
       name: column.name,
@@ -249,7 +256,7 @@ function outputColumns(
   const rightByKey = new Map<string, { id: string; index: number; name: string; displayName: string; occurrence: number }>()
   right.view.kinds.forEach((kind, index) => {
     if (keyIdsRight.has(kind.columnId)) return
-    const identity = rawColumnIdentity(right, index)
+    const identity = rightIdentities[index] ?? { name: '', occurrence: 1 }
     const name = identity.name
     const occurrence = identity.occurrence
     const displayName = right.view.columns[index] ?? ''
@@ -259,7 +266,7 @@ function outputColumns(
   let conflictingRenames = false
   left.view.kinds.forEach((kind, index) => {
     if (keyIdsLeft.has(kind.columnId)) return
-    const identity = rawColumnIdentity(left, index)
+    const identity = leftIdentities[index] ?? { name: '', occurrence: 1 }
     const name = identity.name
     const occurrence = identity.occurrence
     const match = name === '' ? undefined : rightByKey.get(columnKey(name, occurrence))
