@@ -1780,6 +1780,29 @@ pub(crate) fn patch_worksheet(
         replacement.extend_from_slice(row_close);
         replacement.extend_from_slice(sheet_data_close);
         (replacement, cell_start..cell_start + cell_replacement.len())
+    } else if info.row_replaced {
+        let original_row_tag = xml.get(old_span.clone()).ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                "self-closing target row span is outside worksheet XML",
+            )
+        })?;
+        if !original_row_tag.ends_with(b"/>") || original_row_tag.len() < 2 {
+            return err(
+                ErrorCode::ReopenValidation,
+                "self-closing target row tag has an unexpected shape",
+            );
+        }
+        let mut row_open = original_row_tag[..original_row_tag.len() - 2].to_vec();
+        row_open.push(b'>');
+        let mut replacement = Vec::with_capacity(
+            row_open.len() + cell_replacement.len() + row_close.len(),
+        );
+        replacement.extend_from_slice(&row_open);
+        let cell_start = old_span.start + row_open.len();
+        replacement.extend_from_slice(&cell_replacement);
+        replacement.extend_from_slice(row_close);
+        (replacement, cell_start..cell_start + cell_replacement.len())
     } else if info.row_inserted {
         let mut replacement =
             Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
