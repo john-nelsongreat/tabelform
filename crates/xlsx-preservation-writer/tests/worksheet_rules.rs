@@ -464,7 +464,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
 
 #[test]
 fn merged_duplicate_and_missing_target_cells_are_refused() {
-    let merged = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="B2"><v>2</v></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells>"#;
+    let merged = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="B2"><v>2</v></c></row></sheetData><mergeCells count="1"><mergeCell ref="A1:B2"/></mergeCells>"#;
     let merged_source = build_workbook(&simple_sheet(merged));
     let anchor = edit_output(&merged_source, "Data", "A1", CellValue::Number(5.0));
     let anchor_sheet =
