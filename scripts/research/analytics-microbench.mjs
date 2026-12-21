@@ -41,6 +41,7 @@ const rows = Array.from({ length: ROWS }, (_, i) => {
   ];
 });
 const numeric = rows.map(row => Number(row[3]));
+const pairedRows = rows.filter(row => row[2].trim() !== '' && row[3].trim() !== '');
 const result = {
   schemaVersion: 1,
   generatedAt: new Date().toISOString(),
@@ -69,8 +70,8 @@ result.benchmarks.statistics = timed(() => {
 });
 
 result.benchmarks.correlation = timed(() => {
-  const xs = rows.map(row => Number(row[2]));
-  const ys = numeric;
+  const xs = pairedRows.map(row => Number(row[2]));
+  const ys = pairedRows.map(row => Number(row[3]));
   const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
   const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
   let covariance = 0, varianceX = 0, varianceY = 0;
@@ -78,7 +79,7 @@ result.benchmarks.correlation = timed(() => {
     const dx = xs[i] - meanX, dy = ys[i] - meanY;
     covariance += dx * dy; varianceX += dx * dx; varianceY += dy * dy;
   }
-  return { pearson: covariance / Math.sqrt(varianceX * varianceY) };
+  return { pairCount: xs.length, pearson: covariance / Math.sqrt(varianceX * varianceY) };
 });
 
 result.benchmarks.groupBySum = timed(() => {
@@ -91,7 +92,7 @@ result.benchmarks.groupBySum = timed(() => {
 });
 
 result.benchmarks.ols = timed(() => {
-  const xs = rows.map(row => Number(row[2])), ys = numeric;
+  const xs = pairedRows.map(row => Number(row[2])), ys = pairedRows.map(row => Number(row[3]));
   const meanX = xs.reduce((a, b) => a + b, 0) / xs.length;
   const meanY = ys.reduce((a, b) => a + b, 0) / ys.length;
   let numerator = 0, denominator = 0;
@@ -99,7 +100,7 @@ result.benchmarks.ols = timed(() => {
   const slope = numerator / denominator, intercept = meanY - slope * meanX;
   let residual = 0, total = 0;
   for (let i = 0; i < xs.length; i++) { const error = ys[i] - (intercept + slope * xs[i]); residual += error * error; total += (ys[i] - meanY) ** 2; }
-  return { slope, intercept, rSquared: 1 - residual / total, residualStandardDeviation: Math.sqrt(residual / xs.length) };
+  return { pairCount: xs.length, slope, intercept, rSquared: 1 - residual / total, residualStandardDeviation: Math.sqrt(residual / xs.length) };
 });
 
 result.benchmarks.profile = timed(() => {
