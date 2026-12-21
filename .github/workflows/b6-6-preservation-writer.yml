@@ -326,6 +326,16 @@ jobs:
           PY
           done
 
+      - name: Diagnose remaining public-corpus target refusals
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/diagnose-corpus-targets.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus-probes" \
+            --report "$EVIDENCE/corpus-target-diagnostics.json" \
+            | tee "$EVIDENCE/corpus-target-diagnostics-summary.json"
+
       - name: Independently reopen accepted public corpus edits with OpenPyXL
         run: |
           set -euo pipefail
