@@ -407,7 +407,6 @@ struct Analyzer {
     dimension: Option<CellRange>,
     target_column_has_explicit_style: bool,
     target_in_merged_range: bool,
-    target_in_merged_range_non_anchor: bool,
     current_cell: Option<CellRef>,
     target_state: Option<TargetState>,
     target_info: Option<TargetInfo>,
@@ -442,7 +441,6 @@ impl Analyzer {
             dimension: None,
             target_column_has_explicit_style: false,
             target_in_merged_range: false,
-            target_in_merged_range_non_anchor: false,
             current_cell: None,
             target_state: None,
             target_info: None,
@@ -1010,9 +1008,6 @@ impl Analyzer {
                 let range = parse_range(&reference)?;
                 if range.contains(self.target) {
                     self.target_in_merged_range = true;
-                    if range.start != self.target {
-                        self.target_in_merged_range_non_anchor = true;
-                    }
                 }
                 if range.contains(self.target) && range.start != self.target {
                     return err(
@@ -1214,63 +1209,6 @@ impl Analyzer {
                 self.current_row_insert_allowed = true;
             }
             NodeKind::SheetData => {
-                if self.target_info.is_none() && self.target_row_count == 0 {
-                    if self.sheet_data_self_closing {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a missing worksheet row into self-closing sheetData",
-                        );
-                    }
-                    if !self.sheet_data_rows_ordered {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a missing worksheet row when existing row references are not unique and ascending",
-                        );
-                    }
-                    if self.target_column_has_explicit_style {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a missing worksheet row into a column with explicit formatting",
-                        );
-                    }
-                    if self.target_in_merged_range_non_anchor {
-                        return err(
-                            ErrorCode::MergedCell,
-                            "cannot edit a non-anchor cell in a merged range",
-                        );
-                    }
-                    if self.target_in_merged_range {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a missing worksheet row inside a merged range",
-                        );
-                    }
-                    if !self
-                        .dimension
-                        .is_some_and(|range| range.contains(self.target))
-                    {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a missing worksheet row outside the declared worksheet dimension",
-                        );
-                    }
-                    let offset = self
-                        .sheet_data_insert_before
-                        .or(self.sheet_data_last_row_end)
-                        .or(self.sheet_data_open_end)
-                        .ok_or_else(|| {
-                            PreservationError::new(
-                                ErrorCode::UnsupportedWorksheet,
-                                "cannot determine a safe missing-row insertion point",
-                            )
-                        })?;
-                    self.target_info = Some(TargetInfo {
-                        span: offset..offset,
-                        style: None,
-                        shared_string_index: None,
-                        row_inserted: true,
-                    });
-                }
                 self.sheet_data_depth = self.sheet_data_depth.saturating_sub(1);
             }
             _ => {}
@@ -1297,16 +1235,56 @@ impl Analyzer {
                 "unterminated worksheet cell",
             );
         }
-        if self
-            .target_info
-            .as_ref()
-            .is_some_and(|info| info.row_inserted)
-            && self.target_column_has_explicit_style
-        {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                "cannot insert a missing worksheet row into a column with explicit formatting",
-            );
+        if self.target_info.is_none() && self.target_row_count == 0 {
+            if self.sheet_data_self_closing {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert a missing worksheet row into self-closing sheetData",
+                );
+            }
+            if !self.sheet_data_rows_ordered {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert a missing worksheet row when existing row references are not unique and ascending",
+                );
+            }
+            if self.target_column_has_explicit_style {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert a missing worksheet row into a column with explicit formatting",
+                );
+            }
+            if self.target_in_merged_range {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert a missing worksheet row inside a merged range",
+                );
+            }
+            if !self
+                .dimension
+                .is_some_and(|range| range.contains(self.target))
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "cannot insert a missing worksheet row outside the declared worksheet dimension",
+                );
+            }
+            let offset = self
+                .sheet_data_insert_before
+                .or(self.sheet_data_last_row_end)
+                .or(self.sheet_data_open_end)
+                .ok_or_else(|| {
+                    PreservationError::new(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot determine a safe missing-row insertion point",
+                    )
+                })?;
+            return Ok(TargetInfo {
+                span: offset..offset,
+                style: None,
+                shared_string_index: None,
+                row_inserted: true,
+            });
         }
         self.target_info.ok_or_else(|| {
             PreservationError::new(
