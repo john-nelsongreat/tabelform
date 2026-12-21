@@ -6,7 +6,7 @@ use common::{
 };
 use tabelform_xlsx_preservation_writer::{
     CellValue, EditOutput, EditRequest, ErrorCode, Limits, NeverCancelled, PreservationError,
-    edit_workbook_cell, inspect_workbook,
+    edit_workbook_cell, edit_workbook_cells, inspect_workbook,
 };
 
 const DATA_SHEET_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -604,4 +604,105 @@ fn worksheet_feature_fixture_round_trips_through_public_helpers() {
         String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(sheet_after.contains(r#"<c r="C2"><v>12.5</v></c>"#));
     assert!(sheet_after.contains(r#"<c r="C1"><f>B1*2</f><v>20</v></c>"#));
+}
+
+
+#[test]
+fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
+    let source = feature_workbook();
+    let original = source.clone();
+    let requests = [
+        EditRequest::new("Data", "B2", CellValue::Number(77.25)),
+        EditRequest::new("Data", "G2", CellValue::Text("batch text".to_owned())),
+        EditRequest::new("Hidden", "A1", CellValue::Text("hidden batch".to_owned())),
+    ];
+
+    let output = edit_workbook_cells(
+        &source,
+        &requests,
+        &Limits::default(),
+        &NeverCancelled,
+    )
+    .expect("batch edit");
+    assert_eq!(source, original, "batch edit must not mutate source bytes");
+    assert_eq!(output.reports.len(), 3);
+
+    let summary = inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
+        .expect("reopen batch output");
+    assert_eq!(summary.sheets[1].state, "hidden");
+    assert_eq!(summary.sheets[2].state, "veryHidden");
+
+    let data_xml = String::from_utf8(read_entry_bytes(
+        &output.bytes,
+        "xl/worksheets/sheet1.xml",
+    ))
+    .unwrap();
+    assert!(data_xml.contains(r#"<c r="B2" s="2"><v>77.25</v></c>"#));
+    assert!(data_xml.contains(
+        r#"<c r="G2" s="1" t="inlineStr"><is><t xml:space="preserve">batch text</t></is></c>"#
+    ));
+
+    let hidden_xml = String::from_utf8(read_entry_bytes(
+        &output.bytes,
+        "xl/worksheets/sheet2.xml",
+    ))
+    .unwrap();
+    assert!(hidden_xml.contains("hidden batch"));
+
+    // Package parts not edited by the batch remain byte-identical to the source.
+    for name in [
+        "[Content_Types].xml",
+        "_rels/.rels",
+        "xl/workbook.xml",
+        "xl/_rels/workbook.xml.rels",
+        "xl/worksheets/sheet3.xml",
+        "xl/styles.xml",
+        "xl/sharedStrings.xml",
+        "xl/tables/table1.xml",
+        "xl/comments1.xml",
+        "xl/drawings/vmlDrawing1.vml",
+    ] {
+        assert_eq!(
+            local_record_bytes(&source, name),
+            local_record_bytes(&output.bytes, name),
+            "untouched package record {name} changed"
+        );
+    }
+}
+
+#[test]
+fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
+    let source = feature_workbook();
+    let duplicate = [
+        EditRequest::new("Data", "B2", CellValue::Number(1.0)),
+        EditRequest::new("data", "b2", CellValue::Number(2.0)),
+    ];
+    assert_eq!(
+        edit_workbook_cells(&source, &duplicate, &Limits::default(), &NeverCancelled)
+            .unwrap_err()
+            .code(),
+        ErrorCode::InvalidArgument
+    );
+
+    let empty: [EditRequest; 0] = [];
+    assert_eq!(
+        edit_workbook_cells(&source, &empty, &Limits::default(), &NeverCancelled)
+            .unwrap_err()
+            .code(),
+        ErrorCode::InvalidArgument
+    );
+
+    // The first edit succeeds internally, but a later formula-cell refusal aborts
+    // the entire call. No intermediate workbook bytes are returned to the caller.
+    let failing = [
+        EditRequest::new("Data", "B2", CellValue::Number(55.0)),
+        EditRequest::new("Data", "C1", CellValue::Number(66.0)),
+    ];
+    assert_eq!(
+        edit_workbook_cells(&source, &failing, &Limits::default(), &NeverCancelled)
+            .unwrap_err()
+            .code(),
+        ErrorCode::FormulaCell
+    );
+    assert_eq!(source, feature_workbook(), "failed batch changed its source");
 }
