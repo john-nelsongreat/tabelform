@@ -252,7 +252,7 @@ describe('CSV export byte accounting', () => {
       }
     })
     try {
-      expect(serializeCsv(dataset(['id'], [['1']]), LF)).toBe('id\\n1\\n')
+      expect(serializeCsv(dataset(['id'], [['1']]), LF)).toBe('id\n1\n')
     } finally {
       vi.unstubAllGlobals()
     }
