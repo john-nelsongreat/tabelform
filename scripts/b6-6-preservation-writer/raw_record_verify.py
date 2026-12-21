@@ -649,6 +649,7 @@ def verify_raw_preservation(
     edited_entry_ok = False
     edited_entry_issues: list[str] = []
     worksheet_outside_cell = False
+    worksheet_diff = None
     independent_zip_pass = False
     if source_edited is None:
         edited_entry_issues.append("edited part missing from source")
@@ -706,7 +707,6 @@ def verify_raw_preservation(
                 slot_ranges_for_edited(source_edited),
             ):
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
-            worksheet_diff = None
             try:
                 source_without_target = remove_cell(source_sheet, cell_ref)
                 output_without_target = remove_cell(output_sheet, cell_ref)
