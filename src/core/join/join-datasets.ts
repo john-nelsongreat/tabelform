@@ -148,6 +148,19 @@ function buildRowIndex(
   return { byKey, missingRows }
 }
 
+/** Suggests exact header-name + duplicate-occurrence pairs; unmatched columns are not join keys. */
+export function suggestJoinKeyMappings(left: Dataset, right: Dataset): JoinKeyMapping[] {
+  const rightByKey = new Map<string, Column>()
+  for (const column of right.columns) {
+    if (!column.synthetic) rightByKey.set(JSON.stringify([column.name, column.occurrence]), column)
+  }
+  return left.columns.flatMap((column) => {
+    if (column.synthetic) return []
+    const match = rightByKey.get(JSON.stringify([column.name, column.occurrence]))
+    return match === undefined ? [] : [{ leftColumnId: column.id, rightColumnId: match.id }]
+  }).slice(0, MAX_JOIN_KEY_COLUMNS)
+}
+
 function validateOptions(left: Dataset, right: Dataset, options: JoinOptions): {
   errors: JoinError[]
   leftKeyIndexes: number[]
