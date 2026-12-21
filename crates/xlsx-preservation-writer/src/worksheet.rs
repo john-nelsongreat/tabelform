@@ -1426,6 +1426,22 @@ mod tests {
         );
         assert!(output.contains(r#"mc:Ignorable="x14ac""#));
 
+        let undeclared_prefix = minimal_sheet(r#"<row r="1"><c r="A1"><v>1</v></c></row>"#);
+        let undeclared_prefix = String::from_utf8(undeclared_prefix)
+            .unwrap()
+            .replace("</worksheet>", "<x14:future/></worksheet>");
+        assert_eq!(
+            patch_worksheet(
+                undeclared_prefix.as_bytes(),
+                "A1",
+                &CellValue::Number(3.0),
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
         let target_markup = minimal_sheet(r#"<row r="1"><c r="A1"><extLst/></c></row>"#);
         assert_eq!(
             patch_worksheet(
