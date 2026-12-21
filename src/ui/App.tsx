@@ -3,7 +3,6 @@ import {
   BookOpen,
   FolderOpen,
   House,
-  Layers,
   ListChecks,
   Menu,
   Moon,
