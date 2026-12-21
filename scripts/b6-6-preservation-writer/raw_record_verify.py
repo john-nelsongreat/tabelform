@@ -467,16 +467,34 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
             raise ValueError(f"local/central size mismatch for {entry['name']}")
 
 
-def remove_cell_if_present(xml_bytes: bytes, cell_ref: str) -> tuple[bytes, bool]:
-    """Remove one target cell, or leave the XML unchanged when it was absent.
+def row_present(xml_bytes: bytes, cell_ref: str) -> bool:
+    """Return whether the worksheet contains the explicit row for a cell reference."""
+    row_number = re.search(r"([0-9]+)$", cell_ref)
+    if row_number is None:
+        raise ValueError(f"invalid cell reference {cell_ref!r}")
+    escaped = re.escape(row_number.group(1).encode("ascii"))
+    pattern = re.compile(
+        rb"<row\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
+        + escaped + rb"'))[^>]*(?:/>|>)",
+    )
+    return pattern.search(xml_bytes) is not None
 
-    A missing source cell is a supported writer case when the cell is inserted
-    into an existing, validated row. The caller compares the original worksheet
-    with the output after removing the inserted target cell.
+
+def remove_cell_if_present(
+    xml_bytes: bytes,
+    cell_ref: str,
+    *,
+    remove_empty_row: bool = False,
+) -> tuple[bytes, bool]:
+    """Remove a target cell and optionally its newly created, now-empty row.
+
+    The caller enables empty-row removal only when the source worksheet did not
+    contain that row. This lets the raw-record oracle verify missing-row
+    insertion without normalizing or deleting any pre-existing row bytes.
     """
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'"
+        rb"<c\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
         + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
@@ -486,7 +504,24 @@ def remove_cell_if_present(xml_bytes: bytes, cell_ref: str) -> tuple[bytes, bool
     if not matches:
         return xml_bytes, False
     match = matches[0]
-    return xml_bytes[: match.start()] + xml_bytes[match.end() :], True
+    result = xml_bytes[: match.start()] + xml_bytes[match.end() :]
+    if remove_empty_row:
+        row_number = re.search(r"([0-9]+)$", cell_ref)
+        if row_number is None:
+            raise ValueError(f"invalid cell reference {cell_ref!r}")
+        escaped_row = re.escape(row_number.group(1).encode("ascii"))
+        row_pattern = re.compile(
+            rb"<row\\b(?=[^>]*\\br=(?:\\\"" + escaped_row + rb"\\\"|'"
+            + escaped_row + rb"'))[^>]*>(?P<body>.*?)</row>",
+            re.DOTALL,
+        )
+        rows = list(row_pattern.finditer(result))
+        if len(rows) > 1:
+            raise ValueError(f"row {row_number.group(1)} occurs more than once in worksheet XML")
+        if rows and not rows[0].group("body").strip():
+            row = rows[0]
+            result = result[: row.start()] + result[row.end() :]
+    return result, True
 
 
 def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
@@ -727,11 +762,14 @@ def verify_raw_preservation(
             ):
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             try:
+                source_row_was_present = row_present(source_sheet, cell_ref)
                 source_without_target, source_target_present = remove_cell_if_present(
                     source_sheet, cell_ref
                 )
                 output_without_target, output_target_present = remove_cell_if_present(
-                    output_sheet, cell_ref
+                    output_sheet,
+                    cell_ref,
+                    remove_empty_row=not source_row_was_present,
                 )
                 if not output_target_present:
                     raise ValueError(f"target cell {cell_ref} is missing from output worksheet")
@@ -816,6 +854,7 @@ def verify_raw_preservation(
         "editedWorksheetPart": edited_part,
         "editedCell": cell_ref,
         "sourceTargetCellPresent": source_target_present if source_edited is not None and output_edited is not None else None,
+        "sourceTargetRowPresent": source_row_was_present if source_edited is not None and output_edited is not None else None,
         "additionalEditedParts": sorted(additional_actual),
         "additionalEditedPartIssues": additional_part_issues,
         "additionalEditedPartsValid": additional_entries_ok,
