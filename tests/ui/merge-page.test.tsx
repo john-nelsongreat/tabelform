@@ -50,7 +50,7 @@ describe('merge preview and confirmation workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm and create merged dataset' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: '4. Merged dataset preview' })).toBeInTheDocument())
     expect(screen.getByText(/3 rows · 5 columns/)).toBeInTheDocument()
-    expect(screen.getByText('new')).toBeInTheDocument()
+    expect(screen.getAllByText('new').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('left.csv · 2 rows')).toBeInTheDocument()
     expect(screen.getByText('right.csv · 2 rows')).toBeInTheDocument()
   })
