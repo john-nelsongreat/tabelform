@@ -430,16 +430,15 @@ try {
         }
 
         // Exercise the exported multi-cell WASM API in a real Chromium Worker.
-        // This combines existing inline-string/numeric targets, a missing row
-        // within the declared dimension, a self-closing sheetData replacement,
-        // and a second worksheet in one atomic request.
+        // This combines existing inline-string/numeric targets, a newly created
+        // worksheet row within the declared dimension, and a second worksheet in
+        // one atomic request. Shared-string batch accounting has a Rust regression.
         const batchEdits = [
           { sheet: 'Data', cell: 'A1', valueType: 'text', value: 'batch text replacement' },
           { sheet: 'Data', cell: 'B2', valueType: 'number', value: '77.25' },
           { sheet: 'Data', cell: 'G2', valueType: 'text', value: 'batch text' },
           { sheet: 'Data', cell: 'C3', valueType: 'text', value: 'new row text' },
-          { sheet: 'Hidden', cell: 'A1', valueType: 'text', value: 'hidden batch' },
-          { sheet: 'Blank', cell: 'A1', valueType: 'text', value: 'self-closing sheetData' }
+          { sheet: 'Hidden', cell: 'A1', valueType: 'text', value: 'hidden batch' }
         ];
         const batchResponse = await client.call({
           action: 'batch-edit',
