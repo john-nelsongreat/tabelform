@@ -28,6 +28,7 @@ import { ExcelSessionProvider } from './excel/excel-session'
 import { Home } from './Home'
 import { JoinPage } from './JoinPage'
 import { MergePage } from './MergePage'
+import { BatchReplayPage } from './replay/BatchReplayPage'
 import { ImportPage } from './ImportPage'
 import { ImportSessionProvider } from './import-session'
 import { NotFound } from './NotFound'
@@ -60,6 +61,7 @@ const ROUTE_TITLES: Record<string, string> = {
 
 function routeTitle(pathname: string): string {
   if (pathname.startsWith('/replay/')) return 'Replay - Tabelform'
+  if (pathname.startsWith('/batch-replay/')) return 'Batch replay - Tabelform'
   if (pathname.startsWith('/projects/')) return 'Project - Tabelform'
   return ROUTE_TITLES[pathname] ?? 'Not found - Tabelform'
 }
@@ -141,6 +143,7 @@ function RoutedContent() {
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
         <Route path="/replay/:recipeId" element={<ReplayPage />} />
+        <Route path="/batch-replay/:recipeId" element={<BatchReplayPage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </ErrorBoundary>
