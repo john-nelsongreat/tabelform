@@ -561,7 +561,7 @@ export function acceptDatasetView(input: SharedDatasetView): SharedDatasetViewRe
       const occurrences = new Map<string, number>()
       for (const [index, identity] of input.columnIdentities.entries()) {
         if (!isRecord(identity) || typeof identity.name !== 'string' || identity.name.trim() === ''
-          || !Number.isInteger(identity.occurrence) || identity.occurrence < 1) {
+          || typeof identity.occurrence !== 'number' || !Number.isInteger(identity.occurrence) || identity.occurrence < 1) {
           errors.push(serviceError('invalid-shape', `Raw column identity ${index + 1} is invalid.`))
           continue
         }
