@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from raw_record_verify import remove_cell
+from raw_record_verify import remove_cell, remove_cell_if_present
 
 
 class RemoveCellTests(unittest.TestCase):
@@ -35,6 +35,19 @@ class RemoveCellTests(unittest.TestCase):
     def test_refuses_when_target_is_absent(self) -> None:
         with self.assertRaisesRegex(ValueError, "cell B2 not found"):
             remove_cell(b'<worksheet><c r="C2"/></worksheet>', "B2")
+
+    def test_missing_target_is_reported_without_changing_source_xml(self) -> None:
+        xml = b'<worksheet><sheetData><row r="2"><c r="C2"/></row></sheetData></worksheet>'
+        result, found = remove_cell_if_present(xml, "B2")
+        self.assertFalse(found)
+        self.assertEqual(result, xml)
+
+    def test_inserted_target_can_be_removed_for_outside_cell_comparison(self) -> None:
+        source = b'<worksheet><sheetData><row r="2"><c r="C2"/></row></sheetData></worksheet>'
+        output = b'<worksheet><sheetData><row r="2"><c r="B2"/><c r="C2"/></row></sheetData></worksheet>'
+        result, found = remove_cell_if_present(output, "B2")
+        self.assertTrue(found)
+        self.assertEqual(result, source)
 
 
 if __name__ == "__main__":
