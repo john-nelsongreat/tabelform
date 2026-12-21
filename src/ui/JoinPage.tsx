@@ -62,24 +62,20 @@ export function JoinPage() {
 
   useEffect(() => () => { requestRef.current += 1 }, [])
 
-  useEffect(() => {
-    if (left === null || right === null) return
-    const matches = left.view.columns.flatMap((name, leftIndex) => {
-      const rightIndex = right.view.columns.indexOf(name)
+  function resetJoinOptionsForSources(nextLeft: SharedDatasetView | null, nextRight: SharedDatasetView | null) {
+    const matches = nextLeft === null || nextRight === null ? [] : nextLeft.view.columns.flatMap((name, leftIndex) => {
+      const rightIndex = nextRight.view.columns.indexOf(name)
       if (rightIndex < 0) return []
       return [{
-        leftColumnId: left.view.kinds[leftIndex]!.columnId,
-        rightColumnId: right.view.kinds[rightIndex]!.columnId,
+        leftColumnId: nextLeft.view.kinds[leftIndex]!.columnId,
+        rightColumnId: nextRight.view.kinds[rightIndex]!.columnId,
       }]
     }).slice(0, 1)
-    const defaults = matches.length > 0 ? matches : [{
-      leftColumnId: left.view.kinds[0]!.columnId,
-      rightColumnId: right.view.kinds[0]!.columnId,
-    }]
+    const defaults = matches
     setKeyMappings(defaults)
     setKeyColumnNames(defaults.map(mapping => {
-      const index = left.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId)
-      return left.view.columns[index]!
+      const index = nextLeft!.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId)
+      return nextLeft!.view.columns[index]!
     }))
     setRenames({})
     setRenameTarget('')
@@ -89,7 +85,7 @@ export function JoinPage() {
     setRightKeySearch('')
     setAnalysis(null)
     setJoined(null)
-  }, [left, right])
+  }
 
   const options = useMemo<JoinOptions>(() => ({
     type: joinType,
@@ -173,10 +169,12 @@ export function JoinPage() {
         setLeft(dataset)
         setLeftSize(file.size)
         setLeftWarnings(warningMessages)
+        resetJoinOptionsForSources(dataset, right)
       } else {
         setRight(dataset)
         setRightSize(file.size)
         setRightWarnings(warningMessages)
+        resetJoinOptionsForSources(left, dataset)
       }
     } catch (cause) {
       if (request === requestRef.current) setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
@@ -333,6 +331,7 @@ export function JoinPage() {
             <p className={PROSE_SMALL}>Blank and whitespace-only key components never match, including other blank keys. Duplicate keys create every matching row pair; review the exact cardinality before execution.</p>
             <div className="flex flex-col gap-3">
               <h3 className="font-semibold text-ink">Key-column pairs</h3>
+              {keyMappings.length === 0 && <p className={PROSE_SMALL}>No same-name key pair was found. Add a key pair and verify both selected columns before analysis.</p>}
               <div className="grid gap-3 md:grid-cols-2">
                 <label className={FIELD}><span>Find left key columns</span><input value={leftKeySearch} onChange={event => setLeftKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
                 <label className={FIELD}><span>Find right key columns</span><input value={rightKeySearch} onChange={event => setRightKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
