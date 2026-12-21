@@ -659,3 +659,26 @@ jobs:
           path: evidence/app/
           if-no-files-found: error
           retention-days: 30
+
+  excel-pack-powershell-syntax:
+    name: Excel desktop pack PowerShell syntax
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out exact PR head
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Parse interactive Excel desktop verifier
+        shell: pwsh
+        run: |
+          $path = "scripts/b6-6-preservation-writer/verify-excel-desktop.ps1"
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | Format-List | Out-String | Write-Error
+            exit 1
+          }
+          Write-Host "PowerShell verifier syntax passed."
