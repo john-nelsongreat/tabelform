@@ -255,7 +255,8 @@ pub fn edit_workbook_cell(
                 )
             })?;
         let shared_xml = zip::expand_entry(&archive, shared_entry, limits, cancel)?;
-        let updated_xml = crate::shared_strings::decrement_reference_count(&shared_xml, shared_index)?;
+        let updated_xml =
+            crate::shared_strings::decrement_reference_count(&shared_xml, shared_index)?;
         if updated_xml.len() as u64 > limits.max_part_expanded_bytes {
             return err(
                 ErrorCode::LimitExceeded,
@@ -315,7 +316,9 @@ pub fn edit_workbook_cell(
         edited_sheet_id: sheet.sheet_id,
         edited_sheet_state: sheet.state.clone(),
         edited_part: sheet.part.clone(),
-        shared_strings_part: updated_shared_strings.as_ref().map(|(part, _)| part.clone()),
+        shared_strings_part: updated_shared_strings
+            .as_ref()
+            .map(|(part, _)| part.clone()),
         edited_cell: request.cell_ref.to_ascii_uppercase(),
         value_kind: request.value.kind(),
         untouched_local_records_byte_identical: verified.untouched_local_records,
@@ -668,9 +671,7 @@ fn verify_reopened(
         if before.canonical_name == edited_sheet.part {
             edited_index = Some(index);
             verify_changed_entry(original, reopened, before, after, patch, limits, cancel)?;
-        } else if additional_changed
-            .is_some_and(|(part, _)| before.canonical_name == part)
-        {
+        } else if additional_changed.is_some_and(|(part, _)| before.canonical_name == part) {
             additional_index = Some(index);
             let (_, expected_bytes) = additional_changed.expect("additional part was matched");
             let additional_patch = WorksheetPatch {
