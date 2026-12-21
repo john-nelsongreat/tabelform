@@ -496,6 +496,10 @@ describe('B8.1 advanced filtering, stable sorting and conditional transformation
 })
 
 describe('B8.2 calculated columns', () => {
+  const dataset = freezeDataset(makeDataset(
+    [column('id', 'id'), column('amount', 'amount'), column('name', 'name')],
+    [['1', '10', 'Ada'], ['2', '', 'Bob'], ['3', '2', 'Cy'], ['4', '10', 'Dee']],
+  ))
   it('adds a typed calculated column and supports later steps referencing it', () => {
     const result = successfulResult(applyOperations(dataset, [
       { type: 'addCalculatedColumn', name: 'Double amount', expression: 'ROUND(NUMBER(COL("amount")) * 2, 2)' },
