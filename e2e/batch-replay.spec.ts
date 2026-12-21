@@ -30,9 +30,9 @@ test.describe('B8.7 multi-file recipe replay', () => {
       { name: 'broken.csv', mimeType: 'text/csv', buffer: Buffer.from('id,note\\n1,"unterminated\\n2,ok\\n') },
     ])
     await page.getByRole('button', { name: 'Preflight remaining files' }).click()
-    await expect(page.getByText('Compatible')).toBeVisible()
-    await expect(page.getByText('Blocked')).toBeVisible()
-    await expect(page.getByText('Import failed')).toBeVisible()
+    await expect(page.getByText('Compatible').first()).toBeVisible()
+    await expect(page.getByText('Blocked').first()).toBeVisible()
+    await expect(page.getByText('Import failed').first()).toBeVisible()
     await expect(page.getByRole('button', { name: 'Run compatible files' })).toBeEnabled()
 
     await page.getByRole('button', { name: 'Run compatible files' }).click()
