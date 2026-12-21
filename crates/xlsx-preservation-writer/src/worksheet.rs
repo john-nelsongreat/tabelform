@@ -312,6 +312,7 @@ struct TargetInfo {
     shared_string_index: Option<u32>,
     row_inserted: bool,
     sheet_data_replaced: bool,
+    row_replaced: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -383,6 +384,7 @@ impl TargetState {
             shared_string_index,
             row_inserted: false,
             sheet_data_replaced: false,
+            row_replaced: false,
         })
     }
 }
@@ -785,10 +787,51 @@ impl Analyzer {
                         );
                     }
                     if self_closing {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            "cannot insert a target cell into a self-closing row",
-                        );
+                        if row_style || custom_format {
+                            return err(
+                                ErrorCode::UnsupportedWorksheet,
+                                "cannot insert a target cell into a self-closing row with explicit row formatting",
+                            );
+                        }
+                        if let Some(spans) = find_attr_owned(attrs_raw, "spans")? {
+                            let (min_raw, max_raw) = spans.split_once(':').ok_or_else(|| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans attribute is invalid",
+                                )
+                            })?;
+                            let min = min_raw.parse::<u32>().map_err(|_| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans minimum is invalid",
+                                )
+                            })?;
+                            let max = max_raw.parse::<u32>().map_err(|_| {
+                                PreservationError::new(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans maximum is invalid",
+                                )
+                            })?;
+                            if min == 0
+                                || min > max
+                                || max > 16_384
+                                || self.target.col < min
+                                || self.target.col > max
+                            {
+                                return err(
+                                    ErrorCode::UnsupportedWorksheet,
+                                    "self-closing row spans do not contain the target column",
+                                );
+                            }
+                        }
+                        self.target_info = Some(TargetInfo {
+                            span: start..end,
+                            style: None,
+                            shared_string_index: None,
+                            row_inserted: false,
+                            sheet_data_replaced: false,
+                            row_replaced: true,
+                        });
                     }
                 }
             }
@@ -1210,6 +1253,7 @@ impl Analyzer {
                         shared_string_index: None,
                         row_inserted: false,
                         sheet_data_replaced: false,
+                        row_replaced: false,
                     });
                 }
                 self.current_row = None;
@@ -1288,6 +1332,7 @@ impl Analyzer {
                     shared_string_index: None,
                     row_inserted: true,
                     sheet_data_replaced: true,
+                    row_replaced: false,
                 });
             }
             if !self.sheet_data_rows_ordered {
@@ -1333,6 +1378,7 @@ impl Analyzer {
                 shared_string_index: None,
                 row_inserted: true,
                 sheet_data_replaced: false,
+                row_replaced: false,
             });
         }
         self.target_info.ok_or_else(|| {
