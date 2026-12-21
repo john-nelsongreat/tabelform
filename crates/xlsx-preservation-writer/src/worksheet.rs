@@ -1903,6 +1903,7 @@ fn expand_replaced_row_span(
     xml: &[u8],
     row: u32,
     cell_span: &Range<usize>,
+    original_row_tag: &[u8],
 ) -> Result<Range<usize>> {
     let row_open_start = xml[..cell_span.start]
         .windows(b"<row".len())
@@ -1937,6 +1938,20 @@ fn expand_replaced_row_span(
         return err(
             ErrorCode::ReopenValidation,
             "replaced row contains unexpected bytes before its target cell",
+        );
+    }
+    if !original_row_tag.ends_with(b"/>") || original_row_tag.len() < 2 {
+        return err(
+            ErrorCode::ReopenValidation,
+            "source self-closing row tag has an unexpected shape",
+        );
+    }
+    let mut expected_open = original_row_tag[..original_row_tag.len() - 2].to_vec();
+    expected_open.push(b'>');
+    if xml.get(row_open_start..row_open_end) != Some(expected_open.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            "replaced row opening tag differs from the original row attributes",
         );
     }
     let attributes = std::str::from_utf8(&xml[attributes_start..row_open_end - 1]).map_err(|_| {
@@ -2049,7 +2064,18 @@ pub(crate) fn verify_batch_patch(
                 );
             }
             replaced_rows.push(parsed_ref.row);
-            expand_replaced_row_span(patched_xml, parsed_ref.row, &patched.span)?
+            let original_row_tag = original_xml.get(original.span.clone()).ok_or_else(|| {
+                PreservationError::new(
+                    ErrorCode::ReopenValidation,
+                    "source self-closing row span is outside worksheet XML",
+                )
+            })?;
+            expand_replaced_row_span(
+                patched_xml,
+                parsed_ref.row,
+                &patched.span,
+                original_row_tag,
+            )?
         } else if original.row_inserted {
             if created_row.is_some() {
                 return err(
