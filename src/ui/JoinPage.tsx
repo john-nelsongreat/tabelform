@@ -288,7 +288,7 @@ export function JoinPage() {
         rawHeader: column.name,
         synthetic: false,
       })),
-      rows: joined.dataset.rows.map(row => [...row]),
+      rows: joined.dataset.rows.map(row => row as string[]),
     }
     const exported = createExportFile(dataset, undefined, {
       bom: true,
