@@ -82,6 +82,18 @@ describe('relational join analysis and execution', () => {
         expect(result.dataset.rowOrigins).toHaveLength(expectedRows[type])
       }
     }
+    const rightJoin = executeJoin(left, right, baseOptions('right'))
+    expect(rightJoin.ok).toBe(true)
+    if (rightJoin.ok) {
+      expect(rightJoin.dataset.rows).toContainEqual(['3', '', '30'])
+      expect(rightJoin.dataset.rowOrigins.find(origin => origin.right?.sourceRow === 5)).toMatchObject({ left: null, right: { datasetId: 'right' } })
+    }
+    const fullJoin = executeJoin(left, right, baseOptions('full'))
+    expect(fullJoin.ok).toBe(true)
+    if (fullJoin.ok) {
+      expect(fullJoin.dataset.rows).toContainEqual(['9', 'Unmatched left', ''])
+      expect(fullJoin.dataset.rows).toContainEqual(['3', '', '30'])
+    }
     expect(JSON.stringify([left, right])).toBe(before)
   })
 
