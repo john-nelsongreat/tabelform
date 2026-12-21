@@ -1315,8 +1315,6 @@ fn analyze_worksheet(xml: &[u8], target: CellRef) -> Result<TargetInfo> {
 #[derive(Debug)]
 pub(crate) struct WorksheetPatch {
     pub new_xml: Vec<u8>,
-    pub old_span: Range<usize>,
-    pub replacement_len: usize,
     pub shared_string_index: Option<u32>,
 }
 
@@ -1347,8 +1345,6 @@ pub(crate) fn patch_worksheet(
     }
     Ok(WorksheetPatch {
         new_xml,
-        old_span,
-        replacement_len: replacement.len(),
         shared_string_index: info.shared_string_index,
     })
 }
@@ -1509,15 +1505,20 @@ mod tests {
             minimal_sheet(r#"<row r="2"><c r="A2" s="1"><v>1</v></c><c r="B2"><v>7</v></c></row>"#);
         let patch =
             patch_worksheet(&xml, "B2", &CellValue::Number(42.5), &Limits::default()).unwrap();
-        let old = r#"<c r="B2"><v>7</v></c>"#;
-        let start = String::from_utf8(xml.clone()).unwrap().find(old).unwrap();
-        assert_eq!(patch.old_span, start..start + old.len());
+        let original_span = analyze_worksheet(&xml, parse_cell_ref("B2").unwrap())
+            .unwrap()
+            .span;
+        let patched_span = analyze_worksheet(&patch.new_xml, parse_cell_ref("B2").unwrap())
+            .unwrap()
+            .span;
         assert_eq!(
-            &xml[..patch.old_span.start],
-            &patch.new_xml[..patch.old_span.start]
+            &xml[..original_span.start],
+            &patch.new_xml[..patched_span.start]
         );
-        let suffix_start = patch.old_span.start + patch.replacement_len;
-        assert_eq!(&xml[patch.old_span.end..], &patch.new_xml[suffix_start..]);
+        assert_eq!(
+            &xml[original_span.end..],
+            &patch.new_xml[patched_span.end..]
+        );
         let text = String::from_utf8(patch.new_xml).unwrap();
         assert!(text.contains(r#"<c r="B2"><v>42.5</v></c>"#));
         assert!(text.contains(r#"<c r="A2" s="1"><v>1</v></c>"#));
