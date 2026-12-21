@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet};
 use crate::cancel::{Cancellation, check_cancel};
 use crate::error::{ErrorCode, PreservationError, Result, err};
 use crate::limits::Limits;
+use crate::worksheet;
 use crate::xml::{XmlEvent, XmlScanner, parse_attrs, scan_xml};
 use crate::zip::{CentralEntry, ParsedArchive, canonical_part_name, expand_entry};
 
@@ -110,37 +111,6 @@ fn blocked_part_name(canonical: &str) -> bool {
         || canonical.ends_with("/vbaproject.bin")
         || canonical.contains("/activex/")
         || canonical.starts_with("activex/")
-}
-
-fn is_pivot_content_type(content_type: &str) -> bool {
-    let lower = content_type.to_ascii_lowercase();
-    lower.contains("pivottable") || lower.contains("pivotcache")
-}
-
-/// Refuse edits to workbooks with pivot tables or pivot caches until the writer
-/// can update pivot source/cache semantics and prove an independent reopen.
-pub(crate) fn reject_pivot_workbook_edits(
-    archive: &ParsedArchive<'_>,
-    limits: &Limits,
-    cancel: &dyn Cancellation,
-) -> Result<()> {
-    let content_types = read_content_types(archive, limits, cancel)?;
-    for entry in &archive.entries {
-        check_cancel(cancel)?;
-        if content_types
-            .for_part(&entry.canonical_name)
-            .is_some_and(is_pivot_content_type)
-        {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                format!(
-                    "workbooks containing pivot-table or pivot-cache parts are not editable safely: {:?}",
-                    entry.name_str
-                ),
-            );
-        }
-    }
-    Ok(())
 }
 
 pub(crate) fn validate_package(
@@ -1056,6 +1026,330 @@ fn parse_workbook_xml(xml: &[u8]) -> Result<Vec<RawSheet>> {
     Ok(sheets)
 }
 
+#[derive(Clone)]
+struct PivotTableRange {
+    sheet_name: String,
+    table_name: String,
+    display_name: String,
+    reference: String,
+}
+
+fn pivot_dependency(message: impl Into<String>) -> PreservationError {
+    PreservationError::new(ErrorCode::PivotDependency, message)
+}
+
+fn part_xml(
+    archive: &ParsedArchive<'_>,
+    part: &str,
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+    context: &str,
+) -> Result<Vec<u8>> {
+    let entry = archive
+        .entry_by_canonical_name(part)
+        .ok_or_else(|| pivot_dependency(format!("{context} part is missing: {part}")))?;
+    expand_entry(archive, entry, limits, cancel)
+}
+
+fn relationships_for_part(
+    archive: &ParsedArchive<'_>,
+    part: &str,
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<Vec<Relationship>> {
+    let rels_part = relationship_part_for(part)?;
+    let Some(entry) = archive.entry_by_canonical_name(&rels_part) else {
+        return Ok(Vec::new());
+    };
+    let bytes = expand_entry(archive, entry, limits, cancel)?;
+    parse_relationships(&bytes, &format!("relationships for {part}"))
+}
+
+fn element_attributes(
+    xml: &[u8],
+    wanted: &str,
+    context: &str,
+) -> Result<Option<Vec<(String, String)>>> {
+    let mut scanner = XmlScanner::new(xml)?;
+    while let Some(event) = scanner.next_event()? {
+        if let XmlEvent::StartTag {
+            name, attrs_raw, ..
+        } = event
+            && name == wanted
+        {
+            let attributes = parse_attrs(attrs_raw)?
+                .into_iter()
+                .map(|attribute| (attribute.name.to_owned(), attribute.value.into_owned()))
+                .collect();
+            return Ok(Some(attributes));
+        }
+    }
+    let _ = context;
+    Ok(None)
+}
+
+fn attr_value(attributes: &[(String, String)], name: &str) -> Option<String> {
+    attributes
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.clone())
+}
+
+fn table_ranges_for_package(
+    archive: &ParsedArchive<'_>,
+    package: &PackageInfo,
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<Vec<PivotTableRange>> {
+    let mut tables = Vec::new();
+    for sheet in &package.sheets {
+        check_cancel(cancel)?;
+        for relationship in relationships_for_part(archive, &sheet.part, limits, cancel)? {
+            if !relationship.rel_type.ends_with("/table") {
+                continue;
+            }
+            if relationship.external {
+                return Err(pivot_dependency(format!(
+                    "worksheet {} has an external table relationship; refusing to infer pivot dependencies",
+                    sheet.name
+                )));
+            }
+            let part = resolve_part_target(
+                Some(&sheet.part),
+                &relationship.target,
+                "worksheet table relationship",
+            )?;
+            let xml = part_xml(archive, &part, limits, cancel, "table")?;
+            let attributes =
+                element_attributes(&xml, "table", "table definition")?.ok_or_else(|| {
+                    pivot_dependency(format!("table definition {part} has no table root"))
+                })?;
+            let table_name = attr_value(&attributes, "name")
+                .ok_or_else(|| pivot_dependency(format!("table definition {part} has no name")))?;
+            let display_name =
+                attr_value(&attributes, "displayName").unwrap_or_else(|| table_name.clone());
+            let reference = attr_value(&attributes, "ref").ok_or_else(|| {
+                pivot_dependency(format!("table definition {part} has no ref range"))
+            })?;
+            tables.push(PivotTableRange {
+                sheet_name: sheet.name.clone(),
+                table_name,
+                display_name,
+                reference,
+            });
+        }
+    }
+    Ok(tables)
+}
+
+struct PivotCacheWorksheetSource {
+    source_type: String,
+    attributes: Option<Vec<(String, String)>>,
+}
+
+fn pivot_cache_worksheet_source(xml: &[u8], part: &str) -> Result<PivotCacheWorksheetSource> {
+    let mut scanner = XmlScanner::new(xml)?;
+    let mut cache_source_type = None;
+    while let Some(event) = scanner.next_event()? {
+        match event {
+            XmlEvent::StartTag {
+                name: "cacheSource",
+                attrs_raw,
+                ..
+            } => {
+                let attributes = parse_attrs(attrs_raw)?
+                    .into_iter()
+                    .map(|attribute| (attribute.name.to_owned(), attribute.value.into_owned()))
+                    .collect::<Vec<_>>();
+                cache_source_type = attr_value(&attributes, "type");
+            }
+            XmlEvent::StartTag {
+                name: "worksheetSource",
+                attrs_raw,
+                ..
+            } => {
+                let attributes = parse_attrs(attrs_raw)?
+                    .into_iter()
+                    .map(|attribute| (attribute.name.to_owned(), attribute.value.into_owned()))
+                    .collect();
+                return Ok(PivotCacheWorksheetSource {
+                    source_type: cache_source_type.unwrap_or_else(|| "unknown".to_owned()),
+                    attributes: Some(attributes),
+                });
+            }
+            _ => {}
+        }
+    }
+    if cache_source_type.is_none() {
+        return Err(pivot_dependency(format!(
+            "pivot cache definition {part} has no cacheSource"
+        )));
+    }
+    Ok(PivotCacheWorksheetSource {
+        source_type: cache_source_type.unwrap(),
+        attributes: None,
+    })
+}
+
+pub(crate) fn validate_edit_target_pivot_dependencies(
+    archive: &ParsedArchive<'_>,
+    package: &PackageInfo,
+    target_sheet: &SheetInfo,
+    target_cell: &str,
+    limits: &Limits,
+    cancel: &dyn Cancellation,
+) -> Result<()> {
+    let tables = table_ranges_for_package(archive, package, limits, cancel)?;
+
+    // A pivot cache is a snapshot of its source. Editing any cell in a worksheet
+    // source range or named table source without refreshing that cache creates a
+    // semantically stale workbook, even when every untouched ZIP record is kept.
+    let workbook_rels_part = relationship_part_for(&package.workbook_part)?;
+    let workbook_rels_xml = part_xml(
+        archive,
+        &workbook_rels_part,
+        limits,
+        cancel,
+        "workbook relationships",
+    )?;
+    let workbook_rels = parse_relationships(&workbook_rels_xml, "workbook relationships")?;
+    for relationship in workbook_rels
+        .iter()
+        .filter(|item| item.rel_type.ends_with("/pivotCacheDefinition"))
+    {
+        check_cancel(cancel)?;
+        if relationship.external {
+            continue;
+        }
+        let part = resolve_part_target(
+            Some(&package.workbook_part),
+            &relationship.target,
+            "pivot cache definition relationship",
+        )?;
+        let xml = part_xml(archive, &part, limits, cancel, "pivot cache definition")?;
+        let source = pivot_cache_worksheet_source(&xml, &part)?;
+        if source.source_type == "external" {
+            continue;
+        }
+        if source.source_type != "worksheet" {
+            return Err(pivot_dependency(format!(
+                "pivot cache {part} uses unsupported source type {:?}; refusing an edit whose dependency cannot be proven unrelated",
+                source.source_type
+            )));
+        }
+        let attributes = source.attributes.ok_or_else(|| {
+            pivot_dependency(format!(
+                "worksheet pivot cache {part} has no worksheetSource; refusing an edit"
+            ))
+        })?;
+        let source_name = attr_value(&attributes, "name");
+        let source_sheet = attr_value(&attributes, "sheet");
+        let source_ref = attr_value(&attributes, "ref");
+
+        if let Some(name) = source_name {
+            let matching_tables = tables
+                .iter()
+                .filter(|table| {
+                    table.table_name.eq_ignore_ascii_case(&name)
+                        || table.display_name.eq_ignore_ascii_case(&name)
+                })
+                .collect::<Vec<_>>();
+            if matching_tables.len() != 1 {
+                return Err(pivot_dependency(format!(
+                    "pivot cache {part} uses named source {name:?} that cannot be resolved to exactly one worksheet table; refusing the edit"
+                )));
+            }
+            let table = matching_tables[0];
+            if table.sheet_name.eq_ignore_ascii_case(&target_sheet.name)
+                && worksheet::cell_ref_in_range(target_cell, &table.reference).map_err(|error| {
+                    pivot_dependency(format!(
+                        "pivot source table range {:?} could not be evaluated: {error}",
+                        table.reference
+                    ))
+                })?
+            {
+                return Err(pivot_dependency(format!(
+                    "target {}!{} is inside pivot-cache source table {:?}; editing it would leave the pivot cache stale",
+                    target_sheet.name, target_cell, name
+                )));
+            }
+            continue;
+        }
+
+        match (source_sheet, source_ref) {
+            (Some(sheet_name), Some(reference)) => {
+                if sheet_name.eq_ignore_ascii_case(&target_sheet.name)
+                    && worksheet::cell_ref_in_range(target_cell, &reference).map_err(|error| {
+                        pivot_dependency(format!(
+                            "pivot cache source range {sheet_name}!{reference} could not be evaluated: {error}"
+                        ))
+                    })?
+                {
+                    return Err(pivot_dependency(format!(
+                        "target {}!{} is inside pivot-cache source range {sheet_name}!{reference}; editing it would leave the pivot cache stale",
+                        target_sheet.name, target_cell
+                    )));
+                }
+            }
+            (Some(sheet_name), None) => {
+                if sheet_name.eq_ignore_ascii_case(&target_sheet.name) {
+                    return Err(pivot_dependency(format!(
+                        "pivot cache {part} references the whole worksheet {sheet_name}; refusing an edit on that sheet"
+                    )));
+                }
+            }
+            _ => {
+                return Err(pivot_dependency(format!(
+                    "pivot cache {part} has an unresolved worksheet source; refusing an edit whose dependency cannot be proven unrelated"
+                )));
+            }
+        }
+    }
+
+    // Pivot output cells are generated from their cache and must not be edited
+    // as ordinary worksheet cells. Resolve the pivotTable relationship from each
+    // worksheet instead of guessing part names or relying on sheet numbering.
+    for sheet in &package.sheets {
+        check_cancel(cancel)?;
+        for relationship in relationships_for_part(archive, &sheet.part, limits, cancel)?
+            .into_iter()
+            .filter(|item| item.rel_type.ends_with("/pivotTable"))
+        {
+            if relationship.external {
+                return Err(pivot_dependency(format!(
+                    "worksheet {} has an external pivotTable relationship",
+                    sheet.name
+                )));
+            }
+            let part = resolve_part_target(
+                Some(&sheet.part),
+                &relationship.target,
+                "worksheet pivotTable relationship",
+            )?;
+            let xml = part_xml(archive, &part, limits, cancel, "pivot table")?;
+            let attributes = element_attributes(&xml, "location", "pivot table location")?
+                .ok_or_else(|| pivot_dependency(format!("pivot table {part} has no location")))?;
+            let reference = attr_value(&attributes, "ref").ok_or_else(|| {
+                pivot_dependency(format!("pivot table {part} location has no ref"))
+            })?;
+            if sheet.part == target_sheet.part
+                && worksheet::cell_ref_in_range(target_cell, &reference).map_err(|error| {
+                    pivot_dependency(format!(
+                        "pivot table output range {reference:?} could not be evaluated: {error}"
+                    ))
+                })?
+            {
+                return Err(pivot_dependency(format!(
+                    "target {}!{} is inside pivot-table output range {reference}; pivot output cells cannot be edited as ordinary worksheet cells",
+                    target_sheet.name, target_cell
+                )));
+            }
+        }
+    }
+
+    Ok(())
+}
+
 pub(crate) fn relationship_part_for(part: &str) -> Result<String> {
     let (directory, filename) = match part.rsplit_once('/') {
         Some((directory, filename)) => (Some(directory), filename),
@@ -1186,25 +1480,4 @@ fn resolve_part_target(source_part: Option<&str>, target: &str, context: &str) -
 #[allow(dead_code)]
 fn _entry_name(entry: &CentralEntry) -> &str {
     &entry.name_str
-}
-
-#[cfg(test)]
-mod pivot_content_type_tests {
-    use super::is_pivot_content_type;
-
-    #[test]
-    fn identifies_pivot_table_and_cache_content_types_case_insensitively() {
-        assert!(is_pivot_content_type(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotTable+xml"
-        ));
-        assert!(is_pivot_content_type(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheDefinition+xml"
-        ));
-        assert!(is_pivot_content_type(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.pivotCacheRecords+xml"
-        ));
-        assert!(!is_pivot_content_type(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
-        ));
-    }
 }
