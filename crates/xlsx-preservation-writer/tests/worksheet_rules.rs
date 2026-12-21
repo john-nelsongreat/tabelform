@@ -2,7 +2,7 @@ mod common;
 
 use common::{
     EntrySpec, MAIN_NS, REL_NS, build_workbook, build_workbook_with, local_record_bytes,
-    minimal_sheet_xml, read_entry_bytes, replace_entry_data,
+    minimal_sheet_xml, read_entry_bytes,
 };
 use tabelform_xlsx_preservation_writer::{
     CellValue, EditOutput, EditRequest, ErrorCode, Limits, NeverCancelled, PreservationError,
