@@ -67,6 +67,20 @@ describe('JoinPage', () => {
     expect(screen.getByText('café')).toBeInTheDocument()
   })
 
+
+  test('clears a loaded source when its encoding changes to prevent mixed decoding', async () => {
+    render(<JoinPage />)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
+        target: { files: [csvFile('left.csv', 'id,name\\n1,Ada\\n')] },
+      })
+    })
+    await waitFor(() => expect(screen.getByText('left.csv · 1 row')).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText('Left CSV encoding'), { target: { value: 'windows-1252' } })
+    expect(screen.queryByText('left.csv · 1 row')).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('source was cleared because its encoding changed')
+  })
+
   test('rejects a non-CSV file before parsing', async () => {
     render(<JoinPage />)
     fireEvent.change(screen.getByLabelText('Left CSV dataset'), {
