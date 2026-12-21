@@ -1511,8 +1511,18 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
-        original_spans.push((parsed_ref.row, parsed_ref.col, cell_ref.clone(), original.span));
-        patched_spans.push((parsed_ref.row, parsed_ref.col, cell_ref.clone(), patched.span));
+        original_spans.push((
+            parsed_ref.row,
+            parsed_ref.col,
+            cell_ref.clone(),
+            original.span,
+        ));
+        patched_spans.push((
+            parsed_ref.row,
+            parsed_ref.col,
+            cell_ref.clone(),
+            patched.span,
+        ));
     }
 
     // Missing cells in the same row can share a zero-width insertion offset in the
@@ -1529,10 +1539,8 @@ pub(crate) fn verify_batch_patch(
 
     let mut original_cursor = 0_usize;
     let mut patched_cursor = 0_usize;
-    for (
-        (_, _, original_cell, original_span),
-        (_, _, patched_cell, patched_span),
-    ) in original_spans.iter().zip(&patched_spans)
+    for ((_, _, original_cell, original_span), (_, _, patched_cell, patched_span)) in
+        original_spans.iter().zip(&patched_spans)
     {
         if original_cell != patched_cell
             || original_span.start < original_cursor
@@ -1793,10 +1801,7 @@ mod tests {
         verify_batch_patch(
             &original,
             &second.new_xml,
-            &[
-                (String::from("B1"), value_b),
-                (String::from("A1"), value_a),
-            ],
+            &[(String::from("B1"), value_b), (String::from("A1"), value_a)],
             &Limits::default(),
         )
         .unwrap();
