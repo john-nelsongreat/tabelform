@@ -415,6 +415,7 @@ impl Analyzer {
             XmlEvent::Text { raw } => {
                 if self.stack.last() == Some(&NodeKind::V)
                     && self.current_cell == Some(self.target)
+                    && self.target_state.as_ref().is_some_and(|state| state.existing_type == TargetType::SharedString)
                     && !raw.trim().is_empty()
                 {
                     let state = self.target_state.as_mut().ok_or_else(|| {
@@ -447,6 +448,7 @@ impl Analyzer {
             XmlEvent::CData { raw } => {
                 if self.stack.last() == Some(&NodeKind::V)
                     && self.current_cell == Some(self.target)
+                    && self.target_state.as_ref().is_some_and(|state| state.existing_type == TargetType::SharedString)
                     && !raw.trim().is_empty()
                 {
                     return err(
