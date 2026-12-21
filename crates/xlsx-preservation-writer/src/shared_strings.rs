@@ -6,7 +6,7 @@ use crate::xml::{XmlEvent, XmlScanner, parse_attrs};
 const MAIN_NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
 /// Validate the referenced shared-string index and decrement the SST's total
-/// reference count after one cell stops referencing the table. Existing <si>
+/// reference count after one cell stops referencing the table. Existing shared-string item
 /// payloads, rich text, ordering, and all unrelated XML bytes remain untouched.
 pub(crate) fn decrement_reference_count(xml: &[u8], index: u32) -> Result<Vec<u8>> {
     let mut scanner = XmlScanner::new(xml)?;
@@ -176,4 +176,55 @@ fn attribute_value_range(raw: &str, wanted: &str) -> Result<Option<Range<usize>>
         pos += 1;
     }
     Ok(None)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TABLE: &[u8] = br#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="2" uniqueCount="1"><si><t>same</t></si></sst>"#;
+
+    #[test]
+    fn decrements_only_the_reference_count_and_preserves_item_bytes() {
+        let updated = decrement_reference_count(TABLE, 0).unwrap();
+        let text = std::str::from_utf8(&updated).unwrap();
+        assert!(text.contains(r#"count="1" uniqueCount="1""#));
+        assert!(text.contains("<si><t>same</t></si>"));
+        assert_eq!(
+            text.replace(r#"count="1""#, r#"count="2""#),
+            std::str::from_utf8(TABLE).unwrap()
+        );
+    }
+
+    #[test]
+    fn refuses_out_of_range_shared_string_indices() {
+        assert_eq!(
+            decrement_reference_count(TABLE, 1).unwrap_err().code(),
+            ErrorCode::SharedStringCell
+        );
+    }
+
+    #[test]
+    fn refuses_zero_reference_count_for_a_referenced_cell() {
+        let xml = TABLE
+            .windows(b"count=\"2\"".len())
+            .position(|window| window == b"count=\"2\"")
+            .map(|start| {
+                let mut changed = TABLE.to_vec();
+                changed[start + 7] = b'0';
+                changed
+            })
+            .unwrap();
+        assert_eq!(
+            decrement_reference_count(&xml, 0).unwrap_err().code(),
+            ErrorCode::SharedStringCell
+        );
+    }
+
+    #[test]
+    fn accepts_optional_missing_count_without_reformatting_the_table() {
+        let xml = br#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" uniqueCount="1"><si><t>same</t></si></sst>"#;
+        assert_eq!(decrement_reference_count(xml, 0).unwrap(), xml);
+    }
 }
