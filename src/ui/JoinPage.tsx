@@ -1,0 +1,359 @@
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+
+import { columnDisplayNames } from '../core/import/dataset.ts'
+import { importCsv } from '../core/import/import-csv.ts'
+import { createExportFile } from '../core/export/result.ts'
+import { analyzeJoin, executeJoin, type JoinColumnRename, type JoinKeyMapping, type JoinKeyNormalization, type JoinOptions, type JoinType, type JoinAnalysisResult, type JoinExecutionResult } from '../core/shared/relational-join.ts'
+import { sharedDatasetViewFromCsv, type SharedDatasetView } from '../core/shared/dataset-view.ts'
+import type { DatasetView } from '../core/types.ts'
+import { downloadBytes } from './download'
+import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
+
+const MAX_JOIN_INPUT_BYTES = 100 * 1024 * 1024
+
+function sourceView(fileName: string, datasetId: string, rows: readonly (readonly string[])[], columns: readonly string[], columnIds: readonly string[]): SharedDatasetView {
+  const view: DatasetView = {
+    id: datasetId,
+    columns,
+    rows,
+    kinds: columnIds.map(columnId => ({
+      columnId,
+      kind: 'text',
+      source: 'unspecified',
+      unparsedCount: 0,
+      sampleUnparsed: [],
+    })),
+    rowCount: rows.length,
+    provenance: { workspace: 'csv', fileName, revision: 1 },
+  }
+  return sharedDatasetViewFromCsv(view)
+}
+
+export function JoinPage() {
+  const [left, setLeft] = useState<SharedDatasetView | null>(null)
+  const [right, setRight] = useState<SharedDatasetView | null>(null)
+  const [leftSize, setLeftSize] = useState(0)
+  const [rightSize, setRightSize] = useState(0)
+  const [keyMappings, setKeyMappings] = useState<JoinKeyMapping[]>([])
+  const [keyColumnNames, setKeyColumnNames] = useState<string[]>([])
+  const [joinType, setJoinType] = useState<JoinType>('left')
+  const [normalization, setNormalization] = useState<JoinKeyNormalization>('exact')
+  const [leftSuffix, setLeftSuffix] = useState('_left')
+  const [rightSuffix, setRightSuffix] = useState('_right')
+  const [renames, setRenames] = useState<Record<string, string>>({})
+  const [analysis, setAnalysis] = useState<JoinAnalysisResult | null>(null)
+  const [joined, setJoined] = useState<JoinExecutionResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [downloadMessage, setDownloadMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (left === null || right === null) return
+    const matches = left.view.columns.flatMap((name, leftIndex) => {
+      const rightIndex = right.view.columns.indexOf(name)
+      if (rightIndex < 0) return []
+      return [{
+        leftColumnId: left.view.kinds[leftIndex]!.columnId,
+        rightColumnId: right.view.kinds[rightIndex]!.columnId,
+      }]
+    }).slice(0, 1)
+    const defaults = matches.length > 0 ? matches : [{
+      leftColumnId: left.view.kinds[0]!.columnId,
+      rightColumnId: right.view.kinds[0]!.columnId,
+    }]
+    setKeyMappings(defaults)
+    setKeyColumnNames(defaults.map(mapping => {
+      const index = left.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId)
+      return left.view.columns[index]!
+    }))
+    setRenames({})
+    setAnalysis(null)
+    setJoined(null)
+  }, [left, right])
+
+  const options = useMemo<JoinOptions>(() => ({
+    type: joinType,
+    keyMappings,
+    keyColumnNames,
+    keyNormalization: normalization,
+    leftSuffix,
+    rightSuffix,
+    columnRenames: Object.entries(renames)
+      .filter(([, name]) => name.trim() !== '')
+      .map(([key, name]) => {
+        const separator = key.indexOf(':')
+        return { side: key.slice(0, separator) as 'left' | 'right', columnId: key.slice(separator + 1), name } satisfies JoinColumnRename
+      }),
+  }), [joinType, keyMappings, keyColumnNames, normalization, leftSuffix, rightSuffix, renames])
+
+  const leftKeyIds = useMemo(() => new Set(keyMappings.map(mapping => mapping.leftColumnId)), [keyMappings])
+  const rightKeyIds = useMemo(() => new Set(keyMappings.map(mapping => mapping.rightColumnId)), [keyMappings])
+  const leftNonKeyColumns = left?.view.kinds.filter(kind => !leftKeyIds.has(kind.columnId)) ?? []
+  const rightNonKeyColumns = right?.view.kinds.filter(kind => !rightKeyIds.has(kind.columnId)) ?? []
+
+  async function loadFile(event: ChangeEvent<HTMLInputElement>, side: 'left' | 'right') {
+    const file = event.currentTarget.files?.[0]
+    event.currentTarget.value = ''
+    if (file === undefined) return
+    const otherSize = side === 'left' ? rightSize : leftSize
+    if (file.size + otherSize > MAX_JOIN_INPUT_BYTES) {
+      setError('The two selected files exceed the 100 MiB combined join limit.')
+      return
+    }
+    setError(null)
+    setAnalysis(null)
+    setJoined(null)
+    setDownloadMessage(null)
+    try {
+      const imported = importCsv(new Uint8Array(await file.arrayBuffer()))
+      if (!imported.ok) {
+        setError(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
+        return
+      }
+      const columns = columnDisplayNames(imported.dataset.columns)
+      const columnIds = imported.dataset.columns.map(column => column.id)
+      const dataset = sourceView(file.name, 'join-' + side + '-' + file.name, imported.dataset.rows, columns, columnIds)
+      if (side === 'left') {
+        setLeft(dataset)
+        setLeftSize(file.size)
+      } else {
+        setRight(dataset)
+        setRightSize(file.size)
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
+    }
+  }
+
+  function updateKeyMapping(index: number, side: 'left' | 'right', columnId: string) {
+    setKeyMappings(current => current.map((mapping, mappingIndex) => mappingIndex !== index
+      ? mapping
+      : { ...mapping, [side === 'left' ? 'leftColumnId' : 'rightColumnId']: columnId }))
+    if (side === 'left' && left !== null) {
+      const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === columnId)
+      setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? left.view.columns[leftIndex] ?? name : name))
+    }
+    setAnalysis(null)
+    setJoined(null)
+  }
+
+  function addKeyMapping() {
+    if (left === null || right === null || keyMappings.length >= 16) return
+    const leftId = left.view.kinds.find(kind => !leftKeyIds.has(kind.columnId))?.columnId
+    const rightId = right.view.kinds.find(kind => !rightKeyIds.has(kind.columnId))?.columnId
+    if (leftId === undefined || rightId === undefined) return
+    const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === leftId)
+    setKeyMappings(current => [...current, { leftColumnId: leftId, rightColumnId: rightId }])
+    setKeyColumnNames(current => [...current, left.view.columns[leftIndex]!])
+    setAnalysis(null)
+    setJoined(null)
+  }
+
+  function removeKeyMapping(index: number) {
+    setKeyMappings(current => current.filter((_, mappingIndex) => mappingIndex !== index))
+    setKeyColumnNames(current => current.filter((_, nameIndex) => nameIndex !== index))
+    setAnalysis(null)
+    setJoined(null)
+  }
+
+  function runAnalysis() {
+    if (left === null || right === null) return
+    const result = analyzeJoin(left, right, options)
+    setAnalysis(result)
+    setJoined(null)
+    setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
+  }
+
+  function createJoin() {
+    if (left === null || right === null || analysis === null || !analysis.ok || !analysis.canExecute) return
+    const result = executeJoin(left, right, options)
+    setJoined(result)
+    setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
+  }
+
+  function downloadJoinedCsv() {
+    if (joined === null || !joined.ok) return
+    const dataset = {
+      columns: joined.dataset.columns.map(column => ({
+        id: column.id,
+        name: column.name,
+        occurrence: 1,
+        rawHeader: column.name,
+        synthetic: false,
+      })),
+      rows: joined.dataset.rows.map(row => [...row]),
+    }
+    const exported = createExportFile(dataset, undefined, {
+      bom: true,
+      newline: 'crlf',
+      mitigateFormulaLike: true,
+      delimiter: ',',
+    })
+    downloadBytes(exported.bytes, 'joined-dataset.csv', 'text/csv;charset=utf-8')
+    setDownloadMessage('Downloaded joined-dataset.csv. Common formula-like values were prefixed where detected.')
+  }
+
+  function downloadJoinLineage() {
+    if (joined === null || !joined.ok) return
+    const bytes = new TextEncoder().encode(JSON.stringify({
+      sources: joined.dataset.sources,
+      rowOrigins: joined.dataset.rowOrigins,
+      summary: joined.summary,
+    }, null, 2))
+    downloadBytes(bytes, 'joined-dataset-lineage.json', 'application/json;charset=utf-8')
+    setDownloadMessage('Downloaded joined-dataset-lineage.json with both source row references.')
+  }
+
+  return (
+    <section className="flex flex-col gap-5">
+      <div>
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">Relational joins</h1>
+        <p className={PROSE}>Combine columns from two datasets using explicit key mappings. Review exact row counts and duplicate-key fan-out before creating the joined result.</p>
+      </div>
+      <div className={CARD}>
+        <h2 className={SECTION_TITLE}>1. Choose source datasets</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <label className={FIELD}>
+            <span>Left CSV dataset</span>
+            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} />
+            {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
+          </label>
+          <label className={FIELD}>
+            <span>Right CSV dataset</span>
+            <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} />
+            {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
+          </label>
+        </div>
+        <p className={PROSE_SMALL}>Each source uses Tabelform's existing CSV parser and 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
+      </div>
+      {left !== null && right !== null && (
+        <>
+          <div className={CARD}>
+            <h2 className={SECTION_TITLE}>2. Define join keys and output columns</h2>
+            <label className={FIELD}>
+              <span>Join type</span>
+              <select value={joinType} onChange={event => { setJoinType(event.currentTarget.value as JoinType); setAnalysis(null); setJoined(null) }}>
+                <option value="inner">Inner — matched rows only</option>
+                <option value="left">Left — all left rows</option>
+                <option value="right">Right — all right rows</option>
+                <option value="full">Full outer — all rows from both sides</option>
+              </select>
+            </label>
+            <label className={FIELD}>
+              <span>Key normalization</span>
+              <select value={normalization} onChange={event => { setNormalization(event.currentTarget.value as JoinKeyNormalization); setAnalysis(null); setJoined(null) }}>
+                <option value="exact">Exact, case-sensitive</option>
+                <option value="trim">Trim surrounding whitespace</option>
+                <option value="trim-case-insensitive">Trim and ignore case (en-US)</option>
+              </select>
+            </label>
+            <div className="flex flex-col gap-3">
+              <h3 className="font-semibold text-ink">Key-column pairs</h3>
+              {keyMappings.map((mapping, index) => (
+                <div key={index} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
+                  <label className={FIELD}>
+                    <span>Left key {index + 1}</span>
+                    <select value={mapping.leftColumnId} onChange={event => updateKeyMapping(index, 'left', event.currentTarget.value)}>
+                      {left.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId}>{left.view.columns[columnIndex]}</option>)}
+                    </select>
+                  </label>
+                  <label className={FIELD}>
+                    <span>Right key {index + 1}</span>
+                    <select value={mapping.rightColumnId} onChange={event => updateKeyMapping(index, 'right', event.currentTarget.value)}>
+                      {right.view.kinds.map((kind, columnIndex) => <option key={kind.columnId} value={kind.columnId}>{right.view.columns[columnIndex]}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className={BTN_SECONDARY} onClick={() => removeKeyMapping(index)} disabled={keyMappings.length <= 1}>Remove</button>
+                </div>
+              ))}
+              <button type="button" className={BTN_SECONDARY} onClick={addKeyMapping} disabled={keyMappings.length >= 16 || keyMappings.length >= left.view.columns.length || keyMappings.length >= right.view.columns.length}>Add composite key</button>
+              {keyMappings.map((mapping, index) => (
+                <label key={'key-name-' + index} className={FIELD}>
+                  <span>Output name for key {index + 1}</span>
+                  <input value={keyColumnNames[index] ?? ''} onChange={event => { setKeyColumnNames(current => current.map((name, nameIndex) => nameIndex === index ? event.currentTarget.value : name)); setAnalysis(null); setJoined(null) }} />
+                </label>
+              ))}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <label className={FIELD}><span>Left conflict suffix</span><input value={leftSuffix} onChange={event => { setLeftSuffix(event.currentTarget.value); setAnalysis(null); setJoined(null) }} /></label>
+              <label className={FIELD}><span>Right conflict suffix</span><input value={rightSuffix} onChange={event => { setRightSuffix(event.currentTarget.value); setAnalysis(null); setJoined(null) }} /></label>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <section className="flex flex-col gap-2">
+                <h3 className="font-semibold text-ink">Rename left non-key columns (optional)</h3>
+                {leftNonKeyColumns.map(kind => (
+                  <label key={kind.columnId} className={FIELD}>
+                    <span>{left.view.columns[left.view.kinds.findIndex(item => item.columnId === kind.columnId)]}</span>
+                    <input value={renames['left:' + kind.columnId] ?? ''} placeholder="Use default / suffix" onChange={event => { setRenames(current => ({ ...current, ['left:' + kind.columnId]: event.currentTarget.value })); setAnalysis(null); setJoined(null) }} />
+                  </label>
+                ))}
+              </section>
+              <section className="flex flex-col gap-2">
+                <h3 className="font-semibold text-ink">Rename right non-key columns (optional)</h3>
+                {rightNonKeyColumns.map(kind => (
+                  <label key={kind.columnId} className={FIELD}>
+                    <span>{right.view.columns[right.view.kinds.findIndex(item => item.columnId === kind.columnId)]}</span>
+                    <input value={renames['right:' + kind.columnId] ?? ''} placeholder="Use default / suffix" onChange={event => { setRenames(current => ({ ...current, ['right:' + kind.columnId]: event.currentTarget.value })); setAnalysis(null); setJoined(null) }} />
+                  </label>
+                ))}
+              </section>
+            </div>
+            <button type="button" className={BTN_PRIMARY} onClick={runAnalysis}>Analyze join cardinality</button>
+          </div>
+          {analysis !== null && (
+            <div className={CARD}>
+              <h2 className={SECTION_TITLE}>3. Cardinality analysis</h2>
+              {analysis.ok ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div><strong>{analysis.summary.outputRows.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Projected output rows</p></div>
+                    <div><strong>{analysis.summary.matchedPairs.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Matched row pairs</p></div>
+                    <div><strong>{analysis.summary.leftUnmatchedRows.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Unmatched left rows</p></div>
+                    <div><strong>{analysis.summary.rightUnmatchedRows.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Unmatched right rows</p></div>
+                    <div><strong>{analysis.summary.duplicateKeyGroups.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Duplicate key groups</p></div>
+                    <div><strong>{analysis.summary.maxFanOut.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Maximum pair fan-out</p></div>
+                    <div><strong>{analysis.summary.missingKeyRowsLeft.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Missing left keys</p></div>
+                    <div><strong>{analysis.summary.missingKeyRowsRight.toLocaleString('en-US')}</strong><p className={PROSE_SMALL}>Missing right keys</p></div>
+                  </div>
+                  {analysis.summary.rowMultiplication && <p role="alert" className={ALERT_CARD}>Duplicate keys will multiply rows. A key group can create up to {analysis.summary.maxFanOut.toLocaleString('en-US')} output pairs. Review the samples before execution.</p>}
+                  {analysis.duplicateKeySamples.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <h3 className="font-semibold text-ink">Duplicate-key samples</h3>
+                      <table className="min-w-full border-collapse text-sm">
+                        <thead><tr><th className="border-b border-line px-3 py-2 text-left">Key values</th><th className="border-b border-line px-3 py-2 text-right">Left rows</th><th className="border-b border-line px-3 py-2 text-right">Right rows</th><th className="border-b border-line px-3 py-2 text-right">Output pairs</th></tr></thead>
+                        <tbody>{analysis.duplicateKeySamples.map((sample, index) => <tr key={index}><td className="border-b border-line px-3 py-2">{sample.keyValues.join(' · ')}</td><td className="border-b border-line px-3 py-2 text-right">{sample.leftCount}</td><td className="border-b border-line px-3 py-2 text-right">{sample.rightCount}</td><td className="border-b border-line px-3 py-2 text-right">{sample.outputPairs.toLocaleString('en-US')}</td></tr>)}</tbody>
+                      </table>
+                      {analysis.duplicateKeySamplesTruncated && <p className={PROSE_SMALL}>Duplicate-key samples are truncated; aggregate group counts remain exact.</p>}
+                    </div>
+                  )}
+                  {analysis.executionBlockers.length > 0 && <div role="alert" className={ALERT_CARD}>{analysis.executionBlockers.map(item => <p key={item.code}>{item.message}</p>)}</div>}
+                  <button type="button" className={BTN_PRIMARY} onClick={createJoin} disabled={!analysis.canExecute}>Create joined dataset</button>
+                </>
+              ) : (
+                <p role="alert" className={ALERT_CARD}>{analysis.errors.map(item => item.message).join(' ')}</p>
+              )}
+            </div>
+          )}
+          {joined?.ok && (
+            <div className={CARD}>
+              <h2 className={SECTION_TITLE}>4. Joined dataset preview</h2>
+              <p className={PROSE}>{joined.dataset.rowCount.toLocaleString('en-US')} rows · {joined.dataset.columns.length.toLocaleString('en-US')} columns. Both source datasets remain unchanged.</p>
+              <div className="overflow-x-auto">
+                <table className="min-w-full border-collapse text-sm">
+                  <thead><tr>{joined.dataset.columns.map(column => <th key={column.id} scope="col" className="border-b border-line px-3 py-2 text-left">{column.name}</th>)}</tr></thead>
+                  <tbody>{joined.dataset.rows.slice(0, 10).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border-b border-line px-3 py-2">{cell || '—'}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+              <p className={PROSE_SMALL}>Showing up to 10 rows. The companion lineage JSON retains both source row references for every output row.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={BTN_PRIMARY} onClick={downloadJoinedCsv}>Download joined CSV</button>
+                <button type="button" className={BTN_SECONDARY} onClick={downloadJoinLineage}>Download join lineage JSON</button>
+              </div>
+              {downloadMessage !== null && <p role="status" className={PROSE_SMALL}>{downloadMessage}</p>}
+            </div>
+          )}
+        </>
+      )}
+      {error !== null && <p role="alert" className={ALERT_CARD}>{error}</p>}
+    </section>
+  )
+}
