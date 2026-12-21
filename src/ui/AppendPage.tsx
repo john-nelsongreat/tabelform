@@ -150,7 +150,7 @@ export function AppendPage() {
       delimiter: ',',
     })
     downloadBytes(exported.bytes, 'appended-dataset.csv', 'text/csv;charset=utf-8')
-    setDownloadMessage('Downloaded appended-dataset.csv. Formula-like values were safely prefixed where needed.')
+    setDownloadMessage('Downloaded appended-dataset.csv. Common formula-like values were prefixed where detected; this check cannot guarantee safety in every spreadsheet program.')
   }
 
   function downloadLineage() {
