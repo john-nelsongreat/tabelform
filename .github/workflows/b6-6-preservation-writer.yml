@@ -489,6 +489,15 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Verify isolated writer is absent from production bundle
+        run: |
+          set -euo pipefail
+          if grep -R -n -E "preservation_writer|preserveEditCell|tabelform-preservation-writer" dist; then
+            echo "isolated existing-workbook writer leaked into the production bundle" >&2
+            exit 1
+          fi
+          echo "production dist contains no existing-workbook writer code or bindings"
+
       - name: Scope guard
         run: npm run check:scope
 
