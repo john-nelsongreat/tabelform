@@ -1018,6 +1018,10 @@ export function createProjectRepository(
         const firstSequence = await nextActivitySequence(activityStore, project.id)
 
         for (const [index, item] of prepared.entries()) {
+          const contentHash = hashes[index]
+          if (contentHash === undefined) {
+            throw new ProjectRepositoryError('invalid-record', 'A batch output hash could not be generated.')
+          }
           const datasetId = id()
           const versionId = id()
           const dataset = projectDatasetSchema.parse({
@@ -1040,7 +1044,7 @@ export function createProjectRepository(
             sourceFileId: null,
             engine: 'csv',
             storageKind: 'snapshot',
-            contentHash: hashes[index],
+            contentHash,
             payload: item.payload,
             importSettings: item.importSettings,
             rowCount: item.rowCount,
