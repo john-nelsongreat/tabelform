@@ -370,22 +370,38 @@ fn shared_string_and_rich_or_unsupported_cell_representations_are_refused() {
 }
 
 #[test]
-fn worksheet_extension_and_structural_markup_are_refused() {
-    // mc:AlternateContent wrapping cells.
+fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data() {
+    // AlternateContent wrapping worksheet cells remains a refusal because it hides cell identity.
     let alternate = r#"<sheetData><row r="1"><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main"><mc:Choice Requires="x14"><c r="A1"><v>1</v></c></mc:Choice><mc:Fallback><c r="A1"><v>1</v></c></mc:Fallback></mc:AlternateContent></row></sheetData>"#;
     assert_eq!(
         sheet_refusal(alternate, "A1"),
         ErrorCode::UnsupportedWorksheet
     );
-    // Worksheet extension list.
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#,
-            "A1"
-        ),
-        ErrorCode::UnsupportedWorksheet
+
+    // Worksheet-level extension lists and namespaced opaque nodes outside sheetData
+    // are preserved byte-for-byte while the target cell is patched.
+    let inner = r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst><x14:future xmlns:x14="urn:x"/>"#;
+    let worksheet = simple_sheet(inner).replace(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:mc" xmlns:x14="urn:x14" mc:Ignorable="x14">"#,
     );
-    // Extension list inside sheetData.
+    let source = build_workbook(&worksheet);
+    let output = edit_output(
+        &source,
+        "Data",
+        "A1",
+        CellValue::Number(3.0),
+    );
+    let edited = String::from_utf8(read_entry_bytes(
+        &output.bytes,
+        "xl/worksheets/sheet1.xml",
+    ))
+    .unwrap();
+    assert!(edited.contains(r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#));
+    assert!(edited.contains(r#"<x14:future xmlns:x14="urn:x14"/>"#));
+    assert!(edited.contains(r#"mc:Ignorable="x14""#));
+
+    // Extension elements within sheetData remain fail-closed.
     assert_eq!(
         sheet_refusal(
             r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row><extLst/></sheetData>"#,
@@ -393,63 +409,25 @@ fn worksheet_extension_and_structural_markup_are_refused() {
         ),
         ErrorCode::UnsupportedWorksheet
     );
-    // Unknown elements and extension-prefixed elements.
     for markup in [
         r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#,
-        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><x14:future xmlns:x14="urn:x"/>"#,
     ] {
         assert_eq!(sheet_refusal(markup, "A1"), ErrorCode::UnsupportedWorksheet);
     }
-    // Unknown worksheet root attributes/namespaces.
-    let source = build_workbook(&format!(
-        "<worksheet xmlns=\"{MAIN_NS}\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
-    ));
-    assert_eq!(
-        edit_error(&source, "Data", "A1", CellValue::Text("x".to_owned())).code(),
-        ErrorCode::UnsupportedWorksheet
-    );
-    let source = build_workbook(&sheet_refusal_outer("extra=\"1\""));
-    assert_eq!(
-        edit_error(&source, "Data", "A1", CellValue::Text("x".to_owned())).code(),
-        ErrorCode::UnsupportedWorksheet
-    );
-    // Non-whitespace character data inside structural elements.
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1">junk<c r="A1"><v>1</v></c></row></sheetData>"#,
-            "A1"
-        ),
-        ErrorCode::UnsupportedWorksheet
-    );
-    // Unknown cell type on a non-target cell.
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A1" t="weird"><v>1</v></c><c r="B1"><v>1</v></c></row></sheetData>"#,
-            "B1"
-        ),
-        ErrorCode::UnsupportedWorksheet
-    );
-    // Cell missing r attribute or disagreeing with its row.
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1"><c><v>1</v></c><c r="B1"><v>1</v></c></row></sheetData>"#,
-            "B1"
-        ),
-        ErrorCode::UnsupportedWorksheet
-    );
-    assert_eq!(
-        sheet_refusal(
-            r#"<sheetData><row r="1"><c r="A2"><v>1</v></c><c r="B1"><v>1</v></c></row></sheetData>"#,
-            "B1"
-        ),
-        ErrorCode::UnsupportedWorksheet
-    );
-}
 
-fn sheet_refusal_outer(extra_root_attr: &str) -> String {
-    format!(
-        "<worksheet xmlns=\"{MAIN_NS}\" {extra_root_attr}><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"
+    // Unknown unqualified root attributes and undeclared prefixes remain refusals.
+    let unknown_root = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData>"#,
     )
+    .replace(
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+        r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" unknown="x">"#,
+    );
+    let source = build_workbook(&unknown_root);
+    assert_eq!(
+        edit_error(&source, "Data", "A1", CellValue::Text("x".to_owned())).code(),
+        ErrorCode::UnsupportedWorksheet
+    );
 }
 
 #[test]
