@@ -310,6 +310,7 @@ struct TargetInfo {
     span: Range<usize>,
     style: Option<String>,
     shared_string_index: Option<u32>,
+    row_inserted: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -379,6 +380,7 @@ impl TargetState {
             span: self.start..end,
             style: self.style,
             shared_string_index,
+            row_inserted: false,
         })
     }
 }
@@ -388,6 +390,12 @@ struct Analyzer {
     stack: Vec<NodeKind>,
     sheet_data_seen: bool,
     sheet_data_depth: usize,
+    sheet_data_open_end: Option<usize>,
+    sheet_data_self_closing: bool,
+    sheet_data_last_row_index: Option<u32>,
+    sheet_data_last_row_end: Option<usize>,
+    sheet_data_insert_before: Option<usize>,
+    sheet_data_rows_ordered: bool,
     current_row: Option<u32>,
     current_row_open_end: Option<usize>,
     current_row_insert_before: Option<usize>,
@@ -398,6 +406,7 @@ struct Analyzer {
     target_row_count: usize,
     dimension: Option<CellRange>,
     target_column_has_explicit_style: bool,
+    target_in_merged_range: bool,
     current_cell: Option<CellRef>,
     target_state: Option<TargetState>,
     target_info: Option<TargetInfo>,
@@ -415,6 +424,12 @@ impl Analyzer {
             stack: Vec::new(),
             sheet_data_seen: false,
             sheet_data_depth: 0,
+            sheet_data_open_end: None,
+            sheet_data_self_closing: false,
+            sheet_data_last_row_index: None,
+            sheet_data_last_row_end: None,
+            sheet_data_insert_before: None,
+            sheet_data_rows_ordered: true,
             current_row: None,
             current_row_open_end: None,
             current_row_insert_before: None,
@@ -425,6 +440,7 @@ impl Analyzer {
             target_row_count: 0,
             dimension: None,
             target_column_has_explicit_style: false,
+            target_in_merged_range: false,
             current_cell: None,
             target_state: None,
             target_info: None,
@@ -704,6 +720,8 @@ impl Analyzer {
                     );
                 }
                 self.sheet_data_seen = true;
+                self.sheet_data_open_end = Some(end);
+                self.sheet_data_self_closing = self_closing;
                 if !self_closing {
                     self.sheet_data_depth += 1;
                 }
@@ -720,6 +738,21 @@ impl Analyzer {
                     Some(value) => Some(parse_row_index(value)?),
                     None => None,
                 };
+                match self.current_row {
+                    Some(row) => {
+                        if self.sheet_data_last_row_index.is_some_and(|previous| row <= previous) {
+                            self.sheet_data_rows_ordered = false;
+                        }
+                        self.sheet_data_last_row_index = Some(row);
+                        if row > self.target.row && self.sheet_data_insert_before.is_none() {
+                            self.sheet_data_insert_before = Some(start);
+                        }
+                    }
+                    None => self.sheet_data_rows_ordered = false,
+                }
+                if self_closing {
+                    self.sheet_data_last_row_end = Some(end);
+                }
                 self.current_row_open_end = Some(end);
                 self.current_row_insert_before = None;
                 self.current_row_last_cell_end = None;
@@ -970,6 +1003,20 @@ impl Analyzer {
                     )
                 })?;
                 let range = parse_range(&reference)?;
+                if range.contains(self.target) {
+                    self.target_in_merged_range = true;
+                }
+                if self
+                    .target_info
+                    .as_ref()
+                    .is_some_and(|info| info.row_inserted)
+                    && range.contains(self.target)
+                {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "cannot insert a missing worksheet row inside a merged range",
+                    );
+                }
                 if range.contains(self.target) && range.start != self.target {
                     return err(
                         ErrorCode::MergedCell,
@@ -1095,6 +1142,9 @@ impl Analyzer {
                 self.is_state = None;
             }
             NodeKind::Row => {
+                if self.current_row.is_some() {
+                    self.sheet_data_last_row_end = Some(end);
+                }
                 if self.current_row == Some(self.target.row) && self.target_info.is_none() {
                     if !self.current_row_insert_allowed {
                         return err(
@@ -1143,6 +1193,7 @@ impl Analyzer {
                         span: offset..offset,
                         style: None,
                         shared_string_index: None,
+                        row_inserted: false,
                     });
                 }
                 self.current_row = None;
@@ -1154,6 +1205,57 @@ impl Analyzer {
                 self.current_row_insert_allowed = true;
             }
             NodeKind::SheetData => {
+                if self.target_info.is_none() && self.target_row_count == 0 {
+                    if self.sheet_data_self_closing {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row into self-closing sheetData",
+                        );
+                    }
+                    if !self.sheet_data_rows_ordered {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row when existing row references are not unique and ascending",
+                        );
+                    }
+                    if self.target_column_has_explicit_style {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row into a column with explicit formatting",
+                        );
+                    }
+                    if self.target_in_merged_range {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row inside a merged range",
+                        );
+                    }
+                    if !self
+                        .dimension
+                        .is_some_and(|range| range.contains(self.target))
+                    {
+                        return err(
+                            ErrorCode::UnsupportedWorksheet,
+                            "cannot insert a missing worksheet row outside the declared worksheet dimension",
+                        );
+                    }
+                    let offset = self
+                        .sheet_data_insert_before
+                        .or(self.sheet_data_last_row_end)
+                        .or(self.sheet_data_open_end)
+                        .ok_or_else(|| {
+                            PreservationError::new(
+                                ErrorCode::UnsupportedWorksheet,
+                                "cannot determine a safe missing-row insertion point",
+                            )
+                        })?;
+                    self.target_info = Some(TargetInfo {
+                        span: offset..offset,
+                        style: None,
+                        shared_string_index: None,
+                        row_inserted: true,
+                    });
+                }
                 self.sheet_data_depth = self.sheet_data_depth.saturating_sub(1);
             }
             _ => {}
@@ -1178,6 +1280,17 @@ impl Analyzer {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 "unterminated worksheet cell",
+            );
+        }
+        if self
+            .target_info
+            .as_ref()
+            .is_some_and(|info| info.row_inserted)
+            && self.target_column_has_explicit_style
+        {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                "cannot insert a missing worksheet row into a column with explicit formatting",
             );
         }
         self.target_info.ok_or_else(|| {
@@ -1525,8 +1638,28 @@ pub(crate) fn patch_worksheet(
 ) -> Result<WorksheetPatch> {
     let target = parse_cell_ref(cell_ref)?;
     let info = analyze_worksheet(xml, target)?;
-    let replacement = build_cell(&target.canonical(), info.style.as_deref(), value, limits)?;
+    let cell_replacement = build_cell(&target.canonical(), info.style.as_deref(), value, limits)?;
     let old_span = info.span;
+    let row_open = format!("<row r=\"{}\">", target.row);
+    let row_close = b"</row>";
+    let (replacement, expected_cell_span) = if info.row_inserted {
+        let mut replacement = Vec::with_capacity(
+            row_open.len() + cell_replacement.len() + row_close.len(),
+        );
+        replacement.extend_from_slice(row_open.as_bytes());
+        let cell_start = old_span.start + row_open.len();
+        replacement.extend_from_slice(&cell_replacement);
+        replacement.extend_from_slice(row_close);
+        (
+            replacement,
+            cell_start..cell_start + cell_replacement.len(),
+        )
+    } else {
+        (
+            cell_replacement.clone(),
+            old_span.start..old_span.start + cell_replacement.len(),
+        )
+    };
     let mut new_xml =
         Vec::with_capacity(xml.len() - (old_span.end - old_span.start) + replacement.len());
     new_xml.extend_from_slice(&xml[..old_span.start]);
@@ -1534,8 +1667,8 @@ pub(crate) fn patch_worksheet(
     new_xml.extend_from_slice(&xml[old_span.end..]);
 
     let validated = analyze_worksheet(&new_xml, target)?;
-    if validated.span != (old_span.start..old_span.start + replacement.len())
-        || &new_xml[validated.span.clone()] != replacement.as_slice()
+    if validated.span != expected_cell_span
+        || &new_xml[validated.span.clone()] != cell_replacement.as_slice()
     {
         return err(
             ErrorCode::ReopenValidation,
@@ -1546,6 +1679,39 @@ pub(crate) fn patch_worksheet(
         new_xml,
         shared_string_index: info.shared_string_index,
     })
+}
+
+fn expand_created_row_span(
+    xml: &[u8],
+    row: u32,
+    cell_span: &Range<usize>,
+) -> Result<Range<usize>> {
+    let opening = format!("<row r=\"{row}\">");
+    let opening_bytes = opening.as_bytes();
+    let opening_start = xml[..cell_span.start]
+        .windows(opening_bytes.len())
+        .rposition(|window| window == opening_bytes)
+        .ok_or_else(|| {
+            PreservationError::new(
+                ErrorCode::ReopenValidation,
+                format!("created row {row} opening tag was not found"),
+            )
+        })?;
+    if opening_start + opening_bytes.len() != cell_span.start {
+        return err(
+            ErrorCode::ReopenValidation,
+            format!("created row {row} contains unexpected bytes before its target cell"),
+        );
+    }
+    let closing = b"</row>";
+    let closing_end = cell_span.end + closing.len();
+    if xml.get(cell_span.end..closing_end) != Some(closing.as_slice()) {
+        return err(
+            ErrorCode::ReopenValidation,
+            format!("created row {row} contains unexpected bytes after its target cell"),
+        );
+    }
+    Ok(opening_start..closing_end)
 }
 
 pub(crate) fn verify_batch_patch(
@@ -1563,6 +1729,7 @@ pub(crate) fn verify_batch_patch(
 
     let mut original_spans = Vec::with_capacity(edits.len());
     let mut patched_spans = Vec::with_capacity(edits.len());
+    let mut created_row: Option<u32> = None;
     for (cell_ref, value) in edits {
         let parsed_ref = parse_cell_ref(cell_ref)?;
         let original = analyze_worksheet(original_xml, parsed_ref)?;
@@ -1580,6 +1747,18 @@ pub(crate) fn verify_batch_patch(
                 format!("batch output does not contain the requested value at {cell_ref}"),
             );
         }
+        let patched_span = if original.row_inserted {
+            if created_row.is_some() {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "one worksheet batch may create at most one missing row",
+                );
+            }
+            created_row = Some(parsed_ref.row);
+            expand_created_row_span(patched_xml, parsed_ref.row, &patched.span)?
+        } else {
+            patched.span
+        };
         original_spans.push((
             parsed_ref.row,
             parsed_ref.col,
@@ -1590,13 +1769,13 @@ pub(crate) fn verify_batch_patch(
             parsed_ref.row,
             parsed_ref.col,
             cell_ref.clone(),
-            patched.span,
+            patched_span,
         ));
     }
 
-    // Missing cells in the same row can share a zero-width insertion offset in the
-    // source XML. Break those ties by numeric row/column order so the source spans
-    // align with the actual order of the inserted cells, independent of request order.
+    // Missing cells and a newly inserted row can share a zero-width insertion
+    // offset in the source XML. Break those ties by numeric row/column order so
+    // the source spans align with the actual output order, independent of request order.
     original_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     patched_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     if original_spans.len() != patched_spans.len() {
@@ -1769,17 +1948,16 @@ mod tests {
         let missing_row = format!(
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B2\"/><sheetData><row r=\"2\"><c r=\"A2\"><v>1</v></c></row></sheetData></worksheet>"
         );
-        assert_eq!(
-            patch_worksheet(
-                &missing_row.into_bytes(),
-                "A1",
-                &CellValue::Number(1.0),
-                &Limits::default()
-            )
-            .unwrap_err()
-            .code(),
-            ErrorCode::UnsupportedWorksheet
-        );
+        let inserted = patch_worksheet(
+            missing_row.as_bytes(),
+            "A1",
+            &CellValue::Number(1.0),
+            &Limits::default(),
+        )
+        .unwrap();
+        assert!(String::from_utf8(inserted.new_xml)
+            .unwrap()
+            .contains("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">"));
 
         let no_dimension = minimal_sheet(r#"<row r="1"><c r="B1"><v>2</v></c></row>"#);
         assert_eq!(
@@ -1816,6 +1994,66 @@ mod tests {
             patch_worksheet(
                 &unordered_row.into_bytes(),
                 "C1",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_outside_dimension = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A2:B2\"/><sheetData><row r=\"2\"><c r=\"B2\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_outside_dimension.into_bytes(),
+                "A1",
+                &CellValue::Number(1.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_unordered = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B5\"/><sheetData><row r=\"4\"><c r=\"B4\"><v>4</v></c></row><row r=\"2\"><c r=\"B2\"><v>2</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_unordered.into_bytes(),
+                "A3",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_styled_column = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B5\"/><cols><col min=\"1\" max=\"1\" style=\"2\"/></cols><sheetData><row r=\"1\"><c r=\"B1\"><v>1</v></c></row><row r=\"2\"><c r=\"B2\"><v>2</v></c></row><row r=\"4\"><c r=\"B4\"><v>4</v></c></row></sheetData></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_styled_column.into_bytes(),
+                "A3",
+                &CellValue::Number(3.0),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
+
+        let missing_row_merged_anchor = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\"><v>4</v></c></row></sheetData><mergeCells><mergeCell ref=\"A3:B3\"/></mergeCells></worksheet>"
+        );
+        assert_eq!(
+            patch_worksheet(
+                &missing_row_merged_anchor.into_bytes(),
+                "A3",
                 &CellValue::Number(3.0),
                 &Limits::default()
             )
@@ -1873,6 +2111,53 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn inserts_missing_row_in_sorted_position_and_verifies_batch_output() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"4\"><c r=\"A4\"><v>4</v></c></row><row r=\"5\"><c r=\"A5\"><v>5</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let value = CellValue::Number(3.0);
+        let patch = patch_worksheet(&original, "C3", &value, &Limits::default()).unwrap();
+        let output = String::from_utf8(patch.new_xml.clone()).unwrap();
+        assert!(output.contains(
+            "<row r=\"2\"><c r=\"A2\"><v>2</v></c></row><row r=\"3\"><c r=\"C3\"><v>3</v></c></row><row r=\"4\">"
+        ));
+        verify_batch_patch(
+            &original,
+            &patch.new_xml,
+            &[(String::from("C3"), value)],
+            &Limits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn batch_verification_refuses_multiple_created_rows_atomically() {
+        let original = format!(
+            "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:C5\"/><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"5\"><c r=\"A5\"><v>5</v></c></row></sheetData></worksheet>"
+        )
+        .into_bytes();
+        let first_value = CellValue::Number(2.0);
+        let second_value = CellValue::Number(3.0);
+        let first = patch_worksheet(&original, "A2", &first_value, &Limits::default()).unwrap();
+        let second = patch_worksheet(&first.new_xml, "B3", &second_value, &Limits::default()).unwrap();
+        assert_eq!(
+            verify_batch_patch(
+                &original,
+                &second.new_xml,
+                &[
+                    (String::from("A2"), first_value),
+                    (String::from("B3"), second_value),
+                ],
+                &Limits::default(),
+            )
+            .unwrap_err()
+            .code(),
+            ErrorCode::UnsupportedWorksheet
+        );
     }
 
     #[test]
