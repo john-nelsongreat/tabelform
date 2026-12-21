@@ -312,6 +312,12 @@ jobs:
           python scripts/b6-6-preservation-writer/verify-pivot-dependency-refusals.py \
             --report "$EVIDENCE/corpus-report.json"
 
+      - name: Verify Excel table-header and chart targets fail closed
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/verify-excel-safety-refusals.py \
+            --report "$EVIDENCE/corpus-report.json"
+
       - name: Probe alternate ordinary cell targets in public workbooks
         run: |
           set -euo pipefail
@@ -416,7 +422,7 @@ jobs:
             --libreoffice-report "$EVIDENCE/libreoffice-corpus-report.json" \
             --script scripts/b6-6-preservation-writer/verify-excel-desktop.ps1 \
             --output-dir "$EVIDENCE/excel-desktop-pack" \
-            --expected-accepted 21 \
+            --expected-accepted 18 \
             | tee "$EVIDENCE/excel-desktop-pack-summary.json"
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
