@@ -164,6 +164,10 @@ def inspect_target(archive: zipfile.ZipFile, sheet_name: str, cell_ref: str) -> 
         "sheetDataAttributes": dict(sheet_data.attrib),
         "sheetDataHasAttributes": bool(sheet_data.attrib),
         "rowAttributes": dict(target_row_node.attrib) if target_row_node is not None else None,
+        "targetRowSelfClosing": re.search(
+            rb"<row\b(?=[^>]*\br=(?:" + b'"' + str(target_row).encode("ascii") + b'"|' + b"'" + str(target_row).encode("ascii") + b"'))[^>]*/>",
+            worksheet_xml,
+        ) is not None,
         "rowOrderUniqueAscending": row_order_valid,
         "rowCount": len(rows),
         "targetColumnHasExplicitStyle": column_style,
