@@ -514,36 +514,48 @@ impl Analyzer {
         end: usize,
     ) -> Result<()> {
         let parent = self.stack.last().copied();
-        if parent == Some(NodeKind::Is) && name != "t" {
+        let kind = map_element(name);
+        if kind.is_none() {
+            let non_target_rich_text_run = parent == Some(NodeKind::Is)
+                && self.current_cell.is_some_and(|cell| cell != self.target);
+            if self.current_cell == Some(self.target)
+                || (self.sheet_data_depth > 0 && !non_target_rich_text_run)
+            {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("unsupported markup <{name}> inside worksheet data or edited cell"),
+                );
+            }
+            if !self_closing {
+                self.opaque_depth = 1;
+            }
+            return Ok(());
+        }
+        let kind = kind.expect("element kind was checked");
+        if kind == NodeKind::Other && self.current_cell == Some(self.target) {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("unsupported worksheet structure <{name}> inside edited cell"),
+            );
+        }
+        if parent == Some(NodeKind::Is) && name != "t" && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 format!("rich text or inline markup element <{name}> is not supported"),
             );
         }
-        if parent == Some(NodeKind::T) {
+        if parent == Some(NodeKind::T) && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                "nested markup inside inline-string text",
+                "nested markup inside edited inline-string text",
             );
         }
-        if parent == Some(NodeKind::V) {
+        if parent == Some(NodeKind::V) && self.current_cell == Some(self.target) {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                "nested markup inside cell value",
+                "nested markup inside edited cell value",
             );
         }
-        if name == "extLst" {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                "worksheet extension lists are not supported",
-            );
-        }
-        let Some(kind) = map_element(name) else {
-            return err(
-                ErrorCode::UnsupportedWorksheet,
-                format!("unsupported worksheet element <{name}>"),
-            );
-        };
         if kind == NodeKind::Worksheet {
             if parent.is_some() || self.saw_worksheet {
                 return err(
@@ -553,8 +565,6 @@ impl Analyzer {
             }
             validate_root_attrs(attrs_raw)?;
             self.saw_worksheet = true;
-        } else {
-            validate_generic_attrs(attrs_raw)?;
         }
 
         match kind {
@@ -697,10 +707,10 @@ impl Analyzer {
                 if parent != Some(NodeKind::Cell) {
                     return err(ErrorCode::UnsupportedWorksheet, "<is> is not inside a cell");
                 }
-                if !attrs_raw.trim().is_empty() {
+                if self.current_cell == Some(self.target) && !attrs_raw.trim().is_empty() {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
-                        "<is> must not have attributes",
+                        "<is> must not have attributes on the edited cell",
                     );
                 }
                 if let Some(cell_ref) = self.current_cell
@@ -728,7 +738,9 @@ impl Analyzer {
                 if parent != Some(NodeKind::Is) {
                     return err(ErrorCode::UnsupportedWorksheet, "<t> is not inside <is>");
                 }
-                validate_t_attrs(attrs_raw)?;
+                if self.current_cell == Some(self.target) {
+                    validate_t_attrs(attrs_raw)?;
+                }
                 let Some(count) = self.is_state.as_mut() else {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
@@ -747,10 +759,10 @@ impl Analyzer {
                 if parent != Some(NodeKind::Cell) {
                     return err(ErrorCode::UnsupportedWorksheet, "<v> is not inside a cell");
                 }
-                if !attrs_raw.trim().is_empty() {
+                if self.current_cell == Some(self.target) && !attrs_raw.trim().is_empty() {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
-                        "<v> must not have attributes",
+                        "<v> must not have attributes on the edited cell",
                     );
                 }
                 if let Some(cell_ref) = self.current_cell
@@ -933,7 +945,7 @@ impl Analyzer {
     }
 
     fn finish(self) -> Result<TargetInfo> {
-        if self.sheet_data_depth != 0 || !self.sheet_data_seen {
+        if self.opaque_depth != 0 || self.sheet_data_depth != 0 || !self.sheet_data_seen {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 "worksheet has no recognized sheetData",
@@ -1083,7 +1095,6 @@ fn parse_cell_attrs<'a>(attrs_raw: &'a str) -> Result<CellAttrSummary<'a>> {
     };
     for attr in AttrIter::new(attrs_raw) {
         let attr = attr?;
-        check_attr_namespace(attr.name)?;
         match attr.name {
             "r" => summary.r = Some(attr.value),
             "s" => summary.s = Some(attr.value),
