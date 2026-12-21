@@ -476,7 +476,7 @@ def remove_cell_if_present(xml_bytes: bytes, cell_ref: str) -> tuple[bytes, bool
     """
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
+        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'"
         + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
@@ -805,6 +805,7 @@ def verify_raw_preservation(
         "zip64Preserved": zip64_preserved,
         "editedWorksheetPart": edited_part,
         "editedCell": cell_ref,
+        "sourceTargetCellPresent": source_target_present if source_edited is not None and output_edited is not None else None,
         "additionalEditedParts": sorted(additional_actual),
         "additionalEditedPartIssues": additional_part_issues,
         "additionalEditedPartsValid": additional_entries_ok,
