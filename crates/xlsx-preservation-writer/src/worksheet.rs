@@ -418,13 +418,26 @@ impl Analyzer {
     fn handle(&mut self, event: XmlEvent<'_>) -> Result<()> {
         if self.opaque_depth > 0 {
             match event {
-                XmlEvent::StartTag { self_closing, .. } => {
+                XmlEvent::StartTag {
+                    name,
+                    attrs_raw,
+                    self_closing,
+                    ..
+                } => {
+                    let parent_scope = self
+                        .opaque_namespace_stack
+                        .last()
+                        .cloned()
+                        .unwrap_or_default();
+                    let scope = extend_namespace_scope(&parent_scope, name, attrs_raw)?;
                     if !self_closing {
                         self.opaque_depth += 1;
+                        self.opaque_namespace_stack.push(scope);
                     }
                 }
                 XmlEvent::EndTag { .. } => {
                     self.opaque_depth = self.opaque_depth.saturating_sub(1);
+                    self.opaque_namespace_stack.pop();
                 }
                 XmlEvent::XmlDecl
                 | XmlEvent::Comment
