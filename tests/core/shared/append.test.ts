@@ -193,6 +193,21 @@ describe('appendDatasets', () => {
     }
   })
 
+
+  test('bounds the number of input datasets', () => {
+    const sources = Array.from({ length: 21 }, (_, index) => {
+      const dataset = view('source-' + index, 'source-' + index + '.csv', ['Name'], [], ['text'])
+      return { dataset, mappings: [{ sourceColumnId: 'source-' + index + '-column-0', targetColumnId: 'name' }] }
+    })
+    const result = appendDatasets({
+      sources,
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'too-many-sources')).toBe(true)
+  })
+
   test('does not mutate source rows and keeps empty datasets in the source list', () => {
     const empty = view('empty', 'empty.csv', ['Name'], [], ['text'])
     const filled = view('filled', 'filled.csv', ['Name'], [['Ada']], ['text'])
