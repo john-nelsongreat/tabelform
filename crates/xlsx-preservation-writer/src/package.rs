@@ -324,9 +324,10 @@ pub fn edit_workbook_cells(
             shared_string_indices.push(index);
         }
         worksheets[worksheet_index].current_xml = patch.new_xml;
-        worksheets[worksheet_index]
-            .edits
-            .push((canonical_cells[request_index].clone(), request.value.clone()));
+        worksheets[worksheet_index].edits.push((
+            canonical_cells[request_index].clone(),
+            request.value.clone(),
+        ));
         cell_metadata.push(BatchCellMetadata {
             worksheet_index,
             cell_ref: canonical_cells[request_index].clone(),
@@ -406,7 +407,9 @@ pub fn edit_workbook_cells(
             edited_sheet_state: batch.sheet.state.clone(),
             edited_part: batch.sheet.part.clone(),
             shared_strings_part: if metadata.changed_shared_strings {
-                updated_shared_strings.as_ref().map(|(part, _)| part.clone())
+                updated_shared_strings
+                    .as_ref()
+                    .map(|(part, _)| part.clone())
             } else {
                 None
             },
@@ -788,12 +791,7 @@ fn verify_reopened_batch(
                 ),
             );
         }
-        worksheet::verify_batch_patch(
-            &batch.original_xml,
-            &reopened_xml,
-            &batch.edits,
-            limits,
-        )?;
+        worksheet::verify_batch_patch(&batch.original_xml, &reopened_xml, &batch.edits, limits)?;
     }
 
     if let Some((shared_part, expected_xml)) = additional_changed {
