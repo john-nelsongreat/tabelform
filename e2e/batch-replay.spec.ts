@@ -27,7 +27,7 @@ test.describe('B8.7 multi-file recipe replay', () => {
     await page.getByLabel('CSV files to process').setInputFiles([
       { name: 'good.csv', mimeType: 'text/csv', buffer: Buffer.from('id,name\n1, Ada \n') },
       { name: 'missing.csv', mimeType: 'text/csv', buffer: Buffer.from('id,other\n2,value\n') },
-      { name: 'broken.csv', mimeType: 'text/csv', buffer: Buffer.from('id,note\\n1,"unterminated\\n2,ok\\n') },
+      { name: 'broken.csv', mimeType: 'text/csv', buffer: Buffer.from('id,note\n1,"unterminated\n2,ok\n') },
     ])
     await page.getByRole('button', { name: 'Preflight remaining files' }).click()
     await expect(page.getByText('Compatible').first()).toBeVisible()
