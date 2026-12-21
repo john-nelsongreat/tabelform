@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independently compare raw ZIP records and worksheet bytes outside one edited cell.
+"""Independently compare raw ZIP records and worksheet bytes outside one edited or inserted cell.
 
 This verifier parses ZIP central-directory/local headers itself (including ZIP64,
 independent extra fields and signed/signature-less 32/64-bit data descriptors) and
@@ -467,17 +467,26 @@ def populate_local_zip64_slots(data: bytes, entry: dict) -> None:
             raise ValueError(f"local/central size mismatch for {entry['name']}")
 
 
-def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
+def remove_cell_if_present(xml_bytes: bytes, cell_ref: str) -> tuple[bytes, bool]:
+    """Remove one target cell, or leave the XML unchanged when it was absent.
+
+    A missing source cell is a supported writer case when the cell is inserted
+    into an existing, validated row. The caller compares the original worksheet
+    with the output after removing the inserted target cell.
+    """
     escaped = re.escape(cell_ref.encode("ascii"))
     pattern = re.compile(
-        rb"<c\b(?=[^>]*\br=(?:\"" + escaped + rb"\"|'" + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
+        rb"<c\\b(?=[^>]*\\br=(?:\\\"" + escaped + rb"\\\"|'"
+        + escaped + rb"'))[^>]*?(?:/>|>.*?</c>)",
         re.DOTALL,
     )
-    match = pattern.search(xml_bytes)
-    if match is None:
-        raise ValueError(f"cell {cell_ref} not found in worksheet XML")
-    return xml_bytes[: match.start()] + xml_bytes[match.end() :]
-
+    matches = list(pattern.finditer(xml_bytes))
+    if len(matches) > 1:
+        raise ValueError(f"cell {cell_ref} occurs more than once in worksheet XML")
+    if not matches:
+        return xml_bytes, False
+    match = matches[0]
+    return xml_bytes[: match.start()] + xml_bytes[match.end() :], True
 
 def normalize_shared_strings_count(data: bytes) -> bytes:
     """Normalize only the SST root count value; all other XML bytes must match."""
@@ -708,15 +717,21 @@ def verify_raw_preservation(
             ):
                 edited_entry_issues.append("edited part central record changed outside allowed fields")
             try:
-                source_without_target = remove_cell(source_sheet, cell_ref)
-                output_without_target = remove_cell(output_sheet, cell_ref)
+                source_without_target, source_target_present = remove_cell_if_present(
+                    source_sheet, cell_ref
+                )
+                output_without_target, output_target_present = remove_cell_if_present(
+                    output_sheet, cell_ref
+                )
+                if not output_target_present:
+                    raise ValueError(f"target cell {cell_ref} is missing from output worksheet")
                 worksheet_outside_cell = source_without_target == output_without_target
                 if not worksheet_outside_cell:
                     worksheet_diff = first_difference(
                         source_without_target, output_without_target
                     )
                     edited_entry_issues.append(
-                        "worksheet bytes outside edited cell changed"
+                        "worksheet bytes outside edited or inserted cell changed"
                     )
             except ValueError as error:
                 edited_entry_issues.append(str(error))
