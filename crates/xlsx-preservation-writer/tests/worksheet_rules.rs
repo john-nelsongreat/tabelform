@@ -907,7 +907,6 @@ fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     );
 }
 
-
 #[test]
 fn table_header_targets_are_refused_but_table_body_targets_remain_eligible() {
     let sheet = simple_sheet(
@@ -920,9 +919,7 @@ fn table_header_targets_are_refused_but_table_body_targets_remain_eligible() {
     let source = build_workbook_with(&sheet, |entries, _| {
         entries.push(EntrySpec::deflated(
             "xl/worksheets/_rels/sheet1.xml.rels",
-            format!(
-                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#
-            ),
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#,
         ));
         entries.push(EntrySpec::deflated(
             "xl/tables/table1.xml",
