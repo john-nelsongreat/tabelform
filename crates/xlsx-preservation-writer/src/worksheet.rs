@@ -1846,9 +1846,14 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><dimension ref=\"A1:B1\"/><cols><col min=\"1\" max=\"1\" width=\"10\" style=\"1\"/></cols><sheetData><row r=\"1\"><c r=\"B1\"><v>2</v></c></row></sheetData></worksheet>"
         );
         assert_eq!(
-            patch_worksheet(&xml.into_bytes(), "A1", &CellValue::Text("new".to_owned()), &Limits::default())
-                .unwrap_err()
-                .code(),
+            patch_worksheet(
+                &xml.into_bytes(),
+                "A1",
+                &CellValue::Text("new".to_owned()),
+                &Limits::default()
+            )
+            .unwrap_err()
+            .code(),
             ErrorCode::UnsupportedWorksheet
         );
     }
