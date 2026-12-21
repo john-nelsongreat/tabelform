@@ -1773,9 +1773,9 @@ pub(crate) fn verify_batch_patch(
         ));
     }
 
-    // Missing cells in the same row can share a zero-width insertion offset in the
-    // source XML. Break those ties by numeric row/column order so the source spans
-    // align with the actual order of the inserted cells, independent of request order.
+    // Missing cells and a newly inserted row can share a zero-width insertion
+    // offset in the source XML. Break those ties by numeric row/column order so
+    // the source spans align with the actual output order, independent of request order.
     original_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     patched_spans.sort_by_key(|(row, col, _, span)| (span.start, *row, *col));
     if original_spans.len() != patched_spans.len() {
