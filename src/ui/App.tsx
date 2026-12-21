@@ -27,6 +27,7 @@ import { ExcelEngineProvider } from './excel/ExcelEngineProvider'
 import { ExcelSessionProvider } from './excel/excel-session'
 import { Home } from './Home'
 import { JoinPage } from './JoinPage'
+import { MergePage } from './MergePage'
 import { ImportPage } from './ImportPage'
 import { ImportSessionProvider } from './import-session'
 import { NotFound } from './NotFound'
@@ -51,6 +52,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/clean': 'Cleaning - Tabelform',
   '/append': 'Append datasets - Tabelform',
   '/join': 'Join datasets - Tabelform',
+  '/merge': 'Merge datasets - Tabelform',
   '/compare': 'Compare datasets - Tabelform',
   '/recipes': 'Recipes - Tabelform',
   '/projects': 'Projects - Tabelform',
@@ -133,6 +135,7 @@ function RoutedContent() {
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/append" element={<AppendPage />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/merge" element={<MergePage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
