@@ -11,12 +11,13 @@ fn run() -> Result<(), String> {
     let output = Path::new(&args[3]);
     let sheet_name = &args[4];
     let cell_address = &args[5];
-    let value = args.get(6).map(String::as_str).unwrap_or("B66-UMYA-PROBE");
+    let value = &args[6];
 
     let mut workbook = umya_spreadsheet::reader::xlsx::read(input)
         .map_err(|error| format!("read failed: {error:?}"))?;
-    let sheet = workbook.sheet_by_name_mut(sheet_name)
-        .ok_or_else(|| format!("worksheet not found: {sheet_name}"))?;
+    let sheet = workbook
+        .sheet_by_name_mut(sheet_name)
+        .map_err(|error| format!("worksheet lookup failed for {sheet_name}: {error:?}"))?;
     sheet.cell_mut(cell_address).set_value(value);
     umya_spreadsheet::writer::xlsx::write(&workbook, output)
         .map_err(|error| format!("write failed: {error:?}"))?;
