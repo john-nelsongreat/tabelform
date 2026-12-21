@@ -536,7 +536,7 @@ impl Analyzer {
         {
             return err(
                 ErrorCode::UnsupportedWorksheet,
-                format!("unsupported worksheet structure <{name}> inside edited cell"),
+                format!("unsupported worksheet structure <{name}> inside sheetData or edited cell"),
             );
         }
         if parent == Some(NodeKind::Is) && name != "t" && self.current_cell == Some(self.target) {
@@ -690,18 +690,8 @@ impl Analyzer {
                             value_text: None,
                         });
                     }
-                } else {
-                    if let Some(cell_type) = attrs.t.as_deref()
-                        && !matches!(cell_type, "n" | "b" | "s" | "inlineStr" | "str" | "e" | "d")
-                    {
-                        return err(
-                            ErrorCode::UnsupportedWorksheet,
-                            format!("unknown cell type {cell_type:?} on non-target cell"),
-                        );
-                    }
-                    if !self_closing {
-                        self.current_cell = Some(cell_ref);
-                    }
+                } else if !self_closing {
+                    self.current_cell = Some(cell_ref);
                 }
             }
             NodeKind::Is => {
