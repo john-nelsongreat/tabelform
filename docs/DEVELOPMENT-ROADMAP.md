@@ -755,9 +755,9 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
-[~] **IN PROGRESS — CORE/ENGINE BOUNDARY REVIEW**
+[x] **IMPLEMENTED — MERGED / EXACT-HEAD CI VERIFIED**
 
-**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional-v2` created from current accepted `main`. Initial source inspection confirms CSV cleaning uses the canonical Zod `Operation` union and `applyOperations` preview/apply pipeline, while Excel uses the independent `ExcelWorksheetOperation` schema and worksheet projection engine. Excel already has a basic single-column conditional value transform, but not the composable row-filter and stable-sort contract required by B8.1. Implementation must preserve both engine boundaries, keep worksheet scope explicit, use type-aware comparisons with deterministic null/locale behavior, guarantee stable multi-key sorting, and preview immutable derived results before explicit application. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. Implementation is underway on the B8.1 branch: CSV and Excel now have typed filter/sort engines with explicit AND/OR filter groups, stable multi-key sorting, conditional transformations, formula-aware Excel previews, and focused tests. Exact-head CI and correction remain required before merge; no completion claim is made by this start record.
+**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional-v2` created from current accepted `main`. Initial source inspection confirms CSV cleaning uses the canonical Zod `Operation` union and `applyOperations` preview/apply pipeline, while Excel uses the independent `ExcelWorksheetOperation` schema and worksheet projection engine. Excel already has a basic single-column conditional value transform, but not the composable row-filter and stable-sort contract required by B8.1. Implementation must preserve both engine boundaries, keep worksheet scope explicit, use type-aware comparisons with deterministic null/locale behavior, guarantee stable multi-key sorting, and preview immutable derived results before explicit application. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. Implementation is underway on the B8.1 branch: CSV and Excel now have typed filter/sort engines with explicit AND/OR filter groups, stable multi-key sorting, conditional transformations, formula-aware Excel previews, and focused tests. Merged as PR #103 to main (`23a5e340be72a3f7f6259c7550988b78322399f4`). Exact-head CI run `50696314569` and XLSX candidate evaluation `50696314549` both passed. The CSV and Excel engine boundaries remain separate; owner walkthrough is part of the combined Batch 8 exit gate.
 
 Provide composable filter conditions with explicit AND/OR grouping, type-aware comparisons, null behavior and stable sorting. Define safe handling for large datasets and Excel sheet scope. Do not evaluate arbitrary user code.
 
@@ -771,14 +771,18 @@ Design a constrained, safe expression language for common calculations and deriv
 **Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests and deterministic calculation tests.
 
 ### B8.3 — Implement dataset comparison
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — FINAL CI CORRECTION**
+
+Implementation is present on PR #105. The first full Chromium run failed because the new Compare navigation entry was not included in two existing keyboard-order assertions; both assertions were corrected on head `fd579f3e3aee0ce4d066adf142ed4eefd4f73939`. Exact-head CI run `50701322372` is running; do not merge until all required checks pass.
 
 Compare two dataset versions or files using user-selected key columns or a clearly explained row identity strategy. Report added, removed and changed records, changed columns and structural differences. Handle duplicate keys and ambiguous matching explicitly; do not silently pair incorrect records.
 
 **Required verification:** Deterministic fixtures for every difference type, duplicate/missing key cases, large-data performance and correct source-row references.
 
 ### B8.4 — Implement dataset append/union
-[ ] **NOT STARTED**
+[~] **IN PROGRESS — CORE AND WORKSPACE IMPLEMENTATION**
+
+The schema-mapped CSV append engine, preview/export workspace, lineage and resource guards are implemented on `batch8-4-dataset-append-union`. Focused tests cover reordered/missing columns, type conflicts, empty inputs, duplicate headers, lineage, date validation and pre-allocation cell-budget rejection. The browser suite covers mapping, preview, lineage, export and conflict resolution. Exact-head CI has not yet been run; inspect and complete the code/test pass before opening the PR.
 
 Allow users to append rows from multiple datasets with explicit column mapping, type compatibility checks and missing-column behavior. Preview the resulting schema and row counts. Preserve source lineage for every resulting record where feasible.
 
