@@ -1285,8 +1285,7 @@ impl PivotDependencyIndex {
                 )?;
                 let drawing_relationships =
                     relationships_for_part(archive, &drawing_part, limits, cancel)?;
-                let drawing_xml =
-                    part_xml(archive, &drawing_part, limits, cancel, "drawing")?;
+                let drawing_xml = part_xml(archive, &drawing_part, limits, cancel, "drawing")?;
                 let has_one_cell_anchor = has_local_element(&drawing_xml, "oneCellAnchor")?;
                 if has_one_cell_anchor
                     && drawing_relationships
