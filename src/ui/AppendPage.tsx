@@ -33,7 +33,15 @@ export function AppendPage() {
     const files = Array.from(event.currentTarget.files ?? [])
     event.currentTarget.value = ''
     if (files.length < 2) {
+      setSources([])
+      setPreview(null)
       setError('Choose at least two CSV files to append.')
+      return
+    }
+    if (files.some(file => !file.name.toLocaleLowerCase('en-US').endsWith('.csv') && file.type !== 'text/csv')) {
+      setSources([])
+      setPreview(null)
+      setError('Append currently accepts CSV files only. Choose two or more CSV files.')
       return
     }
     setReading(true)
