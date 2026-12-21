@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'vitest'
+
+import { appendDatasets, type AppendPlan } from '../../../src/core/shared/append.ts'
+import { sharedDatasetViewFromCsv } from '../../../src/core/shared/dataset-view.ts'
+import type { DatasetView, LogicalKind } from '../../../src/core/types.ts'
+
+function view(
+  id: string,
+  fileName: string,
+  columns: readonly string[],
+  rows: readonly (readonly string[])[],
+  kinds: readonly LogicalKind[],
+): ReturnType<typeof sharedDatasetViewFromCsv> {
+  const dataset: DatasetView = {
+    id,
+    columns,
+    rows,
+    kinds: kinds.map((kind, index) => ({
+      columnId: id + '-column-' + index,
+      kind,
+      source: 'user-declared',
+      unparsedCount: 0,
+      sampleUnparsed: [],
+    })),
+    rowCount: rows.length,
+    provenance: { workspace: 'csv', fileName, revision: 1 },
+  }
+  return sharedDatasetViewFromCsv(dataset)
+}
+
+function plan(
+  sources: AppendPlan['sources'],
+  missingColumnPolicy: AppendPlan['missingColumnPolicy'] = 'fill-empty',
+): AppendPlan {
+  return {
+    sources,
+    columns: [
+      { id: 'name', name: 'Name', kind: 'text' },
+      { id: 'amount', name: 'Amount', kind: 'numeric' },
+      { id: 'note', name: 'Note', kind: 'text' },
+    ],
+    missingColumnPolicy,
+  }
+}
+
+describe('appendDatasets', () => {
+  test('unions reordered columns using explicit mappings and fills absent output cells', () => {
+    const left = view('left', 'left.csv', ['Name', 'Amount'], [['Ada', '12']], ['text', 'numeric'])
+    const right = view('right', 'right.csv', ['Amount', 'Name'], [['18', 'Grace']], ['numeric', 'text'])
+    const result = appendDatasets(plan([
+      { dataset: left, mappings: [{ sourceColumnId: 'left-column-0', targetColumnId: 'name' }, { sourceColumnId: 'left-column-1', targetColumnId: 'amount' }] },
+      { dataset: right, mappings: [{ sourceColumnId: 'right-column-0', targetColumnId: 'amount' }, { sourceColumnId: 'right-column-1', targetColumnId: 'name' }] },
+    ]))
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.dataset.rows).toEqual([['Ada', '12', ''], ['Grace', '18', '']])
+    expect(result.dataset.rowOrigins.map(origin => [origin.sourceDatasetId, origin.sourceRow])).toEqual([['left', 1], ['right', 1]])
+    expect(result.dataset.rowCount).toBe(2)
+  })
+
+  test('requires explicit mapping for every source column, including exclusions', () => {
+    const source = view('one', 'one.csv', ['Name', 'Amount'], [['Ada', '12']], ['text', 'numeric'])
+    const result = appendDatasets(plan([
+      { dataset: source, mappings: [{ sourceColumnId: 'one-column-0', targetColumnId: 'name' }] },
+      { dataset: view('two', 'two.csv', ['Name'], [['Grace']], ['text']), mappings: [{ sourceColumnId: 'two-column-0', targetColumnId: 'name' }] },
+    ]))
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'invalid-mapping')).toBe(true)
+  })
+
+  test('rejects incompatible logical kinds instead of silently coercing values', () => {
+    const left = view('left', 'left.csv', ['Amount'], [['12']], ['numeric'])
+    const right = view('right', 'right.csv', ['Amount'], [['twelve']], ['text'])
+    const result = appendDatasets({
+      sources: [
+        { dataset: left, mappings: [{ sourceColumnId: 'left-column-0', targetColumnId: 'amount' }] },
+        { dataset: right, mappings: [{ sourceColumnId: 'right-column-0', targetColumnId: 'amount' }] },
+      ],
+      columns: [{ id: 'amount', name: 'Amount', kind: 'numeric' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'incompatible-kind')).toBe(true)
+  })
+
+  test('rejects sparse mappings when missing-column policy is reject', () => {
+    const left = view('left', 'left.csv', ['Name'], [['Ada']], ['text'])
+    const right = view('right', 'right.csv', ['Amount'], [['12']], ['numeric'])
+    const result = appendDatasets({
+      sources: [
+        { dataset: left, mappings: [{ sourceColumnId: 'left-column-0', targetColumnId: 'name' }] },
+        { dataset: right, mappings: [{ sourceColumnId: 'right-column-0', targetColumnId: 'amount' }] },
+      ],
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }, { id: 'amount', name: 'Amount', kind: 'numeric' }],
+      missingColumnPolicy: 'reject',
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.some(item => item.code === 'missing-column')).toBe(true)
+  })
+
+  test('does not mutate source rows and keeps empty datasets in the source list', () => {
+    const empty = view('empty', 'empty.csv', ['Name'], [], ['text'])
+    const filled = view('filled', 'filled.csv', ['Name'], [['Ada']], ['text'])
+    const before = JSON.stringify([empty, filled])
+    const result = appendDatasets({
+      sources: [
+        { dataset: empty, mappings: [{ sourceColumnId: 'empty-column-0', targetColumnId: 'name' }] },
+        { dataset: filled, mappings: [{ sourceColumnId: 'filled-column-0', targetColumnId: 'name' }] },
+      ],
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(true)
+    expect(JSON.stringify([empty, filled])).toBe(before)
+    if (result.ok) expect(result.dataset.rows).toEqual([['Ada']])
+  })
+})
