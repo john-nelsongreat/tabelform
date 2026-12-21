@@ -37,7 +37,7 @@ export interface ExistingWorkbookWriterSuccessMessage {
   readonly sourceBytes: number
   readonly outputBytes: number
   readonly editCount: number
-  readonly reopened: string
+  readonly reopened: Readonly<Record<string, unknown>>
 }
 
 export interface ExistingWorkbookWriterFailureMessage {
