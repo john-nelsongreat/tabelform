@@ -386,18 +386,12 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
         r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:mc="urn:mc" xmlns:x14="urn:x14" mc:Ignorable="x14">"#,
     );
     let source = build_workbook(&worksheet);
-    let output = edit_output(
-        &source,
-        "Data",
-        "A1",
-        CellValue::Number(3.0),
+    let output = edit_output(&source, "Data", "A1", CellValue::Number(3.0));
+    let edited =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    assert!(
+        edited.contains(r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#)
     );
-    let edited = String::from_utf8(read_entry_bytes(
-        &output.bytes,
-        "xl/worksheets/sheet1.xml",
-    ))
-    .unwrap();
-    assert!(edited.contains(r#"<extLst><ext uri="{01234567-89AB-CDEF-0123-456789ABCDEF}"/></extLst>"#));
     assert!(edited.contains(r#"<x14:future xmlns:x14="urn:x14"/>"#));
     assert!(edited.contains(r#"mc:Ignorable="x14""#));
 
@@ -409,9 +403,7 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
         ),
         ErrorCode::UnsupportedWorksheet
     );
-    for markup in [
-        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#,
-    ] {
+    for markup in [r#"<sheetData><row r="1"><c r="A1"><v>1</v></c><unknown/></row></sheetData>"#] {
         assert_eq!(sheet_refusal(markup, "A1"), ErrorCode::UnsupportedWorksheet);
     }
 
