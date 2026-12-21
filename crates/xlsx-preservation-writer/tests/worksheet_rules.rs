@@ -716,7 +716,7 @@ fn shared_string_target_edits_update_the_sst_count_and_preserve_other_parts() {
     );
     assert_eq!(
         output.report.shared_strings_part.as_deref(),
-        Some("xl/sharedStrings.xml")
+        Some("xl/sharedstrings.xml")
     );
     assert_eq!(output.report.untouched_local_records_byte_identical, 11);
 
