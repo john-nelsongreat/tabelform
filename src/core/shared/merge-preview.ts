@@ -186,6 +186,15 @@ function sourceRow(source: SharedDatasetView, rowIndex: number): number {
   return source.lineage?.rowOrigins[rowIndex]?.row ?? rowIndex + 1
 }
 
+function columnOccurrences(columns: readonly string[]): number[] {
+  const counts = new Map<string, number>()
+  return columns.map(name => {
+    const occurrence = (counts.get(name) ?? 0) + 1
+    counts.set(name, occurrence)
+    return occurrence
+  })
+}
+
 function columnKey(name: string, occurrence: number): string {
   return JSON.stringify([name, occurrence]) ?? ''
 }
@@ -212,11 +221,12 @@ function outputColumns(
 
   const columns: MergeOutputColumn[] = []
   const common: CommonColumn[] = []
+  const leftOccurrences = columnOccurrences(left.view.columns)
+  const rightOccurrences = columnOccurrences(right.view.columns)
   const keyColumns = joinColumns.filter(column => column.sourceSide === 'key')
   for (const column of keyColumns) {
     const leftIndex = left.view.kinds.findIndex(kind => kind.columnId === column.leftColumnId)
-    const original = left.view.columns[leftIndex] ?? column.name
-    const occurrence = left.view.kinds[leftIndex] === undefined ? 1 : (left.view.columns.slice(0, leftIndex + 1).filter(name => name === original).length)
+    const occurrence = leftOccurrences[leftIndex] ?? 1
     columns.push({
       id: 'merge-key-' + columns.length,
       name: column.name,
@@ -232,7 +242,7 @@ function outputColumns(
   right.view.kinds.forEach((kind, index) => {
     if (keyIdsRight.has(kind.columnId)) return
     const name = right.view.columns[index] ?? ''
-    const occurrence = right.view.columns.slice(0, index + 1).filter(value => value === name).length
+    const occurrence = rightOccurrences[index] ?? 1
     rightByKey.set(columnKey(name, occurrence), { id: kind.columnId, index, name, occurrence })
   })
 
@@ -240,7 +250,7 @@ function outputColumns(
   left.view.kinds.forEach((kind, index) => {
     if (keyIdsLeft.has(kind.columnId)) return
     const name = left.view.columns[index] ?? ''
-    const occurrence = left.view.columns.slice(0, index + 1).filter(value => value === name).length
+    const occurrence = leftOccurrences[index] ?? 1
     const match = rightByKey.get(columnKey(name, occurrence))
     const leftRename = renameFor('left', kind.columnId)
     if (match !== undefined) {
