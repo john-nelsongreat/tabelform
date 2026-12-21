@@ -1,0 +1,170 @@
+import { useMemo, useState, type ChangeEvent } from 'react'
+
+import { appendDatasets, type AppendSource } from '../core/shared/append.ts'
+import { sharedDatasetViewFromCsv } from '../core/shared/dataset-view.ts'
+import { columnDisplayNames } from '../core/import/dataset.ts'
+import { importCsv } from '../core/import/import-csv.ts'
+import type { DatasetView } from '../core/types.ts'
+import { ALERT_CARD, BTN_PRIMARY, BTN_SECONDARY, CARD, FIELD, PROSE, PROSE_SMALL, SECTION_TITLE } from './styles'
+
+interface LoadedSource {
+  dataset: AppendSource['dataset']
+  mappings: AppendSource['mappings']
+}
+
+export function AppendPage() {
+  const [sources, setSources] = useState<LoadedSource[]>([])
+  const [missingColumnPolicy, setMissingColumnPolicy] = useState<'fill-empty' | 'reject'>('fill-empty')
+  const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<ReturnType<typeof appendDatasets> | null>(null)
+  const [reading, setReading] = useState(false)
+
+  const outputColumns = useMemo(() => {
+    const names: string[] = []
+    for (const source of sources) {
+      for (const name of source.dataset.view.columns) {
+        if (!names.includes(name)) names.push(name)
+      }
+    }
+    return names.map((name, index) => ({ id: 'append-column-' + index, name, kind: 'text' as const }))
+  }, [sources])
+
+  async function loadFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.currentTarget.files ?? [])
+    event.currentTarget.value = ''
+    if (files.length < 2) {
+      setError('Choose at least two CSV files to append.')
+      return
+    }
+    setReading(true)
+    setError(null)
+    setPreview(null)
+    try {
+      const loaded: { dataset: AppendSource['dataset']; displayNames: string[] }[] = []
+      for (const [index, file] of files.entries()) {
+        const imported = importCsv(new Uint8Array(await file.arrayBuffer()))
+        if (!imported.ok) {
+          throw new Error(file.name + ': ' + imported.errors.map(item => item.message).join(' '))
+        }
+        const displayNames = columnDisplayNames(imported.dataset.columns)
+        const view: DatasetView = {
+          id: 'append-source-' + index + '-' + file.name,
+          columns: displayNames,
+          rows: imported.dataset.rows,
+          kinds: imported.dataset.columns.map(column => ({
+            columnId: column.id,
+            kind: 'text',
+            source: 'unspecified',
+            unparsedCount: 0,
+            sampleUnparsed: [],
+          })),
+          rowCount: imported.dataset.rows.length,
+          provenance: { workspace: 'csv', fileName: file.name, revision: 1 },
+        }
+        loaded.push({ dataset: sharedDatasetViewFromCsv(view), displayNames })
+      }
+      const unionNames: string[] = []
+      for (const source of loaded) {
+        for (const name of source.displayNames) {
+          if (!unionNames.includes(name)) unionNames.push(name)
+        }
+      }
+      const columns = unionNames.map((name, index) => ({ id: 'append-column-' + index, name }))
+      setSources(loaded.map(source => ({
+        dataset: source.dataset,
+        mappings: source.displayNames.map((name, index) => ({
+          sourceColumnId: source.dataset.view.kinds[index]!.columnId,
+          targetColumnId: columns.find(column => column.name === name)!.id,
+        })),
+      })))
+    } catch (cause) {
+      setSources([])
+      setError(cause instanceof Error ? cause.message : 'The selected files could not be imported.')
+    } finally {
+      setReading(false)
+    }
+  }
+
+  function updateMapping(sourceIndex: number, sourceColumnId: string, targetColumnId: string | null) {
+    setSources(current => current.map((source, index) => index !== sourceIndex ? source : ({
+      ...source,
+      mappings: source.mappings.map(mapping => mapping.sourceColumnId === sourceColumnId
+        ? { ...mapping, targetColumnId }
+        : mapping),
+    })))
+    setPreview(null)
+  }
+
+  function buildPreview() {
+    const result = appendDatasets({ sources, columns: outputColumns, missingColumnPolicy })
+    setPreview(result)
+    setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
+  }
+
+  return (
+    <section className="flex flex-col gap-5">
+      <div>
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight text-ink">Append datasets</h1>
+        <p className={PROSE}>Combine rows from multiple CSV files into one derived dataset. Original files are never changed.</p>
+      </div>
+      <div className={CARD}>
+        <h2 className={SECTION_TITLE}>1. Choose source files</h2>
+        <label className={FIELD}>
+          <span>CSV files (choose two or more)</span>
+          <input type="file" accept=".csv,text/csv,text/plain" multiple onChange={loadFiles} disabled={reading} />
+        </label>
+        <p className={PROSE_SMALL}>Each file is parsed independently with Tabelform's existing CSV import limits and delimiter detection.</p>
+        {reading && <p role="status" className={PROSE}>Reading selected files…</p>}
+      </div>
+      {sources.length > 0 && (
+        <>
+          <div className={CARD}>
+            <h2 className={SECTION_TITLE}>2. Map source columns</h2>
+            <p className={PROSE_SMALL}>Matching header names are suggested. Review every mapping; choose Exclude when a source column should not be included.</p>
+            <div className="flex flex-col gap-4">
+              {sources.map((source, sourceIndex) => (
+                <section key={source.dataset.view.id} className="flex flex-col gap-2">
+                  <h3 className="font-semibold text-ink">{source.dataset.view.provenance.fileName} · {source.dataset.view.rowCount.toLocaleString('en-US')} rows</h3>
+                  {source.dataset.view.kinds.map((kind, columnIndex) => (
+                    <label key={kind.columnId} className={FIELD}>
+                      <span>{source.dataset.view.columns[columnIndex]}</span>
+                      <select
+                        value={source.mappings.find(mapping => mapping.sourceColumnId === kind.columnId)?.targetColumnId ?? 'exclude'}
+                        onChange={event => updateMapping(sourceIndex, kind.columnId, event.currentTarget.value === 'exclude' ? null : event.currentTarget.value)}
+                      >
+                        <option value="exclude">Exclude this column</option>
+                        {outputColumns.map(column => <option key={column.id} value={column.id}>{column.name}</option>)}
+                      </select>
+                    </label>
+                  ))}
+                </section>
+              ))}
+            </div>
+            <label className={FIELD}>
+              <span>Columns missing from a source</span>
+              <select value={missingColumnPolicy} onChange={event => { setMissingColumnPolicy(event.currentTarget.value as 'fill-empty' | 'reject'); setPreview(null) }}>
+                <option value="fill-empty">Fill with empty cells</option>
+                <option value="reject">Reject incomplete mappings</option>
+              </select>
+            </label>
+            <button type="button" className={BTN_PRIMARY} onClick={buildPreview}>Preview appended dataset</button>
+          </div>
+          {preview?.ok && (
+            <div className={CARD}>
+              <h2 className={SECTION_TITLE}>3. Append preview</h2>
+              <p className={PROSE}> {preview.dataset.sources.length} source files · {preview.dataset.rowCount.toLocaleString('en-US')} resulting rows · {preview.dataset.columns.length} resulting columns</p>
+              <div className="overflow-x-auto">
+                <table className="min-w-full border-collapse text-sm">
+                  <thead><tr>{preview.dataset.columns.map(column => <th key={column.id} scope="col" className="border-b border-line px-3 py-2 text-left">{column.name}</th>)}</tr></thead>
+                  <tbody>{preview.dataset.rows.slice(0, 10).map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, columnIndex) => <td key={columnIndex} className="border-b border-line px-3 py-2">{cell || '—'}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+              <p className={PROSE_SMALL}>Showing up to 10 rows. Source-file and original-row lineage is retained for every output row. The preview is a derived in-memory result; it does not overwrite or persist the inputs.</p>
+            </div>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className={ALERT_CARD}>{error}</p>}
+    </section>
+  )
+}
