@@ -64,8 +64,8 @@ export function AppendPage() {
           rows: imported.dataset.rows,
           kinds: imported.dataset.columns.map(column => ({
             columnId: column.id,
-            kind: 'text',
-            source: 'unspecified',
+            kind: 'text' as const,
+            source: 'unspecified' as const,
             unparsedCount: 0,
             sampleUnparsed: [],
           })),
