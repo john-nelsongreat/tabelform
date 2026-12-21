@@ -36,7 +36,7 @@ def cell_map(sheet):
 
 
 def table_signature(sheet):
-    return sorted((name, table.ref) for name, table in sheet.tables.items())
+    return sorted((name, getattr(table, "ref", table)) for name, table in sheet.tables.items())
 
 
 def defined_name_signature(workbook):
