@@ -481,15 +481,46 @@ def remove_cell(xml_bytes: bytes, cell_ref: str) -> bytes:
 
 def normalize_shared_strings_count(data: bytes) -> bytes:
     """Normalize only the SST root count value; all other XML bytes must match."""
-    pattern = re.compile(rb'(<sst\\b[^>]*?\\scount\\s*=\\s*)([\"\\'])([0-9]+)([\"\\'])')
-
-    def replace(match: re.Match[bytes]) -> bytes:
-        if match.group(2) != match.group(4):
-            return match.group(0)
-        return match.group(1) + match.group(2) + match.group(4)
-
-    return pattern.sub(replace, data, count=1)
-
+    root_start = data.find(b"<sst")
+    if root_start < 0:
+        return data
+    root_end = data.find(b">", root_start)
+    if root_end < 0:
+        return data
+    tag = bytearray(data[root_start : root_end + 1])
+    position = len(b"<sst")
+    while position < len(tag):
+        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+            position += 1
+        if position >= len(tag) or tag[position] in (ord(">"), ord("/")):
+            break
+        name_start = position
+        while position < len(tag) and tag[position] not in b" =\\t\\r\\n/>":
+            position += 1
+        name = bytes(tag[name_start:position])
+        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+            position += 1
+        if position >= len(tag) or tag[position] != ord("="):
+            return data
+        position += 1
+        while position < len(tag) and tag[position] in b" \\t\\r\\n":
+            position += 1
+        if position >= len(tag) or tag[position] not in (ord("\\\""), ord("'")):
+            return data
+        quote = tag[position]
+        position += 1
+        value_start = position
+        while position < len(tag) and tag[position] != quote:
+            position += 1
+        if position >= len(tag):
+            return data
+        if name == b"count":
+            if not tag[value_start:position].isdigit():
+                return data
+            tag[value_start:position] = b"<count>"
+            return data[:root_start] + bytes(tag) + data[root_end + 1 :]
+        position += 1
+    return data
 
 def verify_shared_strings_record(
     source_path: Path,
