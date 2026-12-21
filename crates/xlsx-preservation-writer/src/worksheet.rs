@@ -1019,6 +1019,74 @@ fn parse_row_index(raw: &str) -> Result<u32> {
     Ok(row)
 }
 
+fn extend_namespace_scope(
+    parent: &[String],
+    element_name: &str,
+    attrs_raw: &str,
+) -> Result<Vec<String>> {
+    let mut scope = parent.to_vec();
+    let mut used_prefixes = Vec::new();
+
+    if let Some((prefix, local)) = element_name.split_once(':') {
+        if prefix.is_empty() || local.is_empty() || local.contains(':') {
+            return err(
+                ErrorCode::UnsupportedWorksheet,
+                format!("malformed prefixed worksheet element {element_name:?}"),
+            );
+        }
+        used_prefixes.push(prefix.to_owned());
+    }
+
+    for attr in AttrIter::new(attrs_raw) {
+        let attr = attr?;
+        if attr.name == "xmlns" {
+            continue;
+        }
+        if let Some(prefix) = attr.name.strip_prefix("xmlns:") {
+            if prefix.is_empty() || attr.value.is_empty() {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "worksheet extension namespace declaration is empty",
+                );
+            }
+            if prefix == "xml" && attr.value.as_ref() != "http://www.w3.org/XML/1998/namespace" {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the xml prefix has an invalid namespace binding",
+                );
+            }
+            if prefix == "r" && attr.value.as_ref() != REL_NS {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    "the r prefix has an invalid relationships namespace binding",
+                );
+            }
+            if !scope.iter().any(|existing| existing == prefix) {
+                scope.push(prefix.to_owned());
+            }
+        } else if let Some((prefix, local)) = attr.name.split_once(':') {
+            if prefix.is_empty() || local.is_empty() || local.contains(':') {
+                return err(
+                    ErrorCode::UnsupportedWorksheet,
+                    format!("malformed namespaced worksheet attribute {:?}", attr.name),
+                );
+            }
+            used_prefixes.push(prefix.to_owned());
+        }
+    }
+
+    if let Some(prefix) = used_prefixes
+        .iter()
+        .find(|prefix| !scope.contains(prefix))
+    {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("worksheet markup uses undeclared namespace prefix {prefix:?}"),
+        );
+    }
+    Ok(scope)
+}
+
 fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
     let mut saw_default = false;
     let mut declared_prefixes = vec!["xml".to_owned()];
