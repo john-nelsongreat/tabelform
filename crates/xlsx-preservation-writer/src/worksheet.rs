@@ -740,7 +740,10 @@ impl Analyzer {
                 };
                 match self.current_row {
                     Some(row) => {
-                        if self.sheet_data_last_row_index.is_some_and(|previous| row <= previous) {
+                        if self
+                            .sheet_data_last_row_index
+                            .is_some_and(|previous| row <= previous)
+                        {
                             self.sheet_data_rows_ordered = false;
                         }
                         self.sheet_data_last_row_index = Some(row);
@@ -1643,17 +1646,13 @@ pub(crate) fn patch_worksheet(
     let row_open = format!("<row r=\"{}\">", target.row);
     let row_close = b"</row>";
     let (replacement, expected_cell_span) = if info.row_inserted {
-        let mut replacement = Vec::with_capacity(
-            row_open.len() + cell_replacement.len() + row_close.len(),
-        );
+        let mut replacement =
+            Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
         replacement.extend_from_slice(row_open.as_bytes());
         let cell_start = old_span.start + row_open.len();
         replacement.extend_from_slice(&cell_replacement);
         replacement.extend_from_slice(row_close);
-        (
-            replacement,
-            cell_start..cell_start + cell_replacement.len(),
-        )
+        (replacement, cell_start..cell_start + cell_replacement.len())
     } else {
         (
             cell_replacement.clone(),
@@ -1681,11 +1680,7 @@ pub(crate) fn patch_worksheet(
     })
 }
 
-fn expand_created_row_span(
-    xml: &[u8],
-    row: u32,
-    cell_span: &Range<usize>,
-) -> Result<Range<usize>> {
+fn expand_created_row_span(xml: &[u8], row: u32, cell_span: &Range<usize>) -> Result<Range<usize>> {
     let opening = format!("<row r=\"{row}\">");
     let opening_bytes = opening.as_bytes();
     let opening_start = xml[..cell_span.start]
@@ -1955,9 +1950,11 @@ mod tests {
             &Limits::default(),
         )
         .unwrap();
-        assert!(String::from_utf8(inserted.new_xml)
-            .unwrap()
-            .contains("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">"));
+        assert!(
+            String::from_utf8(inserted.new_xml)
+                .unwrap()
+                .contains("<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"2\">")
+        );
 
         let no_dimension = minimal_sheet(r#"<row r="1"><c r="B1"><v>2</v></c></row>"#);
         assert_eq!(
@@ -2143,7 +2140,8 @@ mod tests {
         let first_value = CellValue::Number(2.0);
         let second_value = CellValue::Number(3.0);
         let first = patch_worksheet(&original, "A2", &first_value, &Limits::default()).unwrap();
-        let second = patch_worksheet(&first.new_xml, "B3", &second_value, &Limits::default()).unwrap();
+        let second =
+            patch_worksheet(&first.new_xml, "B3", &second_value, &Limits::default()).unwrap();
         assert_eq!(
             verify_batch_patch(
                 &original,
