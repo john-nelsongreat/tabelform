@@ -169,6 +169,30 @@ describe('appendDatasets', () => {
     }
   })
 
+
+  test('keeps CSV datasets wider than the Excel worksheet limit', () => {
+    const width = 16_385
+    const columns = Array.from({ length: width }, (_, index) => 'Column ' + (index + 1))
+    const kinds = columns.map(() => 'text' as const)
+    const cells = columns.map(() => 'value')
+    const left = view('wide-left', 'wide-left.csv', columns, [cells], kinds)
+    const right = view('wide-right', 'wide-right.csv', columns, [cells], kinds)
+    const outputColumns = columns.map((name, index) => ({ id: 'target-' + index, name, kind: 'text' as const }))
+    const sources = [left, right].map(dataset => ({
+      dataset,
+      mappings: dataset.view.kinds.map((kind, index) => ({
+        sourceColumnId: kind.columnId,
+        targetColumnId: 'target-' + index,
+      })),
+    }))
+    const result = appendDatasets({ sources, columns: outputColumns, missingColumnPolicy: 'fill-empty' })
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.dataset.columns).toHaveLength(width)
+      expect(result.dataset.rowCount).toBe(2)
+    }
+  })
+
   test('does not mutate source rows and keeps empty datasets in the source list', () => {
     const empty = view('empty', 'empty.csv', ['Name'], [], ['text'])
     const filled = view('filled', 'filled.csv', ['Name'], [['Ada']], ['text'])
