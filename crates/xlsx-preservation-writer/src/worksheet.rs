@@ -1684,7 +1684,24 @@ pub(crate) fn patch_worksheet(
     let old_span = info.span;
     let row_open = format!("<row r=\"{}\">", target.row);
     let row_close = b"</row>";
-    let (replacement, expected_cell_span) = if info.row_inserted {
+    let (replacement, expected_cell_span) = if info.sheet_data_replaced {
+        let sheet_data_open = b"<sheetData>";
+        let sheet_data_close = b"</sheetData>";
+        let mut replacement = Vec::with_capacity(
+            sheet_data_open.len()
+                + row_open.len()
+                + cell_replacement.len()
+                + row_close.len()
+                + sheet_data_close.len(),
+        );
+        replacement.extend_from_slice(sheet_data_open);
+        replacement.extend_from_slice(row_open.as_bytes());
+        let cell_start = old_span.start + sheet_data_open.len() + row_open.len();
+        replacement.extend_from_slice(&cell_replacement);
+        replacement.extend_from_slice(row_close);
+        replacement.extend_from_slice(sheet_data_close);
+        (replacement, cell_start..cell_start + cell_replacement.len())
+    } else if info.row_inserted {
         let mut replacement =
             Vec::with_capacity(row_open.len() + cell_replacement.len() + row_close.len());
         replacement.extend_from_slice(row_open.as_bytes());
