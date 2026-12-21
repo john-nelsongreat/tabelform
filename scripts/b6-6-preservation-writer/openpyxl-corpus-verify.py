@@ -35,6 +35,18 @@ def cell_map(sheet):
     }
 
 
+def cell_value_signature(cell):
+    """Compare formula objects structurally instead of by Python object identity."""
+    value = cell.value
+    if type(value).__module__ == "openpyxl.worksheet.formula":
+        return (
+            cell.data_type,
+            type(value).__name__,
+            tuple(sorted(vars(value).items())),
+        )
+    return cell.data_type, value
+
+
 def table_signature(sheet):
     return sorted((name, getattr(table, "ref", table)) for name, table in sheet.tables.items())
 
@@ -147,7 +159,7 @@ def main() -> int:
                 old, new = left_cells[coordinate], right_cells[coordinate]
                 if old._style != new._style:
                     errors.append(f"{name}!{coordinate}: style changed")
-                if old.value != new.value:
+                if cell_value_signature(old) != cell_value_signature(new):
                     errors.append(f"{name}!{coordinate}: cell value/formula changed")
                 if left_cached[coordinate].value != right_cached[coordinate].value:
                     errors.append(f"{name}!{coordinate}: cached value changed")

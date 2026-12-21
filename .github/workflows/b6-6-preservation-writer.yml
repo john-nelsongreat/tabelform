@@ -299,6 +299,11 @@ jobs:
               )
           PY
 
+      - name: Prepare default A1 corpus report for independent verification
+        run: |
+          set -euo pipefail
+          cp "$EVIDENCE/corpus-report.json" "$EVIDENCE/corpus/report.json"
+
       - name: Probe alternate ordinary cell targets in public workbooks
         run: |
           set -euo pipefail
@@ -336,6 +341,15 @@ jobs:
             --report "$EVIDENCE/corpus-target-diagnostics.json" \
             | tee "$EVIDENCE/corpus-target-diagnostics-summary.json"
 
+      - name: Independently reopen accepted A1 public corpus edits with OpenPyXL
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-corpus-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus" \
+            --report "$EVIDENCE/corpus/openpyxl-report.json"
+
       - name: Independently reopen accepted public corpus edits with OpenPyXL
         run: |
           set -euo pipefail
@@ -344,6 +358,15 @@ jobs:
             --corpus-dir .cache/b6-6-corpus \
             --probe-dir "$EVIDENCE/corpus-probes/a2" \
             --report "$EVIDENCE/corpus-probes/a2/openpyxl-report.json"
+
+      - name: Independently reopen accepted C3 public corpus edits with OpenPyXL
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-corpus-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus-probes/c3" \
+            --report "$EVIDENCE/corpus-probes/c3/openpyxl-report.json"
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
