@@ -99,6 +99,13 @@ describe('B8.4 dataset append/union', () => {
     expect(separate.columnTypes.map((item) => item.resultType)).toEqual(['number', 'text'])
   })
 
+  it('classifies only real ISO calendar dates as dates', () => {
+    const valid = dataset([column('date', 'date')], [['2024-02-29'], ['2025-12-31']])
+    const invalid = dataset([column('date', 'date')], [['2024-02-30'], ['2025-13-01']])
+    expect(inferAppendColumnType(valid, 'date')).toBe('date')
+    expect(inferAppendColumnType(invalid, 'date')).toBe('text')
+  })
+
   it('allows empty datasets and treats an all-empty source column as unknown', () => {
     const left = dataset([column('left-id', 'id'), column('left-note', 'note')], [])
     const right = dataset([column('right-id', 'id'), column('right-note', 'note')], [['1', 'ready']])
