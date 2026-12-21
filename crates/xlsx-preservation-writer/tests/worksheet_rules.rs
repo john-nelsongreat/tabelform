@@ -442,7 +442,8 @@ fn worksheet_extension_markup_is_preserved_outside_data_and_refused_inside_data(
     );
     let source = build_workbook(&valid);
     let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
-    let edited = String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
+    let edited =
+        String::from_utf8(read_entry_bytes(&output.bytes, "xl/worksheets/sheet1.xml")).unwrap();
     assert!(edited.contains(r#"<x14:future/>"#));
 
     // Unknown unqualified root attributes and undeclared prefixes remain refusals.
