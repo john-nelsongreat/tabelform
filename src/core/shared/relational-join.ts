@@ -178,7 +178,7 @@ function keyForRow(
 ): { key: string; values: string[] } | null {
   const values = indexes.map(index => row[index] ?? '')
   if (values.some(value => value.trim() === '')) return null
-  return { key: JSON.stringify(values.map(value => normalizePart(value, mode))), values }
+  return { key: JSON.stringify(values.map(value => normalizePart(value, mode))) ?? '', values }
 }
 
 function indexKeys(
@@ -293,6 +293,9 @@ function prepareJoin(
     return failure('invalid-suffix', 'Left and right conflict suffixes must be non-empty and at most 32 characters.')
   }
 
+  if (options.columnRenames !== undefined && !Array.isArray(options.columnRenames)) {
+    return failure('invalid-column-name', 'Column renames must be supplied as a list.')
+  }
   const renames = new Map<string, string>()
   for (const rename of options.columnRenames ?? []) {
     const source = rename.side === 'left' ? left : right
@@ -307,6 +310,9 @@ function prepareJoin(
     renames.set(renameKey, rename.name.trim())
   }
 
+  if (options.keyColumnNames !== undefined && !Array.isArray(options.keyColumnNames)) {
+    return failure('invalid-column-name', 'Join key output names must be supplied as a list.')
+  }
   const keyNames = options.keyColumnNames ?? options.keyMappings.map(mapping => {
     const index = left.view.kinds.findIndex(kind => kind.columnId === mapping.leftColumnId)
     return left.view.columns[index]!
@@ -343,6 +349,11 @@ function prepareJoin(
 
   const keyLeftIds = new Set(options.keyMappings.map(mapping => mapping.leftColumnId))
   const keyRightIds = new Set(options.keyMappings.map(mapping => mapping.rightColumnId))
+  for (const rename of options.columnRenames ?? []) {
+    if ((rename.side === 'left' && keyLeftIds.has(rename.columnId)) || (rename.side === 'right' && keyRightIds.has(rename.columnId))) {
+      return failure('invalid-column-name', 'Join key output names must be changed through keyColumnNames, not non-key column renames.')
+    }
+  }
   const leftNonKey = left.view.kinds.map((kind, index) => ({ kind, index })).filter(item => !keyLeftIds.has(item.kind.columnId))
   const rightNonKey = right.view.kinds.map((kind, index) => ({ kind, index })).filter(item => !keyRightIds.has(item.kind.columnId))
   const leftNames = new Set(leftNonKey.map(item => left.view.columns[item.index]!))
@@ -434,10 +445,6 @@ function prepareJoin(
       }
     }
   }
-  for (const rowIndex of rightIndex.byKey.values()) {
-    // All rows under a matched key are paired, even when that key multiplies many-to-many.
-    void rowIndex
-  }
   const rightMatchedCount = matchedRight.size
   rightUnmatchedRows += right.view.rowCount - rightMatchedCount - rightIndex.missing.length
   const outputRows =
@@ -473,7 +480,14 @@ function prepareJoin(
   return {
     ok: true,
     summary,
-    columns: plannedColumns.map(({ leftIndex: _left, rightIndex: _right, kindSources: _sources, ...column }) => column),
+    columns: plannedColumns.map(column => ({
+      id: column.id,
+      name: column.name,
+      kind: column.kind,
+      sourceSide: column.sourceSide,
+      leftColumnId: column.leftColumnId,
+      rightColumnId: column.rightColumnId,
+    })),
     duplicateKeySamples,
     left,
     right,
@@ -512,8 +526,6 @@ export function executeJoin(
   const rows: string[][] = []
   const rowOrigins: JoinedRowOrigin[] = []
   const matchedRight = new Set<number>()
-  const leftKeySet = new Set(prepared.leftKeyIndexes)
-  const rightKeySet = new Set(prepared.rightKeyIndexes)
 
   const emit = (leftRowIndex: number | null, rightRowIndex: number | null) => {
     const leftRow = leftRowIndex === null ? null : left.view.rows[leftRowIndex]!
