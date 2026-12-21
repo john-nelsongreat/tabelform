@@ -156,6 +156,9 @@ function RecipeCard({
           <Link to={`/replay/${recipe.id}`} className={BTN_SECONDARY}>
             Replay
           </Link>
+          <Link to={`/batch-replay/${recipe.id}`} className={BTN_SECONDARY}>
+            Batch replay
+          </Link>
           <button
             ref={renameTriggerRef}
             type="button"
