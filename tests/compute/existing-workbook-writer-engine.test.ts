@@ -49,7 +49,7 @@ function setup() {
   const workers: FakeWorker[] = []
   const engine = new ExistingWorkbookWriterEngine({
     enableForTests: true,
-    wasmModuleUrl: 'https://example.test/pkg/preservation_writer.js',
+    wasmModuleUrl: new URL('/pkg/preservation_writer.js', window.location.origin).href,
     createWorker: () => {
       const worker = new FakeWorker()
       workers.push(worker)
@@ -85,7 +85,7 @@ describe('ExistingWorkbookWriterEngine', () => {
 
     expect(worker().sent[0]!.message).toEqual({
       type: 'init',
-      wasmModuleUrl: 'https://example.test/pkg/preservation_writer.js',
+      wasmModuleUrl: new URL('/pkg/preservation_writer.js', window.location.origin).href,
     })
     await initialize(worker())
 
@@ -230,7 +230,7 @@ describe('ExistingWorkbookWriterEngine', () => {
     const worker = new FakeWorker()
     const engine = new ExistingWorkbookWriterEngine({
       enableForTests: true,
-      wasmModuleUrl: 'https://example.test/pkg/preservation_writer.js',
+      wasmModuleUrl: new URL('/pkg/preservation_writer.js', window.location.origin).href,
       createWorker: () => worker as unknown as Worker,
     })
     worker.throwOnPostMessage = new Error('init post failed')
