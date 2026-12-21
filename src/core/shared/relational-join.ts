@@ -3,6 +3,7 @@ import { acceptDatasetView, type SharedDatasetView } from './dataset-view.ts'
 import type { ColumnKind, LogicalKind } from '../types.ts'
 
 export type JoinType = 'inner' | 'left' | 'right' | 'full'
+export type JoinCardinality = 'one-to-one' | 'one-to-many' | 'many-to-one' | 'many-to-many' | 'mixed'
 export type JoinKeyNormalization = 'exact' | 'trim' | 'trim-case-insensitive'
 
 export interface JoinKeyMapping {
@@ -69,6 +70,8 @@ export interface JoinSummary {
   leftRows: number
   rightRows: number
   matchedPairs: number
+  matchedKeyGroups: number
+  cardinality: JoinCardinality
   leftUnmatchedRows: number
   rightUnmatchedRows: number
   missingKeyRowsLeft: number
@@ -417,6 +420,10 @@ function prepareJoin(
   const leftIndex = indexKeys(left, leftKeyIndexes, normalization)
   const rightIndex = indexKeys(right, rightKeyIndexes, normalization)
   let matchedPairs = 0
+  let matchedKeyGroups = 0
+  let oneToManyKeyGroups = 0
+  let manyToOneKeyGroups = 0
+  let manyToManyKeyGroups = 0
   let leftUnmatchedRows = leftIndex.missing.length
   let rightUnmatchedRows = rightIndex.missing.length
   let duplicateKeyGroupsLeft = 0
@@ -434,6 +441,10 @@ function prepareJoin(
       continue
     }
     const pairs = leftRows.length * rightRows.length
+    matchedKeyGroups += 1
+    if (leftRows.length > 1 && rightRows.length > 1) manyToManyKeyGroups += 1
+    else if (leftRows.length > 1) manyToOneKeyGroups += 1
+    else if (rightRows.length > 1) oneToManyKeyGroups += 1
     matchedPairs += pairs
     maxFanOut = Math.max(maxFanOut, pairs)
   }
@@ -456,6 +467,11 @@ function prepareJoin(
       }
     }
   }
+  const cardinality: JoinCardinality = manyToManyKeyGroups > 0 ? 'many-to-many'
+    : oneToManyKeyGroups > 0 && manyToOneKeyGroups > 0 ? 'mixed'
+      : manyToOneKeyGroups > 0 ? 'many-to-one'
+        : oneToManyKeyGroups > 0 ? 'one-to-many'
+          : 'one-to-one'
   const outputRows =
     options.type === 'inner' ? matchedPairs :
     options.type === 'left' ? matchedPairs + leftUnmatchedRows :
@@ -469,6 +485,8 @@ function prepareJoin(
     leftRows: left.view.rowCount,
     rightRows: right.view.rowCount,
     matchedPairs,
+    matchedKeyGroups,
+    cardinality,
     leftUnmatchedRows,
     rightUnmatchedRows,
     missingKeyRowsLeft: leftIndex.missing.length,
