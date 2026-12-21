@@ -83,6 +83,7 @@ function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
   return true
 }
 
+/** Isolated adapter boundary; no production call site is authorized while the release gate is false. */
 export class ExistingWorkbookWriterEngine {
   private readonly enabled: boolean
   private readonly createWorker: () => Worker
