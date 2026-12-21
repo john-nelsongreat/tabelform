@@ -133,11 +133,26 @@ result.benchmarks.forecast = timed(() => {
   const mean = sample.reduce((a, b) => a + b, 0) / sample.length;
   const trailing = sample.slice(-30).reduce((a, b) => a + b, 0) / Math.min(30, sample.length);
   let absolutePercentageError = 0, count = 0;
+  const residuals = [];
   for (let i = 30; i < sample.length; i++) {
     const prediction = sample.slice(i - 30, i).reduce((a, b) => a + b, 0) / 30;
-    if (sample[i] !== 0) { absolutePercentageError += Math.abs((sample[i] - prediction) / sample[i]); count++; }
+    const residual = sample[i] - prediction;
+    residuals.push(residual);
+    if (sample[i] !== 0) { absolutePercentageError += Math.abs(residual / sample[i]); count++; }
   }
-  return { naive: sample.at(-1), trailingMean30: trailing, mean, mape: count ? absolutePercentageError / count : null, interval95: [mean - 1.96, mean + 1.96] };
+  const sortedResiduals = [...residuals].sort((a, b) => a - b);
+  const residualQuantile = p => sortedResiduals[Math.min(sortedResiduals.length - 1, Math.floor((sortedResiduals.length - 1) * p))] ?? 0;
+  return {
+    naive: sample.at(-1),
+    trailingMean30: trailing,
+    mean,
+    mape: count ? absolutePercentageError / count : null,
+    empiricalBacktestInterval95: [
+      trailing + residualQuantile(0.025),
+      trailing + residualQuantile(0.975)
+    ],
+    backtestResidualCount: residuals.length
+  };
 });
 
 result.benchmarks.kmeans = timed(() => {
