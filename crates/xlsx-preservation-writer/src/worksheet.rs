@@ -1088,6 +1088,7 @@ pub(crate) struct WorksheetPatch {
     pub new_xml: Vec<u8>,
     pub old_span: Range<usize>,
     pub replacement_len: usize,
+    pub shared_string_index: Option<u32>,
 }
 
 pub(crate) fn patch_worksheet(
