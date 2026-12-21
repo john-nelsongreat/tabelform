@@ -74,6 +74,44 @@ function renderBatch(recipeId: string, storage: MemoryStorage, engine: ComputeEn
 }
 
 describe('batch recipe replay workspace', () => {
+  it('keeps truncated output names unique and within the project name limit', async () => {
+    const storage = new MemoryStorage()
+    const recipe = makeRecipe({
+      id: 'recipe-batch-ui-long-names',
+      name: 'Trim names',
+      operations: [{ type: 'trim', scope: { kind: 'columns', columns: [{ name: 'name', occurrence: 1 }] } }],
+      sourceColumns: [{ name: 'id', occurrence: 1 }, { name: 'name', occurrence: 1 }],
+    })
+    seedRecipes(storage, [recipe])
+    const repository = createProjectRepository(new IDBFactory())
+    const project = await repository.createProject({ name: 'Long filename outputs' })
+    const fake = makeFakeEngine()
+    renderBatch(recipe.id, storage, fake.engine, repository)
+
+    const sharedPrefix = 'a'.repeat(245)
+    const files = [
+      new File(['id,name\\n4,Ada\\n'], sharedPrefix + 'x.csv', { type: 'text/csv' }),
+      new File(['id,name\\n5,Bob\\n'], sharedPrefix + 'y.csv', { type: 'text/csv' }),
+    ]
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('CSV files to process'), { target: { files } })
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Preflight remaining files' }))
+    await waitFor(() => expect(screen.getAllByText('Compatible').length).toBeGreaterThan(1), { timeout: 10000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Run compatible files' }))
+    await waitFor(() => expect(screen.getAllByText('Complete')).toHaveLength(2), { timeout: 10000 })
+    await waitFor(() => expect(screen.getByLabelText('Destination project')).toBeInTheDocument())
+    fireEvent.change(screen.getByLabelText('Destination project'), { target: { value: project.id } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save 2 successful output(s) to project' }))
+    await waitFor(() => expect(screen.getByText(/Saved all 2 successful output snapshot/)).toBeInTheDocument())
+
+    const datasets = await repository.listDatasets(project.id)
+    const names = datasets.map(dataset => dataset.name)
+    expect(names).toHaveLength(2)
+    expect(new Set(names.map(name => name.toLocaleLowerCase('en-US'))).size).toBe(2)
+    expect(names.every(name => name.length <= 255)).toBe(true)
+  })
+
   it('preflights all files before applying, isolates failures, retries failed files and atomically saves successes', async () => {
     const storage = new MemoryStorage()
     const recipe = makeRecipe({
