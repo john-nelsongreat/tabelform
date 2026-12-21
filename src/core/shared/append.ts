@@ -145,6 +145,10 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
       break
     }
 
+    if (!Array.isArray(source.mappings)) {
+      errors.push(error('invalid-mapping', 'Every source needs an explicit column-mapping list.'))
+      continue
+    }
     const sourceKinds = new Map(view.kinds.map(kind => [kind.columnId, kind]))
     const mapping = new Map<string, string>()
     const mappedTargets = new Set<string>()
@@ -179,6 +183,12 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
     sourcePlans.push({ source, mapping })
   }
 
+  const mappedOutputIds = new Set(sourcePlans.flatMap(({ mapping }) => [...mapping.values()]))
+  for (const column of plan.columns) {
+    if (!mappedOutputIds.has(column.id)) {
+      errors.push(error('missing-column', 'No source column is mapped to output column "' + column.name + '".'))
+    }
+  }
   if (errors.length > 0) return { ok: false, errors }
 
   const rows: string[][] = []
