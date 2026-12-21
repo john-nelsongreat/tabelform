@@ -782,7 +782,7 @@ Compare two dataset versions or files using user-selected key columns or a clear
 ### B8.4 — Implement dataset append/union
 [~] **IN PROGRESS — CORE AND WORKSPACE IMPLEMENTATION**
 
-The schema-mapped CSV append engine, preview/export workspace, lineage and resource guards are implemented on `batch8-4-dataset-append-union`. Focused tests cover reordered/missing columns, type conflicts, empty inputs, duplicate headers, lineage, valid/invalid ISO dates, the worksheet column ceiling and pre-allocation row/cell-budget rejection. Type inference scans each source grid once, and the UI surfaces import warnings. The browser suite covers mapping, preview, lineage, export and conflict resolution. Exact-head CI has not yet been run; inspect and complete the code/test pass before opening the PR.
+The schema-mapped CSV append engine, preview/export workspace, lineage and resource guards are implemented on `batch8-4-dataset-append-union`. Focused tests cover reordered/missing columns, type conflicts, empty inputs, duplicate headers, lineage, valid/invalid ISO dates, the worksheet column ceiling and pre-allocation row/cell-budget rejection. Type inference scans each source grid once, source parsing runs in the dedicated compute Worker with stale-request protection, and the UI surfaces import warnings. The browser suite covers mapping, preview, lineage, export and conflict resolution. Exact-head CI has not yet been run; inspect and complete the code/test pass before opening the PR.
 
 Allow users to append rows from multiple datasets with explicit column mapping, type compatibility checks and missing-column behavior. Preview the resulting schema and row counts. Preserve source lineage for every resulting record where feasible.
 
