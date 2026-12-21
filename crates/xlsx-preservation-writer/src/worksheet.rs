@@ -391,6 +391,7 @@ struct Analyzer {
     target_info: Option<TargetInfo>,
     is_state: Option<u8>,
     saw_worksheet: bool,
+    opaque_depth: usize,
 }
 
 impl Analyzer {
@@ -406,10 +407,28 @@ impl Analyzer {
             target_info: None,
             is_state: None,
             saw_worksheet: false,
+            opaque_depth: 0,
         }
     }
 
     fn handle(&mut self, event: XmlEvent<'_>) -> Result<()> {
+        if self.opaque_depth > 0 {
+            match event {
+                XmlEvent::StartTag { self_closing, .. } => {
+                    if !self_closing {
+                        self.opaque_depth += 1;
+                    }
+                }
+                XmlEvent::EndTag { .. } => {
+                    self.opaque_depth = self.opaque_depth.saturating_sub(1);
+                }
+                XmlEvent::XmlDecl
+                | XmlEvent::Comment
+                | XmlEvent::Text { .. }
+                | XmlEvent::CData { .. } => {}
+            }
+            return Ok(());
+        }
         match event {
             XmlEvent::XmlDecl | XmlEvent::Comment => Ok(()),
             XmlEvent::Text { raw } => {
