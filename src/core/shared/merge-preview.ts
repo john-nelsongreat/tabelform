@@ -141,8 +141,6 @@ interface CommonColumn {
 
 interface PreparedMerge {
   preview: MergePreviewSuccess
-  joinOptions: JoinOptions
-  commonColumns: readonly CommonColumn[]
   leftIndex: KeyIndex
   rightIndex: KeyIndex
   leftKeyIndexes: readonly number[]
@@ -190,20 +188,6 @@ function sourceRow(source: SharedDatasetView, rowIndex: number): number {
 
 function columnKey(name: string, occurrence: number): string {
   return JSON.stringify([name, occurrence]) ?? ''
-}
-
-function kindFor(source: SharedDatasetView, columnId: string): ColumnKind | undefined {
-  return source.view.kinds.find(kind => kind.columnId === columnId)
-}
-
-function combinedKind(id: string, left: ColumnKind, right: ColumnKind): ColumnKind {
-  return {
-    columnId: id,
-    kind: left.kind === right.kind ? left.kind : 'text',
-    source: left.source === right.source ? left.source : 'unspecified',
-    unparsedCount: left.unparsedCount + right.unparsedCount,
-    sampleUnparsed: [],
-  }
 }
 
 function fail(code: MergeError['code'], message: string): MergePreviewFailure {
@@ -484,7 +468,7 @@ function prepareMerge(
     conflictPolicy: options.conflictPolicy,
     unmatchedPolicy: options.unmatchedPolicy,
   }
-  return { preview, joinOptions, commonColumns: common, leftIndex, rightIndex, leftKeyIndexes, rightKeyIndexes }
+  return { preview, leftIndex, rightIndex, leftKeyIndexes, rightKeyIndexes }
 }
 
 export function analyzeMerge(
