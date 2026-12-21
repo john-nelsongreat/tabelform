@@ -191,6 +191,21 @@ describe('B8.4 dataset append/union', () => {
     })
   })
 
+  it('rejects output schemas above the worksheet column limit before row allocation', () => {
+    const columns = Array.from({ length: 16_385 }, (_, index) => column('column-' + index, 'column-' + index))
+    const left = dataset(columns, [])
+    const right = dataset([], [])
+    const plan = columns.map((item) => ({
+      leftColumnId: item.id,
+      rightColumnId: null,
+      outputName: item.name,
+    }))
+    expect(appendDatasets(left, right, { columnPlan: plan })).toMatchObject({
+      ok: false,
+      errors: [expect.objectContaining({ code: 'too-many-columns' })],
+    })
+  })
+
   it('enforces the combined cell budget before building output rows', () => {
     const columns = Array.from({ length: 100 }, (_, index) => column('column-' + index, 'column-' + index))
     const sourceRow = columns.map((_, index) => String(index))
