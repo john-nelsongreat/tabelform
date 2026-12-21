@@ -7,7 +7,7 @@ import { MAX_FILE_BYTES } from '../../core/import/limits'
 import { readFileBytes } from '../../core/import/read-file'
 import { cleaningOperationLog } from '../../core/projects/cleaning-version'
 import type { ProjectImportSettings } from '../../core/projects/model'
-import { preflightRecipeBatch, runRecipeBatch, type BatchFileSource, type BatchOutputEntry, type BatchPreflightEntry } from '../../core/recipes/batch'
+import { preflightRecipeBatch, runRecipeBatch, type BatchFileSource, type BatchPreflightEntry } from '../../core/recipes/batch'
 import type { Recipe } from '../../core/schemas/recipe'
 import type { CompatibilityResult } from '../../core/recipes/compatibility'
 import { nextRevision } from '../../compute/revisions'
@@ -356,7 +356,7 @@ export function BatchReplayPage() {
   }
 
   async function saveSuccessfulToProject() {
-    if (recipe === null || projectStore?.repository === null || selectedProjectId === '') return
+    if (recipe === null || projectStore === null || projectStore.repository === null || selectedProjectId === '') return
     const unsaved = filesRef.current.filter(file => file.status === 'success'
       && file.outputBytes !== undefined && !savedFileIds.includes(file.id))
     if (unsaved.length === 0) return
@@ -364,8 +364,9 @@ export function BatchReplayPage() {
     setSaveMessage(null)
     try {
       const operationLog = cleaningOperationLog(recipe.operations)
+      const usedNames = new Set<string>()
       const items = unsaved.map(file => ({
-        name: uniqueOutputName(file.file.name, new Set<string>()),
+        name: uniqueOutputName(file.file.name, usedNames),
         payload: new Blob([file.outputBytes!], { type: 'text/csv;charset=utf-8' }),
         importSettings: OUTPUT_IMPORT_SETTINGS,
         rowCount: file.rowCount ?? 0,
@@ -437,9 +438,7 @@ export function BatchReplayPage() {
           <h2 className={SECTION_TITLE}>3. Run compatible files</h2>
           <p className={PROSE}>Compatibility preflight is complete. Only compatible files will be transformed. A failure in one file does not discard other successful results.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={BTN_PRIMARY} onClick={() => void runCompatible()} disabled={running}>Run compatible files</button>
-            {failedCount > 0 && <button type="button" className={BTN_SECONDARY} onClick={() => void retryFailed()} disabled={running}>Retry failed files</button>}
-            {phase === 'cancelled' && <button type="button" className={BTN_SECONDARY} onClick={() => void runCompatible()} disabled={running}>Resume compatible files</button>}
+            <button type="button" className={BTN_PRIMARY} onClick={() => void runCompatible()} disabled={running}>{phase === 'cancelled' ? 'Resume compatible files' : 'Run compatible files'}</button>
             {running && <button type="button" className={BTN_SECONDARY} onClick={cancelBatch}>Cancel after current file</button>}
           </div>
           {phase === 'processing' || phase === 'cancelling' ? (
