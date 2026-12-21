@@ -345,6 +345,15 @@ jobs:
             --probe-dir "$EVIDENCE/corpus-probes/a2" \
             --report "$EVIDENCE/corpus-probes/a2/openpyxl-report.json"
 
+      - name: Independently reopen accepted C3 public corpus edits with OpenPyXL
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-corpus-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus-probes/c3" \
+            --report "$EVIDENCE/corpus-probes/c3/openpyxl-report.json"
+
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
           set -euo pipefail
