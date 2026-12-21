@@ -24,7 +24,7 @@ function count(value: number): string {
 }
 
 function keyLabel(values: readonly string[]): string {
-  return values.map((value) => value === '' ? '(blank)' : value).join(' · ')
+  return values.map((value) => value.trim() === '' ? '(blank)' : value).join(' · ')
 }
 
 export function ComparePage() {
