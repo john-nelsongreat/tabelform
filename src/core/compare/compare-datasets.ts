@@ -142,7 +142,7 @@ interface CommonColumn {
 }
 
 function columnKey(column: Column): string {
-  return JSON.stringify([column.name, column.occurrence])
+  return JSON.stringify([column.name, column.occurrence]) ?? ''
 }
 
 function columnSummary(column: Column): ComparisonColumnSummary {
@@ -177,7 +177,7 @@ function buildKeyIndex(
       missing.push(rowIndex)
       continue
     }
-    const key = JSON.stringify(values.map((value) => normalizeKeyPart(value, mode)))
+    const key = JSON.stringify(values.map((value) => normalizeKeyPart(value, mode))) ?? ''
     const indexes = byKey.get(key)
     if (indexes === undefined) byKey.set(key, [rowIndex])
     else indexes.push(rowIndex)
