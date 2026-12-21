@@ -247,7 +247,7 @@ export function ComparePage() {
               <div>
                 <h3 className="text-sm font-semibold text-ink">Removed columns ({count(comparison.counts.removedColumns)})</h3>
                 {comparison.removedColumns.length === 0 ? <p className="mt-1 text-sm text-ink-muted">None</p> : (
-                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.removedColumns.map((column) => <li key={column.name + ':' + column.occurrence}>{columnLabel({ ...column, id: String(index), rawHeader: column.name, synthetic: false })}</li>)}</ul>
+                  <ul className="mt-1 list-disc pl-5 text-sm text-ink">{comparison.removedColumns.map((column) => <li key={column.name + ':' + column.occurrence}>{columnLabel(column)}</li>)}</ul>
                 )}
               </div>
               <div>
