@@ -146,7 +146,11 @@ function inferColumnTypes(dataset: Dataset): AppendColumnType[] {
 
 export function inferAppendColumnTypes(dataset: Dataset): ReadonlyMap<string, AppendColumnType> {
   const types = inferColumnTypes(dataset)
-  return new Map(dataset.columns.map((column, index) => [column.id, types[index] ?? 'unknown']))
+  const result = new Map<string, AppendColumnType>()
+  dataset.columns.forEach((column, index) => {
+    result.set(column.id, types[index] ?? 'unknown')
+  })
+  return result
 }
 
 export function inferAppendColumnType(dataset: Dataset, columnId: string): AppendColumnType {
