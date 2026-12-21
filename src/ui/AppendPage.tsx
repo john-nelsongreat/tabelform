@@ -58,6 +58,21 @@ export function AppendPage() {
     [right],
   )
 
+  const leftPlanUsage = useMemo(() => {
+    const usage = new Map<string, number>()
+    for (const entry of plan) {
+      if (entry.leftColumnId !== null) usage.set(entry.leftColumnId, (usage.get(entry.leftColumnId) ?? 0) + 1)
+    }
+    return usage
+  }, [plan])
+  const rightPlanUsage = useMemo(() => {
+    const usage = new Map<string, number>()
+    for (const entry of plan) {
+      if (entry.rightColumnId !== null) usage.set(entry.rightColumnId, (usage.get(entry.rightColumnId) ?? 0) + 1)
+    }
+    return usage
+  }, [plan])
+
   async function loadFile(side: 'left' | 'right', event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
@@ -197,8 +212,6 @@ export function AppendPage() {
           </p>
           <div className="mt-3 flex flex-col gap-3">
             {plan.map((entry, index) => {
-              const usedLeft = new Set(plan.filter((_, other) => other !== index).map((item) => item.leftColumnId).filter((id): id is string => id !== null))
-              const usedRight = new Set(plan.filter((_, other) => other !== index).map((item) => item.rightColumnId).filter((id): id is string => id !== null))
               const leftType = entry.leftColumnId === null ? null : leftTypes.get(entry.leftColumnId) ?? 'unknown'
               const rightType = entry.rightColumnId === null ? null : rightTypes.get(entry.rightColumnId) ?? 'unknown'
               const conflict = typeConflict(leftType, rightType)
@@ -208,14 +221,14 @@ export function AppendPage() {
                   <label className="flex flex-col gap-1 text-sm">Left input
                     <select className={FIELD} value={entry.leftColumnId ?? ''} onChange={(event) => updatePlan(index, 'leftColumnId', event.target.value === '' ? null : event.target.value)}>
                       <option value="">Not mapped</option>
-                      {leftColumns.map((column) => <option key={column.id} value={column.id} disabled={usedLeft.has(column.id)}>{columnLabel(column)}</option>)}
+                      {leftColumns.map((column) => <option key={column.id} value={column.id} disabled={(leftPlanUsage.get(column.id) ?? 0) > (entry.leftColumnId === column.id ? 1 : 0)}>{columnLabel(column)}</option>)}
                     </select>
                     <span className="text-xs text-ink-muted">Type: {formatType(leftType)}</span>
                   </label>
                   <label className="flex flex-col gap-1 text-sm">Right input
                     <select className={FIELD} value={entry.rightColumnId ?? ''} onChange={(event) => updatePlan(index, 'rightColumnId', event.target.value === '' ? null : event.target.value)}>
                       <option value="">Not mapped</option>
-                      {rightColumns.map((column) => <option key={column.id} value={column.id} disabled={usedRight.has(column.id)}>{columnLabel(column)}</option>)}
+                      {rightColumns.map((column) => <option key={column.id} value={column.id} disabled={(rightPlanUsage.get(column.id) ?? 0) > (entry.rightColumnId === column.id ? 1 : 0)}>{columnLabel(column)}</option>)}
                     </select>
                     <span className="text-xs text-ink-muted">Type: {formatType(rightType)}</span>
                   </label>
