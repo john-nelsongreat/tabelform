@@ -50,7 +50,7 @@ const result = {
 };
 
 result.benchmarks.classification = timed(() => {
-  const numberPattern = /^-?\\d+(?:\\.\\d+)?$/;
+  const numberPattern = /^-?\d+(?:\.\d+)?$/;
   let numericCells = 0;
   for (const row of rows) for (const value of row) if (numberPattern.test(value)) numericCells++;
   return { numericCells };
@@ -111,7 +111,7 @@ result.benchmarks.profile = timed(() => {
       if (value === '') missing++;
       if (value.trim() === '' && value !== '') whitespace++;
       if (/^[=+@]/.test(value)) formulaLike++;
-      if (/^-?\\d+(?:\\.\\d+)?$/.test(value)) numericCount++;
+      if (/^-?\d+(?:\.\d+)?$/.test(value)) numericCount++;
       maxLength = Math.max(maxLength, value.length);
       distinct.add(value);
     }
