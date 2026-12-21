@@ -38,6 +38,8 @@ export function JoinPage() {
   const [right, setRight] = useState<SharedDatasetView | null>(null)
   const [leftSize, setLeftSize] = useState(0)
   const [rightSize, setRightSize] = useState(0)
+  const [leftWarnings, setLeftWarnings] = useState<string[]>([])
+  const [rightWarnings, setRightWarnings] = useState<string[]>([])
   const [keyMappings, setKeyMappings] = useState<JoinKeyMapping[]>([])
   const [keyColumnNames, setKeyColumnNames] = useState<string[]>([])
   const [joinType, setJoinType] = useState<JoinType>('left')
@@ -165,12 +167,15 @@ export function JoinPage() {
       const columns = columnDisplayNames(imported.dataset.columns)
       const columnIds = imported.dataset.columns.map(column => column.id)
       const dataset = sourceView(file.name, 'join-' + side + '-' + file.name, imported.dataset.rows, columns, columnIds)
+      const warningMessages = imported.warnings.map(warning => warning.message)
       if (side === 'left') {
         setLeft(dataset)
         setLeftSize(file.size)
+        setLeftWarnings(warningMessages)
       } else {
         setRight(dataset)
         setRightSize(file.size)
+        setRightWarnings(warningMessages)
       }
     } catch (cause) {
       if (request === requestRef.current) setError(cause instanceof Error ? cause.message : 'The selected CSV file could not be read.')
@@ -291,11 +296,13 @@ export function JoinPage() {
             <span>Left CSV dataset</span>
             <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'left')} disabled={reading} />
             {left !== null && <small>{left.view.provenance.fileName} · {left.view.rowCount.toLocaleString('en-US')} rows</small>}
+            {leftWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
           </label>
           <label className={FIELD}>
             <span>Right CSV dataset</span>
             <input type="file" accept=".csv,text/csv,text/plain" onChange={event => loadFile(event, 'right')} disabled={reading} />
             {right !== null && <small>{right.view.provenance.fileName} · {right.view.rowCount.toLocaleString('en-US')} rows</small>}
+            {rightWarnings.map((warning, index) => <small key={index} role="status">{warning}</small>)}
           </label>
         </div>
         <p className={PROSE_SMALL}>Each source uses Tabelform's existing worker-backed CSV parser and 50 MiB file limit; the two files may total up to 100 MiB. The join core also accepts validated Excel worksheet views, but this first UI pass selects CSV files.</p>
