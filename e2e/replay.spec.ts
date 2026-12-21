@@ -171,7 +171,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(card).toContainText(
       'Trim whitespace (all columns) → Remove duplicates (1 selected column; keep first)',
     )
-    await card.getByRole('link', { name: 'Replay' }).click()
+    await card.getByRole('link', { name: 'Replay', exact: true }).click()
     await expect(page).toHaveURL(/\/replay\//)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Customers cleanup')
 
@@ -301,7 +301,7 @@ test.describe('replay screen at 1440 px', () => {
     await expect(page.getByText(/3 rows imported → 3 rows now; 1 step/)).toBeVisible()
 
     await page.getByRole('link', { name: 'Saved recipes' }).click()
-    await recipeCard(page, 'Cancel recipe').getByRole('link', { name: 'Replay' }).click()
+    await recipeCard(page, 'Cancel recipe').getByRole('link', { name: 'Replay', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cancel recipe')
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
@@ -343,7 +343,7 @@ test.describe('replay screen at 1440 px', () => {
     await addTrimStep(page)
 
     await page.getByRole('link', { name: 'Saved recipes' }).click()
-    await recipeCard(page, 'Replace recipe').getByRole('link', { name: 'Replay' }).click()
+    await recipeCard(page, 'Replace recipe').getByRole('link', { name: 'Replay', exact: true }).click()
 
     // Input method for this upload: Playwright's setInputFiles on the labelled file input.
     await page.getByLabel('Choose a CSV file').setInputFiles( fixture('customers-messy-extra-column.csv'))

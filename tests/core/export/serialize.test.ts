@@ -91,6 +91,12 @@ describe('exportHeaders', () => {
 })
 
 describe('serializeCsv quoting', () => {
+  it('enforces an optional UTF-8 byte ceiling before joining the complete output', () => {
+    const data = dataset(['id', 'name'], [['1', 'Ada']])
+    expect(() => serializeCsv(data, { ...LF, maxBytes: 4 })).toThrow(/remaining batch output byte limit/)
+    expect(serializeCsv(data, { ...LF, maxBytes: 32 })).toBe(['id,name', '1,Ada', ''].join('\n'))
+  })
+
   it('writes comma-delimited records with a chosen terminator after every record', () => {
     const data = dataset(['id', 'name'], [
       ['1', 'Ada'],

@@ -14,6 +14,8 @@ export interface SerializeOptions {
    * because it is resolved during import, so this is always a concrete character.
    */
   delimiter: Delimiter
+  /** Optional UTF-8 byte ceiling checked record-by-record before joining the full output. */
+  maxBytes?: number
 }
 
 export interface SerializeResult {
@@ -92,7 +94,17 @@ export function serializeCsvWithStats(
     headerFields.push(quoteField(result.value, options.delimiter))
   }
 
-  const records = [headerFields.join(options.delimiter)]
+  const records: string[] = []
+  const encoder = new TextEncoder()
+  let serializedBytes = 0
+  const appendRecord = (record: string) => {
+    serializedBytes += encoder.encode(record + terminator).byteLength
+    if (options.maxBytes !== undefined && serializedBytes > options.maxBytes) {
+      throw new RangeError('The serialized CSV would exceed the remaining batch output byte limit.')
+    }
+    records.push(record)
+  }
+  appendRecord(headerFields.join(options.delimiter))
   for (const row of dataset.rows) {
     const fields: string[] = []
     for (const [columnIndex] of dataset.columns.entries()) {
@@ -100,7 +112,7 @@ export function serializeCsvWithStats(
       if (result.changed) mitigatedCount += 1
       fields.push(quoteField(result.value, options.delimiter))
     }
-    records.push(fields.join(options.delimiter))
+    appendRecord(fields.join(options.delimiter))
   }
 
   return { text: records.map((record) => `${record}${terminator}`).join(''), mitigatedCount }

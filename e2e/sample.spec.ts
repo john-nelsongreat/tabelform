@@ -121,7 +121,7 @@ test.describe('sample data at 1440 px', () => {
       .getByRole('listitem')
       .filter({ has: page.getByRole('heading', { level: 2, name: 'Sample cleanup' }) })
     await expect(card).toContainText('2 steps')
-    await card.getByRole('link', { name: 'Replay' }).click()
+    await card.getByRole('link', { name: 'Replay', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sample cleanup')
 
     // Replay stays on its own route and uses its CSV-specific file chooser.
