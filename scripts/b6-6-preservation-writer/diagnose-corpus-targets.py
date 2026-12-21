@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import posixpath
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -89,7 +90,8 @@ def inspect_target(archive: zipfile.ZipFile, sheet_name: str, cell_ref: str) -> 
         return {"sheetPart": None, "diagnosticError": "selected sheet has no internal worksheet relationship"}
     if part not in archive.namelist():
         return {"sheetPart": part, "diagnosticError": "resolved worksheet part is missing"}
-    root = ET.fromstring(archive.read(part))
+    worksheet_xml = archive.read(part)
+    root = ET.fromstring(worksheet_xml)
     dimension_node = root.find(tag("dimension"))
     dimension = dimension_node.attrib.get("ref") if dimension_node is not None else None
     dimension_contains = contains(dimension, cell_ref)
@@ -158,6 +160,9 @@ def inspect_target(archive: zipfile.ZipFile, sheet_name: str, cell_ref: str) -> 
         "targetColumn": target_col,
         "rowPresent": target_row_node is not None,
         "targetCellPresent": target_cell_node is not None,
+        "sheetDataSelfClosing": re.search(rb"<sheetData\b[^>]*/>", worksheet_xml) is not None,
+        "sheetDataAttributes": dict(sheet_data.attrib),
+        "sheetDataHasAttributes": bool(sheet_data.attrib),
         "rowAttributes": dict(target_row_node.attrib) if target_row_node is not None else None,
         "rowOrderUniqueAscending": row_order_valid,
         "rowCount": len(rows),

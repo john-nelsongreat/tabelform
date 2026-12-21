@@ -7,7 +7,31 @@ from raw_record_verify import (
     remove_cell_if_present,
     resolve_entry_name,
     row_present,
+    self_closing_sheet_data_tag,
 )
+
+
+class SelfClosingSheetDataTests(unittest.TestCase):
+    def test_created_row_can_be_removed_and_original_empty_tag_restored(self) -> None:
+        source = b'<worksheet><dimension ref="A1"/><sheetData /></worksheet>'
+        output = (
+            b'<worksheet><dimension ref="A1"/><sheetData>'
+            b'<row r="1"><c r="A1"/></row></sheetData></worksheet>'
+        )
+        original_tag = self_closing_sheet_data_tag(source)
+        self.assertEqual(original_tag, b"<sheetData />")
+        result, found = remove_cell_if_present(
+            output,
+            "A1",
+            remove_empty_row=True,
+            restore_empty_sheet_data=original_tag,
+        )
+        self.assertTrue(found)
+        self.assertEqual(result, source)
+
+    def test_non_self_closing_sheet_data_has_no_restore_tag(self) -> None:
+        source = b"<worksheet><sheetData></sheetData></worksheet>"
+        self.assertIsNone(self_closing_sheet_data_tag(source))
 
 
 class ResolveEntryNameTests(unittest.TestCase):
