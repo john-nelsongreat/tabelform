@@ -659,6 +659,22 @@ fn batch_edits_are_atomic_and_preserve_the_source_and_untouched_records() {
 }
 
 #[test]
+fn batch_edit_checks_input_limit_before_processing_requests() {
+    let source = [0_u8; 2];
+    let limits = Limits {
+        max_input_bytes: 1,
+        ..Limits::default()
+    };
+    let requests: [EditRequest; 0] = [];
+    assert_eq!(
+        edit_workbook_cells(&source, &requests, &limits, &NeverCancelled)
+            .unwrap_err()
+            .code(),
+        ErrorCode::InputTooLarge
+    );
+}
+
+#[test]
 fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
     let source = feature_workbook();
     let duplicate = [
