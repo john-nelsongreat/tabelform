@@ -56,6 +56,7 @@ export interface AppendedDataset {
 
 export type AppendErrorCode =
   | 'too-few-sources'
+  | 'too-many-sources'
   | 'duplicate-source'
   | 'invalid-source'
   | 'invalid-output-schema'
@@ -75,6 +76,7 @@ export type AppendResult =
   | { ok: false; errors: readonly AppendError[] }
 
 // CSV has no Excel worksheet-width ceiling; this is a separate bounded union-service limit.
+const MAX_APPEND_SOURCES = 20
 const MAX_APPEND_COLUMNS = 100_000
 const MAX_KIND_SAMPLES = 10
 
@@ -100,6 +102,9 @@ export function appendDatasets(plan: AppendPlan): AppendResult {
   const errors: AppendError[] = []
   if (!Array.isArray(plan.sources) || plan.sources.length < 2) {
     return { ok: false, errors: [error('too-few-sources', 'Append requires at least two source datasets.')] }
+  }
+  if (plan.sources.length > MAX_APPEND_SOURCES) {
+    return { ok: false, errors: [error('too-many-sources', 'Append supports at most 20 source datasets at once.')] }
   }
   if (!Array.isArray(plan.columns) || plan.columns.length === 0) {
     return { ok: false, errors: [error('invalid-output-schema', 'Define at least one output column.')] }
