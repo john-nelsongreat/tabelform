@@ -1566,13 +1566,8 @@ mod tests {
             "<worksheet xmlns=\"{MAIN_NS}\"><sheetData><row r=\"1\"><c r=\"A1\" s=\"2\"><v>1</v></c><c r=\"B1\"><v>2</v></c></row></sheetData><mergeCells><mergeCell ref=\"A1:B1\"/></mergeCells></worksheet>"
         )
         .into_bytes();
-        let anchor = patch_worksheet(
-            &merged,
-            "A1",
-            &CellValue::Number(3.0),
-            &Limits::default(),
-        )
-        .unwrap();
+        let anchor =
+            patch_worksheet(&merged, "A1", &CellValue::Number(3.0), &Limits::default()).unwrap();
         let anchor_xml = String::from_utf8(anchor.new_xml).unwrap();
         assert!(anchor_xml.contains(r#"<c r="A1" s="2"><v>3</v></c>"#));
         assert!(anchor_xml.contains(r#"<mergeCell ref="A1:B1"/>"#));
