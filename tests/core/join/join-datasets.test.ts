@@ -4,6 +4,7 @@ import type { Column, Dataset } from '../../../src/core/types.ts'
 import {
   analyzeJoin,
   joinDatasets,
+  suggestJoinKeyMappings,
   type JoinOptions,
   type JoinType,
 } from '../../../src/core/join/join-datasets.ts'
@@ -44,6 +45,25 @@ describe('B8.5 relational joins', () => {
     if (!result.ok) throw new Error('Expected a valid join.')
     expect(result.dataset.rows).toEqual(expectedRows)
     expect(result.dataset.columns.map((item) => item.name)).toEqual(['id_left', 'name', 'id_right', 'city'])
+  })
+
+  it('suggests join keys by exact header name and duplicate occurrence', () => {
+    const leftColumns = dataset([
+      column('left-code-1', 'code', 1),
+      column('left-code-2', 'code', 2),
+      column('left-name', 'name'),
+      column('left-blank', '', 1, true),
+    ], [])
+    const rightColumns = dataset([
+      column('right-code-2', 'code', 2),
+      column('right-code-1', 'code', 1),
+      column('right-other', 'other'),
+      column('right-blank', '', 1, true),
+    ], [])
+    expect(suggestJoinKeyMappings(leftColumns, rightColumns)).toEqual([
+      { leftColumnId: 'left-code-1', rightColumnId: 'right-code-1' },
+      { leftColumnId: 'left-code-2', rightColumnId: 'right-code-2' },
+    ])
   })
 
   it('previews unmatched rows, matched pairs and output size before execution', () => {
