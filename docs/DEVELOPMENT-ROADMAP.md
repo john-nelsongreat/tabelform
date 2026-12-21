@@ -755,38 +755,34 @@ Convert findings into actionable suggestions. Every suggestion must state the is
 
 
 ### B8.1 — Implement advanced filtering, sorting and conditional transformations
-[~] **IN PROGRESS — CORE/ENGINE BOUNDARY REVIEW**
+[P] **IMPLEMENTED AND MERGED — AWAITING BATCH OWNER WALKTHROUGH**
 
-**Start record (2026-12-21):** Work branch `batch8-1-advanced-filter-sort-conditional-v2` created from current accepted `main`. Initial source inspection confirms CSV cleaning uses the canonical Zod `Operation` union and `applyOperations` preview/apply pipeline, while Excel uses the independent `ExcelWorksheetOperation` schema and worksheet projection engine. Excel already has a basic single-column conditional value transform, but not the composable row-filter and stable-sort contract required by B8.1. Implementation must preserve both engine boundaries, keep worksheet scope explicit, use type-aware comparisons with deterministic null/locale behavior, guarantee stable multi-key sorting, and preview immutable derived results before explicit application. Arbitrary code evaluation (`eval`/`new Function`) is prohibited. Implementation is underway on the B8.1 branch: CSV and Excel now have typed filter/sort engines with explicit AND/OR filter groups, stable multi-key sorting, conditional transformations, formula-aware Excel previews, and focused tests. Exact-head CI and correction remain required before merge; no completion claim is made by this start record.
+PR #103 merged into main as `23a5e340be72a3f7f6259c7550988b78322399f4`. Exact-head ordinary CI run `50696314569` and XLSX candidate evaluation `50696314549` both passed on head `fb6671270ea160595fd063dca7f853b514317c9a`.
 
-Provide composable filter conditions with explicit AND/OR grouping, type-aware comparisons, null behavior and stable sorting. Define safe handling for large datasets and Excel sheet scope. Do not evaluate arbitrary user code.
-
-**Required verification:** Condition truth-table tests, null/type/locale cases, stable sort tests, large-data tests and UI preview tests.
+CSV and Excel retain independent operation schemas and engines. The implementation provides typed AND/OR filter groups, stable multi-key sorting, conditional transformations, deterministic null/invalid behavior, formula-aware Excel previews and immutable preview-before-apply behavior. Focused tests include a 20,000-row CSV case. Owner verification is deferred to the combined Batch 8 walkthrough; do not mark [x] before explicit owner acceptance.
 
 ### B8.2 — Implement calculated columns and expression evaluation
-[~] **IN PROGRESS — SAFE EXPRESSION ENGINE AND DUAL-ENGINE INTEGRATION**
+[P] **IMPLEMENTED AND MERGED — AWAITING BATCH OWNER WALKTHROUGH**
 
-Design and implementation are underway on `batch8-2-calculated-columns-expressions-v2`, stacked on the current B8.1 branch. CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the worksheet projection engine. Both share only a bounded tokenizer/parser/type-checker/evaluator. The language supports explicit `COL("Header", occurrence)` references, typed conversions, arithmetic, comparisons, boolean/null logic, text/numeric/date functions and row-level error reporting. It has fixed source/token/nesting limits and does not use eval, new Function, property access or arbitrary code execution.
+PR #104 merged into main as `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Exact-head ordinary CI run `50699318210` and XLSX candidate evaluation `50699318237` both passed on head `98e11ba74d296577090f7ebf7c48fbd737915c76`.
 
-Excel formula dependencies are excluded as null by default; cached values are used only by explicit choice with a warning. Derived worksheet columns retain source lineage. This work does not enable or integrate existing-workbook write-back; source workbook bytes remain immutable.
-
-**Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests, deterministic calculations, recipe preflight and UI preview/apply tests. Exact-head CI and correction remain required before merge.
-
-**Required verification:** Parser/type tests, invalid-expression tests, divide-by-zero/null behavior, security tests and deterministic calculation tests.
+CSV calculated columns use the canonical operation pipeline; Excel calculated columns remain in the independent worksheet projection engine. Both share only the bounded tokenizer/parser/type-checker/evaluator. The closed expression language uses explicit `COL("Header", occurrence)` references and has source/token/nesting limits; it does not use `eval`, `new Function`, property access or arbitrary code execution. Preview/apply, recipe preflight, null/date/type handling and Excel formula policies are covered. Source workbook bytes remain unchanged and production write-back is not integrated. Owner verification is deferred to the combined Batch 8 walkthrough.
 
 ### B8.3 — Implement dataset comparison
-[ ] **NOT STARTED**
+[~] **IMPLEMENTATION COMPLETE; EXACT-HEAD E2E CORRECTION AND REBASE REQUIRED**
 
-Compare two dataset versions or files using user-selected key columns or a clearly explained row identity strategy. Report added, removed and changed records, changed columns and structural differences. Handle duplicate keys and ambiguous matching explicitly; do not silently pair incorrect records.
+PR #105 is open on `batch8-3-dataset-comparison-v2`, head `fd579f3e3aee0ce4d066adf142ed4eefd4f73939`. Core/unit tests, typecheck, lint, build, scope/dist guards and dev smoke passed in CI run `50701322372`; the Chromium job failed only at `e2e/projects-keyboard.spec.ts` because the expected final `Show archived` tab stop was absent from the captured sequence (200 other E2E tests passed). A failed-job rerun was requested but its second attempt was cancelled; the failure is not yet cleared.
 
-**Required verification:** Deterministic fixtures for every difference type, duplicate/missing key cases, large-data performance and correct source-row references.
+**Integration blocker:** PR #105 was created from B8.1 merge base `23a5e340be72a3f7f6259c7550988b78322399f4`, before B8.2 merged. Rebase/synchronize it onto current main `872e5d4b6220336b260bf1cbc693fdd4a6607246`, inspect the combined diff, then rerun exact-head CI. Do not merge until the E2E failure is resolved and all required checks pass.
+
+The implementation adds a deterministic core comparison engine and dedicated Compare workspace with explicit single/composite key mapping, duplicate/missing-key ambiguity handling, schema/cell differences, bounded samples and source-row references. No source dataset is mutated.
 
 ### B8.4 — Implement dataset append/union
-[ ] **NOT STARTED**
+[~] **IMPLEMENTATION IN PROGRESS — CORE ENGINE AND CSV PREVIEW WORKSPACE**
 
-Allow users to append rows from multiple datasets with explicit column mapping, type compatibility checks and missing-column behavior. Preview the resulting schema and row counts. Preserve source lineage for every resulting record where feasible.
+Branch `batch8-4-dataset-append-union-v1` is based on current main `872e5d4b6220336b260bf1cbc693fdd4a6607246`. Initial implementation adds a pure append engine over validated `SharedDatasetView` inputs, explicit source-column mapping/exclusion, compatible logical-kind checks, configurable missing-column behavior, the existing 500,000-row ceiling, immutable output rows and per-row source-file/source-row lineage. A CSV multi-file workspace suggests exact-header mappings and previews the resulting schema and rows; Excel SharedDatasetView inputs are supported by the core boundary but are not yet exposed by this first UI pass.
 
-**Required verification:** Column mapping, reordered columns, extra/missing columns, type conflict, empty dataset and lineage tests.
+Focused core tests and Chromium coverage have been added but have **not** been run yet. Remaining work includes code/test inspection, mapping and lineage edge cases, UI integration hardening and exact-head CI. Do not mark implemented or merge until all required checks pass.
 
 ### B8.5 — Implement relational joins
 [ ] **NOT STARTED**
