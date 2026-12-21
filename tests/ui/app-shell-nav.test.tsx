@@ -47,6 +47,7 @@ describe('application shell navigation', () => {
   it('provides one Import action in the Cleaning workspace', () => {
     renderApp('/clean')
     expect(screen.getByRole('button', { name: 'Import' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Append datasets' })).toHaveAttribute('href', '/append')
     expect(screen.queryByRole('link', { name: 'Import CSV' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Import Excel' })).not.toBeInTheDocument()
   })
@@ -81,7 +82,7 @@ describe('application shell navigation', () => {
   })
 
   it('renders exactly one h1 per route with the shell in place', () => {
-    for (const path of ['/', '/import', '/excel', '/clean', '/compare', '/recipes', '/replay/missing', '/no-such-page']) {
+    for (const path of ['/', '/import', '/excel', '/clean', '/append', '/compare', '/recipes', '/replay/missing', '/no-such-page']) {
       const { container, unmount } = renderApp(path)
       expect(container.querySelectorAll('h1')).toHaveLength(1)
       unmount()
