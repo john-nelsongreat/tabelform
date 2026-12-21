@@ -722,6 +722,8 @@ try {
   if (outputDir) {
     await mkdir(outputDir, { recursive: true });
     for (const [id, base64] of Object.entries(pageResult.outputs ?? {})) {
+      // The batch output has its own metadata and is persisted below.
+      if (id === 'batch-multicell') continue;
       const bytes = Buffer.from(base64, 'base64');
       const editRecord = pageResult.edits.find((item) => item.id === id);
       assert.equal(
