@@ -14,6 +14,7 @@ TARGETS = {
     ("Data", "A1"): "batch text replacement",
     ("Data", "B2"): 77.25,
     ("Data", "G2"): "batch text",
+    ("Data", "C3"): "new row text",
     ("Hidden", "A1"): "hidden batch",
 }
 
