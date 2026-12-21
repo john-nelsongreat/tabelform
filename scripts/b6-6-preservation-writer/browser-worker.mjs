@@ -9,6 +9,7 @@ import init, {
   clearCancel,
   inspectWorkbook,
   preserveEditCell,
+  preserveEditCells,
   requestCancel,
   validateWorkbook
 } from '/pkg/preservation_writer.js';
@@ -91,11 +92,42 @@ async function handle(data) {
         workerJsHeapAfter: jsHeap()
       });
     }
+    if (action === 'batch-edit') {
+      const edits = Array.isArray(data.edits) ? data.edits : [];
+      const output = preserveEditCells(
+        input,
+        edits.map((edit) => edit.sheet),
+        edits.map((edit) => edit.cell),
+        edits.map((edit) => edit.valueType),
+        edits.map((edit) => edit.value)
+      );
+      const reopened = inspectWorkbook(output);
+      return baseResponse(data, {
+        ok: true,
+        output,
+        outputBytes: output.byteLength,
+        sourceBytes: input.byteLength,
+        editCount: edits.length,
+        reopened,
+        wasmLinearMemoryBeforeBytes: before,
+        wasmLinearMemoryAfterBytes: memoryBytes(),
+        workerJsHeapAfter: jsHeap()
+      });
+    }
     if (action === 'cancel-edit' || action === 'cancel-inspect') {
       requestCancel();
       try {
         if (action === 'cancel-edit') {
           preserveEditCell(input, data.sheet, data.cell, data.valueType, data.value);
+        } else if (action === 'cancel-batch-edit') {
+          const edits = Array.isArray(data.edits) ? data.edits : [];
+          preserveEditCells(
+            input,
+            edits.map((edit) => edit.sheet),
+            edits.map((edit) => edit.cell),
+            edits.map((edit) => edit.valueType),
+            edits.map((edit) => edit.value)
+          );
         } else {
           inspectWorkbook(input);
         }
