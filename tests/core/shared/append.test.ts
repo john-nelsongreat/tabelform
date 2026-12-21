@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { appendDatasets, type AppendPlan } from '../../../src/core/shared/append.ts'
-import { sharedDatasetViewFromCsv } from '../../../src/core/shared/dataset-view.ts'
+import { sharedDatasetViewFromCsv, sharedDatasetViewFromExcelProjection } from '../../../src/core/shared/dataset-view.ts'
 import type { DatasetView, LogicalKind } from '../../../src/core/types.ts'
 
 function view(
@@ -111,6 +111,62 @@ describe('appendDatasets', () => {
     })
     expect(result.ok).toBe(true)
     if (result.ok) expect(result.dataset.rows).toEqual([['Ada'], ['Grace']])
+  })
+
+
+  test('retains Excel worksheet identity and physical source rows across the union', () => {
+    const excelView: DatasetView = {
+      id: 'workbook-sheet',
+      columns: ['Name'],
+      rows: [['Ada']],
+      kinds: [{ columnId: 'excel-name', kind: 'text', source: 'workbook-format', unparsedCount: 0, sampleUnparsed: [] }],
+      rowCount: 1,
+      provenance: { workspace: 'excel', fileName: 'book.xlsx', revision: 1 },
+    }
+    const excel = sharedDatasetViewFromExcelProjection({
+      view: excelView,
+      workbookId: 'workbook-1',
+      worksheetId: 'sheet-1',
+      worksheetName: 'People',
+      columnOrigins: [{ sheetId: 'sheet-1', row: 1, column: 1 }],
+      rowOrigins: [{ sheetId: 'sheet-1', row: 7 }],
+      cellOrigins: [[{ sheetId: 'sheet-1', row: 7, column: 1 }]],
+    }, {
+      numbers: 'source-lexeme',
+      dates: 'iso-8601-utc',
+      booleans: 'TRUE/FALSE',
+      formulaValues: 'not-present',
+      errorValues: 'blank',
+      emptyCells: 'preserved',
+      trailingEmptyCells: 'omitted-by-reader',
+    })
+    const csv = view('csv', 'people.csv', ['Name'], [['Grace']], ['text'])
+    const result = appendDatasets({
+      sources: [
+        { dataset: excel, mappings: [{ sourceColumnId: 'excel-name', targetColumnId: 'name' }] },
+        { dataset: csv, mappings: [{ sourceColumnId: 'csv-column-0', targetColumnId: 'name' }] },
+      ],
+      columns: [{ id: 'name', name: 'Name', kind: 'text' }],
+      missingColumnPolicy: 'fill-empty',
+    })
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.dataset.rowOrigins[0]).toMatchObject({
+        sourceDatasetId: 'workbook-sheet',
+        sourceFileName: 'book.xlsx',
+        sourceWorkspace: 'excel',
+        sourceRow: 7,
+        workbookId: 'workbook-1',
+        worksheetId: 'sheet-1',
+        worksheetName: 'People',
+      })
+      expect(result.dataset.rowOrigins[1]).toMatchObject({
+        sourceDatasetId: 'csv',
+        sourceWorkspace: 'csv',
+        sourceRow: 1,
+        workbookId: null,
+      })
+    }
   })
 
   test('does not mutate source rows and keeps empty datasets in the source list', () => {
