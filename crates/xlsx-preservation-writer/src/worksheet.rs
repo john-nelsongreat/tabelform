@@ -1031,9 +1031,7 @@ fn is_valid_ncname(name: &str) -> bool {
         return false;
     };
     (first.is_ascii_alphabetic() || first == b'_')
-        && bytes.all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.')
-        })
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
 }
 
 fn is_valid_qname(name: &str) -> bool {
@@ -1118,7 +1116,11 @@ fn extend_namespace_scope(
                 scope.push(prefix.to_owned());
             }
         } else if let Some((prefix, local)) = attr.name.split_once(':') {
-            if !is_valid_qname(&attr.name) || prefix.is_empty() || local.is_empty() || local.contains(':') {
+            if !is_valid_qname(&attr.name)
+                || prefix.is_empty()
+                || local.is_empty()
+                || local.contains(':')
+            {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     format!("malformed namespaced worksheet attribute {:?}", attr.name),
