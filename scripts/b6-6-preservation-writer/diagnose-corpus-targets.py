@@ -185,7 +185,7 @@ def main() -> int:
         "errors": [],
     }
 
-    for target in ("a2", "b2", "c3", "b1"):
+    for target in ("a1", "a2", "b2", "c3", "b1"):
         report_path = Path(args.probe_dir) / target / "report.json"
         report = json.loads(report_path.read_text(encoding="utf-8"))
         target_results = []
