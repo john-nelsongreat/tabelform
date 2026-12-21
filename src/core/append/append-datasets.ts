@@ -130,9 +130,9 @@ function inferColumnTypes(dataset: Dataset): AppendColumnType[] {
       if (value === '') continue
       const summary = summaries[index]!
       summary.presentCount += 1
-      if (!isBooleanValue(value)) summary.allBoolean = false
-      if (!isNumberValue(value)) summary.allNumber = false
-      if (!isIsoDateValue(value)) summary.allDate = false
+      if (summary.allBoolean && !isBooleanValue(value)) summary.allBoolean = false
+      if (summary.allNumber && !isNumberValue(value)) summary.allNumber = false
+      if (summary.allDate && !isIsoDateValue(value)) summary.allDate = false
     }
   }
   return summaries.map((summary) => {
