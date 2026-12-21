@@ -10,6 +10,15 @@ on:
       - "testdata/b6-6-corpus/**"
       - "docs/B6.6-EXISTING-WORKBOOK-PRESERVATION-*.md"
       - ".github/workflows/b6-6-preservation-writer.yml"
+      # Re-run the post-build writer-isolation guard whenever app/build inputs change.
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "index.html"
+      - "public/**"
+      - "tsconfig*.json"
+      - "scripts/check-dist.mjs"
 
 permissions:
   contents: read
@@ -277,6 +286,58 @@ jobs:
             --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
             --output-dir "$EVIDENCE/corpus" \
             --report "$EVIDENCE/corpus-report.json" | tee "$EVIDENCE/corpus-summary.json"
+          python - "$EVIDENCE/corpus-report.json" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          print("Public workbook per-file preserve/refuse outcomes:")
+          for item in report.get("results", []):
+              inspect = item.get("inspect", {}).get("result") or {}
+              edit = item.get("edit", {}).get("result") or {}
+              print(
+                  f"{item.get('id')} | {item.get('outcome', 'failed')} | "
+                  f"inspect={inspect.get('code', 'ok')} | "
+                  f"edit={edit.get('code', 'not-attempted')}"
+              )
+          PY
+
+      - name: Probe alternate ordinary cell targets in public workbooks
+        run: |
+          set -euo pipefail
+          for cell in B2 C3 A2 B1; do
+            safe_cell="$(echo "$cell" | tr '[:upper:]' '[:lower:]')"
+            mkdir -p "$EVIDENCE/corpus-probes/$safe_cell"
+            python scripts/b6-6-preservation-writer/corpus-preserve-or-refuse.py \
+              --writer "$EVIDENCE/bin/tabelform-preservation-writer" \
+              --output-dir "$EVIDENCE/corpus-probes/$safe_cell" \
+              --report "$EVIDENCE/corpus-probes/$safe_cell/report.json" \
+              --edit-cell "$cell" | tee "$EVIDENCE/corpus-probes/$safe_cell/summary.json"
+            python - "$EVIDENCE/corpus-probes/$safe_cell/report.json" "$cell" <<'PY'
+          import json
+          import sys
+
+          with open(sys.argv[1], encoding="utf-8") as handle:
+              report = json.load(handle)
+          print(f"Alternate target {sys.argv[2]} outcomes:")
+          for item in report.get("results", []):
+              edit = item.get("edit", {}).get("result") or {}
+              print(
+                  f"{item.get('id')} | {item.get('outcome', 'failed')} | "
+                  f"edit={edit.get('code', 'not-attempted')}"
+              )
+          PY
+          done
+
+      - name: Independently reopen accepted public corpus edits with OpenPyXL
+        run: |
+          set -euo pipefail
+          python scripts/b6-6-preservation-writer/openpyxl-corpus-verify.py \
+            --manifest testdata/b6-6-corpus/manifest.json \
+            --corpus-dir .cache/b6-6-corpus \
+            --probe-dir "$EVIDENCE/corpus-probes/a2" \
+            --report "$EVIDENCE/corpus-probes/a2/openpyxl-report.json"
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
         run: |
@@ -346,7 +407,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           python -m pip install --disable-pip-version-check openpyxl==3.1.5 Pillow==12.0.0
           node --version | tee "$EVIDENCE/node-version.txt"
           python --version | tee "$EVIDENCE/python-version.txt"
@@ -488,6 +549,15 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Verify isolated writer is absent from production bundle
+        run: |
+          set -euo pipefail
+          if grep -R -n -E "preservation_writer|preserveEditCell|tabelform-preservation-writer" dist; then
+            echo "isolated existing-workbook writer leaked into the production bundle" >&2
+            exit 1
+          fi
+          echo "production dist contains no existing-workbook writer code or bindings"
 
       - name: Scope guard
         run: npm run check:scope
