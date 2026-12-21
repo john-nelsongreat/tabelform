@@ -963,7 +963,13 @@ impl Analyzer {
     }
 
     fn finish(self) -> Result<TargetInfo> {
-        if self.opaque_depth != 0 || self.sheet_data_depth != 0 || !self.sheet_data_seen {
+        if self.opaque_depth != 0
+            || !self.opaque_namespace_stack.is_empty()
+            || !self.namespace_stack.is_empty()
+            || !self.stack.is_empty()
+            || self.sheet_data_depth != 0
+            || !self.sheet_data_seen
+        {
             return err(
                 ErrorCode::UnsupportedWorksheet,
                 "worksheet has no recognized sheetData",
