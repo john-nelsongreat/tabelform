@@ -54,13 +54,13 @@ describe('JoinPage', () => {
         target: { files: [new File([latinBytes], 'latin.csv', { type: 'text/csv' })] },
       })
     })
-    await waitFor(() => expect(screen.getByText('latin.csv · 1 rows')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('latin.csv · 1 row')).toBeInTheDocument())
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Right CSV dataset'), {
         target: { files: [csvFile('right.csv', 'id,other\\n1,R\\n')] },
       })
     })
-    await waitFor(() => expect(screen.getByText('right.csv · 1 rows')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('right.csv · 1 row')).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Analyze join cardinality' }))
     fireEvent.click(screen.getByRole('button', { name: 'Create joined dataset' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: '4. Joined dataset preview' })).toBeInTheDocument())
