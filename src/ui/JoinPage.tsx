@@ -216,7 +216,7 @@ export function JoinPage() {
     setAnalysis(result)
     setJoined(null)
     setDownloadMessage(null)
-    setError(result.ok ? null : result.errors.map(item => item.message).join(' '))
+    setError(null)
   }
 
   function createJoin() {
@@ -309,6 +309,7 @@ export function JoinPage() {
                 <label className={FIELD}><span>Find left key columns</span><input value={leftKeySearch} onChange={event => setLeftKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
                 <label className={FIELD}><span>Find right key columns</span><input value={rightKeySearch} onChange={event => setRightKeySearch(event.currentTarget.value)} placeholder="Search column names" /></label>
               </div>
+              {(left.view.columns.length > KEY_OPTION_LIMIT || right.view.columns.length > KEY_OPTION_LIMIT) && <p className={PROSE_SMALL}>Search to find key columns; at most 500 matching options are listed at once.</p>}
               {keyMappings.map((mapping, index) => (
                 <div key={index} className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
                   <label className={FIELD}>
