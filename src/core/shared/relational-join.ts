@@ -541,7 +541,8 @@ export function executeJoin(
   if (!prepared.canExecute) return { ok: false, errors: prepared.executionBlockers }
   const rows: string[][] = []
   const rowOrigins: JoinedRowOrigin[] = []
-  const matchedRight = new Set<number>()
+  const includeRightUnmatched = options.type === 'right' || options.type === 'full'
+  const matchedRight = includeRightUnmatched ? new Set<number>() : null
 
   const emit = (leftRowIndex: number | null, rightRowIndex: number | null) => {
     const leftRow = leftRowIndex === null ? null : left.view.rows[leftRowIndex]!
@@ -570,7 +571,7 @@ export function executeJoin(
     const matches = item === null ? undefined : prepared.rightIndex.byKey.get(item.key)
     if (matches !== undefined && matches.length > 0) {
       for (const rightRowIndex of matches) {
-        matchedRight.add(rightRowIndex)
+        matchedRight?.add(rightRowIndex)
         emit(leftRowIndex, rightRowIndex)
       }
     } else if (options.type === 'left' || options.type === 'full') {
@@ -578,9 +579,9 @@ export function executeJoin(
     }
   }
 
-  if (options.type === 'right' || options.type === 'full') {
+  if (includeRightUnmatched) {
     for (const [rightRowIndex] of right.view.rows.entries()) {
-      if (!matchedRight.has(rightRowIndex)) emit(null, rightRowIndex)
+      if (!matchedRight?.has(rightRowIndex)) emit(null, rightRowIndex)
     }
   }
 
@@ -602,7 +603,7 @@ export function executeJoin(
     dataset: {
       id: 'join-' + left.view.id + '-' + right.view.id,
       columns: prepared.columns,
-      rows: rows.map(row => [...row]),
+      rows,
       kinds,
       rowCount: rows.length,
       sources: [
