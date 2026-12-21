@@ -190,6 +190,23 @@ describe('merge preview and conflict resolution', () => {
     }
   })
 
+  test('keeps empty raw headers side-specific without rejecting the source', () => {
+    const left = view('left', 'left.csv', ['id', 'Extra 1'], [['1', 'left']], ['identifier', 'text'], [
+      { name: 'id', occurrence: 1 }, { name: '', occurrence: 1 },
+    ])
+    const right = view('right', 'right.csv', ['id', 'Extra 1'], [['1', 'right']], ['identifier', 'text'], [
+      { name: 'id', occurrence: 1 }, { name: '', occurrence: 1 },
+    ])
+    const preview = analyzeMerge(left, right, baseOptions({ conflictPolicy: 'prefer-left' }))
+    expect(preview.ok).toBe(true)
+    if (preview.ok) {
+      expect(preview.columns.filter(column => column.name.startsWith('Extra 1'))).toMatchObject([
+        { name: 'Extra 1_left', sourceSide: 'left' },
+        { name: 'Extra 1_right', sourceSide: 'right' },
+      ])
+    }
+  })
+
   test('treats missing keys as unmatched and never matches blank values', () => {
     const left = view('left', 'left.csv', ['id', 'value'], [['', 'left blank'], ['1', 'matched']], ['identifier', 'text'])
     const right = view('right', 'right.csv', ['id', 'value'], [[' ', 'right blank'], ['1', 'matched']], ['identifier', 'text'])
