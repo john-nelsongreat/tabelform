@@ -416,7 +416,7 @@ jobs:
             --libreoffice-report "$EVIDENCE/libreoffice-corpus-report.json" \
             --script scripts/b6-6-preservation-writer/verify-excel-desktop.ps1 \
             --output-dir "$EVIDENCE/excel-desktop-pack" \
-            --expected-accepted 20 \
+            --expected-accepted 21 \
             | tee "$EVIDENCE/excel-desktop-pack-summary.json"
 
       - name: Confirm committed fixtures and corpus manifest were not mutated
