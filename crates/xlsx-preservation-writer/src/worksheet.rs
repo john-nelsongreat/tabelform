@@ -1025,6 +1025,26 @@ fn parse_row_index(raw: &str) -> Result<u32> {
     Ok(row)
 }
 
+fn is_valid_ncname(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    let Some(first) = bytes.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == b'_')
+        && bytes.all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.')
+        })
+}
+
+fn is_valid_qname(name: &str) -> bool {
+    match name.split_once(':') {
+        Some((prefix, local)) => {
+            is_valid_ncname(prefix) && is_valid_ncname(local) && !local.contains(':')
+        }
+        None => is_valid_ncname(name),
+    }
+}
+
 fn extend_namespace_scope(
     parent: &[String],
     element_name: &str,
@@ -1033,6 +1053,12 @@ fn extend_namespace_scope(
     let mut scope = parent.to_vec();
     let mut used_prefixes = Vec::new();
 
+    if !is_valid_qname(element_name) {
+        return err(
+            ErrorCode::UnsupportedWorksheet,
+            format!("malformed worksheet element QName {element_name:?}"),
+        );
+    }
     if let Some((prefix, local)) = element_name.split_once(':') {
         if prefix.is_empty() || local.is_empty() || local.contains(':') {
             return err(
@@ -1058,7 +1084,7 @@ fn extend_namespace_scope(
             continue;
         }
         if let Some(prefix) = attr.name.strip_prefix("xmlns:") {
-            if prefix.is_empty() || attr.value.is_empty() {
+            if !is_valid_ncname(prefix) || attr.value.is_empty() {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     "worksheet extension namespace declaration is empty",
@@ -1092,7 +1118,7 @@ fn extend_namespace_scope(
                 scope.push(prefix.to_owned());
             }
         } else if let Some((prefix, local)) = attr.name.split_once(':') {
-            if prefix.is_empty() || local.is_empty() || local.contains(':') {
+            if !is_valid_qname(&attr.name) || prefix.is_empty() || local.is_empty() || local.contains(':') {
                 return err(
                     ErrorCode::UnsupportedWorksheet,
                     format!("malformed namespaced worksheet attribute {:?}", attr.name),
@@ -1138,7 +1164,7 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
             }
             name if name.starts_with("xmlns:") => {
                 let prefix = &name["xmlns:".len()..];
-                if prefix.is_empty() || attr.value.is_empty() {
+                if !is_valid_ncname(prefix) || attr.value.is_empty() {
                     return err(
                         ErrorCode::UnsupportedWorksheet,
                         "worksheet contains an empty extension namespace declaration",
@@ -1167,6 +1193,12 @@ fn validate_root_attrs(attrs_raw: &str) -> Result<Vec<String>> {
                 declared_prefixes.push(prefix.to_owned());
             }
             name if name.contains(':') => {
+                if !is_valid_qname(name) {
+                    return err(
+                        ErrorCode::UnsupportedWorksheet,
+                        "malformed namespaced worksheet root attribute QName",
+                    );
+                }
                 let (prefix, _) = name.split_once(':').ok_or_else(|| {
                     PreservationError::new(
                         ErrorCode::UnsupportedWorksheet,
