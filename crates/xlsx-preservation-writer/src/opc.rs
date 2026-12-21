@@ -1089,13 +1089,43 @@ fn element_attributes(
     Ok(None)
 }
 
-fn has_local_element(xml: &[u8], wanted: &str) -> Result<bool> {
+fn has_one_cell_chart_anchor(xml: &[u8]) -> Result<bool> {
     let mut scanner = XmlScanner::new(xml)?;
+    let mut depth = 0usize;
+    let mut one_cell_anchor_depth = None;
     while let Some(event) = scanner.next_event()? {
-        if let XmlEvent::StartTag { name, .. } = event
-            && name.rsplit(':').next() == Some(wanted)
-        {
-            return Ok(true);
+        match event {
+            XmlEvent::StartTag {
+                name,
+                attrs_raw,
+                self_closing,
+                ..
+            } => {
+                let local_name = name.rsplit(':').next().unwrap_or(name);
+                if local_name == "oneCellAnchor" {
+                    one_cell_anchor_depth = Some(depth);
+                } else if one_cell_anchor_depth.is_some() && local_name == "graphicData" {
+                    let attributes = parse_attrs(attrs_raw)?;
+                    if attributes.iter().any(|attribute| {
+                        attribute.name == "uri"
+                            && attribute.value.ends_with("/chart")
+                    }) {
+                        return Ok(true);
+                    }
+                }
+                if !self_closing {
+                    depth += 1;
+                } else if local_name == "oneCellAnchor" {
+                    one_cell_anchor_depth = None;
+                }
+            }
+            XmlEvent::EndTag { .. } => {
+                depth = depth.saturating_sub(1);
+                if one_cell_anchor_depth == Some(depth) {
+                    one_cell_anchor_depth = None;
+                }
+            }
+            _ => {}
         }
     }
     Ok(false)
@@ -1286,8 +1316,8 @@ impl PivotDependencyIndex {
                 let drawing_relationships =
                     relationships_for_part(archive, &drawing_part, limits, cancel)?;
                 let drawing_xml = part_xml(archive, &drawing_part, limits, cancel, "drawing")?;
-                let has_one_cell_anchor = has_local_element(&drawing_xml, "oneCellAnchor")?;
-                if has_one_cell_anchor
+                let has_one_cell_chart_anchor = has_one_cell_chart_anchor(&drawing_xml)?;
+                if has_one_cell_chart_anchor
                     && drawing_relationships
                         .iter()
                         .any(|item| item.rel_type.ends_with("/chart"))
