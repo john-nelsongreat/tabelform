@@ -3,6 +3,7 @@ import {
   BookOpen,
   FolderOpen,
   GitCompareArrows,
+  GitMerge,
   House,
   ListChecks,
   ListPlus,
@@ -20,6 +21,7 @@ import { Link, NavLink, Navigate, Route, Routes, useLocation, useSearchParams } 
 import { CleanPage } from './CleanPage'
 import { ComparePage } from './ComparePage'
 import { AppendPage } from './AppendPage'
+import { JoinPage } from './JoinPage'
 import { CleaningSessionProvider } from './cleaning-session'
 import { ComputeEngineProvider } from './compute/ComputeEngineProvider'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -51,6 +53,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/clean': 'Cleaning - Tabelform',
   '/compare': 'Compare datasets - Tabelform',
   '/append': 'Append datasets - Tabelform',
+  '/join': 'Join datasets - Tabelform',
   '/recipes': 'Recipes - Tabelform',
   '/projects': 'Projects - Tabelform',
 }
@@ -93,6 +96,7 @@ const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end: boolean }[]
   { to: '/clean', label: 'Cleaning', icon: Sparkles, end: false },
   { to: '/compare', label: 'Compare', icon: GitCompareArrows, end: false },
   { to: '/append', label: 'Append', icon: ListPlus, end: false },
+  { to: '/join', label: 'Join', icon: GitMerge, end: false },
   { to: '/recipes', label: 'Recipes', icon: ListChecks, end: false },
   { to: '/projects', label: 'Projects', icon: FolderOpen, end: false },
 ]
@@ -133,6 +137,7 @@ function RoutedContent() {
         <Route path="/clean" element={<CleanPage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/append" element={<AppendPage />} />
+        <Route path="/join" element={<JoinPage />} />
         <Route path="/recipes" element={<RecipesPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<ProjectOverviewPage />} />
