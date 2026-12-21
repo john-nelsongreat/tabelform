@@ -1,6 +1,5 @@
 import {
   analyzeJoin,
-  executeJoin,
   getJoinExecutionBlockers,
   type JoinColumnRename,
   type JoinError,
@@ -146,6 +145,8 @@ interface PreparedMerge {
   commonColumns: readonly CommonColumn[]
   leftIndex: KeyIndex
   rightIndex: KeyIndex
+  leftKeyIndexes: readonly number[]
+  rightKeyIndexes: readonly number[]
 }
 
 const DEFAULT_SAMPLE_LIMIT = 25
@@ -453,7 +454,6 @@ function prepareMerge(
     code: 'conflicting-values',
     message: 'The preview contains conflicting values. Choose Prefer left or Prefer right, or edit the source data before merging.',
   })
-  if (!joinAnalysis.canExecute) blockers.push(...mapJoinErrors(joinAnalysis.executionBlockers))
   blockers.push(...mapJoinErrors(getJoinExecutionBlockers(outputRows, columns.length)))
   const preview: MergePreviewSuccess = {
     ok: true,
@@ -484,7 +484,7 @@ function prepareMerge(
     conflictPolicy: options.conflictPolicy,
     unmatchedPolicy: options.unmatchedPolicy,
   }
-  return { preview, joinOptions, commonColumns: common, leftIndex, rightIndex }
+  return { preview, joinOptions, commonColumns: common, leftIndex, rightIndex, leftKeyIndexes, rightKeyIndexes }
 }
 
 export function analyzeMerge(
@@ -497,6 +497,19 @@ export function analyzeMerge(
   return prepared.preview
 }
 
+function sourceMetadata(source: SharedDatasetView, sourceIndex: 0 | 1): JoinSourceMetadata {
+  return {
+    sourceIndex,
+    datasetId: source.view.id,
+    fileName: source.view.provenance.fileName,
+    workspace: source.view.provenance.workspace,
+    revision: source.view.provenance.revision,
+    workbookId: source.lineage?.workbookId ?? null,
+    worksheetId: source.lineage?.worksheetId ?? null,
+    worksheetName: source.lineage?.worksheetName ?? null,
+  }
+}
+
 export function executeMerge(
   left: SharedDatasetView,
   right: SharedDatasetView,
@@ -507,52 +520,83 @@ export function executeMerge(
   if (!prepared.preview.canApply) {
     return { ok: false, errors: prepared.preview.blockers }
   }
-  const joined = executeJoin(left, right, prepared.joinOptions)
-  if (!joined.ok) return { ok: false, errors: mapJoinErrors(joined.errors) }
 
-  const joinedColumnIndex = (side: 'left' | 'right' | 'key', columnId: string): number =>
-    joined.dataset.columns.findIndex(column => column.sourceSide === side
-      && (side === 'left' ? column.leftColumnId === columnId : side === 'right' ? column.rightColumnId === columnId : column.leftColumnId === columnId))
-
-  const outputIndexes = prepared.preview.columns.map(column => ({
-    column,
-    keyIndex: column.sourceSide === 'key' ? joinedColumnIndex('key', column.leftColumnId ?? '') : -1,
-    leftIndex: column.leftColumnId === null ? -1 : joinedColumnIndex('left', column.leftColumnId),
-    rightIndex: column.rightColumnId === null ? -1 : joinedColumnIndex('right', column.rightColumnId),
-  }))
+  const leftColumnIndex = (columnId: string): number => left.view.kinds.findIndex(kind => kind.columnId === columnId)
+  const rightColumnIndex = (columnId: string): number => right.view.kinds.findIndex(kind => kind.columnId === columnId)
   const rows: string[][] = []
   const rowOrigins: JoinedRowOrigin[] = []
-  for (let rowIndex = 0; rowIndex < joined.dataset.rows.length; rowIndex += 1) {
-    const origin = joined.dataset.rowOrigins[rowIndex]!
-    const hasLeft = origin.left !== null
-    const hasRight = origin.right !== null
-    if (options.unmatchedPolicy === 'matched-only' && !(hasLeft && hasRight)) continue
-    if (options.unmatchedPolicy === 'left-only' && !hasLeft) continue
-    if (options.unmatchedPolicy === 'right-only' && !hasRight) continue
-    const joinedRow = joined.dataset.rows[rowIndex] ?? []
-    const output = outputIndexes.map(({ column, keyIndex, leftIndex, rightIndex }) => {
-      if (column.sourceSide === 'key') return joinedRow[keyIndex] ?? ''
-      const leftValue = leftIndex < 0 ? '' : joinedRow[leftIndex] ?? ''
-      const rightValue = rightIndex < 0 ? '' : joinedRow[rightIndex] ?? ''
+  const emittedRightRows = new Set<number>()
+
+  const emit = (leftRowIndex: number | null, rightRowIndex: number | null) => {
+    const leftRow = leftRowIndex === null ? [] : left.view.rows[leftRowIndex] ?? []
+    const rightRow = rightRowIndex === null ? [] : right.view.rows[rightRowIndex] ?? []
+    const output = prepared.preview.columns.map(column => {
+      const leftIndex = column.leftColumnId === null ? -1 : leftColumnIndex(column.leftColumnId)
+      const rightIndex = column.rightColumnId === null ? -1 : rightColumnIndex(column.rightColumnId)
+      const leftValue = leftIndex < 0 ? '' : leftRow[leftIndex] ?? ''
+      const rightValue = rightIndex < 0 ? '' : rightRow[rightIndex] ?? ''
+      if (column.sourceSide === 'key') return leftRowIndex === null ? rightValue : leftValue
       if (column.sourceSide === 'left') return leftValue
       if (column.sourceSide === 'right') return rightValue
-      if (!hasLeft) return rightValue
-      if (!hasRight) return leftValue
+      if (leftRowIndex === null) return rightValue
+      if (rightRowIndex === null) return leftValue
       if (leftValue === rightValue) return leftValue
       return options.conflictPolicy === 'prefer-right' ? rightValue : leftValue
     })
     rows.push(output)
-    rowOrigins.push({ outputRow: rows.length, left: origin.left, right: origin.right })
+    rowOrigins.push({
+      outputRow: rows.length,
+      left: leftRowIndex === null ? null : { sourceIndex: 0, sourceRow: sourceRow(left, leftRowIndex) },
+      right: rightRowIndex === null ? null : { sourceIndex: 1, sourceRow: sourceRow(right, rightRowIndex) },
+    })
   }
 
-  const kinds: ColumnKind[] = outputIndexes.map(({ column, keyIndex, leftIndex, rightIndex }) => {
-    if (column.sourceSide === 'key' || column.sourceSide === 'left' || column.sourceSide === 'right') {
-      const index = column.sourceSide === 'key' ? keyIndex : column.sourceSide === 'left' ? leftIndex : rightIndex
-      return { ...joined.dataset.kinds[index]!, columnId: column.id }
+  for (let leftRowIndex = 0; leftRowIndex < left.view.rows.length; leftRowIndex += 1) {
+    const leftValues = keyValues(left, leftRowIndex, prepared.leftKeyIndexes)
+    if (leftValues.some(value => value.trim().length === 0)) {
+      if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'left-only') emit(leftRowIndex, null)
+      continue
     }
-    const leftKind = left.view.kinds.find(kind => kind.columnId === column.leftColumnId)!
-    const rightKind = right.view.kinds.find(kind => kind.columnId === column.rightColumnId)!
-    return combinedKind(column.id, leftKind, rightKind)
+    const key = JSON.stringify(leftValues.map(value => normalizePart(value, options.keyNormalization ?? 'exact'))) ?? ''
+    const matchingRightRows = prepared.rightIndex.byKey.get(key) ?? []
+    if (matchingRightRows.length === 1) {
+      const rightRowIndex = matchingRightRows[0]!
+      emittedRightRows.add(rightRowIndex)
+      if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'matched-only' || options.unmatchedPolicy === 'left-only' || options.unmatchedPolicy === 'right-only') emit(leftRowIndex, rightRowIndex)
+    } else if (matchingRightRows.length === 0) {
+      if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'left-only') emit(leftRowIndex, null)
+    }
+  }
+
+  for (let rightRowIndex = 0; rightRowIndex < right.view.rows.length; rightRowIndex += 1) {
+    if (emittedRightRows.has(rightRowIndex)) continue
+    const rightValues = keyValues(right, rightRowIndex, prepared.rightKeyIndexes)
+    if (rightValues.some(value => value.trim().length === 0)) {
+      if (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'right-only') emit(null, rightRowIndex)
+      continue
+    }
+    const key = JSON.stringify(rightValues.map(value => normalizePart(value, options.keyNormalization ?? 'exact'))) ?? ''
+    if ((prepared.leftIndex.byKey.get(key) ?? []).length === 0
+      && (options.unmatchedPolicy === 'include-both' || options.unmatchedPolicy === 'right-only')) {
+      emit(null, rightRowIndex)
+    }
+  }
+
+  const kinds: ColumnKind[] = prepared.preview.columns.map(column => {
+    if (column.sourceSide === 'key' || column.sourceSide === 'both') {
+      const leftKind = left.view.kinds.find(kind => kind.columnId === column.leftColumnId)!
+      const rightKind = right.view.kinds.find(kind => kind.columnId === column.rightColumnId)!
+      return {
+        columnId: column.id,
+        kind: column.kind,
+        source: leftKind.source === rightKind.source ? leftKind.source : 'unspecified',
+        unparsedCount: leftKind.unparsedCount + rightKind.unparsedCount,
+        sampleUnparsed: [],
+      }
+    }
+    const source = column.sourceSide === 'left' ? left : right
+    const sourceId = column.sourceSide === 'left' ? column.leftColumnId : column.rightColumnId
+    return { ...source.view.kinds.find(kind => kind.columnId === sourceId)!, columnId: column.id }
   })
   const dataset: MergedDataset = {
     id: 'merged-' + left.view.id + '-' + right.view.id,
@@ -560,7 +604,7 @@ export function executeMerge(
     rows,
     kinds,
     rowCount: rows.length,
-    sources: joined.dataset.sources,
+    sources: [sourceMetadata(left, 0), sourceMetadata(right, 1)],
     rowOrigins,
   }
   return { ok: true, summary: { ...prepared.preview.summary, outputRows: rows.length }, dataset }
