@@ -56,7 +56,6 @@ function applied(input: Dataset): ApplyOperationsResult {
 
 describe('multi-file recipe batch orchestration', () => {
   it('preflights every file before transformations and isolates import and compatibility failures', async () => {
-    let applyCalls = 0
     const files = [source('good.csv'), source('missing-column.csv'), source('broken.csv')]
     const preflight = await preflightRecipeBatch(recipe, files, async file => imported(file.source), {
       onProgress: () => { /* progress is asserted below */ },
@@ -68,7 +67,6 @@ describe('multi-file recipe batch orchestration', () => {
     expect(preflight.entries.map(entry => entry.status)).toEqual(['compatible', 'blocked', 'import-failed'])
     expect(preflight.entries[1]?.errors.join(' ')).toContain('name')
     expect(preflight.entries[2]?.errors.join(' ')).toContain('Malformed CSV')
-    expect(applyCalls).toBe(0)
   })
 
   it('preserves successful outputs when another compatible file fails during application', async () => {
