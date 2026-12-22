@@ -5,7 +5,7 @@ ExcelPid=8940 MainWindowTitle=apache-poi-headerfootercomplexformats-xlsx.edited 
 Window Hwnd=3343696 Class=XLMAIN Title=apache-poi-headerfootercomplexformats-xlsx.edited - Excel Rect=-8,40,1374,776
 Window Hwnd=394434 Class=XLMAIN Title=apache-poi-headerfootercomplexformats-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
 BringToFront=True Foreground=3343696 MainHwnd=3343696
-MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-excel-main.png
-OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-win-1-XLMAIN.png Title=apache-poi-headerfootercomplexformats-xlsx.source  -  Read-Only - Excel Class=XLMAIN
-ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-screen.png
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-win-1-XLMAIN.png Title=apache-poi-headerfootercomplexformats-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\09-apache-poi-headerfootercomplexformats-xlsx-screen.png
 ForegroundAtEnd=3343696
