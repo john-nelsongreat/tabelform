@@ -5,7 +5,7 @@ ExcelPid=8940 MainWindowTitle=exceljs-shared-string-with-escape-xlsx.edited - Ex
 Window Hwnd=2622874 Class=XLMAIN Title=exceljs-shared-string-with-escape-xlsx.edited - Excel Rect=-8,40,1374,776
 Window Hwnd=394434 Class=XLMAIN Title=exceljs-shared-string-with-escape-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
 BringToFront=True Foreground=2622874 MainHwnd=2622874
-MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-excel-main.png
-OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-win-1-XLMAIN.png Title=exceljs-shared-string-with-escape-xlsx.source  -  Read-Only - Excel Class=XLMAIN
-ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-screen.png
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-win-1-XLMAIN.png Title=exceljs-shared-string-with-escape-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-screen.png
 ForegroundAtEnd=2622874
