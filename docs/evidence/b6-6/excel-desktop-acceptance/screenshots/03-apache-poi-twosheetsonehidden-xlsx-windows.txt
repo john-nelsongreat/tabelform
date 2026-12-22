@@ -5,7 +5,7 @@ ExcelPid=8940 MainWindowTitle=apache-poi-twosheetsonehidden-xlsx.edited - Excel 
 Window Hwnd=394386 Class=XLMAIN Title=apache-poi-twosheetsonehidden-xlsx.edited - Excel Rect=-8,40,1374,776
 Window Hwnd=394434 Class=XLMAIN Title=apache-poi-twosheetsonehidden-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
 BringToFront=True Foreground=394386 MainHwnd=394386
-MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-excel-main.png
-OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-win-1-XLMAIN.png Title=apache-poi-twosheetsonehidden-xlsx.source  -  Read-Only - Excel Class=XLMAIN
-ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-screen.png
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-win-1-XLMAIN.png Title=apache-poi-twosheetsonehidden-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\03-apache-poi-twosheetsonehidden-xlsx-screen.png
 ForegroundAtEnd=394386
