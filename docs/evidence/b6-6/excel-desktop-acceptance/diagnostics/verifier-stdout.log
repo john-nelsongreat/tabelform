@@ -70,4 +70,4 @@
 2026-12-22T00:27:23Z [CONTROLLER] SENT ANSWER: 'Y'
 2026-12-22T00:27:23Z Y
 2026-12-22T00:27:24Z [PASSED] exceljs-shared-string-with-escape-xlsx: 
-2026-12-22T00:27:28Z Excel desktop report: C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\pack\results\excel-desktop-report.json
+2026-12-22T00:27:28Z Excel desktop report: <LOCAL_ACCEPTANCE_WORKSPACE>\pack\results\excel-desktop-report.json
