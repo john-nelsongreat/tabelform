@@ -5,7 +5,7 @@ ExcelPid=8940 MainWindowTitle=openxml-sdk-complex01-xlsx.edited - Excel MainWind
 Window Hwnd=2622826 Class=XLMAIN Title=openxml-sdk-complex01-xlsx.edited - Excel Rect=-8,40,1374,776
 Window Hwnd=394434 Class=XLMAIN Title=openxml-sdk-complex01-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
 BringToFront=True Foreground=2622826 MainHwnd=2622826
-MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-excel-main.png
-OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-win-1-XLMAIN.png Title=openxml-sdk-complex01-xlsx.source  -  Read-Only - Excel Class=XLMAIN
-ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-screen.png
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\16-openxml-sdk-complex01-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\16-openxml-sdk-complex01-xlsx-win-1-XLMAIN.png Title=openxml-sdk-complex01-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\16-openxml-sdk-complex01-xlsx-screen.png
 ForegroundAtEnd=2622826
