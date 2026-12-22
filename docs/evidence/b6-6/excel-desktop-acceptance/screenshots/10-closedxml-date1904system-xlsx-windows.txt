@@ -1,0 +1,11 @@
+﻿Label=10-closedxml-date1904system-xlsx
+TimestampUtc=2026-12-22T00:22:58.1355043Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=closedxml-date1904system-xlsx.edited - Excel MainWindowHandle=4523344
+Window Hwnd=4523344 Class=XLMAIN Title=closedxml-date1904system-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=closedxml-date1904system-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=4523344 MainHwnd=4523344
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\10-closedxml-date1904system-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\10-closedxml-date1904system-xlsx-win-1-XLMAIN.png Title=closedxml-date1904system-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\10-closedxml-date1904system-xlsx-screen.png
+ForegroundAtEnd=4523344

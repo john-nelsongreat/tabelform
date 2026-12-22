@@ -1,0 +1,11 @@
+﻿Label=12-closedxml-commentandbutton-xlsx
+TimestampUtc=2026-12-22T00:23:53.0147297Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=closedxml-commentandbutton-xlsx.edited - Excel MainWindowHandle=2557240
+Window Hwnd=2557240 Class=XLMAIN Title=closedxml-commentandbutton-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=closedxml-commentandbutton-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=2557240 MainHwnd=2557240
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\12-closedxml-commentandbutton-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\12-closedxml-commentandbutton-xlsx-win-1-XLMAIN.png Title=closedxml-commentandbutton-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\12-closedxml-commentandbutton-xlsx-screen.png
+ForegroundAtEnd=2557240

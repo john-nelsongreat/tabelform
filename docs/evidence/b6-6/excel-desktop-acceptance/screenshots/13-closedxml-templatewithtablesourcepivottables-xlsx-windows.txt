@@ -1,0 +1,11 @@
+﻿Label=13-closedxml-templatewithtablesourcepivottables-xlsx
+TimestampUtc=2026-12-22T00:24:25.0229152Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=closedxml-templatewithtablesourcepivottables-xlsx.edited - Excel MainWindowHandle=1115258
+Window Hwnd=1115258 Class=XLMAIN Title=closedxml-templatewithtablesourcepivottables-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=closedxml-templatewithtablesourcepivottables-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=1115258 MainHwnd=1115258
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\13-closedxml-templatewithtablesourcepivottables-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\13-closedxml-templatewithtablesourcepivottables-xlsx-win-1-XLMAIN.png Title=closedxml-templatewithtablesourcepivottables-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\13-closedxml-templatewithtablesourcepivottables-xlsx-screen.png
+ForegroundAtEnd=1115258

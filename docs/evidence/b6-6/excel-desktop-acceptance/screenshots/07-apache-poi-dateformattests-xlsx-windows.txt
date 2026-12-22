@@ -1,0 +1,11 @@
+﻿Label=07-apache-poi-dateformattests-xlsx
+TimestampUtc=2026-12-22T00:21:19.3780957Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-dateformattests-xlsx.edited - Excel MainWindowHandle=656572
+Window Hwnd=656572 Class=XLMAIN Title=apache-poi-dateformattests-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-dateformattests-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=656572 MainHwnd=656572
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\07-apache-poi-dateformattests-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\07-apache-poi-dateformattests-xlsx-win-1-XLMAIN.png Title=apache-poi-dateformattests-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\07-apache-poi-dateformattests-xlsx-screen.png
+ForegroundAtEnd=656572

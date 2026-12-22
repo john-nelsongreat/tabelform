@@ -1,0 +1,11 @@
+﻿Label=04-apache-poi-conditional-formatting-cell-is-xlsx
+TimestampUtc=2026-12-22T00:19:43.4986443Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-conditional-formatting-cell-is-xlsx.edited - Excel MainWindowHandle=590540
+Window Hwnd=590540 Class=XLMAIN Title=apache-poi-conditional-formatting-cell-is-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-conditional-formatting-cell-is-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=590540 MainHwnd=590540
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\04-apache-poi-conditional-formatting-cell-is-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\04-apache-poi-conditional-formatting-cell-is-xlsx-win-1-XLMAIN.png Title=apache-poi-conditional-formatting-cell-is-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\04-apache-poi-conditional-formatting-cell-is-xlsx-screen.png
+ForegroundAtEnd=590540

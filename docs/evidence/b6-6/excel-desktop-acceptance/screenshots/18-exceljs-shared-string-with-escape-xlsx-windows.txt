@@ -1,0 +1,11 @@
+﻿Label=18-exceljs-shared-string-with-escape-xlsx
+TimestampUtc=2026-12-22T00:27:03.1348724Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=exceljs-shared-string-with-escape-xlsx.edited - Excel MainWindowHandle=2622874
+Window Hwnd=2622874 Class=XLMAIN Title=exceljs-shared-string-with-escape-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=exceljs-shared-string-with-escape-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=2622874 MainHwnd=2622874
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-win-1-XLMAIN.png Title=exceljs-shared-string-with-escape-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\18-exceljs-shared-string-with-escape-xlsx-screen.png
+ForegroundAtEnd=2622874
