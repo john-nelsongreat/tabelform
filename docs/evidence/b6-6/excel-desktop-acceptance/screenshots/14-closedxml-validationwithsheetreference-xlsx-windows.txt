@@ -5,7 +5,7 @@ ExcelPid=8940 MainWindowTitle=closedxml-validationwithsheetreference-xlsx.edited
 Window Hwnd=918794 Class=XLMAIN Title=closedxml-validationwithsheetreference-xlsx.edited - Excel Rect=-8,40,1374,776
 Window Hwnd=394434 Class=XLMAIN Title=closedxml-validationwithsheetreference-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
 BringToFront=True Foreground=918794 MainHwnd=918794
-MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-excel-main.png
-OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-win-1-XLMAIN.png Title=closedxml-validationwithsheetreference-xlsx.source  -  Read-Only - Excel Class=XLMAIN
-ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-screen.png
+MainCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-excel-main.png
+OtherCapture=True Path=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-win-1-XLMAIN.png Title=closedxml-validationwithsheetreference-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=<LOCAL_ACCEPTANCE_WORKSPACE>\evidence\screenshots\14-closedxml-validationwithsheetreference-xlsx-screen.png
 ForegroundAtEnd=918794
