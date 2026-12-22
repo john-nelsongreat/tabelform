@@ -1,6 +1,6 @@
 ﻿{
     "auditedAtUtc":  "2026-12-22T00:28:07.9820320Z",
-    "workingDirectory":  "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222",
+    "workingDirectory":  "<LOCAL_ACCEPTANCE_WORKSPACE>",
     "manifestEntries":  18,
     "reportStatus":  "pass",
     "reportPassed":  18,
@@ -16,15 +16,12 @@
     "unicodeSourceTarget":  "Sheet・1!A1",
     "unicodeOutputTarget":  "Sheet・1!A1",
     "unicodeRoundTripTarget":  "Sheet・1!A1",
-    "reportPath":  "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222\\pack\\results\\excel-desktop-report.json",
+    "reportPath":  "<LOCAL_ACCEPTANCE_WORKSPACE>\\pack\\results\\excel-desktop-report.json",
     "reportSha256":  "a5e9c0fce58e90bb7d1f12e80479fdbb833af091a78492f4c6a5d81c176a9856",
     "environment":  {
                         "excelVersion":  "16.0",
                         "excelBuild":  "20625",
-                        "operatingSystem":  "Windows (64-bit) NT 10.00",
-                        "computerName":  "GREAT",
-                        "userName":  "great",
-                        "powershellVersion":  "5.1.26100.10248",
+                        "operatingSystem":  "Windows (64-bit) NT 10.00",                        "powershellVersion":  "5.1.26100.10248",
                         "startedAtUtc":  "2026-12-22T00:18:20.6574307Z"
                     },
     "roundTrips":  [
