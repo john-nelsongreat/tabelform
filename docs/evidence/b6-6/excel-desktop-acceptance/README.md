@@ -264,9 +264,8 @@ acceptance workspace and are listed in the metadata files.
 - Verifier errors: **none**. `error`, `errorType`, and `errorHResult` are null for
   all 18 results.
 - Failed workbooks: **none**.
-- The verifier recorded the local test host's computer name and Windows account
-  name in the report's `environment` block. They are retained exactly as recorded
-  to keep the published report byte-identical to the verified report.
+- The public report omits local computer and account identifiers. The original
+  unredacted verifier report remains in the owner's private local evidence archive.
 
 ## Supporting evidence
 
