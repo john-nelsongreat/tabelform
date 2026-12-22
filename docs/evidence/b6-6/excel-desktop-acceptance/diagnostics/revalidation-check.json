@@ -1,0 +1,18 @@
+﻿{
+    "checkedAtUtc":  "2026-12-22T10:24:22.4419675Z",
+    "workbooks":  18,
+    "sources":  18,
+    "outputs":  18,
+    "roundtrips":  18,
+    "status":  "pass",
+    "passed":  18,
+    "failed":  0,
+    "ownerAccepted":  18,
+    "unicodeSheet":  "Sheet・1",
+    "unicodeCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+30FB U+0031",
+    "integrityErrors":  [
+
+                        ],
+    "reportPath":  "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222\\pack\\results\\excel-desktop-report.json",
+    "reportSha256":  "a5e9c0fce58e90bb7d1f12e80479fdbb833af091a78492f4c6a5d81c176a9856"
+}

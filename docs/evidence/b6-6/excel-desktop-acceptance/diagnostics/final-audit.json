@@ -1,0 +1,176 @@
+﻿{
+    "auditedAtUtc":  "2026-12-22T00:28:07.9820320Z",
+    "workingDirectory":  "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222",
+    "manifestEntries":  18,
+    "reportStatus":  "pass",
+    "reportPassed":  18,
+    "reportFailed":  0,
+    "ownerAccepted":  18,
+    "roundTripFiles":  18,
+    "screenshotPngCount":  58,
+    "captureMetadataFiles":  18,
+    "warningWindowMatches":  0,
+    "integrityErrors":  [
+
+                        ],
+    "unicodeSourceTarget":  "Sheet・1!A1",
+    "unicodeOutputTarget":  "Sheet・1!A1",
+    "unicodeRoundTripTarget":  "Sheet・1!A1",
+    "reportPath":  "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222\\pack\\results\\excel-desktop-report.json",
+    "reportSha256":  "a5e9c0fce58e90bb7d1f12e80479fdbb833af091a78492f4c6a5d81c176a9856",
+    "environment":  {
+                        "excelVersion":  "16.0",
+                        "excelBuild":  "20625",
+                        "operatingSystem":  "Windows (64-bit) NT 10.00",
+                        "computerName":  "GREAT",
+                        "userName":  "great",
+                        "powershellVersion":  "5.1.26100.10248",
+                        "startedAtUtc":  "2026-12-22T00:18:20.6574307Z"
+                    },
+    "roundTrips":  [
+                       {
+                           "id":  "apache-poi-unicodesheetname-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet・1!A1",
+                           "roundTripSha256":  "8fdda9974583c340b992d6f2616cc70e128234e6b73b56dfb68ff6517fd3e7a5",
+                           "sheets":  "Sheet・1:-1"
+                       },
+                       {
+                           "id":  "apache-poi-customxmlmappings-inverse-order-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Foglio1!A1",
+                           "roundTripSha256":  "764955be07497b57f19952405ac022f920066fc65fd971ecc1a1acfdacfd70bc",
+                           "sheets":  "Foglio1:-1 | Foglio2:-1 | Foglio3:-1"
+                       },
+                       {
+                           "id":  "apache-poi-twosheetsonehidden-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet2!A1",
+                           "roundTripSha256":  "30c652080a61056dfc5ace4d807e2ae6769ad394e773740765776f6569514d2a",
+                           "sheets":  "Sheet1:0 | Sheet2:-1"
+                       },
+                       {
+                           "id":  "apache-poi-conditional-formatting-cell-is-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "_TGK_HIDDEN!A1",
+                           "roundTripSha256":  "c9308f0addc0fb02bfb26263ad5d83891244dd4fcfbb9557a6f180f03c0714a8",
+                           "sheets":  "_TGK_HIDDEN:-1 | Sheet1:-1"
+                       },
+                       {
+                           "id":  "apache-poi-themes-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "8bed55c7a9005ddb0bbeafb33565f13772e74e14521f05ddacbaf973d1967888",
+                           "sheets":  "Sheet1:-1"
+                       },
+                       {
+                           "id":  "apache-poi-charttitle-notitle-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "7a5e6b922d0b001b189e9c2b0192867c81230c9142c6523195255ae18ae22e62",
+                           "sheets":  "Sheet1:-1"
+                       },
+                       {
+                           "id":  "apache-poi-dateformattests-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Flags!A1",
+                           "roundTripSha256":  "a431202afd48e98827b0d91248b662acb479a4dd9adc1c25ad6276ec642faffc",
+                           "sheets":  "Flags:-1 | Tests:-1"
+                       },
+                       {
+                           "id":  "apache-poi-sharedhyperlink-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Hoja1!A1",
+                           "roundTripSha256":  "3d2957ca8c45f23aa8903a3813ad5689e6e6ab424230e0c038a09ad8b7633756",
+                           "sheets":  "Hoja1:-1"
+                       },
+                       {
+                           "id":  "apache-poi-headerfootercomplexformats-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "db658b58ed5843a9f07777d71552799ce76d301b25fc1c275ddd65f31791c94e",
+                           "sheets":  "Sheet1:-1 | Sheet2:-1 | Sheet3:-1"
+                       },
+                       {
+                           "id":  "closedxml-date1904system-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "DateSystems!A1",
+                           "roundTripSha256":  "21cd09004bef33afdafd4296f5ca8c99af8ac2be1d3cdd9461b122b26d1c7171",
+                           "sheets":  "DateSystems:-1"
+                       },
+                       {
+                           "id":  "closedxml-excelproducedworkbookwithimages-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "39774ca93cd1b2bb929215f5e531ed6e94d529064474ae98481cb5ddad929105",
+                           "sheets":  "Sheet1:-1"
+                       },
+                       {
+                           "id":  "closedxml-commentandbutton-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "3df29586c94b9caa6a1089f1e709714932a2d1a516bf6e757b314ee1c0b41028",
+                           "sheets":  "Sheet1:-1"
+                       },
+                       {
+                           "id":  "closedxml-templatewithtablesourcepivottables-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Input!A1",
+                           "roundTripSha256":  "c1434b5201f62bee51e4bdecf1266af5ac4a1d0be2ffae181bf36a6a915d80bc",
+                           "sheets":  "Input:-1 | Final liability:-1 | Liability Detail:-1 | LiabilityChanges:-1 | LiabilityOutput:-1 | SchemeIncreases:-1 | StressedLiabilityPivot:-1 | StressedLiabilities:-1 | BondsOverview:-1 | AssetsDetail:-1 | AssetRandsPerPoint:-1 | StressedAssetsPivot:-1 | StressedAssets:-1 | HedgeSummary:-1 | HedgeResults:-1 | PerSchemeRequiredBonds:-1 | Hedge detail - Nominal:-1 | Hedge detail - ILB:-1 | StressedHedgesPvt:-1 | StressedHedges:-1 | ShockedCurvePivot:-1 | GeneratedYieldCurveEntries:-1 | StressedYieldCurvePivot:-1 | StressedYieldCurvesFull:-1 | StressedYieldCurveEntries:-1 | HedgingBonds:-1 | Portfolios:-1 | Checks:-1"
+                       },
+                       {
+                           "id":  "closedxml-validationwithsheetreference-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "UI Sheet!A1",
+                           "roundTripSha256":  "4f490da2004a63cee8a184d3c989a65986913b1ff278fedb9866ef31a447e601",
+                           "sheets":  "UI Sheet:-1 | ValuesSheet:-1"
+                       },
+                       {
+                           "id":  "closedxml-loadsheetswithcommas-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1, Sheet3!A1",
+                           "roundTripSha256":  "be49597e1d2f0c0fb4b154049a90630e12af1f94634069803f19c38813ddb85e",
+                           "sheets":  "Sheet1, Sheet3:-1 | Sheet2:-1"
+                       },
+                       {
+                           "id":  "openxml-sdk-complex01-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "89af708d847474b9260c6da73cfb14e56d908e9c5ba440207fab3c65110d44d7",
+                           "sheets":  "Sheet1:-1 | Sheet2:-1"
+                       },
+                       {
+                           "id":  "exceljs-many-columns-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "0dd6b75ffa36b00f91f0e435b657fae4cf409ba59f74c1240e40106a3b26d9f2",
+                           "sheets":  "Sheet1:-1"
+                       },
+                       {
+                           "id":  "exceljs-shared-string-with-escape-xlsx",
+                           "status":  "passed",
+                           "ownerVisualReview":  "accepted",
+                           "target":  "Sheet1!A1",
+                           "roundTripSha256":  "2b7ff1c420a4b78d9b183767fc35c64b868031c64dbba56f21e11807e9291afb",
+                           "sheets":  "Sheet1:-1"
+                       }
+                   ]
+}

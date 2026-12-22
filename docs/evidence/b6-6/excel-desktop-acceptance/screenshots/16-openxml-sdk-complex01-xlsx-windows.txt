@@ -1,0 +1,11 @@
+﻿Label=16-openxml-sdk-complex01-xlsx
+TimestampUtc=2026-12-22T00:25:55.4798966Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=openxml-sdk-complex01-xlsx.edited - Excel MainWindowHandle=2622826
+Window Hwnd=2622826 Class=XLMAIN Title=openxml-sdk-complex01-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=openxml-sdk-complex01-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=2622826 MainHwnd=2622826
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-win-1-XLMAIN.png Title=openxml-sdk-complex01-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\16-openxml-sdk-complex01-xlsx-screen.png
+ForegroundAtEnd=2622826

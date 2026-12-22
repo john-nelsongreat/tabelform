@@ -1,0 +1,23 @@
+{
+  "alive": false,
+  "startedAt": 1797898691.6036959,
+  "startedAtUtc": "2026-12-22T00:18:11Z",
+  "endedAt": 1797899248.1429589,
+  "lastOutputAt": 1797899248.0286245,
+  "exitCode": 0,
+  "cwd": "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222\\pack",
+  "command": [
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "-NoProfile",
+    "-Command",
+    "Set-ExecutionPolicy -Scope Process Bypass; .\\verify-excel-desktop.ps1 -PackDirectory . -Interactive"
+  ],
+  "documentedCommand": [
+    "Set-ExecutionPolicy -Scope Process Bypass",
+    ".\\verify-excel-desktop.ps1 -PackDirectory . -Interactive"
+  ],
+  "answersSent": 18,
+  "childPid": 3896,
+  "lastAnswerAt": 1797899243.2830863,
+  "endedAtUtc": "2026-12-22T00:27:28Z"
+}

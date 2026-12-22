@@ -1,0 +1,463 @@
+{
+  "title": "Tabelform B6.6 Microsoft Excel desktop revalidation pack",
+  "createdFrom": {
+    "corpusManifest": "testdata/b6-6-corpus/manifest.json",
+    "acceptedA1Candidates": 18,
+    "openpyxlVersion": "3.1.5",
+    "libreOfficeVersion": "LibreOffice 24.2.7.2 420(Build:2)",
+    "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache sources, pivot outputs, Excel table header rows, or unverified one-cell chart anchors are refused until their dependent workbook metadata is safely updated and independently verified."
+  },
+  "expectedValue": "Tabelform corpus preserve probe",
+  "workbooks": [
+    {
+      "id": "apache-poi-unicodesheetname-xlsx",
+      "sourceFile": "source/apache-poi-unicodesheetname-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-unicodesheetname-xlsx.edited.xlsx",
+      "sourceSha256": "2d7414dd71e5b3e33602c19ad454f072771ea164d7477a3b3b4cddf6c622dc67",
+      "outputSha256": "5de431c9ce992b95725d038bf236a5282d9d2a4bdb83062481f3e6a1a3c3e4ea",
+      "sourceBytes": 8924,
+      "outputBytes": 9864,
+      "sheet": "Sheet・1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/unicodeSheetName.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-customxmlmappings-inverse-order-xlsx",
+      "sourceFile": "source/apache-poi-customxmlmappings-inverse-order-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-customxmlmappings-inverse-order-xlsx.edited.xlsx",
+      "sourceSha256": "acbba8c672a3977e24813f017c276986d06909760835a5a3a12899e2a8816c87",
+      "outputSha256": "1da69201198ddda3d624814bc45faf17437116dcfec3c52fc48006227c0e8c61",
+      "sourceBytes": 9915,
+      "outputBytes": 11118,
+      "sheet": "Foglio1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/CustomXmlMappings-inverse-order.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-twosheetsonehidden-xlsx",
+      "sourceFile": "source/apache-poi-twosheetsonehidden-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-twosheetsonehidden-xlsx.edited.xlsx",
+      "sourceSha256": "3e9749837cac5a19a7628d7e60c1a1c6d0ff7657f27fa7904b217b96e0dc534f",
+      "outputSha256": "f23134f2e22a5ccd6744236caeb96787fd19b3d1f2364d3f9483ad46ded9c3f2",
+      "sourceBytes": 7962,
+      "outputBytes": 8340,
+      "sheet": "Sheet2",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/TwoSheetsOneHidden.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-conditional-formatting-cell-is-xlsx",
+      "sourceFile": "source/apache-poi-conditional-formatting-cell-is-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-conditional-formatting-cell-is-xlsx.edited.xlsx",
+      "sourceSha256": "7deed8f22cb3cf45733a94b975950b49f6ab89e37e891e62f0be8a0b07d9bc26",
+      "outputSha256": "e744e227d6af41620c1b3fcbcc13a5fbda40b69189d1e8a968cb729ef6c96d14",
+      "sourceBytes": 68571,
+      "outputBytes": 69238,
+      "sheet": "_TGK_HIDDEN",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/conditional_formatting_cell_is.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-themes-xlsx",
+      "sourceFile": "source/apache-poi-themes-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-themes-xlsx.edited.xlsx",
+      "sourceSha256": "675234ce15443e36e8bb41869cfc700143b1ac7152ebb7531fc49a92789b3be4",
+      "outputSha256": "6efc84d6de94be1317d64c56646de43ee0dcc2d066918790df5335095f2094a6",
+      "sourceBytes": 9506,
+      "outputBytes": 10984,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/Themes.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-charttitle-notitle-xlsx",
+      "sourceFile": "source/apache-poi-charttitle-notitle-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-charttitle-notitle-xlsx.edited.xlsx",
+      "sourceSha256": "9be4f74eea0dcbb802473be420f0e0ce0c45a47deec398d71c7411483a4ddf70",
+      "outputSha256": "07a1d904329c0b524a7be554f4f88900617a2d489586b24ba79c76ee8fce29cc",
+      "sourceBytes": 12623,
+      "outputBytes": 13308,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/chartTitle_noTitle.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-dateformattests-xlsx",
+      "sourceFile": "source/apache-poi-dateformattests-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-dateformattests-xlsx.edited.xlsx",
+      "sourceSha256": "16445dc0deba00671ee4315015a970d415ce9886da59c974532d946e99276c66",
+      "outputSha256": "6ede828b523714499ad1fdb29ae91402edba90f9fa4da24a4bdc8bf40384e5d2",
+      "sourceBytes": 12394,
+      "outputBytes": 16244,
+      "sheet": "Flags",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/DateFormatTests.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-sharedhyperlink-xlsx",
+      "sourceFile": "source/apache-poi-sharedhyperlink-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-sharedhyperlink-xlsx.edited.xlsx",
+      "sourceSha256": "91329edc5d293926c0294b6443449d90b3ac9d53a174c2f5c4d9e59ecea8fc73",
+      "outputSha256": "cca4f8c1e20e3ee35445c8ab7bb042dfce8b035078246eb25918f1b8294a6ace",
+      "sourceBytes": 9080,
+      "outputBytes": 10140,
+      "sheet": "Hoja1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/sharedhyperlink.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "apache-poi-headerfootercomplexformats-xlsx",
+      "sourceFile": "source/apache-poi-headerfootercomplexformats-xlsx.source.xlsx",
+      "outputFile": "output/apache-poi-headerfootercomplexformats-xlsx.edited.xlsx",
+      "sourceSha256": "70828c7e2e8b0068410009e7ab5054e475d1195ad6c6f4303e03732ab8f7ca9c",
+      "outputSha256": "41759121c06c710c59e00caa0d96b9d7fedb2a4c4f598c1778f19d6efc79ebd2",
+      "sourceBytes": 9543,
+      "outputBytes": 10191,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": false,
+      "license": "Apache-2.0",
+      "repository": "apache/poi",
+      "commit": "70a44cb720ea076ecca8b3f92f8cb69db7ed8138",
+      "upstreamPath": "test-data/spreadsheet/HeaderFooterComplexFormats.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-date1904system-xlsx",
+      "sourceFile": "source/closedxml-date1904system-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-date1904system-xlsx.edited.xlsx",
+      "sourceSha256": "62c0a393a0030c2285b6b5c0d7cfcd0f503413f1bcc9d10253be48d902934531",
+      "outputSha256": "d2396ea1aa42cb3d85b6b2433cb1ae7a197d33f89daca01a2156fc63e4852ccc",
+      "sourceBytes": 9731,
+      "outputBytes": 10464,
+      "sheet": "DateSystems",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/Date1904System.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-excelproducedworkbookwithimages-xlsx",
+      "sourceFile": "source/closedxml-excelproducedworkbookwithimages-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-excelproducedworkbookwithimages-xlsx.edited.xlsx",
+      "sourceSha256": "ba0ec247ce91891bc120d42768403e17b8c9868b33944dc818bfb2b5e2087133",
+      "outputSha256": "ad0a4bd797422f4c535cafc414ff8fde803fa709ea786e6d37e66d8631abf801",
+      "sourceBytes": 153686,
+      "outputBytes": 154100,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": false,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/ExcelProducedWorkbookWithImages.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-commentandbutton-xlsx",
+      "sourceFile": "source/closedxml-commentandbutton-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-commentandbutton-xlsx.edited.xlsx",
+      "sourceSha256": "dd5e82d00baae1a57444a94598599890cf6947da3be7638edb6d30b7b5010191",
+      "outputSha256": "6c7afc650d6e8b68071993b726bea2757c117e5a4dfb821eb0e17939ea91c06a",
+      "sourceBytes": 11802,
+      "outputBytes": 12858,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": false,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/CommentAndButton.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-templatewithtablesourcepivottables-xlsx",
+      "sourceFile": "source/closedxml-templatewithtablesourcepivottables-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-templatewithtablesourcepivottables-xlsx.edited.xlsx",
+      "sourceSha256": "c61200baa55082139a1c9e5ccc159c100b708cd2bc5d5d1c2157fc018d629eaf",
+      "outputSha256": "221a16b0ddd95452eae7714c2c0027a3521006de03a3532475885704f01fdc2d",
+      "sourceBytes": 235954,
+      "outputBytes": 240359,
+      "sheet": "Input",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/TemplateWithTableSourcePivotTables.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-validationwithsheetreference-xlsx",
+      "sourceFile": "source/closedxml-validationwithsheetreference-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-validationwithsheetreference-xlsx.edited.xlsx",
+      "sourceSha256": "08f451ea8947b8ef39b725cbdec79675a05cbb7076f9d713212100e559cd5c56",
+      "outputSha256": "e5265aeef98898e2312cd86c75c5afccf6e57f645e877be297dced288a21847c",
+      "sourceBytes": 9623,
+      "outputBytes": 11186,
+      "sheet": "UI Sheet",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/ValidationWithSheetReference.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "closedxml-loadsheetswithcommas-xlsx",
+      "sourceFile": "source/closedxml-loadsheetswithcommas-xlsx.source.xlsx",
+      "outputFile": "output/closedxml-loadsheetswithcommas-xlsx.edited.xlsx",
+      "sourceSha256": "9dec00d3bc88db33ec0ebaff1caee726904da68018f711789b3244b91754d7d6",
+      "outputSha256": "6ba018d4012eae6210524c32ed78c323be71e12eaa32ae6ab42d93ce1fb7f869",
+      "sourceBytes": 9483,
+      "outputBytes": 9909,
+      "sheet": "Sheet1, Sheet3",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": false,
+      "license": "MIT",
+      "repository": "ClosedXML/ClosedXML",
+      "commit": "1579966f6a1ac18e98a5da98fe6dea7cd2e06d81",
+      "upstreamPath": "ClosedXML.Tests/Resource/TryToLoad/LoadSheetsWithCommas.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "openxml-sdk-complex01-xlsx",
+      "sourceFile": "source/openxml-sdk-complex01-xlsx.source.xlsx",
+      "outputFile": "output/openxml-sdk-complex01-xlsx.edited.xlsx",
+      "sourceSha256": "86e256876dc2b6f4ed15cc0ffaafb4c5161b46294a19f2fe47fd6e5974906190",
+      "outputSha256": "fd239bd4812bb68fc9ff6997b245e46c98ab9ef35ad34523537a259d1bcf22e8",
+      "sourceBytes": 116672,
+      "outputBytes": 118349,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "dotnet/Open-XML-SDK",
+      "commit": "22db1ac1ac3ca99cacaf34218cd482820c13c549",
+      "upstreamPath": "test/DocumentFormat.OpenXml.Tests.Assets/assets/TestFiles/Complex01.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "exceljs-many-columns-xlsx",
+      "sourceFile": "source/exceljs-many-columns-xlsx.source.xlsx",
+      "outputFile": "output/exceljs-many-columns-xlsx.edited.xlsx",
+      "sourceSha256": "265f9f6afe084ef09d77affab1924a0c98f96712a19d887b8ba2c0b1c4310af0",
+      "outputSha256": "0c76e0d5568aac2ae23150bead6f907184bac006dbe57d4a6b0eebbc4e727c7c",
+      "sourceBytes": 8885,
+      "outputBytes": 10607,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "upstreamPath": "spec/integration/data/many-columns.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    },
+    {
+      "id": "exceljs-shared-string-with-escape-xlsx",
+      "sourceFile": "source/exceljs-shared-string-with-escape-xlsx.source.xlsx",
+      "outputFile": "output/exceljs-shared-string-with-escape-xlsx.edited.xlsx",
+      "sourceSha256": "eb3784518d5bed91355e8c77fa72c4395a66f6a62945ff1b2b41993b329a3b70",
+      "outputSha256": "d11b49f07a5029b74f484e0148f8aa00fcec4a2946fd4e9f547aa1b2c3faa949",
+      "sourceBytes": 8509,
+      "outputBytes": 9141,
+      "sheet": "Sheet1",
+      "cell": "A1",
+      "expectedValue": "Tabelform corpus preserve probe",
+      "sourceTargetCellPresent": true,
+      "license": "MIT",
+      "repository": "exceljs/exceljs",
+      "commit": "5bed18b45e824f409b08456b59b87430ded023ab",
+      "upstreamPath": "spec/integration/data/shared_string_with_escape.xlsx",
+      "openpyxl": {
+        "version": "3.1.5",
+        "status": "verified"
+      },
+      "libreOffice": {
+        "version": "LibreOffice 24.2.7.2 420(Build:2)",
+        "status": "verified"
+      }
+    }
+  ]
+}

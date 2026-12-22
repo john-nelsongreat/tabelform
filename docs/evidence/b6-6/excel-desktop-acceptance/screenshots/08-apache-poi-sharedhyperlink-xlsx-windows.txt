@@ -1,0 +1,11 @@
+﻿Label=08-apache-poi-sharedhyperlink-xlsx
+TimestampUtc=2026-12-22T00:22:05.6186726Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-sharedhyperlink-xlsx.edited - Excel MainWindowHandle=1115182
+Window Hwnd=1115182 Class=XLMAIN Title=apache-poi-sharedhyperlink-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-sharedhyperlink-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=1115182 MainHwnd=1115182
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\08-apache-poi-sharedhyperlink-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\08-apache-poi-sharedhyperlink-xlsx-win-1-XLMAIN.png Title=apache-poi-sharedhyperlink-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\08-apache-poi-sharedhyperlink-xlsx-screen.png
+ForegroundAtEnd=1115182

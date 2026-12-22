@@ -1,0 +1,11 @@
+﻿Label=01-apache-poi-unicodesheetname-xlsx
+TimestampUtc=2026-12-22T00:18:33.9827558Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-unicodesheetname-xlsx.edited - Excel MainWindowHandle=328738
+Window Hwnd=328738 Class=XLMAIN Title=apache-poi-unicodesheetname-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-unicodesheetname-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=328738 MainHwnd=328738
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\01-apache-poi-unicodesheetname-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\01-apache-poi-unicodesheetname-xlsx-win-1-XLMAIN.png Title=apache-poi-unicodesheetname-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\01-apache-poi-unicodesheetname-xlsx-screen.png
+ForegroundAtEnd=328738

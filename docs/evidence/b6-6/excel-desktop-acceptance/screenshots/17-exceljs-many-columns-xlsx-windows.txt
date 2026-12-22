@@ -1,0 +1,11 @@
+﻿Label=17-exceljs-many-columns-xlsx
+TimestampUtc=2026-12-22T00:26:33.6528209Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=exceljs-many-columns-xlsx.edited - Excel MainWindowHandle=2557338
+Window Hwnd=2557338 Class=XLMAIN Title=exceljs-many-columns-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=exceljs-many-columns-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=2557338 MainHwnd=2557338
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\17-exceljs-many-columns-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\17-exceljs-many-columns-xlsx-win-1-XLMAIN.png Title=exceljs-many-columns-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\17-exceljs-many-columns-xlsx-screen.png
+ForegroundAtEnd=2557338

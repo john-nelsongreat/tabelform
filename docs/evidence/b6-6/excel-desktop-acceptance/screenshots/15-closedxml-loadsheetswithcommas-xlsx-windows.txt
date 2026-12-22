@@ -1,0 +1,11 @@
+﻿Label=15-closedxml-loadsheetswithcommas-xlsx
+TimestampUtc=2026-12-22T00:25:23.5091629Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=closedxml-loadsheetswithcommas-xlsx.edited - Excel MainWindowHandle=984330
+Window Hwnd=984330 Class=XLMAIN Title=closedxml-loadsheetswithcommas-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=closedxml-loadsheetswithcommas-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=984330 MainHwnd=984330
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\15-closedxml-loadsheetswithcommas-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\15-closedxml-loadsheetswithcommas-xlsx-win-1-XLMAIN.png Title=closedxml-loadsheetswithcommas-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\15-closedxml-loadsheetswithcommas-xlsx-screen.png
+ForegroundAtEnd=984330

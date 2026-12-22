@@ -1,0 +1,212 @@
+﻿{
+    "verifiedAtUtc":  "2026-12-22T00:17:03.7702227Z",
+    "manifestEntries":  18,
+    "sourceFileCount":  18,
+    "outputFileCount":  18,
+    "unicodeSheet":  "Sheet・1",
+    "unicodeCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+30FB U+0031",
+    "unicodeOk":  true,
+    "errors":  [
+
+               ],
+    "entries":  [
+                    {
+                        "id":  "apache-poi-unicodesheetname-xlsx",
+                        "sheet":  "Sheet・1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+30FB U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  8924,
+                        "outputBytes":  9864
+                    },
+                    {
+                        "id":  "apache-poi-customxmlmappings-inverse-order-xlsx",
+                        "sheet":  "Foglio1",
+                        "sheetCodePoints":  "U+0046 U+006F U+0067 U+006C U+0069 U+006F U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9915,
+                        "outputBytes":  11118
+                    },
+                    {
+                        "id":  "apache-poi-twosheetsonehidden-xlsx",
+                        "sheet":  "Sheet2",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0032",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  7962,
+                        "outputBytes":  8340
+                    },
+                    {
+                        "id":  "apache-poi-conditional-formatting-cell-is-xlsx",
+                        "sheet":  "_TGK_HIDDEN",
+                        "sheetCodePoints":  "U+005F U+0054 U+0047 U+004B U+005F U+0048 U+0049 U+0044 U+0044 U+0045 U+004E",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  68571,
+                        "outputBytes":  69238
+                    },
+                    {
+                        "id":  "apache-poi-themes-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9506,
+                        "outputBytes":  10984
+                    },
+                    {
+                        "id":  "apache-poi-charttitle-notitle-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  12623,
+                        "outputBytes":  13308
+                    },
+                    {
+                        "id":  "apache-poi-dateformattests-xlsx",
+                        "sheet":  "Flags",
+                        "sheetCodePoints":  "U+0046 U+006C U+0061 U+0067 U+0073",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  12394,
+                        "outputBytes":  16244
+                    },
+                    {
+                        "id":  "apache-poi-sharedhyperlink-xlsx",
+                        "sheet":  "Hoja1",
+                        "sheetCodePoints":  "U+0048 U+006F U+006A U+0061 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9080,
+                        "outputBytes":  10140
+                    },
+                    {
+                        "id":  "apache-poi-headerfootercomplexformats-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  false,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9543,
+                        "outputBytes":  10191
+                    },
+                    {
+                        "id":  "closedxml-date1904system-xlsx",
+                        "sheet":  "DateSystems",
+                        "sheetCodePoints":  "U+0044 U+0061 U+0074 U+0065 U+0053 U+0079 U+0073 U+0074 U+0065 U+006D U+0073",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9731,
+                        "outputBytes":  10464
+                    },
+                    {
+                        "id":  "closedxml-excelproducedworkbookwithimages-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  false,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  153686,
+                        "outputBytes":  154100
+                    },
+                    {
+                        "id":  "closedxml-commentandbutton-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  false,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  11802,
+                        "outputBytes":  12858
+                    },
+                    {
+                        "id":  "closedxml-templatewithtablesourcepivottables-xlsx",
+                        "sheet":  "Input",
+                        "sheetCodePoints":  "U+0049 U+006E U+0070 U+0075 U+0074",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  235954,
+                        "outputBytes":  240359
+                    },
+                    {
+                        "id":  "closedxml-validationwithsheetreference-xlsx",
+                        "sheet":  "UI Sheet",
+                        "sheetCodePoints":  "U+0055 U+0049 U+0020 U+0053 U+0068 U+0065 U+0065 U+0074",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9623,
+                        "outputBytes":  11186
+                    },
+                    {
+                        "id":  "closedxml-loadsheetswithcommas-xlsx",
+                        "sheet":  "Sheet1, Sheet3",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031 U+002C U+0020 U+0053 U+0068 U+0065 U+0065 U+0074 U+0033",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  false,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  9483,
+                        "outputBytes":  9909
+                    },
+                    {
+                        "id":  "openxml-sdk-complex01-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  116672,
+                        "outputBytes":  118349
+                    },
+                    {
+                        "id":  "exceljs-many-columns-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  8885,
+                        "outputBytes":  10607
+                    },
+                    {
+                        "id":  "exceljs-shared-string-with-escape-xlsx",
+                        "sheet":  "Sheet1",
+                        "sheetCodePoints":  "U+0053 U+0068 U+0065 U+0065 U+0074 U+0031",
+                        "cell":  "A1",
+                        "sourceTargetCellPresent":  true,
+                        "sourceHashOk":  true,
+                        "outputHashOk":  true,
+                        "sourceBytes":  8509,
+                        "outputBytes":  9141
+                    }
+                ]
+}

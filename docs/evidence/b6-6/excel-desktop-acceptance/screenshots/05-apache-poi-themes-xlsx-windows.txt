@@ -1,0 +1,11 @@
+﻿Label=05-apache-poi-themes-xlsx
+TimestampUtc=2026-12-22T00:20:31.3422838Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-themes-xlsx.edited - Excel MainWindowHandle=656076
+Window Hwnd=656076 Class=XLMAIN Title=apache-poi-themes-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-themes-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=656076 MainHwnd=656076
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\05-apache-poi-themes-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\05-apache-poi-themes-xlsx-win-1-XLMAIN.png Title=apache-poi-themes-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\05-apache-poi-themes-xlsx-screen.png
+ForegroundAtEnd=656076

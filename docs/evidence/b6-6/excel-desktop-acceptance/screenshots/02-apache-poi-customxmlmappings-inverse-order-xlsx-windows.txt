@@ -1,0 +1,11 @@
+﻿Label=02-apache-poi-customxmlmappings-inverse-order-xlsx
+TimestampUtc=2026-12-22T00:18:55.7407830Z
+ExcelProcesses=1
+ExcelPid=8940 MainWindowTitle=apache-poi-customxmlmappings-inverse-order-xlsx.edited - Excel MainWindowHandle=1443160
+Window Hwnd=1443160 Class=XLMAIN Title=apache-poi-customxmlmappings-inverse-order-xlsx.edited - Excel Rect=-8,40,1374,776
+Window Hwnd=394434 Class=XLMAIN Title=apache-poi-customxmlmappings-inverse-order-xlsx.source  -  Read-Only - Excel Rect=-8,40,1374,776
+BringToFront=True Foreground=1443160 MainHwnd=1443160
+MainCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\02-apache-poi-customxmlmappings-inverse-order-xlsx-excel-main.png
+OtherCapture=True Path=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\02-apache-poi-customxmlmappings-inverse-order-xlsx-win-1-XLMAIN.png Title=apache-poi-customxmlmappings-inverse-order-xlsx.source  -  Read-Only - Excel Class=XLMAIN
+ScreenCapture=C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222\evidence\screenshots\02-apache-poi-customxmlmappings-inverse-order-xlsx-screen.png
+ForegroundAtEnd=1443160
