@@ -81,7 +81,7 @@ reopened:
 - An independent audit (`diagnostics/final-audit.json`) and a later revalidation
   (`diagnostics/revalidation-check.json`) both found **0** integrity errors.
 - The report is a byte-identical copy of the verifier output with SHA-256
-  `a5e9c0fce58e90bb7d1f12e80479fdbb833af091a78492f4c6a5d81c176a9856`.
+  `14b3b9f66d8fb6db67f0830f6077d470a908969d8054e54f687ac0e0c7c36429`.
 
 Full per-file hashes are in the tables below, in
 `diagnostics/pre-run-sha256.txt`, and in the report's before/after fields.
@@ -271,7 +271,7 @@ acceptance workspace and are listed in the metadata files.
 
 | Path | Contents |
 |---|---|
-| `excel-desktop-report.json` | Complete verifier report (byte-identical copy), SHA-256 `a5e9c0fce58e90bb7d1f12e80479fdbb833af091a78492f4c6a5d81c176a9856` |
+| `excel-desktop-report.json` | Complete verifier report (byte-identical copy), SHA-256 `14b3b9f66d8fb6db67f0830f6077d470a908969d8054e54f687ac0e0c7c36429` |
 | `manifest.json` | Original pack manifest (byte-identical copy) |
 | `verify-excel-desktop.ps1` | Exact verifier used (byte-identical copy) |
 | `screenshots/` | 38 window screenshots and 18 window metadata files |
