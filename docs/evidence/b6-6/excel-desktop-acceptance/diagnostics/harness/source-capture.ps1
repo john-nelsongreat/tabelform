@@ -64,7 +64,7 @@ public static class SrcApi {
 }
 '@ -ReferencedAssemblies System.Drawing
 
-$root = '(Join-Path $env:TEMP 'B66-EXCEL-MAINLINE-20261222')'
+$root = Join-Path $env:TEMP 'B66-EXCEL-MAINLINE-20261222'
 $shotDir = Join-Path $root 'evidence\screenshots'
 $excel = Get-Process EXCEL -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $excel) { throw 'No Excel process' }
