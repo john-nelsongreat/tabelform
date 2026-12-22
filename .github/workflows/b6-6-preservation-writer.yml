@@ -2,6 +2,24 @@ name: B6.6 existing-workbook preservation writer
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "crates/xlsx-preservation-writer/**"
+      - "scripts/b6-6-preservation-writer/**"
+      - "testdata/b6-6-preservation-writer/**"
+      - "testdata/b6-6-corpus/**"
+      - "docs/B6.6-EXISTING-WORKBOOK-PRESERVATION-*.md"
+      - ".github/workflows/b6-6-preservation-writer.yml"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "index.html"
+      - "public/**"
+      - "tsconfig*.json"
+      - "scripts/check-dist.mjs"
   pull_request:
     paths:
       - "crates/xlsx-preservation-writer/**"
