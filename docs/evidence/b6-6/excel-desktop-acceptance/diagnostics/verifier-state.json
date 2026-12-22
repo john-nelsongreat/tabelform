@@ -5,7 +5,7 @@
   "endedAt": 1797899248.1429589,
   "lastOutputAt": 1797899248.0286245,
   "exitCode": 0,
-  "cwd": "C:\\Users\\great\\Music\\BUGPILOT-2\\B66-EXCEL-MAINLINE-20261222\\pack",
+  "cwd": "<LOCAL_ACCEPTANCE_WORKSPACE>\\pack",
   "command": [
     "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
     "-NoProfile",
