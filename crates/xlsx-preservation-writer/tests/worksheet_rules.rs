@@ -10,7 +10,7 @@ use tabelform_xlsx_preservation_writer::{
 };
 
 const DATA_SHEET_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G2"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="4" width="12" customWidth="1"/></cols><sheetData><row r="1" spans="1:7"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c><c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c><c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c><c r="E1" t="b"><v>1</v></c><c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c><c r="G1"><v>5</v></c></row><row r="2" spans="1:7"><c r="A2" t="inlineStr"><is><t>00123</t></is></c><c r="B2" s="2"><v>123.45</v></c><c r="D2"><f t="shared" si="0"/><v>134.78</v></c><c r="F2"><v>0</v></c><c r="G2" s="1"/></row></sheetData><autoFilter ref="A1:D2"/><mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells><conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="A2" r:id="rId2"/></hyperlinks><tableParts count="1"><tablePart r:id="rId3"/></tableParts><legacyDrawing r:id="rId5"/></worksheet>"#;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><tabColor rgb="FF166534"/></sheetPr><dimension ref="A1:G2"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="B2" sqref="B2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="4" width="12" customWidth="1"/></cols><sheetData><row r="1" spans="1:7"><c r="A1" t="s"><v>0</v></c><c r="B1" t="inlineStr"><is><t>Amount</t></is></c><c r="C1"><f>SUM(B2:B3)</f><v>191.34</v></c><c r="D1"><f t="shared" ref="D1:D2" si="0">B2*2</f><v>246.9</v></c><c r="E1" t="b"><v>1</v></c><c r="F1"><f t="array" ref="F1:F2">B2:B3</f><v>0</v></c><c r="G1"><v>5</v></c></row><row r="2" spans="1:7"><c r="A2" t="inlineStr"><is><t>00123</t></is></c><c r="B2" s="2"><v>123.45</v></c><c r="D2"><f t="shared" si="0"/><v>134.78</v></c><c r="F2"><v>0</v></c><c r="G2" s="1"/></row></sheetData><autoFilter ref="B1:D2"/><mergeCells count="1"><mergeCell ref="A5:B5"/></mergeCells><conditionalFormatting sqref="B2:B3"><cfRule type="cellIs" priority="1" operator="greaterThan"><formula>0</formula></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="whole" operator="greaterThan" allowBlank="1" sqref="B2"><formula1>0</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="A2" r:id="rId2"/></hyperlinks><tableParts count="1"><tablePart r:id="rId3"/></tableParts><legacyDrawing r:id="rId5"/></worksheet>"#;
 
 fn simple_sheet(inner: &str) -> String {
     format!(
@@ -74,7 +74,7 @@ fn feature_workbook() -> Vec<u8> {
         EntrySpec::deflated(
             "xl/tables/table1.xml",
             format!(
-                "<table xmlns=\"{MAIN_NS}\" id=\"1\" name=\"SalesTable\" displayName=\"SalesTable\" ref=\"A1:D2\"/>"
+                "<table xmlns=\"{MAIN_NS}\" id=\"1\" name=\"SalesTable\" displayName=\"SalesTable\" ref=\"B1:D2\"/>"
             ),
         ),
         EntrySpec::deflated(
@@ -175,7 +175,7 @@ fn positive_edits_preserve_feature_parts_formulas_and_hidden_sheets() {
         "<f t=\"array\" ref=\"F1:F2\">B2:B3</f><v>0</v>",
         "<c r=\"A1\" t=\"s\"><v>0</v></c>",
         "<mergeCell ref=\"A5:B5\"/>",
-        "<autoFilter ref=\"A1:D2\"/>",
+        "<autoFilter ref=\"B1:D2\"/>",
         "<dataValidation type=\"whole\" operator=\"greaterThan\" allowBlank=\"1\" sqref=\"B2\"><formula1>0</formula1></dataValidation>",
         "<hyperlink ref=\"A2\" r:id=\"rId2\"/>",
         "<tablePart r:id=\"rId3\"/>",
@@ -715,7 +715,7 @@ fn batch_edits_reject_duplicate_targets_and_publish_nothing_on_failure() {
     // the entire call. No intermediate workbook bytes are returned to the caller.
     let failing = [
         EditRequest::new("Data", "B2", CellValue::Number(55.0)),
-        EditRequest::new("Data", "C1", CellValue::Number(66.0)),
+        EditRequest::new("Data", "D2", CellValue::Number(66.0)),
     ];
     assert_eq!(
         edit_workbook_cells(&source, &failing, &Limits::default(), &NeverCancelled)
@@ -904,5 +904,123 @@ fn mce_ignorable_prefixes_must_be_bound_in_scope() {
     assert_eq!(
         edit_error(&source, "Data", "A1", CellValue::Number(2.0)).code(),
         ErrorCode::UnsupportedWorksheet
+    );
+}
+
+#[test]
+fn table_header_targets_are_refused_but_table_body_targets_remain_eligible() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Old name</t></is></c><c r="B1" t="inlineStr"><is><t>Value</t></is></c></row><row r="2"><c r="A2"><v>1</v></c><c r="B2"><v>2</v></c></row></sheetData><tableParts count="1"><tablePart r:id="rId2"/></tableParts>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/table" Target="../tables/table1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/tables/table1.xml",
+            format!(
+                r#"<table xmlns="{MAIN_NS}" id="1" name="DataTable" displayName="DataTable" ref="A1:B2"><tableColumns count="2"><tableColumn id="1" name="Old name"/><tableColumn id="2" name="Value"/></tableColumns></table>"#
+            ),
+        ));
+        common::patch_content_types(entries, |xml| {
+            xml.replace(
+                "</Types>",
+                r#"<Override PartName="/xl/tables/table1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml"/></Types>"#,
+            )
+        });
+    });
+
+    let header_error = edit_error(
+        &source,
+        "Data",
+        "A1",
+        CellValue::Text("Renamed header".to_owned()),
+    );
+    assert_eq!(header_error.code(), ErrorCode::UnsupportedWorksheet);
+    assert!(header_error.to_string().contains("tableColumn metadata"));
+
+    let body_output = edit_output(&source, "Data", "A2", CellValue::Number(3.0));
+    assert_eq!(
+        inspect_workbook(&body_output.bytes, &Limits::default(), &NeverCancelled)
+            .expect("table body edit remains valid")
+            .sheets[0]
+            .name,
+        "Data"
+    );
+}
+
+#[test]
+fn worksheets_with_chart_drawings_are_refused_for_cell_edits() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><drawing r:id="rId1"/>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/drawing1.xml",
+            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:row>1</xdr:row></xdr:from><xdr:ext cx="1" cy="1"/><xdr:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></xdr:graphicFrame></xdr:oneCellAnchor></xdr:wsDr>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/_rels/drawing1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/charts/chart1.xml",
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>"#,
+        ));
+    });
+
+    let error = edit_error(&source, "Data", "A1", CellValue::Number(2.0));
+    assert_eq!(error.code(), ErrorCode::UnsupportedWorksheet);
+    assert!(error.to_string().contains("one-cell chart anchors"));
+}
+
+#[test]
+fn worksheets_with_two_cell_chart_anchors_remain_eligible() {
+    let sheet = simple_sheet(
+        r#"<sheetData><row r="1"><c r="A1"><v>1</v></c></row></sheetData><drawing r:id="rId1"/>"#,
+    )
+    .replace(
+        &format!(r#"<worksheet xmlns="{MAIN_NS}">"#),
+        &format!(r#"<worksheet xmlns="{MAIN_NS}" xmlns:r="{REL_NS}">"#),
+    );
+    let source = build_workbook_with(&sheet, |entries, _| {
+        entries.push(EntrySpec::deflated(
+            "xl/worksheets/_rels/sheet1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/drawing1.xml",
+            r#"<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:twoCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:row>4</xdr:row></xdr:from><xdr:to><xdr:col>5</xdr:col><xdr:row>10</xdr:row></xdr:to><xdr:graphicFrame><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"/></a:graphic></xdr:graphicFrame></xdr:twoCellAnchor></xdr:wsDr>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/drawings/_rels/drawing1.xml.rels",
+            r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>"#,
+        ));
+        entries.push(EntrySpec::deflated(
+            "xl/charts/chart1.xml",
+            r#"<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>"#,
+        ));
+    });
+
+    let output = edit_output(&source, "Data", "A1", CellValue::Number(2.0));
+    assert_eq!(
+        inspect_workbook(&output.bytes, &Limits::default(), &NeverCancelled)
+            .expect("two-cell chart anchor output remains valid")
+            .sheets[0]
+            .name,
+        "Data"
     );
 }

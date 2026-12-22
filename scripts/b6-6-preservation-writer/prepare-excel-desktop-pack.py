@@ -33,7 +33,7 @@ def main() -> int:
     parser.add_argument("--libreoffice-report", type=Path, required=True)
     parser.add_argument("--script", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--expected-accepted", type=int, default=20, help="minimum accepted A1 outputs required; the pack includes every accepted output")
+    parser.add_argument("--expected-accepted", type=int, default=18, help="minimum accepted A1 outputs required; the pack includes every accepted output")
     args = parser.parse_args()
 
     manifest = load(args.manifest)
@@ -141,7 +141,7 @@ def main() -> int:
             "acceptedA1Candidates": len(pack_entries),
             "openpyxlVersion": openpyxl_report.get("openpyxlVersion"),
             "libreOfficeVersion": libreoffice_report.get("libreOfficeVersion"),
-            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache source ranges or pivot-table output ranges are refused; a pivot-containing workbook may be included when the specific target is proven unrelated.",
+            "note": "This pack contains every A1 candidate accepted by the current writer and independently reopened by both oracles. Targets intersecting pivot-cache sources, pivot outputs, Excel table header rows, or unverified one-cell chart anchors are refused until their dependent workbook metadata is safely updated and independently verified.",
         },
         "expectedValue": EXPECTED_VALUE,
         "workbooks": pack_entries,
@@ -166,7 +166,7 @@ def main() -> int:
         "Review every workbook. If Excel displays a repair/recovery dialog, do not accept it as a pass; record the workbook ID and stop that sample. "
         "The script writes results/excel-desktop-report.json and round-trip copies under results/roundtrip/.\n\n"
         "Do not edit the supplied source/ or output/ files. This is a desktop interoperability check, not approval to enable production write-back. "
-        "Targets that intersect pivot-cache source ranges or pivot-table output ranges are refused. A workbook may contain a pivot table and still appear in this pack when its edited target is proven unrelated to every pivot dependency.\n"
+        "Targets that intersect pivot-cache source ranges, pivot-table output ranges, or Excel table header rows are refused. Edits to chart objects represented by one-cell chart anchors are also refused; two-cell chart anchors remain eligible when all other checks pass. A workbook may contain a pivot table and still appear in this pack when its edited target is proven unrelated to every pivot dependency.\n"
     )
     (args.output_dir / "README.md").write_text(readme, encoding="utf-8")
     print(json.dumps({
