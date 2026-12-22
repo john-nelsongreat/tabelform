@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(r"C:\Users\great\Music\BUGPILOT-2\B66-EXCEL-MAINLINE-20261222")
+ROOT = Path(os.environ.get("TEMP", ".")) / "B66-EXCEL-MAINLINE-20261222"
 PACK = ROOT / "pack"
 CTRL = ROOT / "controller"
 LOG = CTRL / "verifier-stdout.log"
