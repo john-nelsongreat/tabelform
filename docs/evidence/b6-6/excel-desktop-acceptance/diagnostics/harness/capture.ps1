@@ -80,7 +80,7 @@ public static class CaptureApi {
 }
 '@ -ReferencedAssemblies System.Drawing
 
-$root = '(Join-Path $env:TEMP 'B66-EXCEL-MAINLINE-20261222')'
+$root = Join-Path $env:TEMP 'B66-EXCEL-MAINLINE-20261222'
 $shotDir = Join-Path $root 'evidence\screenshots'
 New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
 $excelProcs = @(Get-Process EXCEL -ErrorAction SilentlyContinue)
