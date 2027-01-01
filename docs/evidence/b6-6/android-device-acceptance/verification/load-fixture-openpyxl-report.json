@@ -1,0 +1,23 @@
+{
+  "schema": "b6-6-load-fixture-openpyxl/v1",
+  "openpyxlVersion": "3.1.5",
+  "sourceMatches": "load-fixture.xlsx",
+  "editedMatches": "load-fixture-edited.xlsx",
+  "sourceSheetNames": [
+    "Data"
+  ],
+  "editedSheetNames": [
+    "Data"
+  ],
+  "sourceNonEmptyCells": 60000,
+  "editedNonEmptyCells": 60000,
+  "editedCell": {
+    "sheet": "Data",
+    "cell": "B2",
+    "value": "Tabelform load fixture edit"
+  },
+  "sourceB2Value": 2,
+  "warnings": [],
+  "errors": [],
+  "pass": true
+}

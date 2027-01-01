@@ -1,0 +1,162 @@
+{
+  "status": "pass",
+  "oracle": "OpenPyXL",
+  "openpyxlVersion": "3.1.5",
+  "python": "3.13.15",
+  "fixturesVerified": 7,
+  "failures": [],
+  "results": [
+    {
+      "id": "positive-zip32-minimal",
+      "errors": [],
+      "sourceSha256": "959b34a38b3de0ec69657c5c551c417fc0224813e3452abb861a2bc39b8c3254",
+      "outputSha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6",
+      "outputBytes": 2432,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Data!B2",
+        "source": 2,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 4,
+        "stylesCompared": 5,
+        "formulaCellsCompared": 1,
+        "cachedFormulaValuesCompared": 1
+      }
+    },
+    {
+      "id": "positive-zip32-deflated",
+      "errors": [],
+      "sourceSha256": "54a55207b2b4b26182518f044f8800ce9a43429fe477987f647c5c8b2b805588",
+      "outputSha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225",
+      "outputBytes": 2414,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Data!A1",
+        "source": "Header",
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 4,
+        "stylesCompared": 5,
+        "formulaCellsCompared": 1,
+        "cachedFormulaValuesCompared": 1
+      }
+    },
+    {
+      "id": "positive-zip32-comments-extras-descriptors",
+      "errors": [],
+      "sourceSha256": "900bac6772385a49e41292e89b34b14e783f7af26001cc32b1ca1685ea1a90e9",
+      "outputSha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365",
+      "outputBytes": 3047,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Data!B2",
+        "source": 2,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 4,
+        "stylesCompared": 5,
+        "formulaCellsCompared": 1,
+        "cachedFormulaValuesCompared": 1
+      }
+    },
+    {
+      "id": "positive-zip64-features",
+      "errors": [],
+      "sourceSha256": "c1cc4bf5a2d2f02cb2fed350aea62060b01adeec9e039cbe0484635c87dd80c9",
+      "outputSha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5",
+      "outputBytes": 3168,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Data!B2",
+        "source": 2,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 4,
+        "stylesCompared": 5,
+        "formulaCellsCompared": 1,
+        "cachedFormulaValuesCompared": 1
+      }
+    },
+    {
+      "id": "positive-feature-rich",
+      "errors": [],
+      "sourceSha256": "b74743ff1f986e0d725343c03ed73de847d0135f68f4c6e0f243566525bb28e0",
+      "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+      "outputBytes": 13888,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Data!B2",
+        "source": 123.45,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 13,
+        "stylesCompared": 14,
+        "formulaCellsCompared": 4,
+        "cachedFormulaValuesCompared": 4,
+        "mergedCells": [
+          "A5:B5"
+        ]
+      }
+    },
+    {
+      "id": "positive-unicode-opaque",
+      "errors": [],
+      "sourceSha256": "fc3492c1eee4cd5f5c5d78774cb6ab4c9c1891be4f16697238e5e3649387359d",
+      "outputSha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca",
+      "outputBytes": 2932,
+      "warnings": [],
+      "editedCell": {
+        "coordinate": "Données!B2",
+        "source": 42,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 4,
+        "stylesCompared": 5,
+        "formulaCellsCompared": 1,
+        "cachedFormulaValuesCompared": 1
+      }
+    },
+    {
+      "id": "positive-worksheet-extension-list",
+      "errors": [],
+      "sourceSha256": "9992093314aa862368c429f2ac80d92d29473127e03da4957207f68c2a5a4cb2",
+      "outputSha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9",
+      "outputBytes": 2328,
+      "warnings": [
+        "Unknown extension is not supported and will be removed"
+      ],
+      "editedCell": {
+        "coordinate": "Data!A1",
+        "source": 1,
+        "output": "Tabelform edited value",
+        "expected": "Tabelform edited value",
+        "numberFormat": "General"
+      },
+      "features": {
+        "cellsCompared": 0,
+        "stylesCompared": 1,
+        "formulaCellsCompared": 0,
+        "cachedFormulaValuesCompared": 0
+      }
+    }
+  ]
+}
