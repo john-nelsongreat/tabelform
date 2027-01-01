@@ -1,0 +1,55 @@
+{
+  "schema": "b6-6-android-device-environment/v1",
+  "capturedAtUtc": "2026-12-22T15:44:24.782Z",
+  "device": {
+    "manufacturer": "samsung",
+    "model": "SM-G986U",
+    "device": "y2q",
+    "product": "y2qsqw",
+    "androidRelease": "13",
+    "sdk": 33,
+    "buildDisplayId": "TP1A.220624.014.G986USQSCHXL1",
+    "buildIncremental": "G986USQSCHXL1",
+    "buildFingerprint": "samsung/y2qsqw/y2q:13/TP1A.220624.014/G986USQSCHXL1:user/release-keys",
+    "cpuAbi": "arm64-v8a"
+  },
+  "availableMemory": {
+    "memTotalBytes": 11116625920,
+    "memFreeBytes": 311250944,
+    "memAvailableBytes": 2338680832,
+    "swapTotalBytes": 8589930496,
+    "swapFreeBytes": 4302462976,
+    "cachedBytes": 2479370240,
+    "buffersBytes": 3579904
+  },
+  "browser": {
+    "package": "com.android.chrome",
+    "versionName": "159.0.8154.107",
+    "versionCode": 815410704,
+    "cdp": {
+      "browser": "Chrome/159.0.8154.107",
+      "androidPackage": "com.android.chrome",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "jsVersion": "15.9.128.73",
+      "webKitVersion": "537.36 (@2a7b1f031fc4b877e64bbd3fd319b8ebe3d95db2)",
+      "protocolVersion": "1.3"
+    }
+  },
+  "connection": {
+    "transport": "USB ADB forward/reverse",
+    "adbForwardLocalPort": 9222,
+    "adbForwardDeviceSocket": "localabstract:chrome_devtools_remote",
+    "adbReverseDevicePort": 4173,
+    "adbReverseHostPort": 4173,
+    "cdpEndpoint": "http://127.0.0.1:9222",
+    "harnessUrlOnDevice": "http://127.0.0.1:4173/"
+  },
+  "stateAtCapture": {
+    "screenWakefulness": "Awake",
+    "currentFocusComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+    "focusedAppComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+    "chromeForeground": true,
+    "dreamingLockscreen": false,
+    "showingLockscreen": false
+  }
+}

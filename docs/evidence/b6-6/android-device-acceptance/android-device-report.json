@@ -1,0 +1,2310 @@
+{
+  "schema": "b6-6-android-device-acceptance/v1",
+  "status": "pass",
+  "generatedAtUtc": "2027-01-01T19:59:17Z",
+  "provenance": {
+    "repository": "john-nelsongreat/tabelform",
+    "testedMainCommit": "2c873045d425a532bbd8a4ff5591c461f9d80c43",
+    "testedMainTree": "d1e6ab016f5a21181eba6ddf9461d73b584fe686",
+    "commitDate": "2026-12-22T13:05:53+01:00",
+    "commitSubject": "docs(b6.6): record Excel acceptance and Android handoff",
+    "checkoutPath": "<LOCAL_MAIN_CHECKOUT>",
+    "workingTreeCleanAtReportGeneration": true,
+    "sourceOrFixtureMutationsDuringAcceptance": false,
+    "fixtureManifest": {
+      "path": "testdata/b6-6-preservation-writer/manifest.json",
+      "sha256": "beb6e274796afffe8899d97bf279a52c3729608c46cc6e87f6db10337889aa50",
+      "fixtureCount": 56,
+      "totalBytes": 144892,
+      "hashAndSizeCheckedFixtures": 56,
+      "hashAndSizeFailures": []
+    },
+    "productionBoundary": {
+      "releaseGate": "EXISTING_WORKBOOK_WRITEBACK_RELEASE_APPROVED",
+      "releaseGateValue": false,
+      "productionSourceChanged": false,
+      "applicationIntegrationChanged": false,
+      "batch8OwnerWalkthroughStarted": false
+    }
+  },
+  "acceptance": {
+    "kind": "physical-android-device-browser-web-worker",
+    "emulatorOrDesktopSubstituteUsed": false,
+    "runWorkspace": "<LOCAL_ACCEPTANCE_WORKSPACE>",
+    "runDateLocal": "2026-12-22",
+    "firstDeviceEnvironmentCaptureUtc": "2026-12-22T15:29:57.237Z",
+    "memoryBaselineCaptureUtc": "2026-12-22T15:30:03.695Z",
+    "browserSuiteReportWrittenUtc": "2026-12-22T15:43:49.599509Z",
+    "memoryDuringFirstSampleUtc": "2026-12-22T15:41:52.103Z",
+    "memoryDuringLastSampleUtc": "2026-12-22T15:43:52.619Z",
+    "postDeviceEnvironmentCaptureUtc": "2026-12-22T15:44:24.782Z",
+    "memoryPostCaptureUtc": "2026-12-22T15:44:34.059Z",
+    "postScreenshotCapturedUtc": "2026-12-22T15:44:37.837749Z",
+    "crashBufferAfterCapturedUtc": "2026-12-22T15:44:38.466745Z",
+    "logcatCaptureEndedUtc": "2026-12-22T15:47:07.101799Z",
+    "completeBrowserSuite": true
+  },
+  "device": {
+    "manufacturer": "samsung",
+    "model": "SM-G986U",
+    "device": "y2q",
+    "product": "y2qsqw",
+    "androidRelease": "13",
+    "sdk": 33,
+    "buildDisplayId": "TP1A.220624.014.G986USQSCHXL1",
+    "buildIncremental": "G986USQSCHXL1",
+    "buildFingerprint": "samsung/y2qsqw/y2q:13/TP1A.220624.014/G986USQSCHXL1:user/release-keys",
+    "cpuAbi": "arm64-v8a",
+    "serialNote": "ADB serial was used to target the device during the run and is omitted from the public report to avoid publishing a hardware identifier.",
+    "devicePropertyAndroidVersion": "13",
+    "browserUserAgentNote": "Chrome's reduced User-Agent string reports 'Android 10; K'; the device properties report Android 13 / SDK 33. The device-property values are authoritative for the OS version.",
+    "prePostDeviceIdentityIdentical": true
+  },
+  "browser": {
+    "package": "com.android.chrome",
+    "versionName": "159.0.8154.107",
+    "versionCode": 815410704,
+    "cdp": {
+      "browser": "Chrome/159.0.8154.107",
+      "androidPackage": "com.android.chrome",
+      "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+      "jsVersion": "15.9.128.73",
+      "webKitVersion": "537.36 (@2a7b1f031fc4b877e64bbd3fd319b8ebe3d95db2)",
+      "protocolVersion": "1.3"
+    },
+    "connection": {
+      "transport": "USB ADB forward/reverse",
+      "adbForwardLocalPort": 9222,
+      "adbForwardDeviceSocket": "localabstract:chrome_devtools_remote",
+      "adbReverseDevicePort": 4173,
+      "adbReverseHostPort": 4173,
+      "cdpEndpoint": "http://127.0.0.1:9222",
+      "harnessUrlOnDevice": "http://127.0.0.1:4173/"
+    }
+  },
+  "environmentState": {
+    "before": {
+      "screenWakefulness": "Awake",
+      "currentFocusComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+      "focusedAppComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+      "chromeForeground": true,
+      "dreamingLockscreen": false,
+      "showingLockscreen": false
+    },
+    "after": {
+      "screenWakefulness": "Awake",
+      "currentFocusComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+      "focusedAppComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+      "chromeForeground": true,
+      "dreamingLockscreen": false,
+      "showingLockscreen": false
+    },
+    "prePostBrowserAndConnectionIdentical": true
+  },
+  "fixtureSuite": {
+    "reportFile": "evidence/browser-report.json",
+    "reportSha256": "1e36fd75cf02fc4f0bcc08b7cf1c1c4d238b2b4c68838371bca3740f349d88c5",
+    "status": "pass",
+    "errors": [],
+    "fixturesCount": 56,
+    "expectedInspectionOutcomes": {
+      "inspect": 18,
+      "refuse": 38
+    },
+    "inspectionExpectationsMatched": 56,
+    "inspectionExpectedCodeMismatches": [],
+    "acceptedEdits": 7,
+    "editRefusalsVerified": 49,
+    "editExpectedCodeMismatches": [],
+    "totalAcceptedSourceBytes": 29824,
+    "totalAcceptedOutputBytes": 30209,
+    "acceptedOutputs": [
+      {
+        "id": "positive-zip32-minimal",
+        "target": "Data!B2",
+        "value": "Tabelform edited value",
+        "sourceBytes": 2372,
+        "outputBytes": 2432,
+        "outputSha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6"
+      },
+      {
+        "id": "positive-zip32-deflated",
+        "target": "Data!A1",
+        "value": "Tabelform edited value",
+        "sourceBytes": 2382,
+        "outputBytes": 2414,
+        "outputSha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225"
+      },
+      {
+        "id": "positive-zip32-comments-extras-descriptors",
+        "target": "Data!B2",
+        "value": "Tabelform edited value",
+        "sourceBytes": 2982,
+        "outputBytes": 3047,
+        "outputSha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365"
+      },
+      {
+        "id": "positive-zip64-features",
+        "target": "Data!B2",
+        "value": "Tabelform edited value",
+        "sourceBytes": 3108,
+        "outputBytes": 3168,
+        "outputSha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5"
+      },
+      {
+        "id": "positive-feature-rich",
+        "target": "Data!B2",
+        "value": "Tabelform edited value",
+        "sourceBytes": 13839,
+        "outputBytes": 13888,
+        "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd"
+      },
+      {
+        "id": "positive-unicode-opaque",
+        "target": "Données!B2",
+        "value": "Tabelform edited value",
+        "sourceBytes": 2873,
+        "outputBytes": 2932,
+        "outputSha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca"
+      },
+      {
+        "id": "positive-worksheet-extension-list",
+        "target": "Data!A1",
+        "value": "Tabelform edited value",
+        "sourceBytes": 2268,
+        "outputBytes": 2328,
+        "outputSha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9"
+      }
+    ],
+    "editRefusalCodeCounts": {
+      "crc-mismatch": 1,
+      "duplicate-entry": 2,
+      "encryption": 2,
+      "extra-field": 3,
+      "formula-cell": 4,
+      "limit-exceeded": 3,
+      "local-central-mismatch": 2,
+      "merged-cell": 1,
+      "opc-validation": 7,
+      "overlap": 1,
+      "shared-string-cell": 1,
+      "size-mismatch": 1,
+      "unicode-path-mismatch": 1,
+      "unsafe-path": 2,
+      "unsupported-compression": 1,
+      "unsupported-worksheet": 5,
+      "xml-syntax": 2,
+      "zip-syntax": 4,
+      "zip64": 6
+    },
+    "inspectionRefusalCodeCounts": {
+      "crc-mismatch": 1,
+      "duplicate-entry": 2,
+      "encryption": 2,
+      "extra-field": 3,
+      "limit-exceeded": 3,
+      "local-central-mismatch": 2,
+      "opc-validation": 7,
+      "overlap": 1,
+      "size-mismatch": 1,
+      "unicode-path-mismatch": 1,
+      "unsafe-path": 2,
+      "unsupported-compression": 1,
+      "xml-syntax": 2,
+      "zip-syntax": 4,
+      "zip64": 6
+    },
+    "fixtures": [
+      {
+        "id": "positive-zip32-minimal",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 2372,
+          "outputBytes": 2432,
+          "outputSha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-zip32-deflated",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!A1",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 2382,
+          "outputBytes": 2414,
+          "outputSha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-zip32-comments-extras-descriptors",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 2982,
+          "outputBytes": 3047,
+          "outputSha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-zip64-features",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 3108,
+          "outputBytes": 3168,
+          "outputSha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-feature-rich",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 13839,
+          "outputBytes": 13888,
+          "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-unicode-opaque",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Données!B2",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 2873,
+          "outputBytes": 2932,
+          "outputSha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-truncated",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "sourceBytes": 2375,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-crc-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "crc-mismatch",
+          "ok": false,
+          "errorCode": "crc-mismatch",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "crc-mismatch",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "crc-mismatch",
+          "sourceBytes": 2507,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-size-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "size-mismatch",
+          "ok": false,
+          "errorCode": "size-mismatch",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "size-mismatch",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "size-mismatch",
+          "sourceBytes": 2507,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-local-central-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "local-central-mismatch",
+          "ok": false,
+          "errorCode": "local-central-mismatch",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "local-central-mismatch",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "local-central-mismatch",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-duplicate-entry",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "duplicate-entry",
+          "ok": false,
+          "errorCode": "duplicate-entry",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "duplicate-entry",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "duplicate-entry",
+          "sourceBytes": 2632,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-normalized-duplicate",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "duplicate-entry",
+          "ok": false,
+          "errorCode": "duplicate-entry",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "duplicate-entry",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "duplicate-entry",
+          "sourceBytes": 2624,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-traversal",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsafe-path",
+          "ok": false,
+          "errorCode": "unsafe-path",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsafe-path",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "unsafe-path",
+          "sourceBytes": 2493,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-backslash",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsafe-path",
+          "ok": false,
+          "errorCode": "unsafe-path",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsafe-path",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "unsafe-path",
+          "sourceBytes": 2513,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-unsupported-compression",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-compression",
+          "ok": false,
+          "errorCode": "unsupported-compression",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-compression",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "unsupported-compression",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-encrypted",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "encryption",
+          "ok": false,
+          "errorCode": "encryption",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "encryption",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "encryption",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-aes-extra",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "encryption",
+          "ok": false,
+          "errorCode": "encryption",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "encryption",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "encryption",
+          "sourceBytes": 2401,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-overlap",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "overlap",
+          "ok": false,
+          "errorCode": "overlap",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "overlap",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "overlap",
+          "sourceBytes": 195,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-gap",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "sourceBytes": 110,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-malformed-extra-central",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "ok": false,
+          "errorCode": "extra-field",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "extra-field",
+          "sourceBytes": 2518,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-malformed-extra-local",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "ok": false,
+          "errorCode": "extra-field",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "extra-field",
+          "sourceBytes": 2527,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-zip64-extra-length",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "ok": false,
+          "errorCode": "extra-field",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "extra-field",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "extra-field",
+          "sourceBytes": 2525,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-zip64-sentinel-without-extra",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip64-bad-locator",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2462,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip64-short-record",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2462,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip64-missing-locator",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2442,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip64-multidisk-locator",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2462,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip64-entry-summary-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "ok": false,
+          "errorCode": "zip64",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip64",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip64",
+          "sourceBytes": 2462,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-multidisk-eocd",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-comment-signature",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "zip-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "zip-syntax",
+          "sourceBytes": 2407,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-data-descriptor-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "local-central-mismatch",
+          "ok": false,
+          "errorCode": "local-central-mismatch",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "local-central-mismatch",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "local-central-mismatch",
+          "sourceBytes": 2398,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-zip-unicode-path-mismatch",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "unicode-path-mismatch",
+          "ok": false,
+          "errorCode": "unicode-path-mismatch",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unicode-path-mismatch",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "unicode-path-mismatch",
+          "sourceBytes": 2535,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-limit-entry-count",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "sourceBytes": 2382,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-limit-part-expanded",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "sourceBytes": 2495,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-limit-compression-bomb",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "limit-exceeded",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "limit-exceeded",
+          "sourceBytes": 2875,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-macro-workbook",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2360,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-missing-content-type",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2511,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-vba-part",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2565,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-activex-part",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2581,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-dtd-entity",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "xml-syntax",
+          "ok": false,
+          "errorCode": "xml-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "xml-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "xml-syntax",
+          "sourceBytes": 2548,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-malformed-xml",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "xml-syntax",
+          "ok": false,
+          "errorCode": "xml-syntax",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "xml-syntax",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "xml-syntax",
+          "sourceBytes": 2604,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-missing-relationship-target",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2808,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-duplicate-sheet-name",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2442,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-opc-no-visible-sheet",
+        "inspection": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "opc-validation",
+          "target": "Data!B2",
+          "value": "Tabelform edited value",
+          "ok": false,
+          "errorCode": "opc-validation",
+          "sourceBytes": 2381,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-formula",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "formula-cell",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "formula-cell",
+          "sourceBytes": 2210,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-shared-formula",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "formula-cell",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "formula-cell",
+          "sourceBytes": 2339,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-shared-formula-intersection",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "formula-cell",
+          "target": "Data!A2",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "formula-cell",
+          "sourceBytes": 2339,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-array-intersection",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "formula-cell",
+          "target": "Data!B2",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "formula-cell",
+          "sourceBytes": 2317,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-cell-metadata",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-worksheet",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "unsupported-worksheet",
+          "sourceBytes": 2207,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-merged",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "merged-cell",
+          "target": "Data!B2",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "merged-cell",
+          "sourceBytes": 2298,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-shared-string",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "shared-string-cell",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "shared-string-cell",
+          "sourceBytes": 2206,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-rich-inline",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-worksheet",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "unsupported-worksheet",
+          "sourceBytes": 2248,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-alternate-content",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-worksheet",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "unsupported-worksheet",
+          "sourceBytes": 2475,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "positive-worksheet-extension-list",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "accept",
+          "expectedErrorCode": null,
+          "target": "Data!A1",
+          "value": "Tabelform edited value",
+          "ok": true,
+          "errorCode": null,
+          "sourceBytes": 2268,
+          "outputBytes": 2328,
+          "outputSha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9",
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-unknown-markup",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-worksheet",
+          "target": "Data!A1",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "unsupported-worksheet",
+          "sourceBytes": 2210,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      },
+      {
+        "id": "refuse-worksheet-missing-target",
+        "inspection": {
+          "expected": "inspect",
+          "expectedErrorCode": null,
+          "ok": true,
+          "errorCode": null,
+          "matchedExpectation": true
+        },
+        "edit": {
+          "expected": "refuse",
+          "expectedErrorCode": "unsupported-worksheet",
+          "target": "Data!B2",
+          "value": "replacement",
+          "ok": false,
+          "errorCode": "unsupported-worksheet",
+          "sourceBytes": 2200,
+          "outputBytes": 0,
+          "outputSha256": null,
+          "matchedExpectation": true
+        }
+      }
+    ]
+  },
+  "workerLifecycle": {
+    "cancellation": {
+      "cancelEdit": {
+        "name": "primary:133:cancel-edit",
+        "action": "cancel-edit",
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "workerJsHeapBefore": null,
+        "ok": false,
+        "cancelled": true,
+        "errorCode": "cancelled",
+        "error": "cancelled: operation cancelled; staged output discarded",
+        "wasmLinearMemoryAfterBytes": 1245184
+      },
+      "cancelBatch": {
+        "name": "primary:134:cancel-batch-edit",
+        "action": "cancel-batch-edit",
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "workerJsHeapBefore": null,
+        "ok": false,
+        "cancelled": true,
+        "errorCode": "cancelled",
+        "error": "cancelled: operation cancelled; staged output discarded",
+        "wasmLinearMemoryAfterBytes": 1245184
+      },
+      "cancelInspect": {
+        "name": "primary:135:cancel-inspect",
+        "action": "cancel-inspect",
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "workerJsHeapBefore": null,
+        "ok": false,
+        "cancelled": true,
+        "errorCode": "cancelled",
+        "error": "cancelled: operation cancelled; staged output discarded",
+        "wasmLinearMemoryAfterBytes": 1245184
+      },
+      "recoveredEdit": {
+        "ok": true,
+        "outputBytes": 2432
+      },
+      "noPartialOutputReturned": true,
+      "summary": "cancel-edit, cancel-batch-edit and cancel-inspect each returned ok=false, cancelled=true, errorCode='cancelled' and no output field; staged output was discarded. A subsequent edit after cancellation succeeded with the expected 2,432-byte output."
+    },
+    "terminationAndFreshWorkerRecovery": {
+      "terminated": true,
+      "receivedResultAfterTerminate": false,
+      "freshWorkerInspectOk": true,
+      "inFlightAction": "edit",
+      "terminatedWorkerWasNotGivenOpportunityToReply": true,
+      "summary": "A worker was terminated during an in-flight edit. No result was surfaced after termination; a fresh Worker initialized and inspected positive-zip32-minimal successfully."
+    },
+    "repeatedEditMemoryStability": {
+      "fixture": "positive-feature-rich",
+      "iterations": 20,
+      "allOutputsIdentical": true,
+      "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+      "outputBytes": 13888,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterFirstBytes": 1245184,
+      "wasmLinearMemoryAfterLastBytes": 1245184,
+      "wasmLinearMemoryMinBytes": 1245184,
+      "wasmLinearMemoryMaxBytes": 1245184,
+      "workerJsHeapUsedFirstBytes": null,
+      "workerJsHeapUsedLastBytes": null,
+      "workerJsHeapUsedMaxBytes": null,
+      "jsHeapBefore": {
+        "available": true,
+        "bytes": 780648,
+        "performanceMemory": {
+          "usedJSHeapSize": 12357499,
+          "totalJSHeapSize": 13384727,
+          "jsHeapSizeLimit": 2879913984
+        }
+      },
+      "jsHeapAfter": {
+        "available": true,
+        "bytes": 1381545,
+        "performanceMemory": {
+          "usedJSHeapSize": 2235948,
+          "totalJSHeapSize": 3664448,
+          "jsHeapSizeLimit": 2879913984
+        }
+      },
+      "crossOriginIsolated": true,
+      "workerJsHeapUnavailable": true,
+      "summary": "20 repeated edits of positive-feature-rich produced byte-identical 13,888-byte outputs with the same SHA-256. WASM linear memory stayed constant at 1,245,184 bytes across all 20 iterations. Worker JS heap values were not available and are recorded as null."
+    },
+    "batchWorker": {
+      "outputFile": "evidence/edited/batch-multicell.xlsx",
+      "outputSha256": "95cd5ed3b4b201cd21aeae639cb109341202f41257c6ccd165bbc3147d9672a6",
+      "outputBytes": 14021,
+      "sourceFixture": "positive-feature-rich",
+      "sourceSha256": "b74743ff1f986e0d725343c03ed73de847d0135f68f4c6e0f243566525bb28e0",
+      "sourceBytes": 13839,
+      "independentVerificationReport": "evidence/openpyxl/verify-batch-worker-output-report.json",
+      "verificationStatus": "pass",
+      "targetsVerified": 5,
+      "nonTargetCellsCompared": 32,
+      "formulaCellsCompared": 4,
+      "sheetStates": [
+        [
+          "Data",
+          "visible"
+        ],
+        [
+          "Hidden",
+          "hidden"
+        ],
+        [
+          "VeryHidden",
+          "veryHidden"
+        ]
+      ],
+      "errors": [],
+      "harnessErrorsEmpty": true
+    }
+  },
+  "loadFixture": {
+    "sourceBytes": 3035226,
+    "outputBytes": 3035061,
+    "outputSha256": "540006a1194b3bec30adb3923e16c512104cf9bd9a71877806bedd15d3a01661",
+    "elapsedMs": 4627,
+    "wasmLinearMemoryBeforeBytes": 7340032,
+    "wasmLinearMemoryAfterBytes": 22740992,
+    "reopenedOk": true,
+    "reopenedEntries": 5,
+    "outputPath": "<LOCAL_ACCEPTANCE_WORKSPACE>\\evidence\\edited\\load-fixture-edited.xlsx",
+    "sourceSha256": "bbfadd714f155f62a561b871b30c56ef81226ec3f7698ae7ef6ffe68a66ec3d2",
+    "sourceBytesOnDisk": 3035226,
+    "independentRawRecord": {
+      "reportFile": "evidence/openpyxl/load-fixture-raw-record-report.json",
+      "pass": true,
+      "sourceEntries": 5,
+      "outputEntries": 5,
+      "entryOrderPreserved": true,
+      "untouchedLocalRecordsByteForByte": 4,
+      "untouchedLocalRecordsCompared": 4,
+      "untouchedCentralRecordsByteIdenticalExceptOffsets": 4,
+      "archiveCommentPreserved": true,
+      "zip64Preserved": true,
+      "editedWorksheetPart": "xl/worksheets/sheet1.xml",
+      "editedCell": "B2",
+      "worksheetOutsideEditedCellByteForByte": true,
+      "independentZipCrcAndDecompressionPass": true
+    },
+    "independentOpenpyxl": {
+      "reportFile": "evidence/openpyxl/load-fixture-openpyxl-report.json",
+      "pass": true,
+      "openpyxlVersion": "3.1.5",
+      "sourceSheetNames": [
+        "Data"
+      ],
+      "editedSheetNames": [
+        "Data"
+      ],
+      "sourceNonEmptyCells": 60000,
+      "editedNonEmptyCells": 60000,
+      "editedCell": {
+        "sheet": "Data",
+        "cell": "B2",
+        "value": "Tabelform load fixture edit"
+      },
+      "sourceB2Value": 2,
+      "warnings": [],
+      "errors": []
+    }
+  },
+  "memoryTelemetry": {
+    "baseline": {
+      "capturedAtUtc": "2026-12-22T15:30:03.695Z",
+      "procMeminfoBytes": {
+        "MemTotal": 11116625920,
+        "MemFree": 325398528,
+        "MemAvailable": 2373079040,
+        "Cached": 2444476416,
+        "Buffers": 3555328,
+        "SwapTotal": 8589930496,
+        "SwapFree": 4302651392
+      },
+      "chromeMeminfoKb": {
+        "totalPssKb": 214786,
+        "totalRssKb": 282884,
+        "totalSwapPssKb": 56064,
+        "javaHeapPssKb": 6504,
+        "nativeHeapPssKb": 9348,
+        "graphicsPssKb": 74384,
+        "codePssKb": 19892
+      },
+      "chromeMainPid": 4579,
+      "dumpsysMeminfoOverall": {
+        "totalRamKb": 10856080,
+        "freeRamKb": 3725065,
+        "usedRamKb": 8357103,
+        "lostRamKb": 1576135,
+        "zramPhysicalUsedKb": 1104816,
+        "memoryStatus": "normal"
+      },
+      "state": {
+        "screenWakefulness": "Awake",
+        "currentFocusComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+        "focusedAppComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+        "chromeForeground": true,
+        "dreamingLockscreen": false,
+        "showingLockscreen": false
+      }
+    },
+    "during": {
+      "samples": 12,
+      "firstCapturedAtUtc": "2026-12-22T15:41:52.103Z",
+      "lastCapturedAtUtc": "2026-12-22T15:43:52.619Z",
+      "monotonicSpanSeconds": 120.516,
+      "errors": [],
+      "procMeminfoBytes": {
+        "MemAvailable": {
+          "min": 2301775872,
+          "max": 2342912000,
+          "last": 2318200832
+        },
+        "MemFree": {
+          "min": 291360768,
+          "max": 341393408,
+          "last": 291360768
+        },
+        "Cached": {
+          "min": 2455863296,
+          "max": 2481201152,
+          "last": 2481201152
+        },
+        "SwapFree": {
+          "min": 4300214272,
+          "max": 4301938688,
+          "last": 4301938688
+        }
+      },
+      "chromeMeminfoKb": {
+        "totalPssKb": {
+          "min": 230649,
+          "max": 232968,
+          "last": 232096
+        },
+        "totalRssKb": {
+          "min": 301952,
+          "max": 304832,
+          "last": 303988
+        },
+        "totalSwapPssKb": {
+          "min": 54890,
+          "max": 55038,
+          "last": 54890
+        },
+        "javaHeapPssKb": {
+          "min": 6348,
+          "max": 6908,
+          "last": 6396
+        },
+        "nativeHeapPssKb": {
+          "min": 9472,
+          "max": 9992,
+          "last": 9696
+        },
+        "graphicsPssKb": {
+          "min": 74384,
+          "max": 74384,
+          "last": 74384
+        },
+        "codePssKb": {
+          "min": 24744,
+          "max": 25004,
+          "last": 24956
+        }
+      },
+      "chromeMainPids": [
+        4579
+      ]
+    },
+    "post": {
+      "capturedAtUtc": "2026-12-22T15:44:34.059Z",
+      "procMeminfoBytes": {
+        "MemTotal": 11116625920,
+        "MemFree": 310353920,
+        "MemAvailable": 2337939456,
+        "Cached": 2479525888,
+        "Buffers": 3579904,
+        "SwapTotal": 8589930496,
+        "SwapFree": 4302462976
+      },
+      "chromeMeminfoKb": {
+        "totalPssKb": 232096,
+        "totalRssKb": 303992,
+        "totalSwapPssKb": 54886,
+        "javaHeapPssKb": 6688,
+        "nativeHeapPssKb": 10220,
+        "graphicsPssKb": 74384,
+        "codePssKb": 24956
+      },
+      "chromeMainPid": 4579,
+      "dumpsysMeminfoOverall": {
+        "totalRamKb": 10856080,
+        "freeRamKb": 3597129,
+        "usedRamKb": 8431275,
+        "lostRamKb": 1625410,
+        "zramPhysicalUsedKb": 1110704,
+        "memoryStatus": "normal"
+      },
+      "state": {
+        "screenWakefulness": "Awake",
+        "currentFocusComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+        "focusedAppComponent": "com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity",
+        "chromeForeground": true,
+        "dreamingLockscreen": false,
+        "showingLockscreen": false
+      }
+    },
+    "preEnvironmentAvailableMemoryBytes": 2373287936,
+    "postEnvironmentAvailableMemoryBytes": 2338680832,
+    "availableMetrics": [
+      "Device /proc/meminfo (MemTotal, MemFree, MemAvailable, Cached, Buffers, SwapTotal, SwapFree) before/during/after",
+      "dumpsys meminfo aggregate (overall memory status normal) and com.android.chrome PSS/RSS/Java heap/native heap/graphics/code before/during/after",
+      "WASM linear memory size from the Worker protocol before and after operations and across 20 repeated edits",
+      "Page-level performance.measureUserAgentSpecificMemory via COOP/COEP cross-origin isolation (performance.memory object also present in the page)"
+    ],
+    "unavailableMetrics": {
+      "workerJsHeap": {
+        "available": false,
+        "recordedValues": {
+          "cancelWorkerJsHeapBefore": null,
+          "memoryStabilityWorkerJsHeapUsedFirstBytes": null,
+          "memoryStabilityWorkerJsHeapUsedLastBytes": null,
+          "memoryStabilityWorkerJsHeapUsedMaxBytes": null
+        },
+        "note": "Worker-context JS heap metrics were not exposed by this Android Chrome build; the harness recorded null. No worker JS heap values are inferred."
+      },
+      "perWorkerPeakMemory": {
+        "available": false,
+        "note": "A per-Worker peak RSS is not available from ADB/Chrome on this device. Process-level Chrome PSS/RSS are aggregates across Chrome processes; the 12 during-run samples are periodic observations, not a continuous peak sampler."
+      },
+      "devicePeakMemory": {
+        "available": false,
+        "note": "No system-wide peak memory counter was captured; MemAvailable/MemFree and Chrome meminfo observations are snapshots/ranges over the sampled period."
+      }
+    }
+  },
+  "independentVerification": {
+    "rawRecordEditedOutputs": {
+      "reportFile": "evidence/openpyxl/verify-edited-outputs-report.json",
+      "status": "pass",
+      "fixturesVerified": 7,
+      "failures": [],
+      "allResultsRawRecordPass": true
+    },
+    "openpyxlReopen": {
+      "reportFile": "evidence/openpyxl/openpyxl-reopen-verify-report.json",
+      "status": "pass",
+      "oracle": "OpenPyXL",
+      "openpyxlVersion": "3.1.5",
+      "python": "3.13.15",
+      "fixturesVerified": 7,
+      "failures": [],
+      "perFixture": [
+        {
+          "id": "positive-zip32-minimal",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Data!B2",
+            "source": 2,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6",
+          "outputBytes": 2432
+        },
+        {
+          "id": "positive-zip32-deflated",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Data!A1",
+            "source": "Header",
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225",
+          "outputBytes": 2414
+        },
+        {
+          "id": "positive-zip32-comments-extras-descriptors",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Data!B2",
+            "source": 2,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365",
+          "outputBytes": 3047
+        },
+        {
+          "id": "positive-zip64-features",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Data!B2",
+            "source": 2,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5",
+          "outputBytes": 3168
+        },
+        {
+          "id": "positive-feature-rich",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Data!B2",
+            "source": 123.45,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+          "outputBytes": 13888
+        },
+        {
+          "id": "positive-unicode-opaque",
+          "errors": [],
+          "warnings": [],
+          "editedCell": {
+            "coordinate": "Données!B2",
+            "source": 42,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca",
+          "outputBytes": 2932
+        },
+        {
+          "id": "positive-worksheet-extension-list",
+          "errors": [],
+          "warnings": [
+            "Unknown extension is not supported and will be removed"
+          ],
+          "editedCell": {
+            "coordinate": "Data!A1",
+            "source": 1,
+            "output": "Tabelform edited value",
+            "expected": "Tabelform edited value",
+            "numberFormat": "General"
+          },
+          "outputSha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9",
+          "outputBytes": 2328
+        }
+      ],
+      "warningNote": "OpenPyXL emitted 'Unknown extension is not supported and will be removed' for positive-worksheet-extension-list. This is an OpenPyXL oracle limitation; the report status is pass with no errors, and the writer output's extension-list preservation is verified by the independent raw-record comparison."
+    },
+    "batchWorkerOutput": {
+      "reportFile": "evidence/openpyxl/verify-batch-worker-output-report.json",
+      "status": "pass",
+      "sourceSha256": "b74743ff1f986e0d725343c03ed73de847d0135f68f4c6e0f243566525bb28e0",
+      "outputSha256": "95cd5ed3b4b201cd21aeae639cb109341202f41257c6ccd165bbc3147d9672a6",
+      "sourceBytes": 13839,
+      "outputBytes": 14021,
+      "targetsVerified": 5,
+      "nonTargetCellsCompared": 32,
+      "formulaCellsCompared": 4,
+      "sheetStates": [
+        [
+          "Data",
+          "visible"
+        ],
+        [
+          "Hidden",
+          "hidden"
+        ],
+        [
+          "VeryHidden",
+          "veryHidden"
+        ]
+      ],
+      "errors": []
+    },
+    "loadFixtureRawRecord": {
+      "reportFile": "evidence/openpyxl/load-fixture-raw-record-report.json",
+      "source": "<LOCAL_ACCEPTANCE_WORKSPACE>\\fixtures\\load-fixture.xlsx",
+      "output": "<LOCAL_ACCEPTANCE_WORKSPACE>\\evidence\\edited\\load-fixture-edited.xlsx",
+      "sourceEntries": 5,
+      "outputEntries": 5,
+      "missingEntries": [],
+      "addedEntries": [],
+      "entryOrderPreserved": true,
+      "untouchedLocalRecordsByteForByte": 4,
+      "untouchedLocalRecordsCompared": 4,
+      "changedUntouchedLocalRecords": [],
+      "untouchedCentralRecordsByteIdenticalExceptOffsets": 4,
+      "changedUntouchedCentralRecords": [],
+      "archiveCommentPreserved": true,
+      "sourceZip64": false,
+      "outputZip64": false,
+      "zip64Preserved": true,
+      "editedWorksheetPart": "xl/worksheets/sheet1.xml",
+      "editedCell": "B2",
+      "sourceTargetCellPresent": true,
+      "sourceTargetRowPresent": true,
+      "sourceTargetRowSelfClosing": false,
+      "sourceSheetDataSelfClosing": false,
+      "additionalEditedParts": [],
+      "additionalEditedPartIssues": [],
+      "additionalEditedPartsValid": true,
+      "editedEntryValid": true,
+      "editedEntryIssues": [],
+      "worksheetOutsideEditedCellByteForByte": true,
+      "worksheetOutsideCellFirstDifference": null,
+      "independentZipCrcAndDecompressionPass": true,
+      "pass": true
+    },
+    "loadFixtureOpenpyxl": {
+      "reportFile": "evidence/openpyxl/load-fixture-openpyxl-report.json",
+      "schema": "b6-6-load-fixture-openpyxl/v1",
+      "openpyxlVersion": "3.1.5",
+      "sourceMatches": "load-fixture.xlsx",
+      "editedMatches": "load-fixture-edited.xlsx",
+      "sourceSheetNames": [
+        "Data"
+      ],
+      "editedSheetNames": [
+        "Data"
+      ],
+      "sourceNonEmptyCells": 60000,
+      "editedNonEmptyCells": 60000,
+      "editedCell": {
+        "sheet": "Data",
+        "cell": "B2",
+        "value": "Tabelform load fixture edit"
+      },
+      "sourceB2Value": 2,
+      "warnings": [],
+      "errors": [],
+      "pass": true
+    }
+  },
+  "logsAndCrashObservations": {
+    "crashBuffer": {
+      "before": {
+        "path": "<LOCAL_ACCEPTANCE_WORKSPACE>\\reports\\crash-buffer-before.txt",
+        "bytes": 39021,
+        "sha256": "9734429cbffc8697e6d05a83c7074ad2c3d812323043f4eadac5613150cab0a1"
+      },
+      "after": {
+        "path": "<LOCAL_ACCEPTANCE_WORKSPACE>\\reports\\crash-buffer-after.txt",
+        "bytes": 39021,
+        "sha256": "9734429cbffc8697e6d05a83c7074ad2c3d812323043f4eadac5613150cab0a1"
+      },
+      "identicalBeforeAndAfter": true,
+      "lineCountAfter": 282,
+      "monthDayTokensPresent": [
+        "12-19",
+        "12-21"
+      ],
+      "newCrashEntriesDuringAcceptance": false,
+      "note": "The crash buffer was byte-identical before and after the acceptance run and contains only pre-existing historical entries (date tokens 12-19 and 12-21; no 12-22 entries). It includes unrelated application entries; raw contents remain in the evidence archive and are not intended for public commit without privacy review."
+    },
+    "logcat": {
+      "path": "reports/logcat-after-epoch.txt",
+      "bytes": 45820962,
+      "sha256": "a68f0c506e5c64ce4913736dafe0b2732523df2ab0fb0d2825db379aa348cb06",
+      "epochStart": 1797953356,
+      "totalLines": 331062,
+      "firstTimestampUtc": "2026-12-19T03:39:22.417Z",
+      "lastTimestampUtc": "2026-12-22T15:47:04.441Z",
+      "acceptanceWindowLines": 106118,
+      "fatalExceptionOrAndroidRuntimeLinesInWindow": 0,
+      "chromeCrashOrKillEventsInWindow": 0,
+      "note": "No FATAL EXCEPTION/AndroidRuntime lines or Chrome crash/kill/ANR signatures were found in the acceptance window. Logcat contains unrelated system entries and is not fully published to the PR."
+    },
+    "chromeExitInfo": {
+      "file": "reports/chrome-exit-info.txt",
+      "sha256": "860a52ce0ad00ddd6d69179a4257a1a5ba6fb613074d1efc0d2e99ea59ef9cd4",
+      "deviceLocalTimezone": "UTC+01:00 (verified from logcat epoch vs. displayed local timestamp)",
+      "entries": [
+        {
+          "deviceLocalTimestamp": "2026-12-16 16:09:21.068",
+          "utcTimestamp": "2026-12-16T15:09:21.068Z",
+          "pid": 2170,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:4",
+          "reason": "LOW_MEMORY",
+          "subreason": "UNKNOWN",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 16:40:21.998",
+          "utcTimestamp": "2026-12-22T15:40:21.998Z",
+          "pid": 6060,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": true,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 16:30:21.842",
+          "utcTimestamp": "2026-12-22T15:30:21.842Z",
+          "pid": 17680,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:6",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": true,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 16:10:54.174",
+          "utcTimestamp": "2026-12-22T15:10:54.174Z",
+          "pid": 8097,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:4",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 15:58:59.558",
+          "utcTimestamp": "2026-12-22T14:58:59.558Z",
+          "pid": 6428,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:3",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 15:58:59.278",
+          "utcTimestamp": "2026-12-22T14:58:59.278Z",
+          "pid": 6409,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:2",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 15:58:59.033",
+          "utcTimestamp": "2026-12-22T14:58:59.033Z",
+          "pid": 6390,
+          "process": "com.android.chrome:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:1",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "ISOLATED NOT NEEDED",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": false
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 15:44:20.095",
+          "utcTimestamp": "2026-12-22T14:44:20.095Z",
+          "pid": 27220,
+          "process": "com.android.chrome",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "UNKNOWN",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": true
+        },
+        {
+          "deviceLocalTimestamp": "2026-12-22 13:41:27.174",
+          "utcTimestamp": "2026-12-22T12:41:27.174Z",
+          "pid": 29357,
+          "process": "com.android.chrome",
+          "reason": "OTHER KILLS BY SYSTEM",
+          "subreason": "UNKNOWN",
+          "withinAcceptanceWindow": false,
+          "isChromeMainProcess": true
+        }
+      ],
+      "summary": "All Chrome main-process exit entries are historical and outside the acceptance window. During the acceptance window only sandboxed isolated processes were reclaimed with reason=OTHER KILLS BY SYSTEM / subreason=ISOLATED NOT NEEDED, consistent with normal isolated-process cleanup. The Chrome main process stayed at PID 4579 in the memory baseline, all 12 during-run samples and the post sample."
+    }
+  },
+  "screenshots": [
+    {
+      "path": "evidence/screenshots/android-before.png",
+      "bytes": 72901,
+      "sha256": "6b6a295473527f9d98ade94181d754c0bd29ffca16ffdcb84e037a27cce427ec",
+      "capturedAtUtc": "2026-12-22T15:28:09.055798Z",
+      "note": "Physical-device Chrome foreground screenshot before the acceptance suite. The device's active tab shows about:blank; the Worker suite is driven via CDP/Web Worker."
+    },
+    {
+      "path": "evidence/screenshots/android-after.png",
+      "bytes": 74397,
+      "sha256": "3ed0282dfd6f9630fc1c768efc5384995dde531dc50dbb6a56df89e50b444ec0",
+      "capturedAtUtc": "2026-12-22T15:44:37.837749Z",
+      "note": "Physical-device Chrome foreground screenshot after the acceptance suite. The device's active tab shows about:blank; the Worker suite is driven via CDP/Web Worker."
+    }
+  ],
+  "toolDigests": {
+    "runHarness": {
+      "bytes": 40844,
+      "sha256": "4fd8e9d62d4888f7a330b7c63123fa0ea4380042338e1d1c49c92d7d77519800"
+    },
+    "wasmBinary": {
+      "bytes": 476207,
+      "sha256": "9f142b7fa071931de78f0d07774a4c16ab1bc4e9b997901982a3484f961d1dc1"
+    },
+    "repoBrowserWorker": {
+      "bytes": 5943,
+      "sha256": "6f9f333486dc2d3dbfd9441a2352a4c2a43f7e1162edf3ff4fe03dc7e22b5ba6"
+    },
+    "repoProductionWorker": {
+      "bytes": 3506,
+      "sha256": "68dd39d1209815e9e2e65b65e1e06cb075c04dfaf7c830513d9ab5c7f0fb2c5b"
+    },
+    "deviceProbeScript": {
+      "bytes": 10038,
+      "sha256": "bdb69ea7ba1ff99bd925e3f0b51c119901833ca9fd71180504732bcdb87c5ffd"
+    },
+    "memorySamplerScript": {
+      "bytes": 1455,
+      "sha256": "56072c703e1b6bbe0274f87aabf758ee8994fe9cfc98fdafa65f9169f35baffc"
+    },
+    "loadFixtureOpenpyxlVerifier": {
+      "bytes": 2068,
+      "sha256": "142f5284f971d154084e0b9a6fe3036fc5b50f0dbdc28de6db16a208ca96d357"
+    },
+    "fixtureManifest": {
+      "bytes": 46644,
+      "sha256": "beb6e274796afffe8899d97bf279a52c3729608c46cc6e87f6db10337889aa50"
+    }
+  },
+  "keyEvidenceDigests": {
+    "evidence/browser-report.json": {
+      "bytes": 37147,
+      "sha256": "1e36fd75cf02fc4f0bcc08b7cf1c1c4d238b2b4c68838371bca3740f349d88c5"
+    },
+    "evidence/device-environment.json": {
+      "bytes": 1985,
+      "sha256": "601e41d39f78088eb590a08455740b79ed8998eac35b250d78294c8f867cbfd6"
+    },
+    "evidence/openpyxl/verify-edited-outputs-report.json": {
+      "bytes": 6526,
+      "sha256": "5678bd1f78ca2dcab012e22fe3e9448c26cb5e05e7ae635e868f061da9fe6d65"
+    },
+    "evidence/openpyxl/openpyxl-reopen-verify-report.json": {
+      "bytes": 5193,
+      "sha256": "4df0d013412c50b0b1e00c58e694a538f5910a0818ff66f0bba99c58640dcfc4"
+    },
+    "evidence/openpyxl/verify-batch-worker-output-report.json": {
+      "bytes": 531,
+      "sha256": "1a3d0b86d402f5eb8a1fc9a00b66f5fd6a442d064ed1b3a29a174b3f5de9d197"
+    },
+    "evidence/openpyxl/load-fixture-raw-record-report.json": {
+      "bytes": 2468,
+      "sha256": "8471624281b405c6f62af53ee0c15006e5586b1898b49a3780075d72de0e3959"
+    },
+    "evidence/openpyxl/load-fixture-openpyxl-report.json": {
+      "bytes": 509,
+      "sha256": "74217f0f2cbec56bb19c1fa826faf88626781187fe5f77568304c6f0e9ce5c65"
+    },
+    "evidence/edited/batch-multicell.xlsx": {
+      "bytes": 14021,
+      "sha256": "95cd5ed3b4b201cd21aeae639cb109341202f41257c6ccd165bbc3147d9672a6"
+    },
+    "evidence/edited/load-fixture-edited.xlsx": {
+      "bytes": 3035061,
+      "sha256": "540006a1194b3bec30adb3923e16c512104cf9bd9a71877806bedd15d3a01661"
+    },
+    "reports/device-environment-post.json": {
+      "bytes": 1985,
+      "sha256": "ffc444c9e53b16dde1dfcbfb4cfd9233208d84523a6a8424c57c22f82cd3d857"
+    },
+    "reports/mem-baseline.json": {
+      "bytes": 2281,
+      "sha256": "7c6dfb1c5e885a3b830b038ab632c443b0d3d75012316d1e8c990746c52421ff"
+    },
+    "reports/mem-during.jsonl": {
+      "bytes": 22777,
+      "sha256": "029c6e3f614d522806334ccf6d46aa2f131c7d9c43fa33728bdf8e109d456782"
+    },
+    "reports/mem-post.json": {
+      "bytes": 2278,
+      "sha256": "c1f882195b42bea272395a985896c169001615204eb81c82120180d61b08ce55"
+    },
+    "reports/harness-console.log": {
+      "bytes": 14152,
+      "sha256": "3c3f56ae8be4ccb13bb58d17a451ca925ada09b06e0ba95b5ccc6190ea3f8ba9"
+    },
+    "reports/crash-buffer-before.txt": {
+      "bytes": 39021,
+      "sha256": "9734429cbffc8697e6d05a83c7074ad2c3d812323043f4eadac5613150cab0a1"
+    },
+    "reports/crash-buffer-after.txt": {
+      "bytes": 39021,
+      "sha256": "9734429cbffc8697e6d05a83c7074ad2c3d812323043f4eadac5613150cab0a1"
+    },
+    "reports/chrome-exit-info.txt": {
+      "bytes": 3813,
+      "sha256": "860a52ce0ad00ddd6d69179a4257a1a5ba6fb613074d1efc0d2e99ea59ef9cd4"
+    },
+    "reports/logcat-pre-epoch.txt": {
+      "bytes": 12,
+      "sha256": "199a0054bfbaedda10c329d35a2c0d58bf76a5f6273d1e7d4e8cafe7082a60f1"
+    },
+    "reports/logcat-after-epoch.txt": {
+      "bytes": 45820962,
+      "sha256": "a68f0c506e5c64ce4913736dafe0b2732523df2ab0fb0d2825db379aa348cb06"
+    },
+    "evidence/edited/positive-zip32-minimal.xlsx": {
+      "bytes": 2432,
+      "sha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6"
+    },
+    "evidence/edited/positive-zip32-deflated.xlsx": {
+      "bytes": 2414,
+      "sha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225"
+    },
+    "evidence/edited/positive-zip32-comments-extras-descriptors.xlsx": {
+      "bytes": 3047,
+      "sha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365"
+    },
+    "evidence/edited/positive-zip64-features.xlsx": {
+      "bytes": 3168,
+      "sha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5"
+    },
+    "evidence/edited/positive-feature-rich.xlsx": {
+      "bytes": 13888,
+      "sha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd"
+    },
+    "evidence/edited/positive-unicode-opaque.xlsx": {
+      "bytes": 2932,
+      "sha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca"
+    },
+    "evidence/edited/positive-worksheet-extension-list.xlsx": {
+      "bytes": 2328,
+      "sha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9"
+    }
+  },
+  "limitations": [
+    "Only one physical device/browser combination was exercised (Samsung SM-G986U, Android 13/SDK 33, Chrome 159.0.8154.107). No claim is made for other devices, Android versions, or browsers.",
+    "Worker JS heap metrics were unavailable/null in this Android Chrome Worker context. Page-level performance.measureUserAgentSpecificMemory and performance.memory were available in the COOP/COEP-isolated page; OS-level memory came from ADB sampling.",
+    "Peak memory is reported as observed sample ranges (baseline, 12 samples over a 120.516-second window, post), not as a continuous per-Worker peak. Chrome PSS/RSS are process aggregates.",
+    "The browser User-Agent is reduced to 'Android 10; K'; actual device properties are Android 13 / SDK 33.",
+    "OpenPyXL emitted an unsupported-extension warning for positive-worksheet-extension-list; it is an oracle limitation, not a writer failure. Extension preservation was verified byte-for-byte by the raw-record verifier.",
+    "Screenshots capture the physical device's Chrome foreground state on the device's about:blank tab before/after the run; the Worker suite itself ran via CDP/Web Worker with no workbook UI rendering.",
+    "The acceptance evidence covers the isolated B6.6 preservation writer WASM/Worker contract, not production UI, export, persistence, or release-gate activation. EXISTING_WORKBOOK_WRITEBACK_RELEASE_APPROVED remains false; Batch 8 owner walkthrough was not started.",
+    "The raw evidence archive includes 45,820,962 bytes of logcat and raw crash/exit logs that contain unrelated device system entries; privacy review is required before broader publication."
+  ],
+  "finalizationRecoveryAudit": {
+    "checkedAtUtc": "2027-01-01T19:59:17Z",
+    "existingEvidenceDirectory": "<LOCAL_ACCEPTANCE_WORKSPACE>",
+    "androidDeviceReportExistedBeforeThisAssembly": false,
+    "browserSuiteCompleted": true,
+    "adbDevicesOutput": "List of devices attached",
+    "adbDeviceAuthorizedAtFinalization": false,
+    "note": "Recovery check found the completed 2026-12-22 acceptance run in the existing evidence directory, with no android-device-report.json yet assembled. No physical device was attached/visible to ADB at finalization time (ADB output contained only the header), so no new device probes or reruns were performed; the completed run evidence was used unchanged. No Tabelform source, fixtures, release gates or application integration were modified."
+  },
+  "conclusion": {
+    "result": "pass",
+    "statement": "Physical Android-device B6.6 preservation writer acceptance passed in real Android Chrome on Samsung SM-G986U (Android 13 / SDK 33) at exact main commit 2c873045d425a532bbd8a4ff5591c461f9d80c43. All 56 fixture inspections matched expectations, all 7 accepted edits and 49 refusals matched, cancellation/recovery passed, 20 repeated edits were byte-identical with constant WASM linear memory, the 15,000-row load fixture passed independent raw-record and OpenPyXL verification, worker termination/recovery passed, and independent raw-record/OpenPyXL checks passed. Worker JS heap metrics and per-worker peaks are recorded as unavailable."
+  }
+}

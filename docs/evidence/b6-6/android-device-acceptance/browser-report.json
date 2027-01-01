@@ -1,0 +1,1304 @@
+{
+  "status": "pass",
+  "browser": "chromium",
+  "browserVersion": "159.0.8154.107",
+  "browserIdentity": {
+    "product": "Chrome/159.0.8154.107",
+    "revision": "@2a7b1f031fc4b877e64bbd3fd319b8ebe3d95db2",
+    "userAgent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36",
+    "jsVersion": "15.9.128.73",
+    "protocolVersion": "1.3",
+    "cdpEndpoint": "http://127.0.0.1:9222",
+    "existingContextCount": 1,
+    "existingPageCount": 2
+  },
+  "worker": true,
+  "playwright": "<LOCAL_MAIN_CHECKOUT>\\node_modules\\playwright\\index.mjs",
+  "fixturesCount": 56,
+  "acceptedEdits": 7,
+  "inspectPassed": 56,
+  "refusalsVerified": 49,
+  "outputSizes": [
+    {
+      "id": "positive-zip32-minimal",
+      "sourceBytes": 2372,
+      "outputBytes": 2432,
+      "deltaBytes": 60,
+      "ratio": 1.0253
+    },
+    {
+      "id": "positive-zip32-deflated",
+      "sourceBytes": 2382,
+      "outputBytes": 2414,
+      "deltaBytes": 32,
+      "ratio": 1.0134
+    },
+    {
+      "id": "positive-zip32-comments-extras-descriptors",
+      "sourceBytes": 2982,
+      "outputBytes": 3047,
+      "deltaBytes": 65,
+      "ratio": 1.0218
+    },
+    {
+      "id": "positive-zip64-features",
+      "sourceBytes": 3108,
+      "outputBytes": 3168,
+      "deltaBytes": 60,
+      "ratio": 1.0193
+    },
+    {
+      "id": "positive-feature-rich",
+      "sourceBytes": 13839,
+      "outputBytes": 13888,
+      "deltaBytes": 49,
+      "ratio": 1.0035
+    },
+    {
+      "id": "positive-unicode-opaque",
+      "sourceBytes": 2873,
+      "outputBytes": 2932,
+      "deltaBytes": 59,
+      "ratio": 1.0205
+    },
+    {
+      "id": "positive-worksheet-extension-list",
+      "sourceBytes": 2268,
+      "outputBytes": 2328,
+      "deltaBytes": 60,
+      "ratio": 1.0265
+    }
+  ],
+  "totalSourceBytes": 29824,
+  "totalOutputBytes": 30209,
+  "cancellation": {
+    "cancelEdit": {
+      "name": "primary:133:cancel-edit",
+      "action": "cancel-edit",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "workerJsHeapBefore": null,
+      "ok": false,
+      "cancelled": true,
+      "errorCode": "cancelled",
+      "error": "cancelled: operation cancelled; staged output discarded",
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    "cancelBatch": {
+      "name": "primary:134:cancel-batch-edit",
+      "action": "cancel-batch-edit",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "workerJsHeapBefore": null,
+      "ok": false,
+      "cancelled": true,
+      "errorCode": "cancelled",
+      "error": "cancelled: operation cancelled; staged output discarded",
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    "cancelInspect": {
+      "name": "primary:135:cancel-inspect",
+      "action": "cancel-inspect",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "workerJsHeapBefore": null,
+      "ok": false,
+      "cancelled": true,
+      "errorCode": "cancelled",
+      "error": "cancelled: operation cancelled; staged output discarded",
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    "recoveredEdit": {
+      "ok": true,
+      "outputBytes": 2432
+    }
+  },
+  "termination": {
+    "terminated": true,
+    "receivedResultAfterTerminate": false,
+    "freshWorkerInspectOk": true
+  },
+  "memoryStability": {
+    "fixture": "positive-feature-rich",
+    "iterations": 20,
+    "allOutputsIdentical": true,
+    "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+    "outputBytes": 13888,
+    "wasmLinearMemoryBeforeBytes": 1245184,
+    "wasmLinearMemoryAfterFirstBytes": 1245184,
+    "wasmLinearMemoryAfterLastBytes": 1245184,
+    "wasmLinearMemoryMinBytes": 1245184,
+    "wasmLinearMemoryMaxBytes": 1245184,
+    "workerJsHeapUsedFirstBytes": null,
+    "workerJsHeapUsedLastBytes": null,
+    "workerJsHeapUsedMaxBytes": null,
+    "jsHeapBefore": {
+      "available": true,
+      "bytes": 780648,
+      "performanceMemory": {
+        "usedJSHeapSize": 12357499,
+        "totalJSHeapSize": 13384727,
+        "jsHeapSizeLimit": 2879913984
+      }
+    },
+    "jsHeapAfter": {
+      "available": true,
+      "bytes": 1381545,
+      "performanceMemory": {
+        "usedJSHeapSize": 2235948,
+        "totalJSHeapSize": 3664448,
+        "jsHeapSizeLimit": 2879913984
+      }
+    },
+    "crossOriginIsolated": true
+  },
+  "memory": {
+    "crossOriginIsolated": true,
+    "jsHeapBefore": {
+      "available": true,
+      "bytes": 780648,
+      "performanceMemory": {
+        "usedJSHeapSize": 12357499,
+        "totalJSHeapSize": 13384727,
+        "jsHeapSizeLimit": 2879913984
+      }
+    },
+    "jsHeapFinal": {
+      "available": true,
+      "bytes": 11060502,
+      "performanceMemory": {
+        "usedJSHeapSize": 11390799,
+        "totalJSHeapSize": 27407675,
+        "jsHeapSizeLimit": 2879913984
+      }
+    },
+    "wasmLinearMemoryByFixture": [
+      {
+        "id": "positive-zip32-minimal",
+        "sourceBytes": 2372,
+        "outputBytes": 2432,
+        "wasmLinearMemoryBeforeBytes": 1179648,
+        "wasmLinearMemoryAfterBytes": 1179648
+      },
+      {
+        "id": "positive-zip32-deflated",
+        "sourceBytes": 2382,
+        "outputBytes": 2414,
+        "wasmLinearMemoryBeforeBytes": 1179648,
+        "wasmLinearMemoryAfterBytes": 1179648
+      },
+      {
+        "id": "positive-zip32-comments-extras-descriptors",
+        "sourceBytes": 2982,
+        "outputBytes": 3047,
+        "wasmLinearMemoryBeforeBytes": 1179648,
+        "wasmLinearMemoryAfterBytes": 1179648
+      },
+      {
+        "id": "positive-zip64-features",
+        "sourceBytes": 3108,
+        "outputBytes": 3168,
+        "wasmLinearMemoryBeforeBytes": 1179648,
+        "wasmLinearMemoryAfterBytes": 1179648
+      },
+      {
+        "id": "positive-feature-rich",
+        "sourceBytes": 13839,
+        "outputBytes": 13888,
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "wasmLinearMemoryAfterBytes": 1245184
+      },
+      {
+        "id": "positive-unicode-opaque",
+        "sourceBytes": 2873,
+        "outputBytes": 2932,
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "wasmLinearMemoryAfterBytes": 1245184
+      },
+      {
+        "id": "positive-worksheet-extension-list",
+        "sourceBytes": 2268,
+        "outputBytes": 2328,
+        "wasmLinearMemoryBeforeBytes": 1245184,
+        "wasmLinearMemoryAfterBytes": 1245184
+      }
+    ]
+  },
+  "loadFixture": {
+    "sourceBytes": 3035226,
+    "outputBytes": 3035061,
+    "outputSha256": "540006a1194b3bec30adb3923e16c512104cf9bd9a71877806bedd15d3a01661",
+    "elapsedMs": 4627,
+    "wasmLinearMemoryBeforeBytes": 7340032,
+    "wasmLinearMemoryAfterBytes": 22740992,
+    "reopenedOk": true,
+    "reopenedEntries": 5,
+    "outputPath": "<LOCAL_ACCEPTANCE_WORKSPACE>\\evidence\\edited\\load-fixture-edited.xlsx"
+  },
+  "inspect": [
+    {
+      "id": "positive-zip32-minimal",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1114112,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip32-deflated",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip32-comments-extras-descriptors",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip64-features",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-feature-rich",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "positive-unicode-opaque",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-truncated",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-crc-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "crc-mismatch",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-size-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "size-mismatch",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-local-central-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "local-central-mismatch",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-duplicate-entry",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "duplicate-entry",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-normalized-duplicate",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "duplicate-entry",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-traversal",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsafe-path",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-backslash",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsafe-path",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-unsupported-compression",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-compression",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-encrypted",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "encryption",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-aes-extra",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "encryption",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-overlap",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "overlap",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-gap",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-malformed-extra-central",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-malformed-extra-local",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-zip64-extra-length",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-zip64-sentinel-without-extra",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-bad-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-short-record",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-missing-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-multidisk-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-entry-summary-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-multidisk-eocd",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-comment-signature",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-data-descriptor-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "local-central-mismatch",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-unicode-path-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unicode-path-mismatch",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-entry-count",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-part-expanded",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-compression-bomb",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-macro-workbook",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-missing-content-type",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-vba-part",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-activex-part",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-dtd-entity",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "xml-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-malformed-xml",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "xml-syntax",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-missing-relationship-target",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-duplicate-sheet-name",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-no-visible-sheet",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-formula",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-formula",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-formula-intersection",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-array-intersection",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-cell-metadata",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-merged",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-string",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-rich-inline",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-alternate-content",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "positive-worksheet-extension-list",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-unknown-markup",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-missing-target",
+      "expected": "inspect",
+      "ok": true,
+      "errorCode": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    }
+  ],
+  "edits": [
+    {
+      "id": "positive-zip32-minimal",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 2372,
+      "outputBytes": 2432,
+      "outputSha256": "e05bed0111ab03465573a49b0287ae7d9dfbdb61de096d6fc023ecb3715a1fa6",
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip32-deflated",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 2382,
+      "outputBytes": 2414,
+      "outputSha256": "1ee1e6ba1685ff2151cd0de00fc73f3164cb75191c04fed88baa8e05a9a60225",
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip32-comments-extras-descriptors",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 2982,
+      "outputBytes": 3047,
+      "outputSha256": "c84fafe51078e3cbd6f25f290442c0b945cae49252f126745a12d55589560365",
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-zip64-features",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 3108,
+      "outputBytes": 3168,
+      "outputSha256": "4eb3506dbcbe13bf660d77e6541849b5ee2e80ee1ece02c99d55caf8ec70fad5",
+      "wasmLinearMemoryBeforeBytes": 1179648,
+      "wasmLinearMemoryAfterBytes": 1179648
+    },
+    {
+      "id": "positive-feature-rich",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 13839,
+      "outputBytes": 13888,
+      "outputSha256": "dc5c381d9e177d3bbfaf2720068f3ca1bceec00704c47ece9ecbbb98fbe7f6dd",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "positive-unicode-opaque",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 2873,
+      "outputBytes": 2932,
+      "outputSha256": "42feb73efd0082f9e22a68ebd74201b32dd58828c46a65a900cae129f92950ca",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-truncated",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "sourceBytes": 2375,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-crc-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "crc-mismatch",
+      "sourceBytes": 2507,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-size-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "size-mismatch",
+      "sourceBytes": 2507,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-local-central-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "local-central-mismatch",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-duplicate-entry",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "duplicate-entry",
+      "sourceBytes": 2632,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-normalized-duplicate",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "duplicate-entry",
+      "sourceBytes": 2624,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-traversal",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsafe-path",
+      "sourceBytes": 2493,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-backslash",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsafe-path",
+      "sourceBytes": 2513,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-unsupported-compression",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-compression",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-encrypted",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "encryption",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-aes-extra",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "encryption",
+      "sourceBytes": 2401,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-overlap",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "overlap",
+      "sourceBytes": 195,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-gap",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "sourceBytes": 110,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-malformed-extra-central",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "sourceBytes": 2518,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-malformed-extra-local",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "sourceBytes": 2527,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-zip64-extra-length",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "extra-field",
+      "sourceBytes": 2525,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-zip64-sentinel-without-extra",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-bad-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2462,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-short-record",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2462,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-missing-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2442,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-multidisk-locator",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2462,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip64-entry-summary-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip64",
+      "sourceBytes": 2462,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-multidisk-eocd",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-comment-signature",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "zip-syntax",
+      "sourceBytes": 2407,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-data-descriptor-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "local-central-mismatch",
+      "sourceBytes": 2398,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-zip-unicode-path-mismatch",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unicode-path-mismatch",
+      "sourceBytes": 2535,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-entry-count",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "sourceBytes": 2382,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-part-expanded",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "sourceBytes": 2495,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-limit-compression-bomb",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "limit-exceeded",
+      "sourceBytes": 2875,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-macro-workbook",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2360,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-missing-content-type",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2511,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-vba-part",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2565,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-activex-part",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2581,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-dtd-entity",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "xml-syntax",
+      "sourceBytes": 2548,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-malformed-xml",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "xml-syntax",
+      "sourceBytes": 2604,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-missing-relationship-target",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2808,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-duplicate-sheet-name",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2442,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-opc-no-visible-sheet",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "opc-validation",
+      "sourceBytes": 2381,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-formula",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "formula-cell",
+      "sourceBytes": 2210,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-formula",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "formula-cell",
+      "sourceBytes": 2339,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-formula-intersection",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "formula-cell",
+      "sourceBytes": 2339,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-array-intersection",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "formula-cell",
+      "sourceBytes": 2317,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-cell-metadata",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-worksheet",
+      "sourceBytes": 2207,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-merged",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "merged-cell",
+      "sourceBytes": 2298,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-shared-string",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "shared-string-cell",
+      "sourceBytes": 2206,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-rich-inline",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-worksheet",
+      "sourceBytes": 2248,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-alternate-content",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-worksheet",
+      "sourceBytes": 2475,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "positive-worksheet-extension-list",
+      "expected": "accept",
+      "ok": true,
+      "errorCode": null,
+      "sourceBytes": 2268,
+      "outputBytes": 2328,
+      "outputSha256": "0096ad2830328653be707f933412be52895fb3220e63c3577b81da211d151ac9",
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-unknown-markup",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-worksheet",
+      "sourceBytes": 2210,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    },
+    {
+      "id": "refuse-worksheet-missing-target",
+      "expected": "refuse",
+      "ok": false,
+      "errorCode": "unsupported-worksheet",
+      "sourceBytes": 2200,
+      "outputBytes": 0,
+      "outputSha256": null,
+      "wasmLinearMemoryBeforeBytes": 1245184,
+      "wasmLinearMemoryAfterBytes": 1245184
+    }
+  ],
+  "errors": []
+}
